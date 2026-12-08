@@ -1,11 +1,16 @@
+import { decode } from "@toon-format/toon";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type BrowserConnection, browserAxi } from "./browserCommands";
 import { runTaskAxiCli } from "./cli";
 
-afterEach(() => vi.unstubAllEnvs());
+const originalExitCode = process.exitCode;
+afterEach(() => {
+  vi.unstubAllEnvs();
+  process.exitCode = originalExitCode;
+});
 
 describe("INA-31 Chrome-only command", () => {
-  it("passes the selected engine and executable to the task browser", async () => {
+  it("passes the selected engine to the task browser", async () => {
     vi.stubEnv("FONTCONFIG_FILE", "");
     const calls: unknown[] = [];
     const browser: BrowserConnection = {
@@ -16,14 +21,7 @@ describe("INA-31 Chrome-only command", () => {
     };
     await runTaskAxiCli(
       browserAxi("1.0.0", async () => browser),
-      [
-        "open",
-        "http://localhost:5173/",
-        "--engine",
-        "chrome",
-        "--chrome-path",
-        "/opt/chrome-for-testing/chrome",
-      ],
+      ["open", "http://localhost:5173/", "--engine", "chrome"],
       { write: () => undefined },
     );
     expect(calls).toEqual([
@@ -32,9 +30,39 @@ describe("INA-31 Chrome-only command", () => {
         input: {
           url: "http://localhost:5173/",
           engine: "chrome",
-          chromePath: "/opt/chrome-for-testing/chrome",
         },
       },
     ]);
+  });
+  it("prints the startup error category and original diagnostic with a nonzero exit", async () => {
+    process.exitCode = 0;
+    let output = "";
+    const browser: BrowserConnection = {
+      call: async () => ({
+        kind: "answer",
+        answer: {
+          text: "ChromeUnavailable: Chrome did not answer: sandbox failure",
+          refused: "refused",
+          startupError: {
+            name: "ChromeUnavailable",
+            message: "Chrome did not answer: sandbox failure",
+          },
+        },
+      }),
+    };
+    await runTaskAxiCli(
+      browserAxi("1.0.0", async () => browser),
+      ["open", "http://localhost:5173/", "--engine", "chrome"],
+      {
+        write: (chunk) => {
+          output += chunk;
+        },
+      },
+    );
+    expect(process.exitCode).not.toBe(0);
+    expect(decode(output)).toMatchObject({
+      code: "ChromeUnavailable",
+      error: "ChromeUnavailable: Chrome did not answer: sandbox failure",
+    });
   });
 });

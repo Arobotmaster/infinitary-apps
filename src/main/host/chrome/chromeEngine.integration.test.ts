@@ -1287,6 +1287,52 @@ fs.createReadStream(null, { fd: 3 }).on("data", (chunk) => {
     await expect(refusing.open(open)).rejects.toMatchObject({ reason: "would-not-start" });
     await until(() => existsSync(closed));
   });
+  it.each(["reject", "hang"] as const)("ends a child whose startup handshake %s", async (mode) => {
+    const { open } = await opening();
+    const dir = scratchDir("chrome-handshake-");
+    const executable = join(dir, "chrome");
+    const ready = join(dir, "handshake");
+    writeFileSync(
+      executable,
+      `#!${process.execPath}
+const fs = require("node:fs");
+const out = fs.createWriteStream(null, { fd: 4 });
+fs.createReadStream(null, { fd: 3 }).on("data", (chunk) => {
+  for (const text of chunk.toString().split("\\0").filter(Boolean)) {
+    const { id, method } = JSON.parse(text);
+    if (method === "Browser.getVersion") out.write(JSON.stringify({ id, result: { product: "Chrome/157.0.0.0" } }) + "\\0");
+    if (method === "Target.setDiscoverTargets") {
+      fs.writeFileSync(${JSON.stringify(ready)}, String(process.pid));
+      process.stderr.write("handshake diagnostic");
+      if (${JSON.stringify(mode)} === "reject") out.write(JSON.stringify({ id, error: { code: -32000, message: "handshake refused" } }) + "\\0");
+    }
+  }
+});
+`,
+      { mode: 0o755 },
+    );
+    const engine = createChromeEngine({
+      executable: () => executable,
+      platform: process.platform,
+      profileDir: join(dir, "profile"),
+      downloadsDir: join(dir, "downloads"),
+      env: () => process.env,
+      clipboard: NO_CLIPBOARD,
+      log: () => undefined,
+    });
+    const outcome = engine.open(open).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    await until(() => existsSync(ready));
+    const pid = Number(readFileSync(ready, "utf8"));
+    if (mode === "hang") await engine.stop();
+    const error = await outcome;
+    expect(error).toBeInstanceOf(ChromeUnavailable);
+    expect((error as Error).message).toContain("handshake diagnostic");
+    expect(() => process.kill(pid, 0)).toThrow();
+    await engine.stop();
+  });
 });
 
 /**

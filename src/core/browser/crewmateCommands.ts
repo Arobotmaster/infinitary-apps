@@ -158,7 +158,6 @@ export function invalid(text: string): BrowserAnswer {
 export type BrowserNavigateInput = {
   engine?: "chrome";
   fontconfig?: string;
-  chromePath?: string;
   url?: string;
   go?: "back" | "forward" | "reload";
   /** Switch to the browser's page with this place, from 1. */
@@ -450,11 +449,16 @@ export class CrewmateCommands {
 
   constructor(private readonly core: BrowsersCore) {}
 
-  async navigate(
-    taskId: string,
-    input: BrowserNavigateInput,
-    cancelled: () => boolean,
-  ): Promise<BrowserAnswer> {
+  incompatible(taskId: string, input: BrowserNavigateInput): BrowserAnswer | undefined {
+    const browser = this.core.browsers.get(taskId);
+    if (input.engine && browser && (browser.engine !== input.engine || browser.fontconfig !== input.fontconfig)) {
+      // i18n-exempt: browser refusal served to the crewmate
+      return refused("This browser was not opened as a Chrome-only session; stop it before opening a Chrome-only session.");
+    }
+    return undefined;
+  }
+
+  async navigate(taskId: string, input: BrowserNavigateInput, cancelled: () => boolean): Promise<BrowserAnswer> {
     const given = [input.url, input.go, input.page].filter((value) => value !== undefined).length;
     if (given !== 1) {
       return invalid(
@@ -463,9 +467,9 @@ export class CrewmateCommands {
           : "Give one of url, go or page - not more than one.",
       );
     }
-    if ((input.fontconfig || input.chromePath) && !input.engine)
+    if (input.fontconfig && !input.engine)
       // i18n-exempt: browser refusal served to the crewmate's model
-      return invalid("A Chrome path or Fontconfig requires a Chrome-only session.");
+      return invalid("Fontconfig requires a Chrome-only session.");
     if (input.engine && !input.url)
       // i18n-exempt: browser refusal served to the crewmate's model
       return invalid("--engine requires an address to open.");
@@ -521,18 +525,8 @@ export class CrewmateCommands {
       return refused(check.reason);
     }
     let browser = this.core.browsers.get(taskId);
-    if (
-      input.engine &&
-      browser &&
-      (browser.engine !== input.engine ||
-        browser.fontconfig !== input.fontconfig ||
-        browser.chromePath !== input.chromePath)
-    ) {
-      // i18n-exempt: browser refusal served to the crewmate's model
-      return refused(
-        "This browser was not opened as a Chrome-only session; stop it before opening a Chrome-only session.",
-      );
-    }
+    const incompatible = this.incompatible(taskId, input);
+    if (incompatible) return incompatible;
     // The site the captain already reads, when this page is on another one.
     const site = browser ? siteOf(addressOf(browser, browser.current)) : undefined;
     let fresh = "";
@@ -547,14 +541,16 @@ export class CrewmateCommands {
         );
       }
       const why = this.core.stopped.get(taskId);
+      const strict = input.engine
+        ? { engine: input.engine, ...(input.fontconfig ? { fontconfig: input.fontconfig } : {}) }
+        : this.core.strictFor(taskId);
       try {
         browser = await this.core.start(taskId, check.url.href,
           `opened its browser at ${check.url.origin}`,
-          { cancelled, ...(input.engine ? { engine: input.engine } : {}),
-            ...(input.fontconfig ? { fontconfig: input.fontconfig } : {}),
-            ...(input.chromePath ? { chromePath: input.chromePath } : {}) });
+          { cancelled, ...strict },
+        );
       } catch (error) {
-        if (!input.engine) throw error;
+        if (!strict) throw error;
         const name = error instanceof Error ? error.name : "Error";
         const message = error instanceof Error ? error.message : String(error);
         return { text: `${name}: ${message}`, refused: "refused", startupError: { name, message } };
@@ -746,6 +742,9 @@ export class CrewmateCommands {
         }
       }
       const fullPage = input.fullPage === true;
+      const documentRefs = capturedPage.refs;
+      const capturedLine = entryLine(browser, capturedPage);
+      const capturedFacts = factsOf(browser, "", 0, undefined, capturedPage);
       const shot = await capturedPage.page.capture({
         fullPage,
         ...(entry ? { target: entry.target } : {}),
@@ -754,6 +753,16 @@ export class CrewmateCommands {
         return refused(
           `Did not photograph: that element is hidden or removed. Read the page with ${browserCommand("snapshot")}.`,
         );
+      if (
+        capturedPage.refs !== documentRefs ||
+        entryLine(browser, capturedPage) !== capturedLine ||
+        !browser.pages.includes(capturedPage)
+      ) {
+        // i18n-exempt: browser refusal served to the crewmate
+        return refused(
+          "The page changed during the screenshot, so its document could not be confirmed and no picture was saved.",
+        );
+      }
       const dir = this.core.options.evidenceDir(taskId);
       await mkdir(dir, { recursive: true });
       const path = await writePicture(dir, captureFileName(input.name), shot.png);
@@ -765,16 +774,16 @@ export class CrewmateCommands {
       if (signedIn(browser) && reason) {
         this.core.options.note?.(
           taskId,
-          `photographed its browser's page at ${siteOf(addressOf(browser, capturedPage))} ${browser.returns > 0 ? "after you returned control" : "while it used your saved sign-in"}: ${clip(reason, CAPTURE_REASON_SHOWN)}`,
+          `photographed its browser's page at ${siteOf(capturedFacts.url)} ${browser.returns > 0 ? "after you returned control" : "while it used your saved sign-in"}: ${clip(reason, CAPTURE_REASON_SHOWN)}`,
         );
       }
       const notice = browser.notices.take();
       const did = `Saved ${what} as ${path} (${shot.width}×${shot.height}).`;
       return {
         // i18n-exempt: screenshot answer served to the crewmate's model
-        text: `${notice}${did} A card can show it by this path. Page: ${entryLine(browser, capturedPage)}`,
+        text: `${notice}${did} A card can show it by this path. Page: ${capturedLine}`,
         image: { data: Buffer.from(shot.png).toString("base64"), mimeType: "image/png" },
-        page: factsOf(browser, did, 0, undefined, capturedPage),
+        page: { ...capturedFacts, did },
         body: notice.trim(),
         picture: { path, width: shot.width, height: shot.height, what },
         capture: {

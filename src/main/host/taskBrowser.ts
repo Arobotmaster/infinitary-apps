@@ -876,7 +876,7 @@ function cookieJar(ses: Session): HostBrowserCookies {
  */
 export function createTaskBrowserHost(
   chooseFiles?: HostTaskBrowser["chooseFiles"],
-): HostTaskBrowser {
+): HostTaskBrowser & { stopStrict: () => Promise<void> } {
   // A page a website opens loads its first document with the identity its
   // renderer and session start from: Electron's per-page override does not
   // reach it (electron/electron#45897), and the page's protocol reaches a
@@ -896,18 +896,37 @@ export function createTaskBrowserHost(
     // A separate process routes the kept default context through its own guard.
     kept: chromeEngine(kind, { kept: true }),
   }));
+  const strictEngines = new Set<() => Promise<void>>();
+  const stopStrict = async (): Promise<void> => {
+    await Promise.all([...strictEngines].map((stop) => stop()));
+  };
+  deferCoreDisposal(app, stopStrict);
   const openStrict = async (input: HostBrowserOpen): Promise<HostBrowserPage> => {
     if (input.kept) throw new Error("A Chrome-only session cannot use the shared kept profile.");
     const profileDir = join(app.getPath("temp"), `infinitary-task-chrome-${randomUUID()}`);
     const engine = chromeEngine("chrome", {
       profileDir,
       fontconfig: input.fontconfig,
-      chromePath: input.chromePath,
     });
-    const cleanup = async (): Promise<void> => {
-      await engine.stop();
-      await rm(profileDir, { recursive: true, force: true });
+    const shared = globalThis as typeof globalThis & { [CHROME_ENGINES]?: Set<ChromeEngine> };
+    if (!app.isPackaged) {
+      shared[CHROME_ENGINES] ??= new Set();
+      shared[CHROME_ENGINES].add(engine);
+    }
+    let cleaning: Promise<void> | undefined;
+    const cleanup = (): Promise<void> => {
+      cleaning ??= (async () => {
+        try {
+          await engine.stop();
+          await rm(profileDir, { recursive: true, force: true });
+        } finally {
+          strictEngines.delete(cleanup);
+          shared[CHROME_ENGINES]?.delete(engine);
+        }
+      })();
+      return cleaning;
     };
+    strictEngines.add(cleanup);
     try {
       const page = await engine.open(input);
       const close = page.close;
@@ -926,6 +945,7 @@ export function createTaskBrowserHost(
     }
   };
   return {
+    stopStrict,
     open: (input) => {
       return openInEngine(input, {
         installed: input.engine === "chrome"
@@ -1052,18 +1072,11 @@ function forget(engine: ChromeEngine): void {
  */
 function chromeEngine(
   browser: InstalledBrowser,
-  options: {
-    kept?: true;
-    profileDir?: string;
-    downloadsDir?: string;
-    fresh?: { stopped: () => void };
-    fontconfig?: string;
-    chromePath?: string;
-  } = {},
+  options: { kept?: true; profileDir?: string; downloadsDir?: string; fresh?: { stopped: () => void }; fontconfig?: string } = {},
 ): ChromeEngine {
   const data = app.getPath("userData");
   const executable = (): string | undefined =>
-    options.chromePath ?? findInstalledBrowser(browser, hostPlatform(), process.env, homedir());
+    findInstalledBrowser(browser, hostPlatform(), process.env, homedir());
   const engine = createChromeEngine({
     browser,
     executable,
@@ -1087,15 +1100,13 @@ function chromeEngine(
     ...(options.fresh ? { fresh: options.fresh } : {}),
   });
   // The quit waits until Chrome has let go of its profile under the app's data,
-  // so nothing writes there once the app is gone. One browser's own Chrome
-  // is stopped with the rest of its kind (`freshEngines`), so a run of many
-  // browsers registers no wait for each.
+  // Fresh managed browsers are disposed together; strict profiles stop with their session.
   if (options.fresh) freshEngines.add(engine);
-  else deferCoreDisposal(app, () => engine.stop());
+  else if (!options.profileDir) deferCoreDisposal(app, () => engine.stop());
   // A source build lets its journeys read Chrome's pages as they read the
   // built-in engine's through Electron (docs/task-browser.md, "Tests"); a
   // packaged app publishes nothing.
-  if (!app.isPackaged) {
+  if (!app.isPackaged && !options.profileDir) {
     const shared = globalThis as typeof globalThis & { [CHROME_ENGINES]?: Set<ChromeEngine> };
     shared[CHROME_ENGINES] ??= new Set();
     shared[CHROME_ENGINES].add(engine);

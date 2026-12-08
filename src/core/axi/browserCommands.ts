@@ -1,4 +1,3 @@
-import { isAbsolute } from "node:path";
 import { encode } from "@toon-format/toon";
 import { AxiError } from "axi-sdk-js";
 import { HERE } from "../../shared/deviceNames";
@@ -197,7 +196,7 @@ function diagnosticsOutput(list: NonNullable<ChannelAnswer["diagnostics"]>): str
 function refusal(answer: ChannelAnswer, lead = ""): never {
   throw new AxiError(
     `${lead}${answer.text}`,
-    answer.refused === "invalid" ? "VALIDATION_ERROR" : "REFUSED",
+    answer.startupError?.name ?? (answer.refused === "invalid" ? "VALIDATION_ERROR" : "REFUSED"),
   );
 }
 
@@ -249,8 +248,7 @@ function command(
 
 const NO_RULES: readonly string[] = [];
 // i18n-exempt: a command's usage, read in the crewmate's shell
-const OPEN_SPEC =
-  "open <url> [--engine chrome] [--chrome-path <path>] [--start <command> --within <seconds>]";
+const OPEN_SPEC = "open <url> [--engine chrome] [--start <command> --within <seconds>]";
 const SCROLL_DIRECTIONS = ["up", "down", "top", "bottom"] as const;
 type ScrollDirection = (typeof SCROLL_DIRECTIONS)[number];
 
@@ -273,7 +271,7 @@ export function browserCommands(
   return {
     open: command(
       OPEN_SPEC,
-      `Open a public website over https, a private site the captain allowed (over https or http, by its name), or a page a project serves on ${HERE.this} (localhost, 127.0.0.1, a name ending in .localhost), and show its outline. A fresh browser is signed in only where the captain let this task use a kept sign-in. A private-network address, an unlisted private site, other plain http, a certificate error and a site's sign-in box are refused. For a page a project serves on ${HERE.this}, --start saves the command that starts its server and --within how many seconds it may take to answer: when the captain opens the page and nothing answers there, Infinitary runs it in this folder, with the person's login environment rather than this shell's, and asks you only if it fails, and if nothing answers now it runs it at once. A program it starts stops with this browser, after your turn if you are working, and needs no registered stop.`,
+      `Open a public website over https, a private site the captain allowed (over https or http, by its name), or a page a project serves on ${HERE.this} (localhost, 127.0.0.1, a name ending in .localhost), and show its outline. A fresh ordinary browser is signed in only where the captain let this task use a kept sign-in. A Chrome-only browser uses an isolated profile and does not use shared sign-ins. A private-network address, an unlisted private site, other plain http, a certificate error and a site's sign-in box are refused. For a page a project serves on ${HERE.this}, --start saves the command that starts its server and --within how many seconds it may take to answer: when the captain opens the page and nothing answers there, Infinitary runs it in this folder, with the person's login environment rather than this shell's, and asks you only if it fails, and if nothing answers now it runs it at once. A program it starts stops with this browser, after your turn if you are working, and needs no registered stop.`,
       async (args, browser) => {
         const url = args.positional[0];
         if (!url || args.positional.length > 1)
@@ -282,16 +280,6 @@ export function browserCommands(
         const within = args.flags["--within"];
         const engine = args.flags["--engine"];
         const fontconfig = engine === "chrome" ? process.env.FONTCONFIG_FILE : undefined;
-        const chromePath = args.flags["--chrome-path"];
-        if (
-          chromePath !== undefined &&
-          (engine !== "chrome" || typeof chromePath !== "string" || !isAbsolute(chromePath))
-        )
-          // i18n-exempt: command refusal served to the crewmate's model
-          invalid(
-            "--chrome-path needs --engine chrome and an absolute path",
-            usage("open", OPEN_SPEC),
-          );
         if (engine !== undefined && engine !== "chrome")
           // i18n-exempt: command refusal served to the crewmate's model
           invalid("--engine accepts chrome", usage("open", OPEN_SPEC));
@@ -304,7 +292,6 @@ export function browserCommands(
               url,
               ...(engine ? { engine } : {}),
               ...(fontconfig ? { fontconfig } : {}),
-              ...(typeof chromePath === "string" ? { chromePath } : {}),
             },
             openRules,
           );
@@ -329,13 +316,12 @@ export function browserCommands(
             url,
             ...(engine ? { engine } : {}),
             ...(fontconfig ? { fontconfig } : {}),
-            ...(typeof chromePath === "string" ? { chromePath } : {}),
             start: { command: start, withinSeconds: seconds },
           },
           openRules,
         );
       },
-      { "--engine": "value", "--chrome-path": "value", "--start": "value", "--within": "value" },
+      { "--engine": "value", "--start": "value", "--within": "value" },
     ),
     back: command("back", "Go back a page.", async (args, browser) => {
       none(args, "back", "back");

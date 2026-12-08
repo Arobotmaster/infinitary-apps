@@ -69,7 +69,6 @@ export type PageAsk = {
 export type Browser = {
   engine?: "chrome";
   fontconfig?: string;
-  chromePath?: string;
   /** Its pages in the order they opened: its own first, then one a page opened. */
   pages: PageEntry[];
   /** The size its pages lay out at now: the check's own, or the captain's maximized view's. */
@@ -207,6 +206,7 @@ export type BrowsersCore = {
   lastBook(taskId: string): number;
   /** One task's browser as the captain reads it. */
   fact(taskId: string): TaskBrowserFact | undefined;
+  strictFor(taskId: string): { engine: "chrome"; fontconfig?: string } | undefined;
   /** Whether the captain's handle names this browser; no handle is the one there is. */
   isHandled(browser: Browser, handle: TaskBrowserHandle | undefined): boolean;
   /** A fresh browser for the task, about to load `url`; `opened` is its timeline line. */
@@ -221,7 +221,6 @@ export type BrowsersCore = {
       stillOpening?: () => boolean;
       engine?: "chrome";
       fontconfig?: string;
-      chromePath?: string;
     },
   ): Promise<Browser | undefined>;
   /**

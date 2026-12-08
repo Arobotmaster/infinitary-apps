@@ -228,6 +228,7 @@ export function runWorkMode(args: readonly string[], mainDir: string): void {
 
   // The yes at this computer asks its person with a notification while the work runs here.
   const ask = askNotification({ isolated, packaged: app.isPackaged });
+  const taskBrowserHost = createTaskBrowserHost();
   void runCli(args, {
     version: app.getVersion(),
     ...(ask ? { notifications: { ask } } : {}),
@@ -298,7 +299,7 @@ export function runWorkMode(args: readonly string[], mainDir: string): void {
     // its crewmate reaches it through this computer's own task channel
     // (docs/task-browser.md, "On another computer").
     browser: {
-      host: createTaskBrowserHost(),
+      host: taskBrowserHost,
       spawner: createAxiProcessSpawner(join(mainDir, "axiProcess.js")),
       binDir: app.isPackaged
         ? join(process.resourcesPath, "axi-bin")
@@ -322,8 +323,9 @@ export function runWorkMode(args: readonly string[], mainDir: string): void {
       );
       return 1;
     })
-    .then((code) => {
+    .then(async (code) => {
       ending = true;
+      await taskBrowserHost.stopStrict();
       // What it said reaches the Terminal before the process ends.
       process.stdout.write("", () => app.exit(code));
     });

@@ -966,22 +966,23 @@ These windows are not the app's.
 ## Installed browser engines
 
 When a task opens a browser, the computer running the task tries its own Google Chrome first, then Microsoft Edge, then the built-in engine.
-A task can require Chrome with `infinitary-browser-axi open <url> --engine chrome` and, when needed, choose its executable with `--chrome-path <absolute-path>`.
+A task can require Chrome with `infinitary-browser-axi open <url> --engine chrome`.
 That session starts an isolated Chrome process and never tries Edge or the built-in engine; an incompatible existing session is refused and a failed start returns its original diagnostic.
-The requirement stays with the stopped page for Open again, including after a restart.
+The requirement stays with the stopped page for Open again and the task command, including after a restart.
 On Linux, the command's `FONTCONFIG_FILE`, when set, is passed to that session's Chrome process; each task must provide its own configuration and fonts.
-A Chrome-only session cannot enter the shared kept profile.
+A Chrome-only session cannot use a shared sign-in.
+A handoff for sign-in stays on its isolated page, and its sign-in goes when that session stops.
 Neither browser is downloaded by Infinitary, and no app setting chooses one.
 An installed browser is skipped if it is missing, too old, or cannot start or answer, including when a company policy prevents it.
 Too old is older than 135, the first version that draws the in-page dropdown, and on a Mac older than 156, the first version that draws a window created minimized, as every task browser's window is: an older one there runs the page but answers no picture and streams no frame.
-The app logs each refusal and the built-in page records the last reason as a typed fact (`HostBrowserEngine`, `src/core/host.ts`).
+For ordinary sessions the app logs each refusal and the built-in page records the last reason as a typed fact (`HostBrowserEngine`, `src/core/host.ts`).
 `findInstalledBrowser` checks the browsers’ standard stable installation paths on macOS, Windows and Linux.
 Automated journeys explicitly pin the built-in engine unless an internal trial requests Chrome, which does not try Edge.
 
 Edge uses the same guarded host as Chrome, with its own empty and kept profile directories.
 It uses its installed browser identity and does not suppress its automation indicator.
 
-- Each installed engine starts on demand through `hostEnv()` with a profile folder under the app's data, no first window and the protocol on a private pipe, so no port is open to any other program (`src/main/host/chrome/cdpPipe.ts`).
+- Each ordinary installed engine starts on demand through `hostEnv()` with a profile folder under the app's data; a strict Chrome session instead uses a temporary task-specific profile, no first window and the protocol on a private pipe, so no port is open to any other program (`src/main/host/chrome/cdpPipe.ts`).
   It neither installs nor wakes Google's updater (`--disable-updater-scheduler`), which would outlive the app, and it starts in its own app folder, so nothing it starts holds a folder of the app's; the updater the person's own Chrome set up still keeps Chrome current.
   It stops once no browser is open, an open that failed included, and when the app quits; the quit waits until Chrome has exited, so nothing writes in the app's data after it.
   The kept profile's Chrome is the exception: once a browser opened in it, it runs until the app quits or Remove all, as the built-in engine's kept partition does, so a sign-in a site keeps only in a cookie for the browser's session lasts for a later task allowed it.

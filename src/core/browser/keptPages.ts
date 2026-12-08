@@ -35,7 +35,6 @@ const keptPageSchema = z.object({
     .object({
       engine: z.literal("chrome"),
       fontconfig: z.string().min(1).optional(),
-      chromePath: z.string().min(1).optional(),
     })
     .optional(),
   /** The signed-in sites the task may use: site to entry id. */
@@ -45,7 +44,7 @@ const keptPageSchema = z.object({
 export type KeptPage = {
   fact: StoppedFact;
   served?: z.infer<typeof keptPageSchema>["served"];
-  strict?: { engine: "chrome"; fontconfig?: string; chromePath?: string };
+  strict?: { engine: "chrome"; fontconfig?: string };
   saved?: Record<string, string>;
 };
 

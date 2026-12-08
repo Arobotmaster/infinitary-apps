@@ -46,4 +46,19 @@ describe("INA-31 screenshot receipts", () => {
     );
     await browser.close();
   });
+  it("refuses a screenshot if the document navigates during capture", async () => {
+    const { browsers, pages } = harness();
+    const browser = browsers.forTask("t1");
+    await browser.navigate({ url: "http://localhost:5173/" });
+    const page = pages[0] as FakePage;
+    page.capture = async () => {
+      await page.load("http://localhost:5173/other");
+      return { png: PNG, width: 1280, height: 800 };
+    };
+    const result = await browser.capture({});
+    expect(result.refused).toBe("refused");
+    expect(result.picture).toBeUndefined();
+    expect(result.capture).toBeUndefined();
+    await browser.close();
+  });
 });

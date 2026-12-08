@@ -202,10 +202,12 @@ export class TaskBrowsers {
   /** The app quits: no room it frees is offered to anyone, since nothing opens again in this run. */
   private quitting = false;
   /** A task's last browser, stopped, as the captain reads it until the app quits. */
-  private readonly ended = new Map<string, Extract<TaskBrowserFact, { state: "stopped" }>>();
-  private readonly endedStrict = new Map<
+  private readonly ended = new Map<
     string,
-    { engine: "chrome"; fontconfig?: string; chromePath?: string }
+    {
+      fact: Extract<TaskBrowserFact, { state: "stopped" }>;
+      strict?: { engine: "chrome"; fontconfig?: string };
+    }
   >();
   /** The project folder a task's stopped browser served, so Open again serves it afresh. */
   private readonly endedServers = new Map<
@@ -292,6 +294,10 @@ export class TaskBrowsers {
       timer: this.timer,
       lastBook: (taskId) => this.books.get(taskId) ?? 0,
       fact: (taskId) => this.fact(taskId),
+      strictFor: (taskId) => {
+        this.endedOf(taskId);
+        return this.ended.get(taskId)?.strict;
+      },
       isHandled: (browser, handle) => this.isHandled(browser, handle),
       start: (taskId, url, opened, startOptions) => this.start(taskId, url, opened, startOptions),
       engineRefusal: (taskId) => this.takeEngineRefusal(taskId),
@@ -622,6 +628,8 @@ export class TaskBrowsers {
         if (this.disabled()) return browserPolicyRefusal();
         const cancelled = this.policyCancellation();
         const { starts, probe } = this.options;
+        const incompatible = commands.incompatible(taskId, input);
+        if (incompatible) return incompatible;
         // A saved start runs before the queue: the captain's moves never wait behind a build.
         const before =
           asked && !this.control.held(taskId)
@@ -943,13 +951,12 @@ export class TaskBrowsers {
       const ended = this.endedOf(taskId);
       if (ended && ended.stopped !== "task-closed") {
         const { quit: _quit, ...rest } = ended;
-        this.ended.set(taskId, { ...rest, stopped: "task-closed" });
+        this.ended.set(taskId, { fact: { ...rest, stopped: "task-closed" } });
         this.options.onChange?.(taskId);
       }
     }
     // A closed task's build is not brought back: nothing is kept for it.
     this.restored.add(taskId);
-    this.endedStrict.delete(taskId);
     this.options.kept?.remove(taskId);
     this.allowed.delete(taskId);
     this.outages.forget(taskId);
@@ -986,7 +993,6 @@ export class TaskBrowsers {
                 strict: {
                   engine: browser.engine,
                   ...(browser.fontconfig ? { fontconfig: browser.fontconfig } : {}),
-                  ...(browser.chromePath ? { chromePath: browser.chromePath } : {}),
                 },
               }
             : {}),
@@ -1016,7 +1022,6 @@ export class TaskBrowsers {
       stillOpening?: () => boolean;
       engine?: "chrome";
       fontconfig?: string;
-      chromePath?: string;
     } = {},
   ): Promise<Browser | undefined> {
     // The check and the claim run with no await between them, so two opens
@@ -1046,18 +1051,17 @@ export class TaskBrowsers {
     taskId: string,
     url: string,
     opened: string,
-    options: { captains?: boolean; kept?: boolean; stillOpening?: () => boolean; engine?: "chrome"; fontconfig?: string; chromePath?: string },
+    options: { captains?: boolean; kept?: boolean; stillOpening?: () => boolean; engine?: "chrome"; fontconfig?: string },
     claim: { held: boolean },
     cancelled: () => boolean,
   ): Promise<Browser | undefined> {
     const allowed = this.allowanceOf(taskId);
     // A page the captain's own click opens is his, signed in to nothing of the task's.
-    const saved = options.captains ? new Map<string, string>() : allowed;
+    const saved = options.captains || options.engine ? new Map<string, string>() : allowed;
     const first = this.newEntry(taskId);
     const browser: Browser = {
       ...(options.engine ? { engine: options.engine } : {}),
       ...(options.fontconfig ? { fontconfig: options.fontconfig } : {}),
-      ...(options.chromePath ? { chromePath: options.chromePath } : {}),
       pages: [first],
       size: this.pageSize(taskId),
       current: first,
@@ -1193,7 +1197,6 @@ export class TaskBrowsers {
       const page = await this.options.host.open({
         ...(browser.engine ? { engine: browser.engine } : {}),
         ...(browser.fontconfig ? { fontconfig: browser.fontconfig } : {}),
-        ...(browser.chromePath ? { chromePath: browser.chromePath } : {}),
         viewport: { ...browser.size },
         proxy: {
           host: guard.host,
@@ -1379,7 +1382,7 @@ export class TaskBrowsers {
     // keeps it. A page the captain's own click opened used none of it, so its Return
     // control (`returned`) leaves the task's as it was.
     if (why === "task-closed" || (why === "captain" && !returned)) this.allowed.delete(taskId);
-    else if (!browser.captains) {
+    else if (!browser.captains && !browser.engine) {
       if (browser.saved.size === 0) this.allowed.delete(taskId);
       else this.allowed.set(taskId, new Map(browser.saved));
     }
@@ -1415,14 +1418,13 @@ export class TaskBrowsers {
         session: this.session,
         generation: browser.generation,
       };
-      this.ended.set(taskId, ended);
-      if (browser.engine)
-        this.endedStrict.set(taskId, {
-          engine: browser.engine,
-          ...(browser.fontconfig ? { fontconfig: browser.fontconfig } : {}),
-          ...(browser.chromePath ? { chromePath: browser.chromePath } : {}),
-        });
-      else this.endedStrict.delete(taskId);
+      const strict = browser.engine
+        ? {
+            engine: browser.engine,
+            ...(browser.fontconfig ? { fontconfig: browser.fontconfig } : {}),
+          }
+        : undefined;
+      this.ended.set(taskId, { fact: ended, ...(strict ? { strict } : {}) });
       // Kept with the task, so a restart can still open it again; never once it closed.
       if (why === "task-closed") this.options.kept?.remove(taskId);
       else {
@@ -1430,7 +1432,7 @@ export class TaskBrowsers {
         const saved = this.allowed.get(taskId);
         this.options.kept?.write(taskId, {
           fact: ended,
-          ...(this.endedStrict.has(taskId) ? { strict: this.endedStrict.get(taskId) } : {}),
+          ...(strict ? { strict } : {}),
           ...(served ? { served } : {}),
           ...(saved ? { saved: Object.fromEntries(saved) } : {}),
         });
@@ -1474,13 +1476,12 @@ export class TaskBrowsers {
    */
   private endedOf(taskId: string): Extract<TaskBrowserFact, { state: "stopped" }> | undefined {
     const ended = this.ended.get(taskId);
-    if (ended || this.restored.has(taskId)) return ended;
+    if (ended || this.restored.has(taskId)) return ended?.fact;
     this.restored.add(taskId);
     const page = this.options.kept?.read(taskId);
     if (!page || page.fact.stopped === "task-closed") return undefined;
-    this.ended.set(taskId, page.fact);
+    this.ended.set(taskId, { fact: page.fact, ...(page.strict ? { strict: page.strict } : {}) });
     if (page.served) this.endedServers.set(taskId, page.served);
-    if (page.strict) this.endedStrict.set(taskId, page.strict);
     if (page.saved) this.allowed.set(taskId, new Map(Object.entries(page.saved)));
     return page.fact;
   }
@@ -1570,7 +1571,8 @@ export class TaskBrowsers {
       browser = await this.start(taskId, check.url.href,
         `you opened its browser again at ${check.url.origin}`,
         { captains: Boolean(server && served?.captains), cancelled,
-          stillOpening: () => this.endedOf(taskId) === ended, ...this.endedStrict.get(taskId) });
+          stillOpening: () => this.endedOf(taskId) === ended, ...this.ended.get(taskId)?.strict },
+      );
     } catch (error) {
       server?.close();
       return { ok: false, text: error instanceof Error ? `${error.name}: ${error.message}` : String(error) };
