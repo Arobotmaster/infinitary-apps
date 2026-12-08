@@ -1078,22 +1078,29 @@ export async function streamCapture(
   signal: AbortSignal,
 ): Promise<{ png: Buffer; width: number; height: number } | null> {
   const answer = (png: Buffer) => ({ png, ...pngSize(png) });
+  const ensureRunning = () => {
+    if (options.requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
+  };
   const drawn = async (): Promise<void> => {
     if (!(await pageDrawn(send)) && options.requireDraw)
       throw new Error("The page did not confirm it had drawn.");
   };
   try {
+    ensureRunning();
     if (options.target !== undefined) {
       const at = await box(options.target);
+      ensureRunning();
       if (!at) return null;
       // The stream starts with the last frame Chrome drew, so the scroll
       // that brought the element into view is drawn first.
       await drawn();
+      ensureRunning();
       return answer(cropPng(await streamPicture(send, state, signal), at));
     }
     if (!options.fullPage) {
       // As above, for a scroll asked for just before the picture.
       await drawn();
+      ensureRunning();
       return answer(await streamPicture(send, state, signal));
     }
     // The full-page layout scrolls to the top before resizing; only a frame
@@ -1115,6 +1122,7 @@ async function wholePage(
     cssContentSize?: { width: number; height: number };
     cssVisualViewport: { pageX: number; pageY: number };
   }>("Page.getLayoutMetrics");
+  if (requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
   const scrolled = { x: metrics.cssVisualViewport.pageX, y: metrics.cssVisualViewport.pageY };
   const whole = fullPageClip(own, metrics.cssContentSize ?? own, FULL_PAGE_MAX_HEIGHT);
   try {
@@ -1125,10 +1133,13 @@ async function wholePage(
         expression: 'window.scrollTo({ left: 0, top: 0, behavior: "instant" })',
       });
     }
+    if (requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
     state.size = whole;
     await layOut(send, state);
+    if (requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
     if (requireDraw && !(await pageDrawn(send)))
       throw new Error("The page did not confirm it had drawn.");
+    if (requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
     return await streamPicture(send, state, signal);
   } finally {
     // A resize the core asked for meanwhile is the page's size now.

@@ -33,7 +33,7 @@ const JPEG = "/9j/4AAQSkZJRgABAQ";
 const OWN = { width: 640, height: 400 };
 const CONTENT = { width: 640, height: 800 };
 
-function engine(scrollY: number) {
+function engine(scrollY: number, drawn = false) {
   const calls: string[] = [];
   const watched: HostBrowserFrame[] = [];
   let scroll = scrollY;
@@ -60,7 +60,10 @@ function engine(scrollY: number) {
         calls.push(`scroll ${scroll}`);
         return {} as T;
       }
-      if (method === "Runtime.evaluate") return {} as T;
+      if (method === "Runtime.evaluate") {
+        if (expression.includes("requestAnimationFrame")) calls.push("draw");
+        return (drawn ? { result: { value: true } } : {}) as T;
+      }
       if (method === "Page.getLayoutMetrics") {
         return {
           cssContentSize: CONTENT,
@@ -114,6 +117,17 @@ function engine(scrollY: number) {
     frames: (make: typeof next) => {
       next = make;
     },
+    captureElement: (
+      signal: AbortSignal,
+      box: () => Promise<{ x: number; y: number; width: number; height: number }>,
+    ) =>
+      streamCapture(
+        (method, params) => shared.sendTo(method, params),
+        state,
+        box,
+        { fullPage: false, target: 1, requireDraw: true },
+        signal,
+      ),
     capture: (options: { fullPage: boolean; requireDraw?: boolean }) =>
       streamCapture(
         (method, params) => shared.sendTo(method, params),
@@ -133,6 +147,26 @@ describe("a picture from the page's picture stream", () => {
       "The page did not confirm it had drawn.",
     );
     expect(page.calls).not.toContain("stream png 640x400");
+  });
+
+  it("does not start a late element picture after cancellation and permits the next picture", async () => {
+    const page = engine(0, true);
+    let release!: (box: { x: number; y: number; width: number; height: number }) => void;
+    const delayed = new Promise<{ x: number; y: number; width: number; height: number }>(
+      (resolve) => {
+        release = resolve;
+      },
+    );
+    const controller = new AbortController();
+    const pending = page.captureElement(controller.signal, () => delayed);
+    controller.abort();
+    release({ x: 0, y: 0, width: 10, height: 10 });
+    await expect(pending).rejects.toThrow("The screenshot was cancelled.");
+    expect(page.calls).not.toContain("stream png 640x400");
+    expect(page.calls).not.toContain("draw");
+    const picture = frameOf(OWN.width, OWN.height);
+    page.frames(() => [picture.toString("base64")]);
+    expect((await page.capture({ fullPage: false }))?.png.equals(picture)).toBe(true);
   });
 
   it("is the first PNG frame at the page's size, and the watcher gets only its own JPEG frames", async () => {

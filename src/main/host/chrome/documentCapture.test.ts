@@ -1,20 +1,28 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ProtocolSend } from "../wheelScroll";
-import { checkCaptureDocument } from "./documentCapture";
+import { checkCaptureDocument as checked } from "./documentCapture";
+
+const checkCaptureDocument = (
+  send: ProtocolSend,
+  targetId: string,
+  capture: () => Promise<typeof picture | null>,
+  stopped: () => boolean,
+) => checked(send, targetId, capture, stopped, async () => true);
 
 const png = readFileSync("packaging/app-store/pictures/ipad-close.png");
 const picture = { png, width: 2752, height: 2064 };
 
 function protocol(loaders: string[], drawn = true): ProtocolSend {
   let position = 0;
-  return async <T>(method: string) => {
+  return async <T>(method: string, params?: Record<string, unknown>) => {
     if (method === "Target.getTargetInfo") return { targetInfo: { targetId: "TARGET1" } } as T;
     if (method === "Page.getFrameTree") {
       const loaderId = loaders[Math.min(position++, loaders.length - 1)];
       return { frameTree: { frame: { id: "AABBCCDD", loaderId } } } as T;
     }
-    if (method === "Runtime.evaluate") return { result: { value: drawn } } as T;
+    if (method === "Runtime.evaluate")
+      return { result: { value: params?.expression === "document.title" ? "" : drawn } } as T;
     throw new Error(`Unexpected CDP method ${method}`);
   };
 }
@@ -29,7 +37,7 @@ describe("INA-32 best-effort document attribution", () => {
     );
     expect(result).toEqual({
       ...picture,
-      document: { targetId: "TARGET1", frameId: "AABBCCDD", loaderId: "11223344" },
+      document: { targetId: "TARGET1", frameId: "AABBCCDD", loaderId: "11223344", title: "" },
     });
   });
   it("refuses a document that changes while the screenshot is taken", async () => {
@@ -56,6 +64,60 @@ describe("INA-32 best-effort document attribution", () => {
       ),
     ).rejects.toThrow("The current document did not confirm it had drawn.");
     expect(captured).toBe(false);
+  });
+  it("refuses a callback without Chrome's paint event for this loader", async () => {
+    let captured = false;
+    await expect(
+      checked(
+        protocol(["11223344"]),
+        "TARGET1",
+        async () => {
+          captured = true;
+          return picture;
+        },
+        () => false,
+        async () => false,
+      ),
+    ).rejects.toThrow("Chrome did not report painting the current document.");
+    expect(captured).toBe(false);
+  });
+  it("does not capture when the document query completes after cancellation", async () => {
+    let release!: (value: unknown) => void;
+    const delayed = new Promise((resolve) => {
+      release = resolve;
+    });
+    const base = protocol(["11223344"]);
+    const send: ProtocolSend = async <T>(method: string, params?: Record<string, unknown>) =>
+      method === "Page.getFrameTree" ? ((await delayed) as T) : base<T>(method, params);
+    let stopped = false;
+    let captured = false;
+    const pending = checked(
+      send,
+      "TARGET1",
+      async () => {
+        captured = true;
+        return picture;
+      },
+      () => stopped,
+      async () => true,
+    );
+    await Promise.resolve();
+    stopped = true;
+    release({ frameTree: { frame: { id: "AABBCCDD", loaderId: "11223344" } } });
+    const error = await pending.catch((caught: unknown) => caught);
+    expect(captured).toBe(false);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe("The screenshot was cancelled.");
+    expect(
+      (
+        await checkCaptureDocument(
+          protocol(["11223344"]),
+          "TARGET1",
+          async () => picture,
+          () => false,
+        )
+      )?.document.loaderId,
+    ).toBe("11223344");
   });
   it("refuses a screenshot if the target changes after capture", async () => {
     const base = protocol(["11223344"]);
@@ -130,6 +192,6 @@ describe("INA-32 best-effort document attribution", () => {
         async () => picture,
         () => true,
       ),
-    ).rejects.toThrow("The document changed during the screenshot.");
+    ).rejects.toThrow("The screenshot was cancelled.");
   });
 });

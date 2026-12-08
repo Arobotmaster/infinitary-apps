@@ -783,6 +783,12 @@ export class CrewmateCommands {
           "The page changed during the screenshot, so its document could not be confirmed and no picture was saved.",
         );
       }
+      const checkedTitle = browser.engine === "chrome" ? shot.document?.title : undefined;
+      if (checkedTitle !== undefined) capturedFacts.title = checkedTitle;
+      const screenshotLine =
+        checkedTitle === undefined
+          ? capturedLine
+          : `${checkedTitle ? `${quoted(checkedTitle)} at ` : ""}${shown(browser, capturedFacts.url)}`;
       const dir = this.core.options.evidenceDir(taskId);
       await mkdir(dir, { recursive: true });
       const path = await writePicture(
@@ -806,7 +812,7 @@ export class CrewmateCommands {
       const did = `Saved ${what} as ${path} (${shot.width}×${shot.height}).`;
       return {
         // i18n-exempt: screenshot answer served to the crewmate's model
-        text: `${notice}${did} A card can show it by this path. Page: ${capturedLine}`,
+        text: `${notice}${did} A card can show it by this path. Page: ${screenshotLine}`,
         image: { data: Buffer.from(shot.png).toString("base64"), mimeType: "image/png" },
         page: { ...capturedFacts, did },
         body: notice.trim(),
@@ -824,7 +830,9 @@ export class CrewmateCommands {
             ? {
                 attribution: {
                   method: "cdp-1.3-best-effort" as const,
-                  ...shot.document,
+                  targetId: shot.document.targetId,
+                  frameId: shot.document.frameId,
+                  loaderId: shot.document.loaderId,
                   limitation: "not-an-atomic-pixel-binding" as const,
                 },
               }

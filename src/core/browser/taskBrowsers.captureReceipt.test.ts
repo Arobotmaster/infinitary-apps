@@ -52,15 +52,18 @@ describe("INA-31 screenshot receipts", () => {
     await browser.navigate({ url: "http://localhost:5173/", engine: "chrome" });
     const page = h.pages[0] as FakePage;
     (page as HostBrowserPage).engine = { kind: "chrome", version: "158.0.8127.107" };
+    page.pageTitle = "Previous document title";
     page.capture = async () => ({
       png: PNG,
       width: 1280,
       height: 800,
-      document: { targetId: "target-1", frameId: "frame-1", loaderId: "loader-1" },
+      document: { targetId: "target-1", frameId: "frame-1", loaderId: "loader-1", title: "" },
     });
     const first = await browser.capture({ name: "receipt" });
     expect(first, JSON.stringify(first)).toHaveProperty("picture");
     if (!first.picture) throw new Error("The first picture was not saved");
+    expect(first.page?.title).toBe("");
+    expect(first.text).not.toContain("Previous document title");
     expect(first.capture?.attribution).toEqual({
       method: "cdp-1.3-best-effort",
       targetId: "target-1",
@@ -72,7 +75,7 @@ describe("INA-31 screenshot receipts", () => {
       png: Buffer.concat([PNG, Buffer.from("changed")]),
       width: 1280,
       height: 800,
-      document: { targetId: "target-1", frameId: "frame-1", loaderId: "loader-1" },
+      document: { targetId: "target-1", frameId: "frame-1", loaderId: "loader-1", title: "" },
     });
     const second = await browser.capture({ name: "receipt" });
     expect(second.picture).toBeDefined();

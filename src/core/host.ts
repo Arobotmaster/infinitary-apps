@@ -492,7 +492,7 @@ export type HostBrowserPage = {
     png: Uint8Array;
     width: number;
     height: number;
-    document?: { targetId: string; frameId: string; loaderId: string };
+    document?: { targetId: string; frameId: string; loaderId: string; title: string };
   } | null>;
   /**
    * Pictures of the page while the captain watches it: one now, then one

@@ -227,6 +227,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
   // holds its own frames and workers for the core.
   const state = protocolState(shared, input.viewport, true);
   let closed = false;
+  let previousCapture: Promise<void> = Promise.resolve();
   let url = "";
   let title = "";
   // Chrome tells a target's title only now and then, so the page's own title
@@ -238,6 +239,31 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
         if (typeof value === "string" && value) title = value;
       })
       .catch(() => undefined);
+  };
+  const painted = new Set<string>();
+  const paintWaiters = new Set<(loaderId: string) => void>();
+  const waitForPaint = (
+    frameId: string,
+    loaderId: string,
+    signal: AbortSignal,
+  ): Promise<boolean> => {
+    if (frameId !== targetId || signal.aborted) return Promise.resolve(false);
+    if (painted.has(loaderId)) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const finish = (result: boolean) => {
+        clearTimeout(timer);
+        paintWaiters.delete(onPaint);
+        signal.removeEventListener("abort", onAbort);
+        resolve(result);
+      };
+      const onPaint = (id: string) => {
+        if (id === loaderId) finish(true);
+      };
+      const onAbort = () => finish(false);
+      const timer = setTimeout(() => finish(false), 1000);
+      paintWaiters.add(onPaint);
+      signal.addEventListener("abort", onAbort, { once: true });
+    });
   };
   let lastNav = "";
   let loading = false;
@@ -566,6 +592,16 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     }
     // The rest is the page's own: a frame's or a worker's tells nothing more.
     if (frame) return;
+    if (
+      method === "Page.lifecycleEvent" &&
+      params.frameId === targetId &&
+      (params.name === "firstPaint" || params.name === "firstContentfulPaint") &&
+      typeof params.loaderId === "string"
+    ) {
+      painted.add(params.loaderId);
+      for (const waiter of paintWaiters) waiter(params.loaderId);
+      return;
+    }
     if (method === "Network.loadingFinished") {
       const id = String(params.requestId);
       requestUrls.delete(id);
@@ -589,6 +625,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
         unreachableUrl?: string;
       };
       if (frame.parentId || frame.id !== targetId) return;
+      painted.clear();
       events.onDocumentChanged?.();
       // Chrome's own page for a load that failed is no new document of the
       // site's: the built-in engine reports none either.
@@ -689,6 +726,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
   // A frame in another process and a worker are held until their requests are heard.
   await prepareProtocolPage(queued, state);
   void queue("Inspector.enable");
+  if (open.engine === "chrome") void queue("Page.setLifecycleEventsEnabled", { enabled: true });
   // A certificate that does not verify comes here first, so the request ends
   // before Chrome draws its page that offers to go on anyway. A Chrome
   // without that command still never goes on: its failed load is told.
@@ -759,22 +797,42 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       await nextLoad(SETTLE_MS);
     },
     ...commands,
-    capture: (options) =>
-      withinCapture(async (signal) => {
-        const take = () =>
-          input.pictureFromStream
-            ? streamCapture(
+    capture: (options) => {
+      const strict = input.open.engine === "chrome";
+      const previous = previousCapture;
+      let finished: () => void = () => undefined;
+      if (strict)
+        previousCapture = new Promise<void>((resolve) => {
+          finished = resolve;
+        });
+      return withinCapture(async (signal) => {
+        try {
+          if (strict) await previous;
+          if (signal.aborted) throw new Error("The screenshot was cancelled.");
+          const take = () =>
+            input.pictureFromStream
+              ? streamCapture(
+                  send,
+                  state,
+                  commands.box,
+                  { ...options, requireDraw: strict },
+                  signal,
+                )
+              : commands.capture(options);
+          return strict
+            ? await checkCaptureDocument(
                 send,
-                state,
-                commands.box,
-                { ...options, requireDraw: input.open.engine === "chrome" },
-                signal,
+                input.targetId,
+                take,
+                () => signal.aborted || closed,
+                (frameId, loaderId) => waitForPaint(frameId, loaderId, signal),
               )
-            : commands.capture(options);
-        return input.open.engine === "chrome"
-          ? checkCaptureDocument(send, input.targetId, take, () => signal.aborted || closed)
-          : take();
-      }),
+            : await take();
+        } finally {
+          finished();
+        }
+      });
+    },
     // Chrome drops a pointer event that reaches a new document before its
     // first frame, so pointer input waits for the page to draw.
     click: async (point) => {
