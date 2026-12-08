@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type FakePage, harness, openPopup, PNG } from "../../../tests/helpers/taskBrowserStandIn";
 import type { HostBrowserPage } from "../host";
+import { KEY_HIDDEN } from "../keyFormats";
 
 describe("INA-31 screenshot receipts", () => {
   it("keeps the photographed page's identity when a popup becomes current during capture", async () => {
@@ -84,6 +85,50 @@ describe("INA-31 screenshot receipts", () => {
     expect(createHash("sha256").update(readFileSync(first.picture.path)).digest("hex")).toBe(
       first.capture?.sha256,
     );
+    await browser.close();
+  });
+  it("redacts a checked title and address after a browser handback", async () => {
+    const h = harness();
+    const browser = h.browsers.forTask("t1");
+    await browser.navigate({ url: "https://keys.example/", engine: "chrome" });
+    const page = h.pages[0] as FakePage;
+    (page as HostBrowserPage).engine = { kind: "chrome", version: "158.0.8127.107" };
+    const handle = { session: h.browsers.session, generation: 1 };
+    await h.browsers.takeControl("t1", handle);
+    await h.browsers.returnControl("t1", handle);
+    const key = ["github", "pat", "11FIXTURE0INVENTED0NOT0A0KEY0000000"].join("_");
+    page.current = `https://keys.example/tokens/${key}?tab=new`;
+    page.capture = async () => ({
+      png: PNG,
+      width: 1280,
+      height: 800,
+      document: {
+        targetId: "target-1",
+        frameId: "frame-1",
+        loaderId: "loader-1",
+        title: `Token ${key}`,
+      },
+    });
+    const picture = await browser.capture({ reason: "Verify the saved page" });
+    expect(picture.page?.title).toBe(`Token ${KEY_HIDDEN}`);
+    expect(picture.page?.url).toBe(`https://keys.example/tokens/${KEY_HIDDEN}`);
+    expect(picture.text).not.toContain(key);
+    expect(picture.text).not.toContain("tab=new");
+    page.capture = async () => ({
+      png: PNG,
+      width: 1280,
+      height: 800,
+      document: {
+        targetId: "target-1",
+        frameId: "frame-1",
+        loaderId: "loader-1",
+        title: page.current,
+      },
+    });
+    const addressTitle = await browser.capture({ reason: "Verify the page title" });
+    expect(addressTitle.page?.title).toBe(`https://keys.example/tokens/${KEY_HIDDEN}`);
+    expect(addressTitle.text).not.toContain(key);
+    expect(addressTitle.text).not.toContain("tab=new");
     await browser.close();
   });
   it("refuses a screenshot if the document navigates during capture", async () => {

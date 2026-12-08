@@ -1407,9 +1407,11 @@ setInterval(() => {}, 1000);
       await expect(engine.stop()).rejects.toThrow("Chrome did not exit after termination");
       expect(child).toBeDefined();
       blocked.mockRestore();
-      if (!child) throw new Error("The Chrome child was not terminated");
-      originalKill.call(child, "SIGKILL");
+      if (!child) throw new Error("The Chrome child was not retained for another stop");
+      expect(child.exitCode).toBeNull();
+      expect(child.signalCode).toBeNull();
       await expect(engine.stop()).resolves.toBeUndefined();
+      expect(child.signalCode).toBe("SIGKILL");
       expect(engine.pages()).toEqual([]);
       expect(existsSync(join(dir, "downloads"))).toBe(false);
     } finally {

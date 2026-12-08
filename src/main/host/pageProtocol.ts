@@ -1024,6 +1024,7 @@ async function streamPicture(
   send: ProtocolSend,
   state: ProtocolState,
   signal: AbortSignal,
+  strict = false,
 ): Promise<Buffer> {
   const size = { ...state.size };
   let taken = false;
@@ -1046,13 +1047,14 @@ async function streamPicture(
       // Chrome refuses a second stream while one runs, so a watched page's stops first.
       void send("Page.stopScreencast")
         .catch(() => undefined)
-        .then(() =>
-          send("Page.startScreencast", {
+        .then(() => {
+          if (strict && signal.aborted) return;
+          return send("Page.startScreencast", {
             format: "png",
             maxWidth: size.width,
             maxHeight: size.height,
-          }),
-        )
+          });
+        })
         .catch(reject);
     });
   } finally {
@@ -1095,13 +1097,13 @@ export async function streamCapture(
       // that brought the element into view is drawn first.
       await drawn();
       ensureRunning();
-      return answer(cropPng(await streamPicture(send, state, signal), at));
+      return answer(cropPng(await streamPicture(send, state, signal, options.requireDraw), at));
     }
     if (!options.fullPage) {
       // As above, for a scroll asked for just before the picture.
       await drawn();
       ensureRunning();
-      return answer(await streamPicture(send, state, signal));
+      return answer(await streamPicture(send, state, signal, options.requireDraw));
     }
     // The full-page layout scrolls to the top before resizing; only a frame
     // at the resulting size is taken.
@@ -1140,7 +1142,7 @@ async function wholePage(
     if (requireDraw && !(await pageDrawn(send)))
       throw new Error("The page did not confirm it had drawn.");
     if (requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
-    return await streamPicture(send, state, signal);
+    return await streamPicture(send, state, signal, requireDraw);
   } finally {
     // A resize the core asked for meanwhile is the page's size now.
     if (state.size === whole) state.size = own;

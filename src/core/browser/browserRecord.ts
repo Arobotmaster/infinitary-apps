@@ -443,8 +443,16 @@ export function pageWords(browser: Browser, text: string, held = false): string 
  * once signed in, without the query that may carry a sign-in's code.
  */
 export function titleOf(browser: Browser, entry: PageEntry, held = false): string {
-  const title = entry.page.title().trim();
-  const address = entry.page.url();
+  return shownTitle(browser, entry.page.title(), entry.page.url(), held);
+}
+
+export function shownTitle(
+  browser: Browser,
+  rawTitle: string,
+  address: string,
+  held = false,
+): string {
+  const title = rawTitle.trim();
   const bare = address.replace(/^https?:\/\//i, "");
   if (title && (title === address || title === bare)) {
     const read = shown(browser, address, held);

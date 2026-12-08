@@ -16,6 +16,7 @@ import {
   type PageEntry,
   quoted,
   shown,
+  shownTitle,
   signedIn,
   siteOf,
   titleOf,
@@ -783,7 +784,10 @@ export class CrewmateCommands {
           "The page changed during the screenshot, so its document could not be confirmed and no picture was saved.",
         );
       }
-      const checkedTitle = browser.engine === "chrome" ? shot.document?.title : undefined;
+      const checkedTitle =
+        browser.engine === "chrome" && shot.document
+          ? shownTitle(browser, shot.document.title, capturedPage.page.url())
+          : undefined;
       if (checkedTitle !== undefined) capturedFacts.title = checkedTitle;
       const screenshotLine =
         checkedTitle === undefined

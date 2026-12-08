@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ProtocolSend } from "../wheelScroll";
-import { checkCaptureDocument as checked } from "./documentCapture";
+import { checkCaptureDocument as checked, waitForCaptureCleanup } from "./documentCapture";
 
 const checkCaptureDocument = (
   send: ProtocolSend,
@@ -118,6 +118,69 @@ describe("INA-32 best-effort document attribution", () => {
         )
       )?.document.loaderId,
     ).toBe("11223344");
+  });
+  it("releases a cancelled read even if Chrome never answers it", async () => {
+    const base = protocol(["11223344"]);
+    let entered!: () => void;
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const send: ProtocolSend = <T>(method: string, params?: Record<string, unknown>) => {
+      if (method === "Page.getFrameTree") {
+        entered();
+        return new Promise<T>(() => {});
+      }
+      return base<T>(method, params);
+    };
+    const controller = new AbortController();
+    const pending = checked(
+      send,
+      "TARGET1",
+      async () => picture,
+      () => controller.signal.aborted,
+      async () => true,
+      controller.signal,
+    );
+    await started;
+    let settled = false;
+    void pending.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      },
+    );
+    controller.abort();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(settled).toBe(true);
+    await expect(pending).rejects.toThrow("The screenshot was cancelled.");
+    expect(
+      (
+        await checkCaptureDocument(
+          protocol(["11223344"]),
+          "TARGET1",
+          async () => picture,
+          () => false,
+        )
+      )?.document.loaderId,
+    ).toBe("11223344");
+  });
+  it("closes a page when a previous screenshot never finishes cleanup", async () => {
+    vi.useFakeTimers();
+    try {
+      const close = vi.fn();
+      const pending = waitForCaptureCleanup(new Promise<void>(() => {}), 4500, close);
+      const result = pending.catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(4500);
+      expect(((await result) as Error).message).toBe(
+        "The previous screenshot did not finish cleanup; reopen the browser.",
+      );
+      expect(close).toHaveBeenCalledTimes(1);
+      await expect(waitForCaptureCleanup(Promise.resolve(), 4500, close)).resolves.toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("refuses a screenshot if the target changes after capture", async () => {
     const base = protocol(["11223344"]);

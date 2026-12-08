@@ -26,7 +26,7 @@ import {
   streamCapture,
 } from "../pageProtocol";
 import type { CdpPipe } from "./cdpPipe";
-import { checkCaptureDocument } from "./documentCapture";
+import { checkCaptureDocument, waitForCaptureCleanup } from "./documentCapture";
 import { PageFrameIds } from "./pageFrameIds";
 
 /**
@@ -807,7 +807,11 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
         });
       return withinCapture(async (signal) => {
         try {
-          if (strict) await previous;
+          if (strict)
+            await waitForCaptureCleanup(previous, CAPTURE_MS - 500, () => {
+              gone("closed");
+              input.close();
+            });
           if (signal.aborted) throw new Error("The screenshot was cancelled.");
           const take = () =>
             input.pictureFromStream
@@ -826,6 +830,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
                 take,
                 () => signal.aborted || closed,
                 (frameId, loaderId) => waitForPaint(frameId, loaderId, signal),
+                signal,
               )
             : await take();
         } finally {

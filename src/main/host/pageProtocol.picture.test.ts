@@ -40,6 +40,7 @@ function engine(scrollY: number, drawn = false) {
   let laidOut = { ...OWN };
   let frame = 0;
   let streaming: string | undefined;
+  let delayedStop: (() => Promise<void>) | undefined;
   const events = new Proxy({} as HostPageEvents, { get: () => () => undefined });
   /** The frames a PNG stream sends once started, for the size the page is laid out at. */
   let next: (size: { width: number; height: number }) => string[] = () => [];
@@ -85,6 +86,11 @@ function engine(scrollY: number, drawn = false) {
         return {} as T;
       }
       if (method === "Page.stopScreencast") {
+        if (delayedStop) {
+          const wait = delayedStop;
+          delayedStop = undefined;
+          await wait();
+        }
         // A frame drawn before the stop arrives ahead of its answer.
         if (streaming === "png") send(frameOf(laidOut.width, laidOut.height).toString("base64"));
         if (streaming === "jpeg") send(JPEG);
@@ -117,6 +123,17 @@ function engine(scrollY: number, drawn = false) {
     frames: (make: typeof next) => {
       next = make;
     },
+    delayStop: (wait: () => Promise<void>) => {
+      delayedStop = wait;
+    },
+    captureWithSignal: (signal: AbortSignal) =>
+      streamCapture(
+        (method, params) => shared.sendTo(method, params),
+        state,
+        async () => null,
+        { fullPage: false, requireDraw: true },
+        signal,
+      ),
     captureElement: (
       signal: AbortSignal,
       box: () => Promise<{ x: number; y: number; width: number; height: number }>,
@@ -164,6 +181,33 @@ describe("a picture from the page's picture stream", () => {
     await expect(pending).rejects.toThrow("The screenshot was cancelled.");
     expect(page.calls).not.toContain("stream png 640x400");
     expect(page.calls).not.toContain("draw");
+    const picture = frameOf(OWN.width, OWN.height);
+    page.frames(() => [picture.toString("base64")]);
+    expect((await page.capture({ fullPage: false }))?.png.equals(picture)).toBe(true);
+  });
+
+  it("does not start a PNG stream when an earlier stop answers after cancellation", async () => {
+    const page = engine(0, true);
+    let release!: () => void;
+    let entered!: () => void;
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const delayed = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    page.delayStop(() => {
+      entered();
+      return delayed;
+    });
+    const controller = new AbortController();
+    const pending = page.captureWithSignal(controller.signal);
+    await started;
+    controller.abort();
+    await expect(pending).rejects.toThrow("the page sent no picture");
+    release();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(page.calls).not.toContain("stream png 640x400");
     const picture = frameOf(OWN.width, OWN.height);
     page.frames(() => [picture.toString("base64")]);
     expect((await page.capture({ fullPage: false }))?.png.equals(picture)).toBe(true);
