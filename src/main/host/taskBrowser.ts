@@ -916,13 +916,34 @@ export function createTaskBrowserHost(
       shared[CHROME_ENGINES].add(engine);
     }
     let cleaning: Promise<void> | undefined;
+    let removing: Promise<void> | undefined;
     const cleanup = (): Promise<void> => {
       cleaning ??= (async () => {
         await engine.stop();
-        await rm(profileDir, { recursive: true, force: true });
+        removing ??= rm(profileDir, { recursive: true, force: true }).catch((error: unknown) => {
+          removing = undefined;
+          throw error;
+        });
+        let timer: NodeJS.Timeout | undefined;
+        try {
+          await Promise.race([
+            removing,
+            new Promise<never>((_resolve, reject) => {
+              timer = setTimeout(
+                () => reject(new Error("Chrome profile cleanup timed out")),
+                5_000,
+              );
+            }),
+          ]);
+        } finally {
+          clearTimeout(timer);
+        }
         strictEngines.delete(cleanup);
         shared[CHROME_ENGINES]?.delete(engine);
-      })();
+      })().catch((error: unknown) => {
+        cleaning = undefined;
+        throw error;
+      });
       return cleaning;
     };
     strictEngines.add(cleanup);

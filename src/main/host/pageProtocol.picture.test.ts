@@ -114,7 +114,7 @@ function engine(scrollY: number) {
     frames: (make: typeof next) => {
       next = make;
     },
-    capture: (options: { fullPage: boolean }) =>
+    capture: (options: { fullPage: boolean; requireDraw?: boolean }) =>
       streamCapture(
         (method, params) => shared.sendTo(method, params),
         state,
@@ -126,6 +126,15 @@ function engine(scrollY: number) {
 }
 
 describe("a picture from the page's picture stream", () => {
+  it("refuses strict capture when the new document cannot confirm it has drawn", async () => {
+    const page = engine(0);
+    page.frames(() => [frameOf(OWN.width, OWN.height).toString("base64")]);
+    await expect(page.capture({ fullPage: false, requireDraw: true })).rejects.toThrow(
+      "The page did not confirm it had drawn.",
+    );
+    expect(page.calls).not.toContain("stream png 640x400");
+  });
+
   it("is the first PNG frame at the page's size, and the watcher gets only its own JPEG frames", async () => {
     const page = engine(0);
     const picture = frameOf(OWN.width, OWN.height);

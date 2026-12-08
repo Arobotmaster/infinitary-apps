@@ -325,7 +325,12 @@ export function runWorkMode(args: readonly string[], mainDir: string): void {
     })
     .then(async (code) => {
       ending = true;
-      await taskBrowserHost.stopStrict();
+      try {
+        await taskBrowserHost.stopStrict();
+      } catch (error) {
+        process.stderr.write(`${String(error)}\n`);
+        code = 1;
+      }
       // What it said reaches the Terminal before the process ends.
       process.stdout.write("", () => app.exit(code));
     });

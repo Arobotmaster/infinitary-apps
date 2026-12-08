@@ -87,4 +87,42 @@ describe("INA-31 Chrome-only browser sessions", () => {
     expect(await h.browsers.returnControl("t1", asked.handle)).toEqual({ ok: true });
     h.browsers.closeTask("t1");
   });
+  it("keeps Chrome when the captain opens a project page after the session stops", async () => {
+    const h = harness({
+      serve: async (folder) => ({
+        folder,
+        origin: "http://127.0.0.1:41000",
+        close: () => undefined,
+      }),
+    });
+    const browser = h.browsers.forTask("t1");
+    await browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    await browser.close();
+    const opened = await h.browsers.openPage("t1", { folder: "/project", path: "index.html" });
+    expect(opened.ok).toBe(true);
+    expect(h.pages.at(-1)?.opened).toMatchObject({
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    h.browsers.closeAll();
+  });
+
+  it("preserves prior grants at quit without giving them to strict Chrome", async () => {
+    const signIns = new WebSignIns(scratchDir("chrome-grants-"), () => 1000);
+    const record = signIns.record("localhost:5173", { automatic: true });
+    const folder = scratchDir("chrome-kept-grants-");
+    const kept = keptPagesIn(() => folder);
+    const h = harness({ signIns, keptPages: kept });
+    const browser = h.browsers.forTask("t1");
+    await browser.navigate({ url: "http://localhost:5173/" });
+    await browser.close();
+    await browser.navigate({ url: "http://localhost:5173/", engine: "chrome" });
+    expect(h.browsers.fact("t1")).not.toHaveProperty("saved");
+    h.browsers.closeAll();
+    expect(kept.read("t1")?.saved).toEqual({ "localhost:5173": record.id });
+  });
 });

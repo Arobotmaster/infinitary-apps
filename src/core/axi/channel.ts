@@ -268,7 +268,7 @@ type Grant = {
    * command of the same tool: a browser's answer never reaches an
    * integrations command, nor the other way.
    */
-  parked: Map<string, { command: string; work: Promise<OpAnswer> }>;
+  parked: Map<string, { command: string; work: Promise<OpAnswer>; strictBrowser?: true }>;
 };
 
 type Outcome = { exitCode: number; stdout: string };
@@ -818,8 +818,19 @@ export class AxiChannel {
         ? `${tool}:${message.command}`
         : tool;
     const parked = grant.parked.get(parkedKey);
+    const strictBrowser =
+      tool === BROWSER_COMMAND &&
+      message.op === "navigate" &&
+      typeof message.input === "object" &&
+      message.input !== null &&
+      "engine" in message.input &&
+      message.input.engine === "chrome";
+    const answerDeadline =
+      strictBrowser || parked?.strictBrowser || tool === FILES_COMMAND || isAppToolCommand(tool)
+        ? Math.min(deadline ?? Number.POSITIVE_INFINITY, stopsAt - CAP_MARGIN_MS)
+        : deadline;
     if (parked) {
-      const settled = await within(parked.work, deadline);
+      const settled = await within(parked.work, answerDeadline);
       if (settled === TIMEOUT) return { kind: "busy", command: parked.command };
       if (grant.parked.get(parkedKey) === parked) grant.parked.delete(parkedKey);
       // A browser command refused only because the captain held the browser
@@ -855,17 +866,15 @@ export class AxiChannel {
                       ? this.appTool(grant, tool, message)
                       : this.operate(grant, message, command.cwd),
     );
-    // A copy or bridged app-tool verb may outlast the command's process: park it
-    // before the 60-second process bound even on shells with no cap (such as
-    // Claude's) so a slow write never loses its answer while its effect lands.
-    const settled = await within(
-      work,
-      tool === FILES_COMMAND || isAppToolCommand(tool)
-        ? Math.min(deadline ?? Number.POSITIVE_INFINITY, stopsAt - CAP_MARGIN_MS)
-        : deadline,
-    );
+    // These operations may outlast the command process, so park their answer
+    // before its bound even when the shell has no shorter limit.
+    const settled = await within(work, answerDeadline);
     if (settled === TIMEOUT) {
-      grant.parked.set(parkedKey, { command: message.command, work });
+      grant.parked.set(parkedKey, {
+        command: message.command,
+        work,
+        ...(strictBrowser ? { strictBrowser: true } : {}),
+      });
       return { kind: "running", command: message.command };
     }
     return { kind: "answer", answer: settled };

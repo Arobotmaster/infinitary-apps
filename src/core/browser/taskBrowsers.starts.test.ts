@@ -109,6 +109,27 @@ describe("a crewmate's open with --start", () => {
     h.browsers.closeTask("t1");
   });
 
+  it("refuses a strict start while the captain is opening an ordinary project page", async () => {
+    const starts = startsStandIn();
+    const server = deferred<{ folder: string; origin: string; close: () => void }>();
+    const h = harness({ starts, probe: async () => "refused", serve: async () => server.promise });
+    const captain = h.browsers.openPage("t1", { folder: "/project", path: "index.html" });
+    await flush();
+    const answer = await h.browsers
+      .forTask("t1")
+      .navigate({ url: "http://localhost:5173/", engine: "chrome", start: START });
+    expect(answer.refused).toBe("refused");
+    expect(starts.saved.size).toBe(0);
+    expect(starts.runs).toHaveLength(0);
+    server.resolve({
+      folder: "/project",
+      origin: "http://127.0.0.1:41000",
+      close: () => undefined,
+    });
+    expect((await captain).ok).toBe(true);
+    h.browsers.closeAll();
+  });
+
   it("refuses an incompatible Chrome session before saving or running its start", async () => {
     const starts = startsStandIn();
     const h = harness({ starts, probe: async () => "refused" });

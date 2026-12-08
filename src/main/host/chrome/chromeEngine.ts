@@ -380,6 +380,8 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   // Each Chrome still on its way out, so a stop can wait until its profile is let go.
   const exiting = new Set<Promise<void>>();
   const owned = new Set<Running>();
+  const children = new Map<ChildProcess, Promise<void>>();
+  const fileRemovals = new WeakMap<Running, Promise<void>>();
   const stopping = new WeakSet<Running>();
 
   /**
@@ -435,8 +437,13 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     }
     await mkdir(options.profileDir, { recursive: true, mode: 0o700 });
     // A Chrome told to stop still holds the profile until it exits.
+    for (const state of owned) stopChrome(state);
     await Promise.all([...exiting]);
     if (managed) await keepDownloadsIn(options.profileDir, keptDownloads());
+    if (children.size)
+      // i18n-exempt: a startup diagnostic read by the crewmate
+      throw new ChromeUnavailable("would-not-start", "A previous Chrome process is still closing");
+
     let child: ChildProcess;
     try {
       child = spawn(
@@ -455,6 +462,8 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     }
     spawned.child = child;
     const closed = new Promise<void>((resolve) => child.once("close", () => resolve()));
+    children.set(child, closed);
+    void closed.then(() => children.delete(child));
     let stderr = "";
     child.stderr?.on("data", (chunk: Buffer) => {
       stderr = `${stderr}${chunk.toString("utf8")}`.slice(-2_000);
@@ -519,7 +528,6 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
           handedAt: 0,
         };
         owned.add(state);
-        child.once("close", () => owned.delete(state));
         pipe.on((method, params, sessionId) => event(state, method, params, sessionId));
         pipe.onClose(() => ended(state, `${name} closed`));
         if (options.ownBrowser) {
@@ -543,7 +551,26 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     } catch (error) {
       pipe.close();
       if (!didClose && child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-      await closed;
+      let closeTimer: NodeJS.Timeout | undefined;
+      try {
+        await Promise.race([
+          closed,
+          new Promise<never>((_resolve, reject) => {
+            closeTimer = setTimeout(
+              () => reject(new Error("Chrome did not exit after termination")),
+              STOP_MS,
+            );
+          }),
+        ]);
+      } catch (cleanupError) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new ChromeUnavailable(
+          "would-not-start",
+          `${message}; ${String(cleanupError)}${stderr.trim() ? `: ${stderr.trim()}` : ""}`,
+        );
+      } finally {
+        clearTimeout(closeTimer);
+      }
       const diagnostic = stderr.trim();
       const message = error instanceof Error ? error.message : String(error);
       if (error instanceof ChromeUnavailable) {
@@ -610,17 +637,47 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       }, STOP_MS);
       timer.unref();
     }).then(async () => {
-      await rm(options.downloadsDir, { recursive: true, force: true });
-      if (options.fresh) {
-        await rm(options.profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-        options.fresh.stopped();
+      let removing = fileRemovals.get(state);
+      if (!removing) {
+        removing = rm(options.downloadsDir, { recursive: true, force: true }).catch(
+          (error: unknown) => {
+            fileRemovals.delete(state);
+            throw error;
+          },
+        );
+        fileRemovals.set(state, removing);
+      }
+      let cleanupTimer: NodeJS.Timeout | undefined;
+      try {
+        await Promise.race([
+          removing,
+          new Promise<never>((_resolve, reject) => {
+            cleanupTimer = setTimeout(
+              () => reject(new Error("Chrome download cleanup timed out")),
+              STOP_MS,
+            );
+          }),
+        ]);
+        if (options.fresh) {
+          await rm(options.profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+          options.fresh.stopped();
+        }
+      } finally {
+        clearTimeout(cleanupTimer);
       }
     });
 
     exiting.add(exited);
     void exited.then(
-      () => exiting.delete(exited),
-      () => undefined,
+      () => {
+        exiting.delete(exited);
+        owned.delete(state);
+        fileRemovals.delete(state);
+      },
+      () => {
+        exiting.delete(exited);
+        stopping.delete(state);
+      },
     );
     void state.pipe.send("Browser.close").catch(() => undefined);
   };
@@ -1299,7 +1356,20 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     });
     try {
       const page = await Promise.race([opened, late]);
-      page.page.engine = { kind: browser, version: (state as Running | undefined)?.version ?? "" };
+      const delivering = state as Running | undefined;
+      if (
+        !page.alive() ||
+        !delivering ||
+        delivering.pipe.isClosed ||
+        delivering.child.exitCode !== null ||
+        delivering.child.signalCode !== null
+      )
+        throw new ChromeUnavailable(
+          "would-not-start",
+          // i18n-exempt: a startup diagnostic read by the crewmate
+          `Chrome closed before its page was ready${delivering?.diagnostic() ? `: ${delivering.diagnostic()}` : ""}`,
+        );
+      page.page.engine = { kind: browser, version: delivering.version };
       return page.page;
     } catch (error) {
       // What the open still makes after it gave up goes as soon as it is made.
@@ -1517,7 +1587,27 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         stopChrome(state);
       }
       for (const state of owned) stopChrome(state);
-      await Promise.all([...exiting]);
+      const pending = [...children].filter(
+        ([child]) => ![...owned].some((state) => state.child === child),
+      );
+      for (const [child] of pending)
+        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      await Promise.all([
+        ...exiting,
+        ...pending.map(
+          ([, closed]) =>
+            new Promise<void>((resolve, reject) => {
+              const timer = setTimeout(
+                () => reject(new Error("Chrome did not exit after termination")),
+                STOP_MS,
+              );
+              void closed.then(() => {
+                clearTimeout(timer);
+                resolve();
+              });
+            }),
+        ),
+      ]);
     },
     pages: () => {
       const state = current;

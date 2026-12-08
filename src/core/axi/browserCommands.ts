@@ -208,12 +208,22 @@ export function renderReply(
   reply: BrowserReply,
   rules: readonly string[],
   home = false,
+  strict = false,
 ): string {
   switch (reply.kind) {
     case "answer":
       if (reply.answer.refused) refusal(reply.answer);
       return pageOutput(reply.answer, rules);
     case "running":
+      if (strict)
+        // i18n-exempt: a command refusal read by the crewmate
+        throw new AxiError(
+          `The browser is still running ${command}; this is not a completed result.`,
+          "RUNNING",
+          [
+            `Run \`${BROWSER_COMMAND}\` to read its kept answer once it finishes; do not start it again.`,
+          ],
+        );
       return encode({
         running: command,
         note: `The browser is still doing it past this shell's time limit; its answer is kept for your next \`${BROWSER_COMMAND}\` command.`,
@@ -262,8 +272,9 @@ async function ask<Op extends BrowserOp>(
   op: Op,
   input: BrowserOpInput[Op],
   rules: readonly string[],
+  strict = false,
 ): Promise<string> {
-  return renderReply(name, await browser.call(name, op, input), rules);
+  return renderReply(name, await browser.call(name, op, input), rules, false, strict);
 }
 
 /** The table, command by command (docs/axi-commands.md has it as a list). */
@@ -307,6 +318,7 @@ export function browserCommands(
               ...(typeof fontconfig === "string" ? { fontconfig } : {}),
             },
             openRules,
+            engine === "chrome",
           );
         if (typeof start !== "string" || !start.trim())
           // i18n-exempt: a command refusal read in the crewmate's shell
@@ -332,6 +344,7 @@ export function browserCommands(
             start: { command: start, withinSeconds: seconds },
           },
           openRules,
+          engine === "chrome",
         );
       },
       { "--engine": "value", "--fontconfig": "value", "--start": "value", "--within": "value" },

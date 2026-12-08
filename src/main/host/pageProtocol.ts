@@ -997,15 +997,17 @@ export async function restream(send: ProtocolSend, state: ProtocolState): Promis
 const FRAME_WAIT_MS = 1_000;
 
 /** Two frames: the one in flight, then one drawn with the document as it is now. */
-export function pageDrawn(send: ProtocolSend): Promise<unknown> {
+export function pageDrawn(send: ProtocolSend): Promise<boolean> {
   return Promise.race([
-    send("Runtime.evaluate", {
+    send<{ result?: { value?: boolean }; exceptionDetails?: unknown }>("Runtime.evaluate", {
       // i18n-exempt: a script the page runs
       expression:
         "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))",
       awaitPromise: true,
-    }).catch(() => undefined),
-    new Promise((resolve) => setTimeout(resolve, FRAME_WAIT_MS)),
+    })
+      .then((answer) => answer.result?.value === true && !answer.exceptionDetails)
+      .catch(() => false),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), FRAME_WAIT_MS)),
   ]);
 }
 
@@ -1072,27 +1074,31 @@ export async function streamCapture(
   send: ProtocolSend,
   state: ProtocolState,
   box: (target: number) => Promise<HostBrowserBox | null>,
-  options: { fullPage: boolean; target?: number },
+  options: { fullPage: boolean; target?: number; requireDraw?: boolean },
   signal: AbortSignal,
 ): Promise<{ png: Buffer; width: number; height: number } | null> {
   const answer = (png: Buffer) => ({ png, ...pngSize(png) });
+  const drawn = async (): Promise<void> => {
+    if (!(await pageDrawn(send)) && options.requireDraw)
+      throw new Error("The page did not confirm it had drawn.");
+  };
   try {
     if (options.target !== undefined) {
       const at = await box(options.target);
       if (!at) return null;
       // The stream starts with the last frame Chrome drew, so the scroll
       // that brought the element into view is drawn first.
-      await pageDrawn(send);
+      await drawn();
       return answer(cropPng(await streamPicture(send, state, signal), at));
     }
     if (!options.fullPage) {
       // As above, for a scroll asked for just before the picture.
-      await pageDrawn(send);
+      await drawn();
       return answer(await streamPicture(send, state, signal));
     }
-    // A whole page waits for no drawing: it is scrolled before it takes the
-    // picture's size, and only a frame at that size is taken.
-    return answer(await wholePage(send, state, signal));
+    // The full-page layout scrolls to the top before resizing; only a frame
+    // at the resulting size is taken.
+    return answer(await wholePage(send, state, signal, options.requireDraw === true));
   } finally {
     if (state.watcher) screencast(send, state);
   }
@@ -1102,6 +1108,7 @@ async function wholePage(
   send: ProtocolSend,
   state: ProtocolState,
   signal: AbortSignal,
+  requireDraw: boolean,
 ): Promise<Buffer> {
   const own = { ...state.size };
   const metrics = await send<{
@@ -1120,6 +1127,8 @@ async function wholePage(
     }
     state.size = whole;
     await layOut(send, state);
+    if (requireDraw && !(await pageDrawn(send)))
+      throw new Error("The page did not confirm it had drawn.");
     return await streamPicture(send, state, signal);
   } finally {
     // A resize the core asked for meanwhile is the page's size now.

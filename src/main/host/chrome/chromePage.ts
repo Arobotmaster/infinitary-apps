@@ -170,6 +170,7 @@ export type ChromePageInput = {
 
 export type ChromePage = {
   page: HostBrowserPage;
+  alive: () => boolean;
   /** An event from this page's session or a frame or worker attached under it. */
   message: (method: string, params: Record<string, unknown>, sessionId: string) => void;
   /** A worker of the page's browser Chrome attached on its own: its requests are this page's to judge. */
@@ -760,7 +761,13 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     capture: (options) =>
       withinCapture((signal) =>
         input.pictureFromStream
-          ? streamCapture(send, state, commands.box, options, signal)
+          ? streamCapture(
+              send,
+              state,
+              commands.box,
+              { ...options, requireDraw: input.open.engine === "chrome" },
+              signal,
+            )
           : commands.capture(options),
       ),
     // Chrome drops a pointer event that reaches a new document before its
@@ -821,6 +828,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
 
   return {
     page,
+    alive: () => !closed,
     message,
     adopt: (worker) => {
       void hold(worker).catch(() => undefined);
