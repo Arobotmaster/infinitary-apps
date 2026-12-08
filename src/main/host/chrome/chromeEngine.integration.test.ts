@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { ChildProcess, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -1247,6 +1247,178 @@ require("node:fs").createReadStream(null, { fd: 3 }).on("data", (chunk) => {
     expect(error).toBeInstanceOf(ChromeUnavailable);
     expect(error).toMatchObject({ reason });
   });
+
+  it("retains the too-old diagnostic if termination does not complete", async () => {
+    const { open } = await opening();
+    const dir = scratchDir("chrome-old-cleanup-");
+    const executable = join(dir, "chrome");
+    writeFileSync(
+      executable,
+      `#!${process.execPath}
+const out = require("node:fs").createWriteStream(null, { fd: 4 });
+require("node:fs").createReadStream(null, { fd: 3 }).on("data", (chunk) => {
+  for (const text of chunk.toString().split("\\0").filter(Boolean)) {
+    const { id, method } = JSON.parse(text);
+    if (method === "Browser.getVersion") {
+      process.stderr.write("old version diagnostic");
+      out.write(JSON.stringify({ id, result: { product: "Chrome/120.0.6099.71" } }) + "\\0");
+    }
+  }
+});
+setInterval(() => {}, 1000);
+`,
+      { mode: 0o755 },
+    );
+    const originalKill = ChildProcess.prototype.kill;
+    let child: ChildProcess | undefined;
+    const blocked = vi.spyOn(ChildProcess.prototype, "kill").mockImplementation(function (
+      this: ChildProcess,
+      signal,
+    ) {
+      if (signal === "SIGKILL") {
+        child = this;
+        return true;
+      }
+      return originalKill.call(this, signal);
+    });
+    const engine = createChromeEngine({
+      executable: () => executable,
+      platform: process.platform,
+      profileDir: join(dir, "profile"),
+      downloadsDir: join(dir, "downloads"),
+      env: () => process.env,
+      clipboard: NO_CLIPBOARD,
+      log: () => undefined,
+    });
+    try {
+      const error = await engine.open(open).then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+      expect(error).toBeInstanceOf(ChromeUnavailable);
+      expect(error).toMatchObject({ reason: "too-old" });
+      expect((error as Error).message).toContain("older than");
+      expect((error as Error).message).toContain("old version diagnostic");
+      expect((error as Error).message).toContain("did not exit");
+    } finally {
+      blocked.mockRestore();
+      if (child) originalKill.call(child, "SIGKILL");
+      await engine.stop().catch(() => undefined);
+    }
+  });
+
+  it("does not deliver the first page when Chrome exits during minimization", async () => {
+    const { open } = await opening();
+    const dir = scratchDir("chrome-minimize-exit-");
+    const executable = join(dir, "chrome");
+    writeFileSync(
+      executable,
+      `#!${process.execPath}
+const out = require("node:fs").createWriteStream(null, { fd: 4 });
+function send(value) { out.write(JSON.stringify(value) + "\\0"); }
+require("node:fs").createReadStream(null, { fd: 3 }).on("data", (chunk) => {
+  for (const text of chunk.toString().split("\\0").filter(Boolean)) {
+    const { id, method, sessionId } = JSON.parse(text);
+    if (method === "Browser.getWindowForTarget") {
+      process.stderr.write("exit during minimization", () => process.exit(17));
+      continue;
+    }
+    const result = method === "Browser.getVersion" ? { product: "Chrome/157.0.0.0" }
+      : method === "Target.createBrowserContext" ? { browserContextId: "context-1" }
+      : method === "Target.createTarget" ? { targetId: "target-1" } : {};
+    send({ id, result, ...(sessionId ? { sessionId } : {}) });
+    if (method === "Target.createTarget") send({ method: "Target.attachedToTarget", params: { sessionId: "session-1", targetInfo: { targetId: "target-1", type: "page", browserContextId: "context-1", url: "about:blank" } } });
+  }
+});
+`,
+      { mode: 0o755 },
+    );
+    const engine = createChromeEngine({
+      executable: () => executable,
+      platform: process.platform,
+      profileDir: join(dir, "profile"),
+      downloadsDir: join(dir, "downloads"),
+      env: () => process.env,
+      clipboard: NO_CLIPBOARD,
+      log: () => undefined,
+    });
+    try {
+      const error = await engine.open(open).then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+      expect(error).toBeInstanceOf(ChromeUnavailable);
+      expect(error).toMatchObject({ reason: "would-not-start" });
+      expect((error as Error).message).toContain("exit during minimization");
+    } finally {
+      await engine.stop().catch(() => undefined);
+    }
+  });
+
+  it("can retry stopping a Chrome that did not exit within the cleanup deadline", async () => {
+    const { open } = await opening();
+    const dir = scratchDir("chrome-retry-cleanup-");
+    const executable = join(dir, "chrome");
+    writeFileSync(
+      executable,
+      `#!${process.execPath}
+const fs = require("node:fs");
+const out = fs.createWriteStream(null, { fd: 4 });
+function send(value) { out.write(JSON.stringify(value) + "\\0"); }
+fs.createReadStream(null, { fd: 3 }).on("data", (chunk) => {
+  for (const text of chunk.toString().split("\\0").filter(Boolean)) {
+    const { id, method, sessionId } = JSON.parse(text);
+    const result = method === "Browser.getVersion" ? { product: "Chrome/157.0.0.0" }
+      : method === "Target.createBrowserContext" ? { browserContextId: "context-1" }
+      : method === "Target.createTarget" ? { targetId: "target-1" }
+      : method === "Browser.getWindowForTarget" ? { windowId: 1 } : {};
+    send({ id, result, ...(sessionId ? { sessionId } : {}) });
+    if (method === "Target.createTarget") send({ method: "Target.attachedToTarget", params: { sessionId: "session-1", targetInfo: { targetId: "target-1", type: "page", browserContextId: "context-1", url: "about:blank" } } });
+  }
+});
+setInterval(() => {}, 1000);
+`,
+      { mode: 0o755 },
+    );
+    const originalKill = ChildProcess.prototype.kill;
+    let child: ChildProcess | undefined;
+    const blocked = vi.spyOn(ChildProcess.prototype, "kill").mockImplementation(function (
+      this: ChildProcess,
+      signal,
+    ) {
+      if (signal === "SIGKILL") {
+        child = this;
+        return true;
+      }
+      return originalKill.call(this, signal);
+    });
+    const engine = createChromeEngine({
+      executable: () => executable,
+      platform: process.platform,
+      profileDir: join(dir, "profile"),
+      downloadsDir: join(dir, "downloads"),
+      env: () => process.env,
+      clipboard: NO_CLIPBOARD,
+      log: () => undefined,
+    });
+    try {
+      const page = await engine.open(open);
+      expect(page).toBeDefined();
+      await expect(engine.stop()).rejects.toThrow("Chrome did not exit after termination");
+      expect(child).toBeDefined();
+      blocked.mockRestore();
+      if (!child) throw new Error("The Chrome child was not terminated");
+      originalKill.call(child, "SIGKILL");
+      await expect(engine.stop()).resolves.toBeUndefined();
+      expect(engine.pages()).toEqual([]);
+      expect(existsSync(join(dir, "downloads"))).toBe(false);
+    } finally {
+      blocked.mockRestore();
+      if (child && child.exitCode === null && child.signalCode === null)
+        originalKill.call(child, "SIGKILL");
+      await engine.stop().catch(() => undefined);
+    }
+  }, 20_000);
 
   it("stops a Chrome that a failed open was the only use of", async () => {
     const { open } = await opening();
