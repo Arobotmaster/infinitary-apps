@@ -460,7 +460,7 @@ export type HostBrowserPage = {
   settle: () => Promise<void>;
   nodes: () => Promise<BrowserNode[]>;
   /** Scroll an element into view and answer its box; null when it has none. */
-  box: (target: number) => Promise<HostBrowserBox | null>;
+  box: (target: number, signal?: AbortSignal) => Promise<HostBrowserBox | null>;
   /** Give a file field these files, as a person's pick in a picker would. */
   setFiles: (target: number, paths: readonly string[]) => Promise<void>;
   /** A real left click at a point of the viewport. */
@@ -486,6 +486,7 @@ export type HostBrowserPage = {
   >;
   capture: (options: {
     fullPage: boolean;
+    signal?: AbortSignal;
     /** Photograph only this element; null when it has no visible box. */
     target?: number;
   }) => Promise<{

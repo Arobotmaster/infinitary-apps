@@ -26,7 +26,11 @@ import {
   streamCapture,
 } from "../pageProtocol";
 import type { CdpPipe } from "./cdpPipe";
-import { checkCaptureDocument, waitForCaptureCleanup } from "./documentCapture";
+import {
+  captureCleanupError,
+  checkCaptureDocument,
+  waitForCaptureCleanup,
+} from "./documentCapture";
 import { PageFrameIds } from "./pageFrameIds";
 
 /**
@@ -83,22 +87,28 @@ function holdsFrames(headers: { name: string; value: string }[]): boolean {
   );
 }
 
-async function withinCapture<T>(action: (signal: AbortSignal) => Promise<T>): Promise<T> {
+async function withinCapture<T>(
+  action: (signal: AbortSignal) => Promise<T>,
+  cleanup?: (work: Promise<T>) => void,
+): Promise<T> {
   const abort = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  const work = action(abort.signal);
   try {
     return await Promise.race([
-      action(abort.signal),
+      work,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error("the browser window did not answer the screenshot")),
-          CAPTURE_MS,
-        );
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error("the browser window did not answer the screenshot"));
+        }, CAPTURE_MS);
       }),
     ]);
   } finally {
     clearTimeout(timer);
     abort.abort();
+    if (timedOut) cleanup?.(work);
   }
 }
 
@@ -805,38 +815,54 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
         previousCapture = new Promise<void>((resolve) => {
           finished = resolve;
         });
-      return withinCapture(async (signal) => {
-        try {
-          if (strict)
-            await waitForCaptureCleanup(previous, CAPTURE_MS - 500, () => {
-              gone("closed");
-              input.close();
-            });
-          if (signal.aborted) throw new Error("The screenshot was cancelled.");
-          const take = () =>
-            input.pictureFromStream
-              ? streamCapture(
+      return withinCapture(
+        async (signal) => {
+          try {
+            if (strict)
+              await waitForCaptureCleanup(previous, CAPTURE_MS - 500, () => {
+                if (closed) return;
+                gone(captureCleanupError().message);
+                input.close();
+              });
+            if (signal.aborted) throw new Error("The screenshot was cancelled.");
+            const take = () =>
+              input.pictureFromStream
+                ? streamCapture(
+                    send,
+                    state,
+                    (target) => commands.box(target, strict ? signal : undefined),
+                    { ...options, requireDraw: strict },
+                    signal,
+                  )
+                : commands.capture(strict ? { ...options, signal } : options);
+            return strict
+              ? await checkCaptureDocument(
                   send,
-                  state,
-                  commands.box,
-                  { ...options, requireDraw: strict },
+                  input.targetId,
+                  take,
+                  () => signal.aborted || closed,
+                  (frameId, loaderId) => waitForPaint(frameId, loaderId, signal),
                   signal,
                 )
-              : commands.capture(options);
-          return strict
-            ? await checkCaptureDocument(
-                send,
-                input.targetId,
-                take,
-                () => signal.aborted || closed,
-                (frameId, loaderId) => waitForPaint(frameId, loaderId, signal),
-                signal,
-              )
-            : await take();
-        } finally {
-          finished();
-        }
-      });
+              : await take();
+          } finally {
+            finished();
+          }
+        },
+        strict
+          ? (work) => {
+              const timer = setTimeout(() => {
+                if (closed) return;
+                gone(captureCleanupError().message);
+                input.close();
+              }, 1000);
+              void work.then(
+                () => clearTimeout(timer),
+                () => clearTimeout(timer),
+              );
+            }
+          : undefined,
+      );
     },
     // Chrome drops a pointer event that reaches a new document before its
     // first frame, so pointer input waits for the page to draw.

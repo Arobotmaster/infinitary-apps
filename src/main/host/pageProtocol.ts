@@ -1197,17 +1197,22 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     return resolved.object?.objectId;
   };
 
-  const boxOf = async (target: number, scroll = true): Promise<HostBrowserBox | null> => {
+  const boxOf = async (
+    target: number,
+    scroll = true,
+    signal?: AbortSignal,
+  ): Promise<HostBrowserBox | null> => {
     try {
       const at = frames.placeOf(target);
       if (!at) return null;
       // A frame from another site measures in its own viewport: moved by
       // where it sits on the page, and cut to the part of it the page shows.
-      const frame = at.chain.length > 0 ? await frames.offset(at.chain, scroll) : undefined;
-      if (frame === null) return null;
+      const frame = at.chain.length > 0 ? await frames.offset(at.chain, scroll, signal) : undefined;
+      if (signal?.aborted || frame === null) return null;
       if (scroll) {
         await sendTo("DOM.scrollIntoViewIfNeeded", { backendNodeId: at.node }, at.sessionId);
       }
+      if (signal?.aborted) return null;
       const { quads } = await sendTo<{ quads?: number[][] }>(
         "DOM.getContentQuads",
         { backendNodeId: at.node },
@@ -1253,7 +1258,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         }
       });
     },
-    box: boxOf,
+    box: (target, signal) => boxOf(target, true, signal),
     setFiles: async (target, paths) => {
       const { sessionId, node } = placed(target);
       await sendTo("DOM.setFileInputFiles", { backendNodeId: node, files: [...paths] }, sessionId);
@@ -1383,7 +1388,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         | undefined;
       return value ?? { kind: "not-a-list" };
     },
-    capture: async ({ fullPage, target }) => {
+    capture: async ({ fullPage, target, signal }) => {
       const size = state.size;
       // A clip is in document coordinates, so the visible page starts where
       // the page is scrolled to, never at the document's top: a clip at
@@ -1391,7 +1396,9 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       // (INF-2375). A whole page starts at the top.
       let clip = { x: 0, y: 0, width: size.width, height: size.height, scale: 1 };
       if (target !== undefined || !fullPage) {
-        const box = target === undefined ? { x: 0, y: 0, ...size } : await boxOf(target);
+        const box =
+          target === undefined ? { x: 0, y: 0, ...size } : await boxOf(target, true, signal);
+        if (signal?.aborted) throw new Error("The screenshot was cancelled.");
         if (!box) return null;
         const { cssVisualViewport } = await send<{
           cssVisualViewport: { pageX: number; pageY: number };
@@ -1403,6 +1410,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
           scale: 1,
         };
       }
+      if (signal?.aborted) throw new Error("The screenshot was cancelled.");
       if (fullPage) {
         const metrics = await send<{ cssContentSize?: { width: number; height: number } }>(
           "Page.getLayoutMetrics",
@@ -1411,6 +1419,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         const fitted = fullPageClip(size, content, FULL_PAGE_MAX_HEIGHT);
         clip = { ...clip, width: fitted.width, height: fitted.height };
       }
+      if (signal?.aborted) throw new Error("The screenshot was cancelled.");
       const shot = await send<{ data: string }>("Page.captureScreenshot", {
         format: "png",
         clip,

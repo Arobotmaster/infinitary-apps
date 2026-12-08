@@ -132,7 +132,12 @@ export class PageEvents {
           this.core.options.note?.(taskId, "its browser stopped working and was closed");
           return;
         }
-        this.leave(taskId, browser, entry, "stopped working and was closed");
+        this.leave(
+          taskId,
+          browser,
+          entry,
+          `stopped working and was closed${browser.engine === "chrome" ? ` (${reason})` : ""}`,
+        );
         try {
           entry.page.close();
         } catch {

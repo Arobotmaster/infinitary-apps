@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { type FakePage, harness, openPopup, PNG } from "../../../tests/helpers/taskBrowserStandIn";
 import type { HostBrowserPage } from "../host";
 import { KEY_HIDDEN } from "../keyFormats";
+import { TASK_BROWSER_COMMAND_MS } from "./crewmateCommands";
 
 describe("INA-31 screenshot receipts", () => {
   it("keeps the photographed page's identity when a popup becomes current during capture", async () => {
@@ -130,6 +132,52 @@ describe("INA-31 screenshot receipts", () => {
     expect(addressTitle.text).not.toContain(key);
     expect(addressTitle.text).not.toContain("tab=new");
     await browser.close();
+  });
+  it("does not capture or retain an image when privacy inspection answers after the command deadline", async () => {
+    const h = harness();
+    const browser = h.browsers.forTask("t1");
+    await browser.navigate({ url: "https://keys.example/", engine: "chrome" });
+    const page = h.pages[0] as FakePage;
+    (page as HostBrowserPage).engine = { kind: "chrome", version: "158.0.8127.107" };
+    const handle = { session: h.browsers.session, generation: 1 };
+    await h.browsers.takeControl("t1", handle);
+    await h.browsers.returnControl("t1", handle);
+    let entered!: () => void;
+    let release!: (value: Awaited<ReturnType<typeof page.nodes>>) => void;
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    page.nodes = () => {
+      entered();
+      return new Promise((resolve) => {
+        release = resolve;
+      });
+    };
+    const notesBefore = [...h.notes];
+    const pending = browser.capture({ reason: "Verify the page" });
+    await started;
+    h.fire(TASK_BROWSER_COMMAND_MS);
+    expect((await pending).text).toContain("did not photograph the page within 30 seconds");
+    release([]);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(page.effects.filter((effect) => effect.startsWith("capture"))).toEqual([]);
+    expect(existsSync(join(h.evidence, "t1"))).toBe(false);
+    expect(h.notes).toEqual(notesBefore);
+    await browser.close();
+  });
+  it("explains screenshot cleanup closure for either page of a Chrome session", async () => {
+    const h = harness();
+    const browser = h.browsers.forTask("t1");
+    await browser.navigate({ url: "http://localhost:5173/", engine: "chrome" });
+    const first = h.pages[0] as FakePage;
+    const second = openPopup(first, "http://localhost:5173/other") as FakePage;
+    const reason = "The previous screenshot did not finish cleanup; reopen the browser.";
+    second.opened.onGone(reason);
+    expect(second.closed).toBe(true);
+    expect((await browser.inspect({})).text).toContain(reason);
+    first.opened.onGone(reason);
+    expect(first.closed).toBe(true);
+    expect((await browser.inspect({})).text).toContain(reason);
   });
   it("refuses a screenshot if the document navigates during capture", async () => {
     const { browsers, pages } = harness();

@@ -1,6 +1,10 @@
 import { pageDrawn } from "../pageProtocol";
 import type { ProtocolSend } from "../wheelScroll";
 
+export function captureCleanupError(): Error {
+  return new Error("The previous screenshot did not finish cleanup; reopen the browser.");
+}
+
 type Picture = { png: Uint8Array; width: number; height: number };
 
 export async function waitForCaptureCleanup(
@@ -18,7 +22,7 @@ export async function waitForCaptureCleanup(
     ]);
     if (!cleared) {
       close();
-      throw new Error("The previous screenshot did not finish cleanup; reopen the browser.");
+      throw captureCleanupError();
     }
   } finally {
     clearTimeout(timer);

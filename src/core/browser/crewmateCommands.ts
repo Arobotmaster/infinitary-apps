@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { HERE } from "@shared/deviceNames";
 import { FRESH_LOOK_WORDS } from "@shared/taskBrowser";
 import { FORM_RESEND, type HostBrowserPage, type HostLoadOutcome } from "../host";
@@ -736,7 +736,10 @@ export class CrewmateCommands {
       );
     }
     browser.did = input.fullPage === true ? "photographed the whole page" : "photographed the page";
-    return this.guarded(taskId, browser, "photograph the page", async () => {
+    return this.guarded(taskId, browser, "photograph the page", async (signal) => {
+      const check = () => {
+        if (browser.engine === "chrome" && signal.aborted) throw new BoundExceeded();
+      };
       const documentVersion = capturedPage.documentVersion;
       if (signedIn(browser)) {
         // A picture would show the typed text, or a key, the outline holds back.
@@ -745,6 +748,7 @@ export class CrewmateCommands {
           capturedPage.refs,
           outlineOptions(browser),
         );
+        check();
         if (withheld.length > 0) {
           browser.did = "did not photograph the page";
           return refused(
@@ -762,10 +766,12 @@ export class CrewmateCommands {
       const documentRefs = capturedPage.refs;
       const capturedLine = entryLine(browser, capturedPage);
       const capturedFacts = factsOf(browser, "", 0, undefined, capturedPage);
+      check();
       const shot = await capturedPage.page.capture({
         fullPage,
         ...(entry ? { target: entry.target } : {}),
       });
+      check();
       if (!shot)
         return refused(
           `Did not photograph: that element is hidden or removed. Read the page with ${browserCommand("snapshot")}.`,
@@ -795,12 +801,17 @@ export class CrewmateCommands {
           : `${checkedTitle ? `${quoted(checkedTitle)} at ` : ""}${shown(browser, capturedFacts.url)}`;
       const dir = this.core.options.evidenceDir(taskId);
       await mkdir(dir, { recursive: true });
+      check();
       const path = await writePicture(
         dir,
         captureFileName(input.name),
         shot.png,
         browser.engine === "chrome",
       );
+      if (browser.engine === "chrome" && signal.aborted) {
+        await rm(path, { force: true });
+        throw new BoundExceeded();
+      }
       const what = entry
         ? `the visible part of ${labelOf(entry)}`
         : fullPage
@@ -901,7 +912,7 @@ export class CrewmateCommands {
     taskId: string,
     browser: Browser,
     what: string,
-    run: () => Promise<BrowserAnswer>,
+    run: (signal: AbortSignal) => Promise<BrowserAnswer>,
   ): Promise<BrowserAnswer> {
     this.core.touch(taskId, browser);
     // Whatever the crewmate does first after a handoff, it has looked anew.
@@ -909,10 +920,14 @@ export class CrewmateCommands {
     // The captain's line says what the crewmate is doing as it starts.
     this.core.options.onChange?.(taskId);
     let cancel: (() => void) | undefined;
+    const controller = new AbortController();
     const bound = new Promise<never>((_, reject) => {
-      cancel = this.core.timer(TASK_BROWSER_COMMAND_MS, () => reject(new BoundExceeded()));
+      cancel = this.core.timer(TASK_BROWSER_COMMAND_MS, () => {
+        controller.abort();
+        reject(new BoundExceeded());
+      });
     });
-    const work = run();
+    const work = run(controller.signal);
     // A command past its bound may still settle; its outcome has no one left to tell.
     work.catch(() => undefined);
     try {

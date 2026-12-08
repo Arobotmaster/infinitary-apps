@@ -5,11 +5,13 @@ import { describe, expect, it } from "vitest";
 import {
   AskGrants,
   type ProtocolPage,
+  protocolCommands,
   protocolMessage,
   protocolState,
   streamCapture,
 } from "./pageProtocol";
 import { cropPng } from "./pngCrop";
+import { PageFrames, type SessionSend } from "./taskBrowserFrames";
 
 /**
  * Pictures from the page's picture stream (INF-9921's approved plan,
@@ -41,6 +43,7 @@ function engine(scrollY: number, drawn = false) {
   let frame = 0;
   let streaming: string | undefined;
   let delayedStop: (() => Promise<void>) | undefined;
+  let delayedMetrics: (() => Promise<void>) | undefined;
   const events = new Proxy({} as HostPageEvents, { get: () => () => undefined });
   /** The frames a PNG stream sends once started, for the size the page is laid out at. */
   let next: (size: { width: number; height: number }) => string[] = () => [];
@@ -66,10 +69,19 @@ function engine(scrollY: number, drawn = false) {
         return (drawn ? { result: { value: true } } : {}) as T;
       }
       if (method === "Page.getLayoutMetrics") {
+        if (delayedMetrics) {
+          const wait = delayedMetrics;
+          delayedMetrics = undefined;
+          await wait();
+        }
         return {
           cssContentSize: CONTENT,
           cssVisualViewport: { pageX: 0, pageY: scroll },
         } as T;
+      }
+      if (method === "Page.captureScreenshot") {
+        calls.push("direct screenshot");
+        return { data: frameOf(OWN.width, OWN.height).toString("base64") } as T;
       }
       if (method === "Emulation.setDeviceMetricsOverride") {
         laidOut = { width: Number(params.width), height: Number(params.height) };
@@ -123,6 +135,11 @@ function engine(scrollY: number, drawn = false) {
     frames: (make: typeof next) => {
       next = make;
     },
+    delayMetrics: (wait: () => Promise<void>) => {
+      delayedMetrics = wait;
+    },
+    captureDirect: (signal: AbortSignal) =>
+      protocolCommands(shared, state).capture({ fullPage: false, signal }),
     delayStop: (wait: () => Promise<void>) => {
       delayedStop = wait;
     },
@@ -184,6 +201,71 @@ describe("a picture from the page's picture stream", () => {
     const picture = frameOf(OWN.width, OWN.height);
     page.frames(() => [picture.toString("base64")]);
     expect((await page.capture({ fullPage: false }))?.png.equals(picture)).toBe(true);
+  });
+
+  it("does not scroll a frame whose owner arrives after cancellation", async () => {
+    let entered!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const delayed = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls: string[] = [];
+    let first = true;
+    const send: SessionSend = async <T>(method: string): Promise<T> => {
+      calls.push(method);
+      if (method === "DOM.getFrameOwner") {
+        if (first) {
+          first = false;
+          entered();
+          await delayed;
+        }
+        return { backendNodeId: 21 } as T;
+      }
+      if (method === "DOM.getBoxModel")
+        return { model: { content: [0, 0, 300, 0, 300, 200, 0, 200] } } as T;
+      return {} as T;
+    };
+    const frames = new PageFrames(send, async () => undefined);
+    const chain = [{ sessionId: "frame-session", frameId: "frame-1", parent: undefined, place: 1 }];
+    const controller = new AbortController();
+    const pending = frames.offset(chain, true, controller.signal);
+    await started;
+    controller.abort();
+    release();
+    expect(await pending).toBeNull();
+    expect(calls).toEqual(["DOM.getFrameOwner"]);
+    expect(await frames.offset(chain, true, new AbortController().signal)).toMatchObject({
+      x: 0,
+      y: 0,
+    });
+    expect(calls).toContain("DOM.scrollIntoViewIfNeeded");
+  });
+
+  it("does not send a direct screenshot after delayed layout metrics are cancelled", async () => {
+    const page = engine(0, true);
+    let entered!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const delayed = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    page.delayMetrics(() => {
+      entered();
+      return delayed;
+    });
+    const controller = new AbortController();
+    const pending = page.captureDirect(controller.signal);
+    await started;
+    controller.abort();
+    release();
+    await expect(pending).rejects.toThrow("The screenshot was cancelled.");
+    expect(page.calls).not.toContain("direct screenshot");
+    expect(await page.captureDirect(new AbortController().signal)).toMatchObject(OWN);
   });
 
   it("does not start a PNG stream when an earlier stop answers after cancellation", async () => {
