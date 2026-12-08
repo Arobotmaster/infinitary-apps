@@ -896,23 +896,51 @@ export function createTaskBrowserHost(
     // A separate process routes the kept default context through its own guard.
     kept: chromeEngine(kind, { kept: true }),
   }));
+  const openStrict = async (input: HostBrowserOpen): Promise<HostBrowserPage> => {
+    if (input.kept) throw new Error("A Chrome-only session cannot use the shared kept profile.");
+    const profileDir = join(app.getPath("temp"), `infinitary-task-chrome-${randomUUID()}`);
+    const engine = chromeEngine("chrome", {
+      profileDir,
+      fontconfig: input.fontconfig,
+      chromePath: input.chromePath,
+    });
+    const cleanup = async (): Promise<void> => {
+      await engine.stop();
+      await rm(profileDir, { recursive: true, force: true });
+    };
+    try {
+      const page = await engine.open(input);
+      const close = page.close;
+      page.close = () => {
+        close();
+        void cleanup().catch((error) =>
+          console.error("[task-browser] Chrome cleanup failed", error),
+        );
+      };
+      return page;
+    } catch (error) {
+      await cleanup().catch((cleanupError) =>
+        console.error("[task-browser] Chrome cleanup failed", cleanupError),
+      );
+      throw error;
+    }
+  };
   return {
     open: (input) => {
       return openInEngine(input, {
-        installed: installed.map(({ kind, empty, kept }) => ({
-          kind,
-          // Under the managed key each browser outside the kept profile is a
-          // Chrome of its own, in a fresh profile the organization's policy
-          // reaches whole (docs/task-browser.md, "Installed browser engines").
-          open: input.kept
-            ? kept.open
-            : input.installedOnly
-              ? async (input) => {
-                  await cleared;
-                  return freshChrome(kind)(input);
-                }
-              : empty.open,
-        })),
+        installed: input.engine === "chrome"
+          ? [{ kind: "chrome", open: openStrict }]
+          : installed.map(({ kind, empty, kept }) => ({
+              kind,
+              open: input.kept
+                ? kept.open
+                : input.installedOnly
+                  ? async (input) => {
+                      await cleared;
+                      return freshChrome(kind)(input);
+                    }
+                  : empty.open,
+            })),
         builtIn: openTaskPage,
         declined: (error) =>
           error instanceof ChromeUnavailable
@@ -1029,11 +1057,13 @@ function chromeEngine(
     profileDir?: string;
     downloadsDir?: string;
     fresh?: { stopped: () => void };
+    fontconfig?: string;
+    chromePath?: string;
   } = {},
 ): ChromeEngine {
   const data = app.getPath("userData");
   const executable = (): string | undefined =>
-    findInstalledBrowser(browser, hostPlatform(), process.env, homedir());
+    options.chromePath ?? findInstalledBrowser(browser, hostPlatform(), process.env, homedir());
   const engine = createChromeEngine({
     browser,
     executable,
@@ -1041,20 +1071,18 @@ function chromeEngine(
     profileDir:
       options.profileDir ??
       (options.kept ? keptBrowserProfile(browser) : join(data, `task-browser-${browser}`)),
-    downloadsDir:
-      options.downloadsDir ??
-      join(
-        app.getPath("temp"),
-        `infinitary-task-downloads-${process.pid}-${browser}${options.kept ? "-kept" : ""}`,
-      ),
+    downloadsDir: options.downloadsDir ?? (options.profileDir
+      ? join(options.profileDir, "downloads")
+      : join(app.getPath("temp"), `infinitary-task-downloads-${process.pid}-${browser}${options.kept ? "-kept" : ""}`)),
     policy: () => installedBrowserPolicy(browser),
-    env: () => hostEnv(),
+    env: () => ({ ...hostEnv(), ...(options.fontconfig ? { FONTCONFIG_FILE: options.fontconfig } : {}) }),
     clipboard: systemClipboard,
     log: (line) => console.info(line),
     claims: (url) => app.getApplicationNameForProtocol(url) !== "",
     ...(hostPlatform() === "darwin"
       ? { ownBrowser: (url) => openOwnBrowser(executable(), url) }
       : {}),
+    ...(options.profileDir ? { requireChromeProduct: true as const } : {}),
     ...(options.kept ? { kept: true as const } : {}),
     ...(options.fresh ? { fresh: options.fresh } : {}),
   });

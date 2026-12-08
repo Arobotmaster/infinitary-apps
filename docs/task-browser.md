@@ -966,6 +966,11 @@ These windows are not the app's.
 ## Installed browser engines
 
 When a task opens a browser, the computer running the task tries its own Google Chrome first, then Microsoft Edge, then the built-in engine.
+A task can require Chrome with `infinitary-browser-axi open <url> --engine chrome` and, when needed, choose its executable with `--chrome-path <absolute-path>`.
+That session starts an isolated Chrome process and never tries Edge or the built-in engine; an incompatible existing session is refused and a failed start returns its original diagnostic.
+The requirement stays with the stopped page for Open again, including after a restart.
+On Linux, the command's `FONTCONFIG_FILE`, when set, is passed to that session's Chrome process; each task must provide its own configuration and fonts.
+A Chrome-only session cannot enter the shared kept profile.
 Neither browser is downloaded by Infinitary, and no app setting chooses one.
 An installed browser is skipped if it is missing, too old, or cannot start or answer, including when a company policy prevents it.
 Too old is older than 135, the first version that draws the in-page dropdown, and on a Mac older than 156, the first version that draws a window created minimized, as every task browser's window is: an older one there runs the page but answers no picture and streams no frame.
@@ -1047,6 +1052,8 @@ An older computer that runs work never asks, so its browsers keep the built-in e
 
 The task's timeline gets one line when its browser opens, with the origin, and one when it stops on its own (half an hour unused, or the page stopped working).
 A picture goes to the task's evidence folder under the name the crewmate gave it, or the first free `page-N.png`, and a card may show it by that path (`docs/card-authoring.md`).
+The screenshot answer also carries the PNG's SHA-256, dimensions, capture mode, task, browser session and generation, page identity, and the engine and version when the photographed page reports them.
+A Chrome-only session refuses a screenshot if its page did not report a Chrome version.
 A download goes to its `downloads/` folder and adds one line to the timeline ("A download").
 
 ## Tests

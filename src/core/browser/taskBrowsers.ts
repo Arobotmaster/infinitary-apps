@@ -203,6 +203,10 @@ export class TaskBrowsers {
   private quitting = false;
   /** A task's last browser, stopped, as the captain reads it until the app quits. */
   private readonly ended = new Map<string, Extract<TaskBrowserFact, { state: "stopped" }>>();
+  private readonly endedStrict = new Map<
+    string,
+    { engine: "chrome"; fontconfig?: string; chromePath?: string }
+  >();
   /** The project folder a task's stopped browser served, so Open again serves it afresh. */
   private readonly endedServers = new Map<
     string,
@@ -945,6 +949,7 @@ export class TaskBrowsers {
     }
     // A closed task's build is not brought back: nothing is kept for it.
     this.restored.add(taskId);
+    this.endedStrict.delete(taskId);
     this.options.kept?.remove(taskId);
     this.allowed.delete(taskId);
     this.outages.forget(taskId);
@@ -976,6 +981,15 @@ export class TaskBrowsers {
             generation: browser.generation,
           },
           ...(browser.server ? { served: this.servedOf(browser) } : {}),
+          ...(browser.engine
+            ? {
+                strict: {
+                  engine: browser.engine,
+                  ...(browser.fontconfig ? { fontconfig: browser.fontconfig } : {}),
+                  ...(browser.chromePath ? { chromePath: browser.chromePath } : {}),
+                },
+              }
+            : {}),
           ...(saved?.size ? { saved: Object.fromEntries(saved) } : {}),
         });
       }
@@ -1000,6 +1014,9 @@ export class TaskBrowsers {
       kept?: boolean;
       cancelled?: () => boolean;
       stillOpening?: () => boolean;
+      engine?: "chrome";
+      fontconfig?: string;
+      chromePath?: string;
     } = {},
   ): Promise<Browser | undefined> {
     // The check and the claim run with no await between them, so two opens
@@ -1029,7 +1046,7 @@ export class TaskBrowsers {
     taskId: string,
     url: string,
     opened: string,
-    options: { captains?: boolean; kept?: boolean; stillOpening?: () => boolean },
+    options: { captains?: boolean; kept?: boolean; stillOpening?: () => boolean; engine?: "chrome"; fontconfig?: string; chromePath?: string },
     claim: { held: boolean },
     cancelled: () => boolean,
   ): Promise<Browser | undefined> {
@@ -1038,6 +1055,9 @@ export class TaskBrowsers {
     const saved = options.captains ? new Map<string, string>() : allowed;
     const first = this.newEntry(taskId);
     const browser: Browser = {
+      ...(options.engine ? { engine: options.engine } : {}),
+      ...(options.fontconfig ? { fontconfig: options.fontconfig } : {}),
+      ...(options.chromePath ? { chromePath: options.chromePath } : {}),
       pages: [first],
       size: this.pageSize(taskId),
       current: first,
@@ -1076,9 +1096,13 @@ export class TaskBrowsers {
       return undefined;
     }
     const current = () => !cancelled() && options.stillOpening?.() !== false;
-    const page = current()
-      ? await this.openPageIn(taskId, browser, first, options.kept === true, cancelled)
-      : undefined;
+    let page: Awaited<ReturnType<TaskBrowsers["openPageIn"]>>;
+    try {
+      page = current() ? await this.openPageIn(taskId, browser, first, options.kept === true, cancelled) : undefined;
+    } catch (error) {
+      browser.guard.close();
+      throw error;
+    }
     if (!page || "refused" in page || !current()) {
       if (page && !("refused" in page)) page.close();
       browser.guard.close();
@@ -1163,16 +1187,13 @@ export class TaskBrowsers {
     const notices = browser.notices;
     let closeUnsigned: (() => void) | undefined;
     try {
-      // A refusal from an earlier open is no longer why this one failed.
       this.engineRefusals.delete(taskId);
-      const installedOnly = await Promise.resolve(
-        this.options.installedOnly?.(taskId) ?? false,
-      ).catch(() => true);
-      // The installed browser's extension installer never answers the
-      // guard's sign-in, so the guard carries it unsigned until the browser
-      // opened, at most UNSIGNED_INSTALL_MS (docs/architecture.md §1).
+      const installedOnly = await Promise.resolve(this.options.installedOnly?.(taskId) ?? false).catch(() => true);
       closeUnsigned = installedOnly ? guard.admitUnsigned?.(UNSIGNED_INSTALL_MS) : undefined;
       const page = await this.options.host.open({
+        ...(browser.engine ? { engine: browser.engine } : {}),
+        ...(browser.fontconfig ? { fontconfig: browser.fontconfig } : {}),
+        ...(browser.chromePath ? { chromePath: browser.chromePath } : {}),
         viewport: { ...browser.size },
         proxy: {
           host: guard.host,
@@ -1261,6 +1282,7 @@ export class TaskBrowsers {
       return page;
     } catch (error) {
       if (error instanceof HostEngineRefused) this.engineRefusals.set(taskId, error);
+      if (browser.engine) throw error;
       return undefined;
     } finally {
       closeUnsigned?.();
@@ -1394,6 +1416,13 @@ export class TaskBrowsers {
         generation: browser.generation,
       };
       this.ended.set(taskId, ended);
+      if (browser.engine)
+        this.endedStrict.set(taskId, {
+          engine: browser.engine,
+          ...(browser.fontconfig ? { fontconfig: browser.fontconfig } : {}),
+          ...(browser.chromePath ? { chromePath: browser.chromePath } : {}),
+        });
+      else this.endedStrict.delete(taskId);
       // Kept with the task, so a restart can still open it again; never once it closed.
       if (why === "task-closed") this.options.kept?.remove(taskId);
       else {
@@ -1401,6 +1430,7 @@ export class TaskBrowsers {
         const saved = this.allowed.get(taskId);
         this.options.kept?.write(taskId, {
           fact: ended,
+          ...(this.endedStrict.has(taskId) ? { strict: this.endedStrict.get(taskId) } : {}),
           ...(served ? { served } : {}),
           ...(saved ? { saved: Object.fromEntries(saved) } : {}),
         });
@@ -1450,6 +1480,7 @@ export class TaskBrowsers {
     if (!page || page.fact.stopped === "task-closed") return undefined;
     this.ended.set(taskId, page.fact);
     if (page.served) this.endedServers.set(taskId, page.served);
+    if (page.strict) this.endedStrict.set(taskId, page.strict);
     if (page.saved) this.allowed.set(taskId, new Map(Object.entries(page.saved)));
     return page.fact;
   }
@@ -1534,17 +1565,16 @@ export class TaskBrowsers {
       };
     }
     const why = this.stopped.get(taskId);
-    const browser = await this.start(
-      taskId,
-      check.url.href,
-      `you opened its browser again at ${check.url.origin}`,
-      // A browser his own click started opens again as his.
-      {
-        captains: Boolean(server && served?.captains),
-        cancelled,
-        stillOpening: () => this.endedOf(taskId) === ended,
-      },
-    );
+    let browser: Browser | undefined;
+    try {
+      browser = await this.start(taskId, check.url.href,
+        `you opened its browser again at ${check.url.origin}`,
+        { captains: Boolean(server && served?.captains), cancelled,
+          stillOpening: () => this.endedOf(taskId) === ended, ...this.endedStrict.get(taskId) });
+    } catch (error) {
+      server?.close();
+      return { ok: false, text: error instanceof Error ? `${error.name}: ${error.message}` : String(error) };
+    }
     if (!browser) {
       server?.close();
       if (this.endedOf(taskId) !== ended) return reopenGone();

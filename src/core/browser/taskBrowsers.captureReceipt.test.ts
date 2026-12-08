@@ -1,0 +1,49 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { type FakePage, harness, openPopup, PNG } from "../../../tests/helpers/taskBrowserStandIn";
+import type { HostBrowserPage } from "../host";
+
+describe("INA-31 screenshot receipts", () => {
+  it("keeps the photographed page's identity when a popup becomes current during capture", async () => {
+    const { browsers, pages } = harness();
+    const browser = browsers.forTask("t1");
+    await browser.navigate({ url: "http://localhost:5173/" });
+    const first = pages[0] as FakePage;
+    (first as HostBrowserPage).engine = { kind: "chrome", version: "158.0.8127.107" };
+    let finish: (() => void) | undefined;
+    let started: (() => void) | undefined;
+    const captureStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    first.capture = async () => {
+      started?.();
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      return { png: PNG, width: 1280, height: 800 };
+    };
+    const pending = browser.capture({});
+    await captureStarted;
+    const second = openPopup(first, "http://localhost:5173/other");
+    expect(second).toBeDefined();
+    if (second) (second as HostBrowserPage).engine = { kind: "edge", version: "158.0.8127.107" };
+    finish?.();
+    const result = await pending;
+    expect(result.page?.url).toBe("http://localhost:5173/");
+    expect(result.capture).toMatchObject({
+      task: "t1",
+      session: browsers.session,
+      generation: 1,
+      page: 1,
+      engine: { kind: "chrome", version: "158.0.8127.107" },
+      mode: "viewport",
+    });
+    expect(result.picture).toBeDefined();
+    if (!result.picture) throw new Error("The screenshot was not saved");
+    expect(result.capture?.sha256).toBe(
+      createHash("sha256").update(readFileSync(result.picture.path)).digest("hex"),
+    );
+    await browser.close();
+  });
+});

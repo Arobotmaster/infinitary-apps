@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { encode } from "@toon-format/toon";
 import { AxiError } from "axi-sdk-js";
 import { HERE } from "../../shared/deviceNames";
@@ -125,8 +126,21 @@ function pageOutput(answer: ChannelAnswer, rules: readonly string[]): string {
   const parts = [encode({ page, did: facts.did })];
   if (answer.body) parts.push(answer.body);
   if (answer.diagnostics) parts.push(diagnosticsOutput(answer.diagnostics));
-  // The words name the picture's path and size; the help says how to see it.
-  if (answer.picture) parts.push(encode({ picture: answer.picture.path }));
+  if (answer.picture)
+    parts.push(
+      encode({
+        picture: answer.picture.path,
+        ...(answer.capture
+          ? {
+              capture: {
+                ...answer.capture,
+                width: answer.picture.width,
+                height: answer.picture.height,
+              },
+            }
+          : {}),
+      }),
+    );
   const help = helpOf(answer, rules);
   if (help.length > 0) parts.push(encode({ help }));
   return parts.join("\n");
@@ -235,7 +249,8 @@ function command(
 
 const NO_RULES: readonly string[] = [];
 // i18n-exempt: a command's usage, read in the crewmate's shell
-const OPEN_SPEC = "open <url> [--start <command> --within <seconds>]";
+const OPEN_SPEC =
+  "open <url> [--engine chrome] [--chrome-path <path>] [--start <command> --within <seconds>]";
 const SCROLL_DIRECTIONS = ["up", "down", "top", "bottom"] as const;
 type ScrollDirection = (typeof SCROLL_DIRECTIONS)[number];
 
@@ -265,8 +280,34 @@ export function browserCommands(
           invalid("open needs one address", usage("open", OPEN_SPEC));
         const start = args.flags["--start"];
         const within = args.flags["--within"];
+        const engine = args.flags["--engine"];
+        const fontconfig = engine === "chrome" ? process.env.FONTCONFIG_FILE : undefined;
+        const chromePath = args.flags["--chrome-path"];
+        if (
+          chromePath !== undefined &&
+          (engine !== "chrome" || typeof chromePath !== "string" || !isAbsolute(chromePath))
+        )
+          // i18n-exempt: command refusal served to the crewmate's model
+          invalid(
+            "--chrome-path needs --engine chrome and an absolute path",
+            usage("open", OPEN_SPEC),
+          );
+        if (engine !== undefined && engine !== "chrome")
+          // i18n-exempt: command refusal served to the crewmate's model
+          invalid("--engine accepts chrome", usage("open", OPEN_SPEC));
         if (start === undefined && within === undefined)
-          return ask(browser, "open", "navigate", { url }, openRules);
+          return ask(
+            browser,
+            "open",
+            "navigate",
+            {
+              url,
+              ...(engine ? { engine } : {}),
+              ...(fontconfig ? { fontconfig } : {}),
+              ...(typeof chromePath === "string" ? { chromePath } : {}),
+            },
+            openRules,
+          );
         if (typeof start !== "string" || !start.trim())
           // i18n-exempt: a command refusal read in the crewmate's shell
           invalid(
@@ -284,11 +325,17 @@ export function browserCommands(
           browser,
           "open",
           "navigate",
-          { url, start: { command: start, withinSeconds: seconds } },
+          {
+            url,
+            ...(engine ? { engine } : {}),
+            ...(fontconfig ? { fontconfig } : {}),
+            ...(typeof chromePath === "string" ? { chromePath } : {}),
+            start: { command: start, withinSeconds: seconds },
+          },
           openRules,
         );
       },
-      { "--start": "value", "--within": "value" },
+      { "--engine": "value", "--chrome-path": "value", "--start": "value", "--within": "value" },
     ),
     back: command("back", "Go back a page.", async (args, browser) => {
       none(args, "back", "back");

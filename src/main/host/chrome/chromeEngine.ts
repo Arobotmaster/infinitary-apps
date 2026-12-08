@@ -96,6 +96,7 @@ export class ChromeUnavailable extends Error {
     readonly extension?: string,
   ) {
     super(`Installed browser could not open a task browser (${reason}): ${detail}`);
+    this.name = "ChromeUnavailable";
   }
 }
 
@@ -208,6 +209,7 @@ const PERMISSIONS = [
 
 export type ChromeEngineOptions = {
   browser?: InstalledBrowser;
+  requireChromeProduct?: true;
   /** Where Chrome is on this computer, or nothing when it is not installed. */
   executable: () => string | undefined;
   platform: NodeJS.Platform;
@@ -481,6 +483,15 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         START_MS,
       );
     });
+    const endFailedStart = async (): Promise<void> => {
+      pipe.close();
+      if (child.exitCode !== null || child.signalCode !== null) return;
+      await new Promise<void>((resolve) => {
+        child.once("exit", () => resolve());
+        child.once("error", () => resolve());
+        if (!child.kill("SIGKILL")) resolve();
+      });
+    };
     let product: string;
     try {
       ({ product } = await Promise.race([
@@ -489,17 +500,20 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         timedOut,
       ]));
     } catch (error) {
-      child.kill();
-      pipe.close();
+      await endFailedStart();
       throw error instanceof ChromeUnavailable
         ? error
         : new ChromeUnavailable("would-not-start", String(error));
     } finally {
       clearTimeout(timer);
     }
+    if (options.requireChromeProduct && !product.startsWith("Chrome/")) {
+      await endFailedStart();
+      // i18n-exempt: original engine diagnostic returned to the command
+      throw new ChromeUnavailable("would-not-start", `unexpected browser product: ${product}`);
+    }
     if (chromeTooOld(product, options.platform)) {
-      void pipe.send("Browser.close").catch(() => undefined);
-      setTimeout(() => child.kill(), STOP_MS).unref();
+      await endFailedStart();
       throw new ChromeUnavailable(
         "too-old",
         `${product} is older than ${minimumChromeMajor(options.platform)}`,
@@ -941,6 +955,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       discard(state, sessionId, info.targetId);
       return;
     }
+    page.page.engine = { kind: browser, version: state.version };
     context.pages.set(info.targetId, page);
     state.targets.set(info.targetId, { context, sessionId });
     state.sessions.set(sessionId, page);

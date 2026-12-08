@@ -328,6 +328,9 @@ export type HostBrowserProxy = { host: string; port: number; username: string; p
  * the first page's own doings the core reports to the crewmate.
  */
 export type HostBrowserOpen = HostPageEvents & {
+  engine?: "chrome";
+  fontconfig?: string;
+  chromePath?: string;
   /**
    * The size the first page lays out at: the check's own, or the room the
    * captain's maximized view gives it (docs/task-browser.md, "The view").

@@ -115,6 +115,7 @@ A ref is written as the outline shows it, with or without `@`: `@g1:e5`, `g1:e5`
 | --- | --- |
 | `infinitary-browser-axi` | Home: the page now, with how to use it, or that no browser is open and how to open one; reads a kept answer. |
 | `open <url>` | Open a public website over https, a private site the captain allowed, or a page this Mac serves. |
+| `open <url> --engine chrome [--chrome-path <path>]` | Require Chrome for this session, optionally using an absolute executable path; a failed start returns its diagnostic without trying another engine. |
 | `open <url> --start <command> --within <seconds>` | The same open of a page this Mac serves, saving the command that starts it and how long it may take to answer, which the host runs when nothing answers there (`docs/task-browser.md`, "Starting a page again"). |
 | `back`, `forward`, `reload` | Move the page; a form's answer is never reloaded. |
 | `snapshot [@ref] [--from <line>] [--find <words>] [--full]` | Read the page as an outline window, from a line or around words; `--full` shows every line; a ref reads a cut passage in full. |
@@ -125,7 +126,7 @@ A ref is written as the outline shows it, with or without `@`: `@g1:e5`, `g1:e5`
 | `upload <path>...` | Give a page that asked for a file one from the task's working copy (`docs/task-browser.md`, "A page that asks for a file"). |
 | `press <key> [@ref]` | Press a key on a control or on what has focus. |
 | `scroll <up\|down\|top\|bottom> [@ref]` | Scroll the page, or bring an element into view. |
-| `screenshot [name] [--uid @ref] [--full-page] [--reason <why>]` | Photograph into the evidence folder; the crewmate opens the file with its read tool. |
+| `screenshot [name] [--uid @ref] [--full-page] [--reason <why>]` | Photograph into the evidence folder and return the captured page's identity, dimensions, mode, PNG digest, and engine when reported. |
 | `pages`, `selectpage <n>`, `closepage <n>` | The browser's pages, which is current, and closing a second one. |
 | `console`, `network` | The page's bounded diagnostic lists. |
 | `withdraw` | Take back a request still waiting for the captain, keeping the browser as it is. |
