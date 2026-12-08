@@ -21,7 +21,14 @@ describe("INA-31 Chrome-only command", () => {
     };
     await runTaskAxiCli(
       browserAxi("1.0.0", async () => browser),
-      ["open", "http://localhost:5173/", "--engine", "chrome"],
+      [
+        "open",
+        "http://localhost:5173/",
+        "--engine",
+        "chrome",
+        "--fontconfig",
+        "/tmp/task-fonts/fonts.conf",
+      ],
       { write: () => undefined },
     );
     expect(calls).toEqual([
@@ -30,6 +37,7 @@ describe("INA-31 Chrome-only command", () => {
         input: {
           url: "http://localhost:5173/",
           engine: "chrome",
+          fontconfig: "/tmp/task-fonts/fonts.conf",
         },
       },
     ]);
@@ -65,4 +73,32 @@ describe("INA-31 Chrome-only command", () => {
       error: "ChromeUnavailable: Chrome did not answer: sandbox failure",
     });
   });
+  it.each(["not-installed", "too-old", "would-not-start"] as const)(
+    "returns the %s startup category",
+    async (reason) => {
+      process.exitCode = 0;
+      let output = "";
+      const browser: BrowserConnection = {
+        call: async () => ({
+          kind: "answer",
+          answer: {
+            text: `ChromeUnavailable: ${reason}`,
+            refused: "refused",
+            startupError: { name: "ChromeUnavailable", message: reason, reason },
+          },
+        }),
+      };
+      await runTaskAxiCli(
+        browserAxi("1.0.0", async () => browser),
+        ["open", "http://localhost:5173/", "--engine", "chrome"],
+        {
+          write: (chunk) => {
+            output += chunk;
+          },
+        },
+      );
+      expect(process.exitCode).not.toBe(0);
+      expect(decode(output)).toMatchObject({ code: reason, error: `ChromeUnavailable: ${reason}` });
+    },
+  );
 });

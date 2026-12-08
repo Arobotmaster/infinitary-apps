@@ -61,4 +61,19 @@ describe("INA-31 screenshot receipts", () => {
     expect(result.capture).toBeUndefined();
     await browser.close();
   });
+  it("refuses a same-address error document committed during capture", async () => {
+    const { browsers, pages } = harness();
+    const browser = browsers.forTask("t1");
+    await browser.navigate({ url: "http://localhost:5173/" });
+    const page = pages[0] as FakePage;
+    page.capture = async () => {
+      page.opened.onDocumentChanged?.();
+      page.opened.onLoadFailed("http://localhost:5173/");
+      return { png: PNG, width: 1280, height: 800 };
+    };
+    const answer = await browser.capture({});
+    expect(answer.refused).toBe("refused");
+    expect(answer.picture).toBeUndefined();
+    await browser.close();
+  });
 });

@@ -36,6 +36,7 @@ import type { BrowserReturned, TaskBrowsersOptions } from "./taskBrowsers";
 
 /** One page of a task's browser: its first, or one a page opened. */
 export type PageEntry = {
+  documentVersion?: number;
   diagnostics: PageDiagnostics;
   page: HostBrowserPage;
   refs: RefBook;

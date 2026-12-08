@@ -347,7 +347,8 @@ export class SavedSignInGrants {
   async openForSignIn(taskId: string, browser: Browser): Promise<void> {
     const url = addressOf(browser, browser.current);
     if (!isWebAddress(url) || browser.captains || !this.core.options.signIns) return;
-    if (browser.engine === "chrome" || !(await this.move(taskId, browser, true, url))) {
+    if (browser.engine === "chrome") return;
+    if (!(await this.move(taskId, browser, true, url))) {
       this.core.options.note?.(
         taskId,
         "its browser could not open the kept profile, so this sign-in will not stay for later tasks",

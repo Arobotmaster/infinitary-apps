@@ -65,7 +65,11 @@ export class PageEvents {
     const live = (): boolean => this.core.browsers.get(taskId) === browser;
     const notices = browser.notices;
     return {
+      onDocumentChanged: () => {
+        entry.documentVersion = (entry.documentVersion ?? 0) + 1;
+      },
       onNavigated: (url) => {
+        entry.documentVersion = (entry.documentVersion ?? 0) + 1;
         entry.refs = this.core.newBook(taskId);
         entry.answered = undefined;
         // A new document has none of the old one's file fields.

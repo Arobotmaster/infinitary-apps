@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { encode } from "@toon-format/toon";
 import { AxiError } from "axi-sdk-js";
 import { HERE } from "../../shared/deviceNames";
@@ -196,7 +197,9 @@ function diagnosticsOutput(list: NonNullable<ChannelAnswer["diagnostics"]>): str
 function refusal(answer: ChannelAnswer, lead = ""): never {
   throw new AxiError(
     `${lead}${answer.text}`,
-    answer.startupError?.name ?? (answer.refused === "invalid" ? "VALIDATION_ERROR" : "REFUSED"),
+    answer.startupError?.reason ??
+      answer.startupError?.name ??
+      (answer.refused === "invalid" ? "VALIDATION_ERROR" : "REFUSED"),
   );
 }
 
@@ -248,7 +251,8 @@ function command(
 
 const NO_RULES: readonly string[] = [];
 // i18n-exempt: a command's usage, read in the crewmate's shell
-const OPEN_SPEC = "open <url> [--engine chrome] [--start <command> --within <seconds>]";
+const OPEN_SPEC =
+  "open <url> [--engine chrome] [--fontconfig <path>] [--start <command> --within <seconds>]";
 const SCROLL_DIRECTIONS = ["up", "down", "top", "bottom"] as const;
 type ScrollDirection = (typeof SCROLL_DIRECTIONS)[number];
 
@@ -279,7 +283,16 @@ export function browserCommands(
         const start = args.flags["--start"];
         const within = args.flags["--within"];
         const engine = args.flags["--engine"];
-        const fontconfig = engine === "chrome" ? process.env.FONTCONFIG_FILE : undefined;
+        const fontconfig = args.flags["--fontconfig"];
+        if (
+          fontconfig !== undefined &&
+          (engine !== "chrome" || typeof fontconfig !== "string" || !isAbsolute(fontconfig))
+        )
+          // i18n-exempt: command refusal served to the crewmate
+          invalid(
+            "--fontconfig needs --engine chrome and an absolute path",
+            usage("open", OPEN_SPEC),
+          );
         if (engine !== undefined && engine !== "chrome")
           // i18n-exempt: command refusal served to the crewmate's model
           invalid("--engine accepts chrome", usage("open", OPEN_SPEC));
@@ -291,7 +304,7 @@ export function browserCommands(
             {
               url,
               ...(engine ? { engine } : {}),
-              ...(fontconfig ? { fontconfig } : {}),
+              ...(typeof fontconfig === "string" ? { fontconfig } : {}),
             },
             openRules,
           );
@@ -315,13 +328,13 @@ export function browserCommands(
           {
             url,
             ...(engine ? { engine } : {}),
-            ...(fontconfig ? { fontconfig } : {}),
+            ...(typeof fontconfig === "string" ? { fontconfig } : {}),
             start: { command: start, withinSeconds: seconds },
           },
           openRules,
         );
       },
-      { "--engine": "value", "--start": "value", "--within": "value" },
+      { "--engine": "value", "--fontconfig": "value", "--start": "value", "--within": "value" },
     ),
     back: command("back", "Go back a page.", async (args, browser) => {
       none(args, "back", "back");

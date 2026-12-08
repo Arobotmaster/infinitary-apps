@@ -255,6 +255,7 @@ export class TaskBrowsers {
    * command finding a control and pressing it.
    */
   private readonly steady = new Queues<Browser>();
+  private readonly opens = new Queues<string>();
   private readonly max: number;
   private readonly idleMs: number;
   private readonly timer: (ms: number, fn: () => void) => () => void;
@@ -648,6 +649,7 @@ export class TaskBrowsers {
           })
           .finally(() => this.outages.answeredAgain(taskId));
       },
+
       inspect: (input) =>
         this.queues.run(
           taskId,

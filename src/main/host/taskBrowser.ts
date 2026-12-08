@@ -898,7 +898,9 @@ export function createTaskBrowserHost(
   }));
   const strictEngines = new Set<() => Promise<void>>();
   const stopStrict = async (): Promise<void> => {
-    await Promise.all([...strictEngines].map((stop) => stop()));
+    const results = await Promise.allSettled([...strictEngines].map((stop) => stop()));
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed?.status === "rejected") throw failed.reason;
   };
   deferCoreDisposal(app, stopStrict);
   const openStrict = async (input: HostBrowserOpen): Promise<HostBrowserPage> => {
@@ -916,13 +918,10 @@ export function createTaskBrowserHost(
     let cleaning: Promise<void> | undefined;
     const cleanup = (): Promise<void> => {
       cleaning ??= (async () => {
-        try {
-          await engine.stop();
-          await rm(profileDir, { recursive: true, force: true });
-        } finally {
-          strictEngines.delete(cleanup);
-          shared[CHROME_ENGINES]?.delete(engine);
-        }
+        await engine.stop();
+        await rm(profileDir, { recursive: true, force: true });
+        strictEngines.delete(cleanup);
+        shared[CHROME_ENGINES]?.delete(engine);
       })();
       return cleaning;
     };

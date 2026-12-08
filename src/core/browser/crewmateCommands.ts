@@ -118,7 +118,7 @@ export type BrowserAnswer = {
    * (docs/axi-commands.md, "A shell's limit").
    */
   held?: "waiting" | "captain";
-  startupError?: { name: string; message: string };
+  startupError?: { name: string; message: string; reason?: string };
   page?: BrowserPageFacts;
   body?: string;
   next?: string[];
@@ -553,7 +553,15 @@ export class CrewmateCommands {
         if (!strict) throw error;
         const name = error instanceof Error ? error.name : "Error";
         const message = error instanceof Error ? error.message : String(error);
-        return { text: `${name}: ${message}`, refused: "refused", startupError: { name, message } };
+        const reason =
+          error instanceof Error && "reason" in error && typeof error.reason === "string"
+            ? error.reason
+            : undefined;
+        return {
+          text: `${name}: ${message}`,
+          refused: "refused",
+          startupError: { name, message, ...(reason ? { reason } : {}) },
+        };
       }
       if (!browser) {
         const engine = this.core.engineRefusal(taskId);
@@ -721,6 +729,7 @@ export class CrewmateCommands {
     }
     browser.did = input.fullPage === true ? "photographed the whole page" : "photographed the page";
     return this.guarded(taskId, browser, "photograph the page", async () => {
+      const documentVersion = capturedPage.documentVersion;
       if (signedIn(browser)) {
         // A picture would show the typed text, or a key, the outline holds back.
         const { withheld, keys } = outlinePage(
@@ -754,6 +763,7 @@ export class CrewmateCommands {
           `Did not photograph: that element is hidden or removed. Read the page with ${browserCommand("snapshot")}.`,
         );
       if (
+        capturedPage.documentVersion !== documentVersion ||
         capturedPage.refs !== documentRefs ||
         entryLine(browser, capturedPage) !== capturedLine ||
         !browser.pages.includes(capturedPage)

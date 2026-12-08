@@ -587,6 +587,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
         unreachableUrl?: string;
       };
       if (frame.parentId || frame.id !== targetId) return;
+      events.onDocumentChanged?.();
       // Chrome's own page for a load that failed is no new document of the
       // site's: the built-in engine reports none either.
       if (frame.unreachableUrl) {

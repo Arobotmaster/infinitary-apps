@@ -302,6 +302,7 @@ type Context = {
   open: HostBrowserOpen;
   first?: ChromePage;
   ready?: (page: ChromePage) => void;
+  fail?: (error: unknown) => void;
   pages: Map<string, ChromePage>;
   downloads: Map<string, Download>;
   downloadDir: string;
@@ -314,6 +315,7 @@ type Context = {
 type Running = {
   pipe: CdpPipe;
   child: ChildProcess;
+  closed: Promise<void>;
   version: string;
   /**
    * Started under the managed key: its downloads go through Chrome's own
@@ -325,6 +327,8 @@ type Running = {
   extensions: readonly string[];
   /** The wait for them, once per Chrome. */
   extensionsReady?: Promise<void>;
+  diagnostic: () => string;
+
   /** The proxy the kept profile's Chrome started with. */
   proxy?: string;
   /** The kept profile's permissions and downloads, set once for its default context. */
@@ -375,6 +379,8 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   let cancelStarting: (() => void) | undefined;
   // Each Chrome still on its way out, so a stop can wait until its profile is let go.
   const exiting = new Set<Promise<void>>();
+  const owned = new Set<Running>();
+  const stopping = new WeakSet<Running>();
 
   /**
    * A start that failed. One browser's own Chrome never reaches its stop
@@ -493,9 +499,12 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         const state: Running = {
           pipe,
           child,
+          closed,
           version: product.replace(/^(?:Chrome|Edg)\//, ""),
           managed,
           extensions: policy?.extensions ?? [],
+          diagnostic: () => stderr.trim(),
+
           ...(proxy ? { proxy } : {}),
           awaitingFirst: [],
           contexts: new Map(),
@@ -509,6 +518,8 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
           quietUntil: 0,
           handedAt: 0,
         };
+        owned.add(state);
+        child.once("close", () => owned.delete(state));
         pipe.on((method, params, sessionId) => event(state, method, params, sessionId));
         pipe.onClose(() => ended(state, `${name} closed`));
         if (options.ownBrowser) {
@@ -558,6 +569,17 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       running = undefined;
     }
     for (const context of state.contexts.values()) {
+      if (context.fail) {
+        stopChrome(state);
+        void Promise.allSettled([...exiting]).then(() =>
+          context.fail?.(
+            new ChromeUnavailable(
+              "would-not-start",
+              `${reason}${state.diagnostic() ? `: ${state.diagnostic()}` : ""}`,
+            ),
+          ),
+        );
+      }
       context.ended = true;
       for (const page of context.pages.values()) page.gone(reason);
       for (const download of context.downloads.values()) {
@@ -570,27 +592,37 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
 
   const stopChrome = (state: Running): void => {
     const child = state.child;
-    if (child.exitCode !== null || child.signalCode !== null) return;
-    const exited = new Promise<void>((resolve) => child.once("exit", () => resolve())).then(
-      async () => {
-        await rm(options.downloadsDir, { recursive: true, force: true }).catch(() => undefined);
-        if (!options.fresh) return;
-        // Chrome's helpers may still be letting go of the folder: tried a few times.
-        await rm(options.profileDir, {
-          recursive: true,
-          force: true,
-          maxRetries: 5,
-          retryDelay: 200,
-        }).catch(() => undefined);
+    if (stopping.has(state)) return;
+    stopping.add(state);
+    let timer: NodeJS.Timeout;
+    const exited = new Promise<void>((resolve, reject) => {
+      void state.closed.then(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+      timer = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+        timer = setTimeout(
+          () => reject(new Error("Chrome did not exit after termination")),
+          STOP_MS,
+        );
+        timer.unref();
+      }, STOP_MS);
+      timer.unref();
+    }).then(async () => {
+      await rm(options.downloadsDir, { recursive: true, force: true });
+      if (options.fresh) {
+        await rm(options.profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
         options.fresh.stopped();
-      },
-    );
+      }
+    });
+
     exiting.add(exited);
-    void exited.then(() => exiting.delete(exited));
+    void exited.then(
+      () => exiting.delete(exited),
+      () => undefined,
+    );
     void state.pipe.send("Browser.close").catch(() => undefined);
-    setTimeout(() => {
-      if (child.exitCode === null && child.signalCode === null) child.kill();
-    }, STOP_MS).unref();
   };
 
   /** A context ended: Chrome stops once none is open or opening. */
@@ -900,7 +932,10 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         showWindow: (shown) => showWindow(state, info.targetId, sessionId, shown),
         claims,
         close: () => release(state, context),
-      }).catch(() => undefined);
+      }).catch((error: unknown) => {
+        context.fail?.(error);
+        return undefined;
+      });
       if (!page) {
         void send("Runtime.runIfWaitingForDebugger").catch(() => undefined);
         return;
@@ -909,10 +944,13 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       context.pages.set(info.targetId, page);
       state.targets.set(info.targetId, { context, sessionId });
       state.sessions.set(sessionId, page);
-      await page.run().catch(() => undefined);
-      // A page Chrome could not prepare is never handed to the core.
-      if (!(await page.prepared.then(() => true).catch(() => false))) return;
-      context.ready?.(page);
+      try {
+        await page.run();
+        await page.prepared;
+        context.ready?.(page);
+      } catch (error) {
+        context.fail?.(error);
+      }
       return;
     }
     // A page one of its pages opened: it joins the browser when the core lets it.
@@ -1172,9 +1210,11 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         };
         context = made;
         running.contexts.set(made.id, made);
-        const ready = new Promise<ChromePage>((resolve) => {
+        const ready = new Promise<ChromePage>((resolve, reject) => {
           made.ready = resolve;
+          made.fail = reject;
         });
+        void ready.catch(() => undefined);
         running.awaitingFirst.push(made);
         const { targetId } = await running.pipe.send<{ targetId: string }>("Target.createTarget", {
           url: "about:blank",
@@ -1227,9 +1267,11 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         downloadPath: downloadDir,
         eventsEnabled: true,
       });
-      const ready = new Promise<ChromePage>((resolve) => {
+      const ready = new Promise<ChromePage>((resolve, reject) => {
         made.ready = resolve;
+        made.fail = reject;
       });
+      void ready.catch(() => undefined);
       const { targetId } = await running.pipe.send<{ targetId: string }>("Target.createTarget", {
         url: "about:blank",
         browserContextId,
@@ -1268,8 +1310,20 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       };
       end();
       void opened.then(end, end);
-      if (error instanceof ChromeUnavailable) throw error;
-      throw new ChromeUnavailable("would-not-start", String(error));
+      const failedState = state as Running | undefined;
+      if (failedState?.pipe.isClosed) {
+        stopChrome(failedState);
+        await Promise.allSettled([...exiting]);
+      }
+      const diagnostic = failedState?.diagnostic();
+      if (error instanceof ChromeUnavailable) {
+        if (diagnostic && !error.message.includes(diagnostic)) error.message += `: ${diagnostic}`;
+        throw error;
+      }
+      throw new ChromeUnavailable(
+        "would-not-start",
+        `${String(error)}${diagnostic ? `: ${diagnostic}` : ""}`,
+      );
     } finally {
       clearTimeout(timer);
       opening -= 1;
@@ -1462,6 +1516,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         ended(state, `Infinitary stopped ${name}`);
         stopChrome(state);
       }
+      for (const state of owned) stopChrome(state);
       await Promise.all([...exiting]);
     },
     pages: () => {

@@ -1333,6 +1333,44 @@ fs.createReadStream(null, { fd: 3 }).on("data", (chunk) => {
     expect(() => process.kill(pid, 0)).toThrow();
     await engine.stop();
   });
+  it("waits for a child that closes its protocol pipe before it exits", async () => {
+    const { open } = await opening();
+    const dir = scratchDir("chrome-pipe-closed-");
+    const executable = join(dir, "chrome");
+    const pidFile = join(dir, "pid");
+    writeFileSync(
+      executable,
+      `#!${process.execPath}
+const fs = require("node:fs");
+fs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
+const out = fs.createWriteStream(null, { fd: 4 });
+fs.createReadStream(null, { fd: 3 }).on("data", (chunk) => {
+  for (const text of chunk.toString().split("\\0").filter(Boolean)) {
+    const { id, method } = JSON.parse(text);
+    const result = method === "Browser.getVersion" ? { product: "Chrome/157.0.0.0" } : {};
+    out.write(JSON.stringify({ id, result }) + "\\0");
+    if (method === "Target.setAutoAttach") setTimeout(() => { out.end(); setInterval(() => {}, 1000); }, 10);
+  }
+});
+`,
+      { mode: 0o755 },
+    );
+    const engine = createChromeEngine({
+      executable: () => executable,
+      platform: process.platform,
+      profileDir: join(dir, "profile"),
+      downloadsDir: join(dir, "downloads"),
+      env: () => process.env,
+      clipboard: NO_CLIPBOARD,
+      log: () => undefined,
+    });
+    const pendingOpen = engine.open(open).catch(() => undefined);
+    await until(() => existsSync(pidFile));
+    const pid = Number(readFileSync(pidFile, "utf8"));
+    await pendingOpen;
+    await engine.stop();
+    expect(() => process.kill(pid, 0)).toThrow();
+  });
 });
 
 /**

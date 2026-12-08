@@ -82,6 +82,33 @@ const START = { command: "pnpm dev --port 5173", withinSeconds: 60, cwd: "/work/
 const LOG = "/tasks/t1/temp/page-start.log";
 
 describe("a crewmate's open with --start", () => {
+  it("waits for an in-flight open before starting a conflicting Chrome service", async () => {
+    const starts = startsStandIn();
+    const pendingSites = deferred<readonly string[]>();
+    const h = harness({
+      starts,
+      privateSites: () => pendingSites.promise,
+      probe: async () => "refused",
+    });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({ url: "http://localhost:5173/" });
+    const second = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      start: START,
+    });
+    await flush();
+    expect(starts.saved.size).toBe(0);
+    expect(starts.runs).toHaveLength(0);
+    pendingSites.resolve([]);
+    await first;
+    const refused = await second;
+    expect(refused.refused).toBe("refused");
+    expect(starts.saved.size).toBe(0);
+    expect(starts.runs).toHaveLength(0);
+    h.browsers.closeTask("t1");
+  });
+
   it("refuses an incompatible Chrome session before saving or running its start", async () => {
     const starts = startsStandIn();
     const h = harness({ starts, probe: async () => "refused" });

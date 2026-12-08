@@ -770,7 +770,8 @@ Every browser opened in the kept profile shares it, and one kept connection guar
 
 **Signing in.**
 A crewmate that asks the captain to sign in, or to create an account, marks its request with `emit_card`'s top-level `browser_sign_in` true, beside `browser_handoff` ("Asking for help").
-The captain's click takes the browser and reopens its page at the same address in the kept profile (`BrowserControl.takeControl`, `SavedSignInGrants.openForSignIn`), so what the captain signs in to stays.
+For an ordinary session, the captain's click takes the browser and reopens its page at the same address in the kept profile (`BrowserControl.takeControl`, `SavedSignInGrants.openForSignIn`), so what the captain signs in to stays.
+For a Chrome-only session, the crewmate says before handoff that the sign-in stays only until this browser stops.
 A request without it, such as a payment review, leaves the page where it is, and the captain's sign-in there goes with the browser.
 While the captain signs in, each site the page passes through, such as a separate sign-in service, is noted on the browser (`passed`).
 
@@ -918,7 +919,8 @@ The captain reads and drives it from the home as the captain does one here (`Pla
 - What that computer has the home do once - a line on the task's timeline, the crewmate's wake on a return - arrives as a work request that the conversation's ledger answers once (`inf:work:browser-event`, `docs/helper.md` "Holding a conversation").
   Its stopped pages are kept in each task's folder there, and a page nothing answers at is checked there; the crewmate's wake for it arrives as the `unanswered` event, which that computer sends only to a home that lists the `page-unanswered` change, so an older home wakes nobody.
 - That computer keeps its own signed-in sites, in its own kept profile and its own `WebSignIns`, and nothing of a sign-in crosses between computers (`kept-sign-ins`, `src/shared/contract-changes/`).
-  A crewmate's sign-in request there reaches the home on its card with its mark (`signIn` on `browserHandoff`, `browser-sign-in-mark`), and the home's request card pause sends it back, so the captain's take opens that computer's kept profile; a home without the change drops the mark, and that sign-in ends with the browser.
+  A crewmate's sign-in request there reaches the home on its card with its mark (`signIn` on `browserHandoff`, `browser-sign-in-mark`), and the home's request card pause sends it back, so the captain's take opens that computer's kept profile for ordinary sessions.
+  A Chrome-only session stays isolated; a home without the change drops the mark, and that sign-in ends with the browser.
   The home adds that computer's name to an open browser's fact (`computer`), so the view's kept-profile words - the captions and the return question - name the computer the sign-in stays on (`signInPlace`).
   The captain signs in to its page through the view, its Return control carries the rule (`rule` on `inf:task-browser:return`), and a request card's offer is read off its fact.
   The click on that offer, the crewmate's mark that it failed, the Settings list, the rule, Remove and Remove all are orders to that computer (`inf:task-browser:use-sign-in`, `inf:task-browser:sign-in-failed`, `inf:task-browser:sign-ins`, `inf:task-browser:sign-in-rule`, `inf:task-browser:sign-in-remove`, `inf:task-browser:sign-in-remove-all`), answered there by the same rules.
@@ -969,7 +971,7 @@ When a task opens a browser, the computer running the task tries its own Google 
 A task can require Chrome with `infinitary-browser-axi open <url> --engine chrome`.
 That session starts an isolated Chrome process and never tries Edge or the built-in engine; an incompatible existing session is refused and a failed start returns its original diagnostic.
 The requirement stays with the stopped page for Open again and the task command, including after a restart.
-On Linux, the command's `FONTCONFIG_FILE`, when set, is passed to that session's Chrome process; each task must provide its own configuration and fonts.
+On Linux, `--fontconfig <absolute-path>` passes the task's Fontconfig file to that session's Chrome process; each task provides its own configuration and fonts.
 A Chrome-only session cannot use a shared sign-in.
 A handoff for sign-in stays on its isolated page, and its sign-in goes when that session stops.
 Neither browser is downloaded by Infinitary, and no app setting chooses one.
