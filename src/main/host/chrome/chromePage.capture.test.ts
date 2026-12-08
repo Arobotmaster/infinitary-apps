@@ -104,7 +104,7 @@ describe("INA-33 strict screenshot cleanup", () => {
     await browser.close();
   });
 
-  it.each(["unanswered", "refused"])("closes a page after its stream stop is %s", async (mode) => {
+  it.each(["unanswered", "refused", "restore-exception"])("closes on %s", async (mode) => {
     const gone = vi.fn();
     const close = vi.fn();
     const events = new Proxy({ onGone: gone } as unknown as HostPageEvents, {
@@ -122,9 +122,22 @@ describe("INA-33 strict screenshot cleanup", () => {
       if (method === "Target.getTargetInfo") return { targetInfo: { targetId: "target-1" } } as T;
       if (method === "Page.getFrameTree")
         return { frameTree: { frame: { id: "target-1", loaderId: "loader-1" } } } as T;
-      if (method === "Runtime.evaluate")
+      if (method === "Runtime.evaluate") {
+        if (mode === "restore-exception" && String(params.expression).includes("top: 120,"))
+          return {
+            exceptionDetails: {
+              text: "Uncaught",
+              exception: { description: "Error: scroll failed" },
+            },
+          } as T;
         return { result: { value: params.expression === "document.title" ? "Page" : true } } as T;
-      if (method === "Page.stopScreencast" && ++stops >= 2) {
+      }
+      if (method === "Page.getLayoutMetrics")
+        return {
+          cssVisualViewport: { pageX: 0, pageY: 120 },
+          cssContentSize: { width: 1280, height: 800 },
+        } as T;
+      if (method === "Page.stopScreencast" && ++stops >= 2 && mode !== "restore-exception") {
         if (mode === "refused") throw new Error("stop refused");
         return new Promise<T>(() => {});
       }
@@ -169,7 +182,7 @@ describe("INA-33 strict screenshot cleanup", () => {
     );
     vi.useFakeTimers();
     try {
-      const capture = page.page.capture({ fullPage: false });
+      const capture = page.page.capture({ fullPage: mode === "restore-exception" });
       const outcome = capture.catch((error: unknown) => error);
       await vi.advanceTimersByTimeAsync(mode === "unanswered" ? 5000 : 1);
       expect(((await outcome) as Error).message).toContain(

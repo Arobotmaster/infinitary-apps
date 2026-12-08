@@ -1156,9 +1156,7 @@ async function wholePage(
     // A whole-page picture starts at the top, and a page taller than the
     // picture's cap would keep its scroll inside the larger layout.
     if (scrolled.x !== 0 || scrolled.y !== 0) {
-      await send("Runtime.evaluate", {
-        expression: 'window.scrollTo({ left: 0, top: 0, behavior: "instant" })',
-      });
+      await scrollTo('window.scrollTo({ left: 0, top: 0, behavior: "instant" })');
     }
     if (requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
     state.size = whole;
@@ -1174,15 +1172,21 @@ async function wholePage(
     await restore();
   }
 
+  async function scrollTo(expression: string): Promise<void> {
+    const answer = await send<{ exceptionDetails?: unknown }>("Runtime.evaluate", { expression });
+    if (requireDraw && answer.exceptionDetails)
+      throw new Error("The page could not scroll for the screenshot.");
+  }
+
   async function restore(): Promise<void> {
     let failed = false;
     await layOut(send, state).catch(() => {
       failed = true;
     });
     if (scrolled.x !== 0 || scrolled.y !== 0) {
-      await send("Runtime.evaluate", {
-        expression: `window.scrollTo({ left: ${scrolled.x}, top: ${scrolled.y}, behavior: "instant" })`,
-      }).catch(() => {
+      await scrollTo(
+        `window.scrollTo({ left: ${scrolled.x}, top: ${scrolled.y}, behavior: "instant" })`,
+      ).catch(() => {
         failed = true;
       });
     }

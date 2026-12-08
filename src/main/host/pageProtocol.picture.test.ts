@@ -47,6 +47,7 @@ function engine(scrollY: number, drawn = false) {
   let failStop = false;
   let failRestore = false;
   let failScrollRestore = false;
+  let scrollException: "initial" | "restore" | undefined;
   const events = new Proxy({} as HostPageEvents, { get: () => () => undefined });
   /** The frames a PNG stream sends once started, for the size the page is laid out at. */
   let next: (size: { width: number; height: number }) => string[] = () => [];
@@ -63,6 +64,19 @@ function engine(scrollY: number, drawn = false) {
       if (method === "Page.screencastFrameAck") return {} as T;
       const expression = String(params.expression ?? "");
       if (method === "Runtime.evaluate" && expression.includes("scrollTo")) {
+        const destination = Number(/top: ([\d.]+)/.exec(expression)?.[1]);
+        if (
+          (scrollException === "initial" && destination === 0) ||
+          (scrollException === "restore" && destination === scrollY)
+        ) {
+          calls.push(`scroll exception ${destination}`);
+          return {
+            exceptionDetails: {
+              text: "Uncaught",
+              exception: { description: "Error: scroll failed" },
+            },
+          } as T;
+        }
         if (failScrollRestore && expression.includes(`top: ${scrollY},`))
           throw new Error("scroll restore refused");
         scroll = Number(/top: ([\d.]+)/.exec(expression)?.[1]);
@@ -145,6 +159,9 @@ function engine(scrollY: number, drawn = false) {
     failScrollRestore: () => {
       failScrollRestore = true;
     },
+    scrollException: (when: "initial" | "restore") => {
+      scrollException = when;
+    },
     calls,
     watched,
     scroll: () => scroll,
@@ -197,6 +214,38 @@ describe("a picture from the page's picture stream", () => {
     await expect(page.capture({ fullPage: false, requireDraw: true })).rejects.toThrow();
     expect(page.calls.some((call) => call.startsWith("stream jpeg"))).toBe(false);
   });
+
+  it("does not photograph when Chrome reports a script exception scrolling to the top", async () => {
+    const page = engine(120, true);
+    page.frames((size) => [frameOf(size.width, size.height).toString("base64")]);
+    page.scrollException("initial");
+    await expect(page.capture({ fullPage: true, requireDraw: true })).rejects.toThrow(
+      "could not scroll",
+    );
+    expect(page.calls).not.toContain("stream png 640x800");
+    expect(page.calls).toContain("scroll 120");
+  });
+
+  it("does not return a strict picture when Chrome reports a scroll restoration exception", async () => {
+    const page = engine(120, true);
+    page.frames((size) => [frameOf(size.width, size.height).toString("base64")]);
+    page.scrollException("restore");
+    await expect(page.capture({ fullPage: true, requireDraw: true })).rejects.toThrow(
+      "did not finish cleanup",
+    );
+    expect(page.calls).toContain("scroll exception 120");
+    expect(page.calls.some((call) => call.startsWith("stream jpeg"))).toBe(false);
+  });
+
+  it.each(["initial", "restore"] as const)(
+    "keeps ordinary screenshots unchanged when %s scroll reports a script exception",
+    async (when) => {
+      const page = engine(120, true);
+      page.frames((size) => [frameOf(size.width, size.height).toString("base64")]);
+      page.scrollException(when);
+      expect(await page.capture({ fullPage: true })).toMatchObject(CONTENT);
+    },
+  );
 
   it("refuses a strict whole-page picture when restoring scroll is rejected", async () => {
     const page = engine(120, true);
