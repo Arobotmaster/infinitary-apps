@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { bundleAxiProcess } from "../../../tests/helpers/axiProcessBundle";
 import { deferred } from "../../../tests/helpers/deferred";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { harness } from "../../../tests/helpers/taskBrowserStandIn";
 import type { BrowserAnswer } from "../browser/crewmateCommands";
 import type { CrewmateBrowser } from "../browser/taskBrowsers";
 import { forkChildProcess } from "../sql/forkChildProcess";
@@ -17,6 +18,7 @@ beforeAll(async () => {
   entry = await bundleAxiProcess();
 }, 60_000);
 afterEach(() => {
+  vi.useRealTimers();
   channel?.close();
 });
 async function openChannel(): Promise<AxiChannel> {
@@ -69,37 +71,88 @@ function shell(
 }
 
 describe("strict Chrome command receipts", () => {
-  it("keeps an inherited strict open when another command arrives before its timeout", async () => {
-    const channel = await openChannel();
-    const browser = standIn("Starting");
-    const entered = deferred<void>();
-    const delayed = deferred<BrowserAnswer>();
-    browser.strict = () => true;
-    browser.navigate = vi.fn(() => {
-      entered.resolve();
-      return delayed.promise;
-    });
-    const granted = channel.grant("task-a", { browser });
-    const running = shell(granted, ["open", "http://localhost:5173/"], { [SHELL_CAP_ENV]: "5000" });
-    await entered.promise;
-    const concurrent = shell(granted, ["snapshot"], { [SHELL_CAP_ENV]: "1500" });
-    const busy = await concurrent;
-    expect(busy.exitCode).toBe(1);
-    expect(decode(busy.stdout)).toMatchObject({ code: "BUSY" });
-    const waiting = await running;
-    expect(decode(waiting.stdout)).toMatchObject({ code: "RUNNING" });
-    delayed.resolve({
-      text: "Chrome did not start: sandbox failure",
-      refused: "refused",
-      startupError: {
-        name: "ChromeUnavailable",
-        message: "sandbox failure",
-        reason: "would-not-start",
-      },
-    });
-    const result = await shell(granted, []);
-    expect(decode(result.stdout)).toMatchObject({ code: "would-not-start" });
-    expect(browser.navigate).toHaveBeenCalledTimes(1);
-    expect(browser.calls.filter((call) => call.op === "inspect")).toEqual([]);
-  });
+  it.each(["shell limit", "command limit"])(
+    "keeps an inherited strict open and early concurrent request beyond the %s",
+    async (limit) => {
+      const channel = await openChannel();
+      const h = harness();
+      const browser = h.browsers.forTask("task-a");
+      await browser.navigate({ url: "http://localhost:5173/", engine: "chrome" });
+      await browser.close();
+      expect(browser.strict?.()).toBe(true);
+      const entered = deferred<void>();
+      const delayed = deferred<BrowserAnswer>();
+      const inspect = vi.spyOn(browser, "inspect");
+      browser.navigate = vi.fn(() => {
+        entered.resolve();
+        return delayed.promise;
+      });
+      const strict = browser.strict;
+      const secondEntered = deferred<void>();
+      let calls = 0;
+      browser.strict = () => {
+        if (++calls === 2) secondEntered.resolve();
+        return strict?.() ?? false;
+      };
+      const granted = channel.grant("task-a", { browser });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const running = shell(
+        granted,
+        ["open", "http://localhost:5173/"],
+        limit === "shell limit" ? { [SHELL_CAP_ENV]: "5000" } : {},
+      );
+      await entered.promise;
+      const concurrent = shell(granted, ["open", "http://localhost:5173/other"], {
+        [SHELL_CAP_ENV]: "1500",
+      });
+      await secondEntered.promise;
+      vi.advanceTimersToNextTimer();
+      const busy = await concurrent;
+      expect(busy.exitCode).toBe(1);
+      expect(decode(busy.stdout)).toMatchObject({ code: "BUSY" });
+      vi.advanceTimersToNextTimer();
+      const waiting = await running;
+      expect(decode(waiting.stdout)).toMatchObject({ code: "RUNNING" });
+      delayed.resolve({
+        text: "Chrome did not start: sandbox failure",
+        refused: "refused",
+        startupError: {
+          name: "ChromeUnavailable",
+          message: "sandbox failure",
+          reason: "would-not-start",
+        },
+      });
+      vi.useRealTimers();
+      const result = await shell(granted, []);
+      expect(result.exitCode).not.toBe(0);
+      expect(decode(result.stdout)).toMatchObject({ code: "would-not-start" });
+      expect(result.stdout).toContain("Chrome did not start: sandbox failure");
+      expect(browser.navigate).toHaveBeenCalledTimes(1);
+      expect(inspect).not.toHaveBeenCalled();
+      h.browsers.closeAll();
+    },
+  );
+  it.each([["back"], ["forward"], ["reload"], ["selectpage", "2"]])(
+    "keeps the ordinary waiting response for %s in a strict session",
+    async (...args) => {
+      const channel = await openChannel();
+      const browser = standIn("Starting");
+      const entered = deferred<void>();
+      const delayed = deferred<BrowserAnswer>();
+      browser.strict = () => true;
+      browser.navigate = vi.fn(() => {
+        entered.resolve();
+        return delayed.promise;
+      });
+      const granted = channel.grant("task-a", { browser });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const pending = shell(granted, args, { [SHELL_CAP_ENV]: "1500" });
+      await entered.promise;
+      vi.advanceTimersToNextTimer();
+      const answer = await pending;
+      expect(answer.exitCode).toBe(0);
+      expect(decode(answer.stdout)).toMatchObject({ running: args[0] });
+      delayed.resolve({ text: "Finished" });
+    },
+  );
 });

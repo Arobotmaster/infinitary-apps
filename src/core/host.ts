@@ -488,7 +488,12 @@ export type HostBrowserPage = {
     fullPage: boolean;
     /** Photograph only this element; null when it has no visible box. */
     target?: number;
-  }) => Promise<{ png: Uint8Array; width: number; height: number } | null>;
+  }) => Promise<{
+    png: Uint8Array;
+    width: number;
+    height: number;
+    document?: { targetId: string; frameId: string; loaderId: string };
+  } | null>;
   /**
    * Pictures of the page while the captain watches it: one now, then one
    * each time it changes, until the answered stop is called. Watching sends

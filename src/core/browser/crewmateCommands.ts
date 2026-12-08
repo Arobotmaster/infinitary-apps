@@ -133,6 +133,13 @@ export type BrowserAnswer = {
     pageId: string;
     engine?: HostBrowserPage["engine"];
     mode: "element" | "full-page" | "viewport";
+    attribution?: {
+      method: "cdp-1.3-best-effort";
+      targetId: string;
+      frameId: string;
+      loaderId: string;
+      limitation: "not-an-atomic-pixel-binding";
+    };
   };
   /** A page's console or network list (docs/task-browser.md, "Console and network lists"). */
   diagnostics?: DiagnosticsList;
@@ -762,6 +769,9 @@ export class CrewmateCommands {
         return refused(
           `Did not photograph: that element is hidden or removed. Read the page with ${browserCommand("snapshot")}.`,
         );
+      if (browser.engine === "chrome" && !shot.document)
+        // i18n-exempt: browser refusal served to the crewmate's model
+        return refused("The screenshot did not report its checked document generation.");
       if (
         capturedPage.documentVersion !== documentVersion ||
         capturedPage.refs !== documentRefs ||
@@ -810,6 +820,15 @@ export class CrewmateCommands {
           pageId,
           ...(capturedPage.page.engine ? { engine: capturedPage.page.engine } : {}),
           mode: entry ? "element" : fullPage ? "full-page" : "viewport",
+          ...(shot.document
+            ? {
+                attribution: {
+                  method: "cdp-1.3-best-effort" as const,
+                  ...shot.document,
+                  limitation: "not-an-atomic-pixel-binding" as const,
+                },
+              }
+            : {}),
         },
       };
     });

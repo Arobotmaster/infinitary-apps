@@ -824,6 +824,8 @@ export class AxiChannel {
       message.op === "navigate" &&
       typeof message.input === "object" &&
       message.input !== null &&
+      "url" in message.input &&
+      typeof message.input.url === "string" &&
       (("engine" in message.input && message.input.engine === "chrome") ||
         grant.tools.browser?.strict?.() === true);
     const answerDeadline =

@@ -1054,9 +1054,13 @@ An older computer that runs work never asks, so its browsers keep the built-in e
 ## The record and the evidence
 
 The task's timeline gets one line when its browser opens, with the origin, and one when it stops on its own (half an hour unused, or the page stopped working).
-A picture goes to the task's evidence folder under the name the crewmate gave it, or the first free `page-N.png`, and a card may show it by that path (`docs/card-authoring.md`).
+An ordinary screenshot goes to the task's evidence folder under the name the crewmate gave it, or the first free `page-N.png`.
+A Chrome-only screenshot uses a unique path so it cannot overwrite an earlier original; read its actual path from the screenshot answer.
+A card may show a screenshot by its path (`docs/card-authoring.md`).
 The screenshot answer also carries the PNG's SHA-256, dimensions, capture mode, task, browser session and generation, page identity, and the engine and version when the photographed page reports them.
 A Chrome-only session refuses a screenshot if its page did not report a Chrome version.
+A Chrome-only screenshot checks the target and document generation around the capture after the document confirms drawing.
+Its receipt calls this a CDP 1.3 best-effort check; CDP does not atomically bind the PNG pixels to that document.
 A download goes to its `downloads/` folder and adds one line to the timeline ("A download").
 
 ## Tests

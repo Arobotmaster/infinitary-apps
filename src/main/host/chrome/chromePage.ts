@@ -26,6 +26,7 @@ import {
   streamCapture,
 } from "../pageProtocol";
 import type { CdpPipe } from "./cdpPipe";
+import { checkCaptureDocument } from "./documentCapture";
 import { PageFrameIds } from "./pageFrameIds";
 
 /**
@@ -759,17 +760,21 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     },
     ...commands,
     capture: (options) =>
-      withinCapture((signal) =>
-        input.pictureFromStream
-          ? streamCapture(
-              send,
-              state,
-              commands.box,
-              { ...options, requireDraw: input.open.engine === "chrome" },
-              signal,
-            )
-          : commands.capture(options),
-      ),
+      withinCapture(async (signal) => {
+        const take = () =>
+          input.pictureFromStream
+            ? streamCapture(
+                send,
+                state,
+                commands.box,
+                { ...options, requireDraw: input.open.engine === "chrome" },
+                signal,
+              )
+            : commands.capture(options);
+        return input.open.engine === "chrome"
+          ? checkCaptureDocument(send, input.targetId, take, () => signal.aborted || closed)
+          : take();
+      }),
     // Chrome drops a pointer event that reaches a new document before its
     // first frame, so pointer input waits for the page to draw.
     click: async (point) => {
