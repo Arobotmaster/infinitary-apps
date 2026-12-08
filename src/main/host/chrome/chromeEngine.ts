@@ -565,7 +565,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       } catch (cleanupError) {
         const message = error instanceof Error ? error.message : String(error);
         throw new ChromeUnavailable(
-          "would-not-start",
+          error instanceof ChromeUnavailable ? error.reason : "would-not-start",
           `${message}; ${String(cleanupError)}${stderr.trim() ? `: ${stderr.trim()}` : ""}`,
         );
       } finally {

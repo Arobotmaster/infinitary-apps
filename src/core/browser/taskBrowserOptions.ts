@@ -26,6 +26,7 @@ import type { SignInStore } from "./savedSignInGrants";
  * (`src/core/axi/browserCommands.ts`, through the task's channel).
  */
 export type CrewmateBrowser = {
+  strict?: () => boolean;
   navigate: (input: BrowserNavigateInput) => Promise<BrowserAnswer>;
   inspect: (input: BrowserInspectInput) => Promise<BrowserAnswer>;
   act: (input: BrowserActInput) => Promise<BrowserAnswer>;

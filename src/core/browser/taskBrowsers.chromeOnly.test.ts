@@ -111,6 +111,29 @@ describe("INA-31 Chrome-only browser sessions", () => {
     h.browsers.closeAll();
   });
 
+  it("closes the project server once when strict reopening fails", async () => {
+    let fail = false;
+    let closed = 0;
+    const h = harness({
+      refuseOpen: () => fail,
+      serve: async (folder) => ({
+        folder,
+        origin: "http://127.0.0.1:41000",
+        close: () => {
+          closed += 1;
+        },
+      }),
+    });
+    const browser = h.browsers.forTask("t1");
+    await browser.navigate({ url: "http://localhost:5173/", engine: "chrome" });
+    await browser.close();
+    fail = true;
+    const answer = await h.browsers.openPage("t1", { folder: "/project", path: "index.html" });
+    expect(answer).toMatchObject({ ok: false, text: "Error: no browser could start" });
+    expect(closed).toBe(1);
+    h.browsers.closeAll();
+    expect(closed).toBe(1);
+  });
   it("preserves prior grants at quit without giving them to strict Chrome", async () => {
     const signIns = new WebSignIns(scratchDir("chrome-grants-"), () => 1000);
     const record = signIns.record("localhost:5173", { automatic: true });

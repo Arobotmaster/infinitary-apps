@@ -650,6 +650,9 @@ export class TaskBrowsers {
     const commands = this.commands;
     const policy = () => (this.disabled() ? browserPolicyRefusal() : undefined);
     return {
+      strict: () =>
+        this.browsers.get(taskId)?.engine === "chrome" ||
+        this.strictForTask(taskId)?.engine === "chrome",
       navigate: ({ start: asked, ...input }) =>
         this.opens.run(taskId, async () => {
           if (this.disabled()) return browserPolicyRefusal();
@@ -846,12 +849,18 @@ export class TaskBrowsers {
         return browserPolicyResult();
       }
       if (!server) return { ok: false, text: `${HERE.This} could not serve this project's files.` };
-      const browser = await this.start(
+      let browser: Browser | undefined;
+      try {
+      browser = await this.start(
         taskId,
         `${server.origin}/${page.path}`,
         `you opened ${page.path} from its project in its browser`,
         { captains: true, cancelled, ...this.strictForTask(taskId) },
       );
+      } catch (error) {
+        server.close();
+        return { ok: false, text: error instanceof Error ? `${error.name}: ${error.message}` : String(error) };
+      }
       if (!browser) {
         server.close();
         if (cancelled()) return browserPolicyResult();
@@ -865,6 +874,7 @@ export class TaskBrowsers {
       }
       return this.loadPage(taskId, browser, page, cancelled, server);
     }); } finally { release(); }
+
 
   }
 

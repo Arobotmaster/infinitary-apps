@@ -215,7 +215,7 @@ export function renderReply(
       if (reply.answer.refused) refusal(reply.answer);
       return pageOutput(reply.answer, rules);
     case "running":
-      if (strict)
+      if (strict || reply.strictBrowser)
         // i18n-exempt: a command refusal read by the crewmate
         throw new AxiError(
           `The browser is still running ${command}; this is not a completed result.`,

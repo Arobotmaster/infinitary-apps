@@ -129,12 +129,12 @@ A ref is written as the outline shows it, with or without `@`: `@g1:e5`, `g1:e5`
 | `screenshot [name] [--uid @ref] [--full-page] [--reason <why>]` | Photograph into the evidence folder and return the captured page's identity, dimensions, mode, PNG digest, and engine when reported. |
 | `pages`, `selectpage <n>`, `closepage <n>` | The browser's pages, which is current, and closing a second one. |
 | `console`, `network` | The page's bounded diagnostic lists. |
+| `withdraw` | Take back a request still waiting for the captain, keeping the browser as it is. |
+| `stop` | Stop the browser, or withdraw a request still waiting for the captain. |
 
 A Chrome-only open still running when the command must answer exits with `RUNNING`, not a successful acceptance.
 Run `infinitary-browser-axi` to read the same kept answer, including a late failure; do not repeat the open.
 This also applies when the shell has no shorter limit than the command process.
-| `withdraw` | Take back a request still waiting for the captain, keeping the browser as it is. |
-| `stop` | Stop the browser, or withdraw a request still waiting for the captain. |
 
 It offers nothing that runs script on a page (`eval`, `run`), uploads a file the page did not ask for or one from outside the task's working copy, answers a dialog, emulates a device, profiles (`lighthouse`, `perf`, `heap`), updates itself or installs a hook.
 It shows content first, following the captain's ten AXI principles:

@@ -645,6 +645,7 @@
         "!src/core/axi/channel.test.ts",
         "!src/core/axi/channel.secrets.test.ts",
         "!tests/helpers/axiChannelFixture.ts",
+        "!src/core/axi/channel.chromeOnly.test.ts",
         "!src/core/axi/windowsLauncher.integration.test.ts",
         "!src/core/axi/secretTaskFolder.test.ts",
         "!src/core/axi/secretAskStatus.test.ts",

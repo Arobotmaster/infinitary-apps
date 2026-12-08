@@ -775,7 +775,12 @@ export class CrewmateCommands {
       }
       const dir = this.core.options.evidenceDir(taskId);
       await mkdir(dir, { recursive: true });
-      const path = await writePicture(dir, captureFileName(input.name), shot.png);
+      const path = await writePicture(
+        dir,
+        captureFileName(input.name),
+        shot.png,
+        browser.engine === "chrome",
+      );
       const what = entry
         ? `the visible part of ${labelOf(entry)}`
         : fullPage

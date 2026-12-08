@@ -46,6 +46,30 @@ describe("INA-31 screenshot receipts", () => {
     );
     await browser.close();
   });
+  it("keeps the first strict original when a screenshot name is reused", async () => {
+    const h = harness();
+    const browser = h.browsers.forTask("t1");
+    await browser.navigate({ url: "http://localhost:5173/", engine: "chrome" });
+    const page = h.pages[0] as FakePage;
+    (page as HostBrowserPage).engine = { kind: "chrome", version: "158.0.8127.107" };
+    page.capture = async () => ({ png: PNG, width: 1280, height: 800 });
+    const first = await browser.capture({ name: "receipt" });
+    expect(first, JSON.stringify(first)).toHaveProperty("picture");
+    if (!first.picture) throw new Error("The first picture was not saved");
+    page.capture = async () => ({
+      png: Buffer.concat([PNG, Buffer.from("changed")]),
+      width: 1280,
+      height: 800,
+    });
+    const second = await browser.capture({ name: "receipt" });
+    expect(second.picture).toBeDefined();
+    expect(second.picture?.path).not.toBe(first.picture.path);
+    expect(readFileSync(first.picture.path).equals(Buffer.from(PNG))).toBe(true);
+    expect(createHash("sha256").update(readFileSync(first.picture.path)).digest("hex")).toBe(
+      first.capture?.sha256,
+    );
+    await browser.close();
+  });
   it("refuses a screenshot if the document navigates during capture", async () => {
     const { browsers, pages } = harness();
     const browser = browsers.forTask("t1");
