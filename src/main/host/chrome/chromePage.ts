@@ -10,6 +10,8 @@ import {
 } from "@core/host";
 import {
   type AskGrants,
+  CaptureCleanupError,
+  captureCleanupError,
   endAsks,
   layOut,
   type PageClipboard,
@@ -26,11 +28,7 @@ import {
   streamCapture,
 } from "../pageProtocol";
 import type { CdpPipe } from "./cdpPipe";
-import {
-  captureCleanupError,
-  checkCaptureDocument,
-  waitForCaptureCleanup,
-} from "./documentCapture";
+import { checkCaptureDocument, waitForCaptureCleanup } from "./documentCapture";
 import { PageFrameIds } from "./pageFrameIds";
 
 /**
@@ -90,14 +88,27 @@ function holdsFrames(headers: { name: string; value: string }[]): boolean {
 async function withinCapture<T>(
   action: (signal: AbortSignal) => Promise<T>,
   cleanup?: (work: Promise<T>) => void,
+  parent?: AbortSignal,
 ): Promise<T> {
   const abort = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let timedOut = false;
+  let rejectParent: (error: Error) => void = () => undefined;
+  const parentStopped = new Promise<never>((_, reject) => {
+    rejectParent = reject;
+  });
+  const cancel = () => {
+    timedOut = true;
+    abort.abort();
+    rejectParent(new Error("The screenshot was cancelled."));
+  };
+  if (parent?.aborted) cancel();
+  else parent?.addEventListener("abort", cancel, { once: true });
   const work = action(abort.signal);
   try {
     return await Promise.race([
       work,
+      parentStopped,
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           timedOut = true;
@@ -107,6 +118,7 @@ async function withinCapture<T>(
     ]);
   } finally {
     clearTimeout(timer);
+    parent?.removeEventListener("abort", cancel);
     abort.abort();
     if (timedOut) cleanup?.(work);
   }
@@ -845,6 +857,12 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
                   signal,
                 )
               : await take();
+          } catch (error) {
+            if (strict && error instanceof CaptureCleanupError && !closed) {
+              gone(captureCleanupError().message);
+              input.close();
+            }
+            throw error;
           } finally {
             finished();
           }
@@ -862,6 +880,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
               );
             }
           : undefined,
+        strict ? options.signal : undefined,
       );
     },
     // Chrome drops a pointer event that reaches a new document before its

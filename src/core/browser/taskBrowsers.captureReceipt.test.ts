@@ -165,6 +165,38 @@ describe("INA-31 screenshot receipts", () => {
     expect(h.notes).toEqual(notesBefore);
     await browser.close();
   });
+  it("cancels the host capture when the formal command deadline passes", async () => {
+    const h = harness();
+    const browser = h.browsers.forTask("t1");
+    await browser.navigate({ url: "https://keys.example/", engine: "chrome" });
+    const page = h.pages[0] as FakePage;
+    (page as HostBrowserPage).engine = { kind: "chrome", version: "158.0.8127.107" };
+    let entered!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const delayed = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let hostSignal: AbortSignal | undefined;
+    (page as HostBrowserPage).capture = async (options) => {
+      hostSignal = options.signal;
+      entered();
+      await delayed;
+      if (!hostSignal?.aborted) page.effects.push("late capture");
+      return null;
+    };
+    const pending = browser.capture({ reason: "Verify the page" });
+    await started;
+    h.fire(TASK_BROWSER_COMMAND_MS);
+    expect((await pending).text).toContain("did not photograph the page within 30 seconds");
+    expect(hostSignal?.aborted).toBe(true);
+    release();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(page.effects).not.toContain("late capture");
+    await browser.close();
+  });
   it("explains screenshot cleanup closure for either page of a Chrome session", async () => {
     const h = harness();
     const browser = h.browsers.forTask("t1");

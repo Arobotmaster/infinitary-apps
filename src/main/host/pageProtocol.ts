@@ -1013,6 +1013,22 @@ export function pageDrawn(send: ProtocolSend): Promise<boolean> {
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
+export class CaptureCleanupError extends Error {}
+
+export function captureCleanupError(): CaptureCleanupError {
+  return new CaptureCleanupError(
+    "The previous screenshot did not finish cleanup; reopen the browser.",
+  );
+}
+
+async function stopPicture(send: ProtocolSend, strict: boolean): Promise<void> {
+  try {
+    await send("Page.stopScreencast");
+  } catch {
+    if (strict) throw captureCleanupError();
+  }
+}
+
 /**
  * One PNG of the page as it is laid out now, from its picture stream, which
  * it stops once the picture is taken. The first PNG frame at the page's size
@@ -1046,7 +1062,9 @@ async function streamPicture(
       };
       // Chrome refuses a second stream while one runs, so a watched page's stops first.
       void send("Page.stopScreencast")
-        .catch(() => undefined)
+        .catch(() => {
+          if (strict) throw captureCleanupError();
+        })
         .then(() => {
           if (strict && signal.aborted) return;
           return send("Page.startScreencast", {
@@ -1058,8 +1076,11 @@ async function streamPicture(
         .catch(reject);
     });
   } finally {
-    await send("Page.stopScreencast").catch(() => undefined);
-    state.picture = undefined;
+    try {
+      await stopPicture(send, strict);
+    } finally {
+      state.picture = undefined;
+    }
   }
 }
 
@@ -1087,6 +1108,7 @@ export async function streamCapture(
     if (!(await pageDrawn(send)) && options.requireDraw)
       throw new Error("The page did not confirm it had drawn.");
   };
+  let cleanupFailed = false;
   try {
     ensureRunning();
     if (options.target !== undefined) {
@@ -1108,8 +1130,11 @@ export async function streamCapture(
     // The full-page layout scrolls to the top before resizing; only a frame
     // at the resulting size is taken.
     return answer(await wholePage(send, state, signal, options.requireDraw === true));
+  } catch (error) {
+    cleanupFailed = error instanceof CaptureCleanupError;
+    throw error;
   } finally {
-    if (state.watcher) screencast(send, state);
+    if (state.watcher && !cleanupFailed) screencast(send, state);
   }
 }
 
@@ -1146,12 +1171,22 @@ async function wholePage(
   } finally {
     // A resize the core asked for meanwhile is the page's size now.
     if (state.size === whole) state.size = own;
-    await layOut(send, state).catch(() => undefined);
+    await restore();
+  }
+
+  async function restore(): Promise<void> {
+    let failed = false;
+    await layOut(send, state).catch(() => {
+      failed = true;
+    });
     if (scrolled.x !== 0 || scrolled.y !== 0) {
       await send("Runtime.evaluate", {
         expression: `window.scrollTo({ left: ${scrolled.x}, top: ${scrolled.y}, behavior: "instant" })`,
-      }).catch(() => undefined);
+      }).catch(() => {
+        failed = true;
+      });
     }
+    if (failed && requireDraw) throw captureCleanupError();
   }
 }
 

@@ -44,6 +44,9 @@ function engine(scrollY: number, drawn = false) {
   let streaming: string | undefined;
   let delayedStop: (() => Promise<void>) | undefined;
   let delayedMetrics: (() => Promise<void>) | undefined;
+  let failStop = false;
+  let failRestore = false;
+  let failScrollRestore = false;
   const events = new Proxy({} as HostPageEvents, { get: () => () => undefined });
   /** The frames a PNG stream sends once started, for the size the page is laid out at. */
   let next: (size: { width: number; height: number }) => string[] = () => [];
@@ -60,6 +63,8 @@ function engine(scrollY: number, drawn = false) {
       if (method === "Page.screencastFrameAck") return {} as T;
       const expression = String(params.expression ?? "");
       if (method === "Runtime.evaluate" && expression.includes("scrollTo")) {
+        if (failScrollRestore && expression.includes(`top: ${scrollY},`))
+          throw new Error("scroll restore refused");
         scroll = Number(/top: ([\d.]+)/.exec(expression)?.[1]);
         calls.push(`scroll ${scroll}`);
         return {} as T;
@@ -84,6 +89,7 @@ function engine(scrollY: number, drawn = false) {
         return { data: frameOf(OWN.width, OWN.height).toString("base64") } as T;
       }
       if (method === "Emulation.setDeviceMetricsOverride") {
+        if (failRestore && Number(params.height) === OWN.height) throw new Error("layout refused");
         laidOut = { width: Number(params.width), height: Number(params.height) };
         calls.push(`size ${laidOut.width}x${laidOut.height}`);
         return {} as T;
@@ -98,6 +104,7 @@ function engine(scrollY: number, drawn = false) {
         return {} as T;
       }
       if (method === "Page.stopScreencast") {
+        if (failStop && streaming === "png") throw new Error("stop refused");
         if (delayedStop) {
           const wait = delayedStop;
           delayedStop = undefined;
@@ -129,6 +136,15 @@ function engine(scrollY: number, drawn = false) {
   state.watcher = (seen) => watched.push(seen);
   return {
     state,
+    failStop: () => {
+      failStop = true;
+    },
+    failRestore: () => {
+      failRestore = true;
+    },
+    failScrollRestore: () => {
+      failScrollRestore = true;
+    },
     calls,
     watched,
     scroll: () => scroll,
@@ -174,6 +190,30 @@ function engine(scrollY: number, drawn = false) {
 }
 
 describe("a picture from the page's picture stream", () => {
+  it("refuses a strict picture and does not restart viewing when stop is rejected", async () => {
+    const page = engine(0, true);
+    page.frames((size) => [frameOf(size.width, size.height).toString("base64")]);
+    page.failStop();
+    await expect(page.capture({ fullPage: false, requireDraw: true })).rejects.toThrow();
+    expect(page.calls.some((call) => call.startsWith("stream jpeg"))).toBe(false);
+  });
+
+  it("refuses a strict whole-page picture when restoring scroll is rejected", async () => {
+    const page = engine(120, true);
+    page.frames((size) => [frameOf(size.width, size.height).toString("base64")]);
+    page.failScrollRestore();
+    await expect(page.capture({ fullPage: true, requireDraw: true })).rejects.toThrow();
+    expect(page.calls.some((call) => call.startsWith("stream jpeg"))).toBe(false);
+  });
+
+  it("refuses a strict whole-page picture when restoring layout is rejected", async () => {
+    const page = engine(0, true);
+    page.frames((size) => [frameOf(size.width, size.height).toString("base64")]);
+    page.failRestore();
+    await expect(page.capture({ fullPage: true, requireDraw: true })).rejects.toThrow();
+    expect(page.calls.some((call) => call.startsWith("stream jpeg"))).toBe(false);
+  });
+
   it("refuses strict capture when the new document cannot confirm it has drawn", async () => {
     const page = engine(0);
     page.frames(() => [frameOf(OWN.width, OWN.height).toString("base64")]);

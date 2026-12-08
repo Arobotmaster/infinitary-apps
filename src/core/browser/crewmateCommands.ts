@@ -769,6 +769,7 @@ export class CrewmateCommands {
       check();
       const shot = await capturedPage.page.capture({
         fullPage,
+        ...(browser.engine === "chrome" ? { signal } : {}),
         ...(entry ? { target: entry.target } : {}),
       });
       check();
