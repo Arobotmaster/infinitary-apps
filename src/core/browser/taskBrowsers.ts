@@ -632,17 +632,18 @@ export class TaskBrowsers {
    */
   async reopen(taskId: string): Promise<TaskBrowserCommandResult> {
     const cancelled = this.policyCancellation();
-    if (this.checkingOpen.has(taskId)) await this.checkingOpen.get(taskId);
-
-    const release = this.reserveOpen(taskId, this.strictForTask(taskId) ?? {});
-    if (!release) return { ok: false, text: OPENED_MEANWHILE };
-    try {
-      return await this.queues.run(taskId, async () => {
+    const checking = this.checkingOpen.has(taskId);
+    const reserved = checking ? undefined : this.reserveOpen(taskId, this.strictForTask(taskId) ?? {});
+    if (!checking && !reserved) return { ok: false, text: OPENED_MEANWHILE };
+    return this.queues.run(taskId, async () => {
+      const release = reserved ?? this.reserveOpen(taskId, this.strictForTask(taskId) ?? {});
+      if (!release) return { ok: false, text: OPENED_MEANWHILE };
+      try {
         if (cancelled()) return browserPolicyResult();
         const result = await this.reopenNow(taskId, cancelled);
         return cancelled() ? browserPolicyResult() : result;
-      });
-    } finally { release(); }
+      } finally { release(); }
+    });
 
   }
 
@@ -918,10 +919,13 @@ export class TaskBrowsers {
       if (!taken.ok) return taken;
       return this.queues.run(taskId, () => this.loadPage(taskId, open, page, cancelled));
     }
-    if (this.checkingOpen.has(taskId)) await this.checkingOpen.get(taskId);
-    const release = this.reserveOpen(taskId, this.strictForTask(taskId) ?? {});
-    if (!release) return { ok: false, text: OPENED_MEANWHILE };
-    try { return await this.queues.run(taskId, async () => {
+    const checking = this.checkingOpen.has(taskId);
+    const reserved = checking ? undefined : this.reserveOpen(taskId, this.strictForTask(taskId) ?? {});
+    if (!checking && !reserved) return { ok: false, text: OPENED_MEANWHILE };
+    return this.queues.run(taskId, async () => {
+      const release = reserved ?? this.reserveOpen(taskId, this.strictForTask(taskId) ?? {});
+      if (!release) return { ok: false, text: OPENED_MEANWHILE };
+      try {
       if (this.browsers.has(taskId)) {
         return { ok: false, text: "This task's browser opened meanwhile; press the button again." };
       }
@@ -961,8 +965,8 @@ export class TaskBrowsers {
         };
       }
       return this.loadPage(taskId, browser, page, cancelled, server);
-    }); } finally { release(); }
-
+      } finally { release(); }
+    });
 
   }
 

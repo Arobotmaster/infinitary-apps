@@ -82,6 +82,51 @@ const START = { command: "pnpm dev --port 5173", withinSeconds: 60, cwd: "/work/
 const LOG = "/tasks/t1/temp/page-start.log";
 
 describe("a crewmate's open with --start", () => {
+  it("keeps the project page ahead of a later address", async () => {
+    const sites = deferred<readonly string[]>();
+    const h = harness({
+      privateSites: () => sites.promise,
+      serve: async () => ({
+        folder: "/project",
+        origin: "http://127.0.0.1:41000",
+        close: () => undefined,
+      }),
+    });
+    const browser = h.browsers.forTask("t1");
+    const invalid = browser.navigate({ url: "file:///tmp/example.html" });
+    await flush();
+    const project = h.browsers.openPage("t1", { folder: "/project", path: "index.html" });
+    const later = browser.navigate({ url: "http://localhost:5173/later" });
+    sites.resolve([]);
+    expect((await invalid).refused).toBe("refused");
+    expect((await project).ok).toBe(true);
+    await later;
+    expect(h.pages[0]?.effects).toContain("load http://127.0.0.1:41000/index.html");
+    h.browsers.closeAll();
+  });
+
+  it("reopens the stopped address ahead of a later address", async () => {
+    const sites = deferred<readonly string[]>();
+    let wait = false;
+    const h = harness({ privateSites: () => (wait ? sites.promise : Promise.resolve([])) });
+    const browser = h.browsers.forTask("t1");
+    expect(
+      (await browser.navigate({ url: "http://localhost:5173/original" })).refused,
+    ).toBeUndefined();
+    h.browsers.stopByCaptain("t1");
+    wait = true;
+    const invalid = browser.navigate({ url: "file:///tmp/example.html" });
+    await flush();
+    const reopen = h.browsers.reopen("t1");
+    const later = browser.navigate({ url: "http://localhost:5173/later" });
+    sites.resolve([]);
+    expect((await invalid).refused).toBe("refused");
+    expect((await reopen).ok).toBe(true);
+    await later;
+    expect(h.pages[1]?.effects[0]).toBe("load http://localhost:5173/original");
+    h.browsers.closeAll();
+  });
+
   it("keeps a later project open behind an earlier explicit Chrome open", async () => {
     const h = harness({
       serve: async () => ({
