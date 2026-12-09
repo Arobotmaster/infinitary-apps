@@ -470,7 +470,10 @@ export class CrewmateCommands {
     taskId: string,
     input: BrowserNavigateInput,
     cancelled: () => boolean,
-    inherited?: () => { engine: "chrome"; fontconfig?: string } | undefined,
+    inherited?: () =>
+      | { selection?: { engine: "chrome"; fontconfig?: string } }
+      | { refusal: BrowserAnswer },
+
   ): Promise<BrowserAnswer> {
     const given = [input.url, input.go, input.page].filter((value) => value !== undefined).length;
     if (given !== 1) {
@@ -537,7 +540,9 @@ export class CrewmateCommands {
       });
       return refused(check.reason);
     }
-    const selection = inherited?.();
+    const inheritedOpen = inherited?.();
+    if (inheritedOpen && "refusal" in inheritedOpen) return inheritedOpen.refusal;
+    const selection = inheritedOpen?.selection;
     if (selection && !input.engine && !input.fontconfig) input = { ...input, ...selection };
     let browser = this.core.browsers.get(taskId);
     const incompatible = this.incompatible(taskId, input);

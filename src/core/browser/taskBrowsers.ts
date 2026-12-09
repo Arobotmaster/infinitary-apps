@@ -260,7 +260,7 @@ export class TaskBrowsers {
    */
   private readonly steady = new Queues<Browser>();
   private readonly opens = new Queues<string>();
-  private readonly checkingOpen = new Set<string>();
+  private readonly checkingOpen = new Map<string, Promise<void>>();
   private readonly openingTasks = new Map<
     string,
     { engine?: "chrome"; fontconfig?: string; count: number; shareable?: boolean }
@@ -613,7 +613,6 @@ export class TaskBrowsers {
     taskId: string,
     options: { engine?: "chrome"; fontconfig?: string },
   ): (() => void) | undefined {
-    if (this.checkingOpen.has(taskId)) return undefined;
     let current = this.openingTasks.get(taskId);
     if (current && (current.engine !== options.engine || current.fontconfig !== options.fontconfig))
       return undefined;
@@ -633,6 +632,8 @@ export class TaskBrowsers {
    */
   async reopen(taskId: string): Promise<TaskBrowserCommandResult> {
     const cancelled = this.policyCancellation();
+    if (this.checkingOpen.has(taskId)) await this.checkingOpen.get(taskId);
+
     const release = this.reserveOpen(taskId, this.strictForTask(taskId) ?? {});
     if (!release) return { ok: false, text: OPENED_MEANWHILE };
     try {
@@ -680,22 +681,36 @@ export class TaskBrowsers {
           if (!input.engine && !input.fontconfig) {
             return this.queues
               .run(taskId, async () => {
-                this.checkingOpen.add(taskId);
+                let finishCheck!: () => void;
+                const checking = new Promise<void>((resolve) => {
+                  finishCheck = resolve;
+                });
+                this.checkingOpen.set(taskId, checking);
+                const finished = () => {
+                  if (this.checkingOpen.get(taskId) === checking) this.checkingOpen.delete(taskId);
+                  finishCheck();
+                };
+                let release: (() => void) | undefined;
                 try {
                   return (
                     this.control.held(taskId) ??
                     (await commands.navigate(taskId, input, cancelled, () => {
                       const opening = this.openingTasks.get(taskId);
-                      return opening?.shareable && opening.engine
-                        ? {
-                            engine: opening.engine,
-                            ...(opening.fontconfig ? { fontconfig: opening.fontconfig } : {}),
-                          }
-                        : undefined;
+                      const selection =
+                        opening?.shareable && opening.engine
+                          ? {
+                              engine: opening.engine,
+                              ...(opening.fontconfig ? { fontconfig: opening.fontconfig } : {}),
+                            }
+                          : this.strictForTask(taskId);
+                      release = this.reserveOpen(taskId, selection ?? {});
+                      finished();
+                      return release ? { selection } : { refusal: refused(OPENING) };
                     }))
                   );
                 } finally {
-                  this.checkingOpen.delete(taskId);
+                  finished();
+                  release?.();
                 }
               })
               .finally(() => this.outages.answeredAgain(taskId));
@@ -728,6 +743,8 @@ export class TaskBrowsers {
 
         }
         return this.opens.run(taskId, async () => {
+          if (!this.browsers.has(taskId) && this.checkingOpen.has(taskId))
+            await this.checkingOpen.get(taskId);
           const { starts, probe } = this.options;
           const existing = this.browsers.get(taskId);
           const options = input.engine
@@ -762,8 +779,6 @@ export class TaskBrowsers {
                   })
                 : undefined;
             if (before && "refused" in before) return refused(before.refused);
-            const opening = this.openingTasks.get(taskId);
-            if (opening) opening.shareable = false;
             return await this.queues
               .run(taskId, async () => {
                 if (cancelled()) return browserPolicyRefusal();
@@ -916,6 +931,7 @@ export class TaskBrowsers {
       if (!taken.ok) return taken;
       return this.queues.run(taskId, () => this.loadPage(taskId, open, page, cancelled));
     }
+    if (this.checkingOpen.has(taskId)) await this.checkingOpen.get(taskId);
     const release = this.reserveOpen(taskId, this.strictForTask(taskId) ?? {});
     if (!release) return { ok: false, text: OPENED_MEANWHILE };
     try { return await this.queues.run(taskId, async () => {

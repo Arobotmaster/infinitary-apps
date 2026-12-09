@@ -82,6 +82,75 @@ const START = { command: "pnpm dev --port 5173", withinSeconds: 60, cwd: "/work/
 const LOG = "/tasks/t1/temp/page-start.log";
 
 describe("a crewmate's open with --start", () => {
+  it("keeps the successful strict selection while the next open checks sites", async () => {
+    const starts = startsStandIn();
+    const sites = deferred<readonly string[]>();
+    const h = harness({ starts, probe: async () => "refused", privateSites: () => sites.promise });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+      start: START,
+    });
+    await flush();
+    const second = browser.navigate({ url: "http://localhost:5173/next" });
+    await flush();
+    starts.runs[0]?.settle({ kind: "answered", log: LOG });
+    await flush();
+    sites.resolve([]);
+    expect((await second).refused).toBeUndefined();
+    expect((await first).refused).toBeUndefined();
+    expect(h.pages).toHaveLength(1);
+    expect(h.pages[0]?.opened).toMatchObject({
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    h.browsers.closeAll();
+  });
+
+  it("allows an ordinary start while an ordinary open checks sites", async () => {
+    const starts = startsStandIn();
+    const sites = deferred<readonly string[]>();
+    let pending = false;
+    const h = harness({
+      starts,
+      probe: async () => "answered",
+      privateSites: () => (pending ? sites.promise : Promise.resolve([])),
+    });
+    const browser = h.browsers.forTask("t1");
+    expect((await browser.navigate({ url: "http://localhost:5173/" })).refused).toBeUndefined();
+    pending = true;
+    const first = browser.navigate({ url: "http://localhost:5173/next" });
+    await flush();
+    const second = browser.navigate({ url: "http://localhost:5173/", start: START });
+    await flush();
+    expect(starts.saved.get("t1")?.command).toBe(START.command);
+    sites.resolve([]);
+    expect((await first).refused).toBeUndefined();
+    expect((await second).refused).toBeUndefined();
+    h.browsers.closeAll();
+  });
+
+  it("lets a project page open after a rejected queued address", async () => {
+    const sites = deferred<readonly string[]>();
+    const h = harness({
+      privateSites: () => sites.promise,
+      serve: async () => ({
+        folder: "/project",
+        origin: "http://127.0.0.1:41000",
+        close: () => undefined,
+      }),
+    });
+    const first = h.browsers.forTask("t1").navigate({ url: "file:///tmp/example.html" });
+    await flush();
+    const page = h.browsers.openPage("t1", { folder: "/project", path: "index.html" });
+    sites.resolve([]);
+    expect((await first).refused).toBe("refused");
+    expect((await page).ok).toBe(true);
+    h.browsers.closeAll();
+  });
+
   it("does not use a strict selection after its service fails during site checks", async () => {
     const starts = startsStandIn();
     const sites = deferred<readonly string[]>();
