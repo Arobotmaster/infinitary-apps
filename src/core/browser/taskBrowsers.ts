@@ -653,10 +653,17 @@ export class TaskBrowsers {
       strict: () =>
         this.browsers.get(taskId)?.engine === "chrome" ||
         this.strictForTask(taskId)?.engine === "chrome",
-      navigate: ({ start: asked, ...input }) =>
-        this.opens.run(taskId, async () => {
-          if (this.disabled()) return browserPolicyRefusal();
-          const cancelled = this.policyCancellation();
+      navigate: ({ start: asked, ...input }) => {
+        if (this.disabled()) return Promise.resolve(browserPolicyRefusal());
+        const cancelled = this.policyCancellation();
+        if (this.browsers.has(taskId) && !asked && !input.engine && !input.fontconfig) {
+          return this.queues.run(taskId, async () => {
+            if (cancelled()) return browserPolicyRefusal();
+            const result = this.control.held(taskId) ?? await commands.navigate(taskId, input, cancelled);
+            return cancelled() ? browserPolicyRefusal() : result;
+          }).finally(() => this.outages.answeredAgain(taskId));
+        }
+        return this.opens.run(taskId, async () => {
           const { starts, probe } = this.options;
           const existing = this.browsers.get(taskId);
           const options = input.engine
@@ -696,7 +703,8 @@ export class TaskBrowsers {
           } finally {
             release();
           }
-        }),
+        });
+      },
 
       inspect: (input) =>
         this.queues.run(
