@@ -678,14 +678,14 @@ export class TaskBrowsers {
               )
               .finally(() => this.outages.answeredAgain(taskId));
           }
-          if (!input.engine && !input.fontconfig) {
+          {
+            let finishCheck!: () => void;
+            const checking = new Promise<void>((resolve) => {
+              finishCheck = resolve;
+            });
+            this.checkingOpen.set(taskId, checking);
             return this.queues
               .run(taskId, async () => {
-                let finishCheck!: () => void;
-                const checking = new Promise<void>((resolve) => {
-                  finishCheck = resolve;
-                });
-                this.checkingOpen.set(taskId, checking);
                 const finished = () => {
                   if (this.checkingOpen.get(taskId) === checking) this.checkingOpen.delete(taskId);
                   finishCheck();
@@ -696,13 +696,25 @@ export class TaskBrowsers {
                     this.control.held(taskId) ??
                     (await commands.navigate(taskId, input, cancelled, () => {
                       const opening = this.openingTasks.get(taskId);
-                      const selection =
-                        opening?.shareable && opening.engine
-                          ? {
-                              engine: opening.engine,
-                              ...(opening.fontconfig ? { fontconfig: opening.fontconfig } : {}),
-                            }
-                          : this.strictForTask(taskId);
+                      const existing = this.browsers.get(taskId);
+                      const selection = input.engine
+                        ? {
+                            engine: input.engine,
+                            ...(input.fontconfig ? { fontconfig: input.fontconfig } : {}),
+                          }
+                        : existing
+                          ? existing.engine
+                            ? {
+                                engine: existing.engine,
+                                ...(existing.fontconfig ? { fontconfig: existing.fontconfig } : {}),
+                              }
+                            : undefined
+                          : opening?.shareable && opening.engine
+                            ? {
+                                engine: opening.engine,
+                                ...(opening.fontconfig ? { fontconfig: opening.fontconfig } : {}),
+                              }
+                            : this.strictForTask(taskId);
                       release = this.reserveOpen(taskId, selection ?? {});
                       finished();
                       return release ? { selection } : { refusal: refused(OPENING) };
@@ -715,36 +727,11 @@ export class TaskBrowsers {
               })
               .finally(() => this.outages.answeredAgain(taskId));
           }
-          const existing = this.browsers.get(taskId);
-          const options: { engine?: "chrome"; fontconfig?: string } = input.engine
-            ? {
-                engine: input.engine,
-                ...(input.fontconfig ? { fontconfig: input.fontconfig } : {}),
-              }
-            : existing?.engine
-              ? {
-                  engine: existing.engine,
-                  ...(existing.fontconfig ? { fontconfig: existing.fontconfig } : {}),
-                }
-              : (this.strictForTask(taskId) ?? {});
-          const release = this.reserveOpen(taskId, options);
-          if (!release) return Promise.resolve(refused(OPENING));
-          return this.queues
-            .run(taskId, async () => {
-              if (cancelled()) return browserPolicyRefusal();
-              const result = this.control.held(taskId) ?? await commands.navigate(taskId, input, cancelled);
-              return cancelled() ? browserPolicyRefusal() : result;
-            })
-
-            .finally(() => {
-              release();
-              this.outages.answeredAgain(taskId);
-            });
 
         }
+        const earlierCheck = this.checkingOpen.get(taskId);
         return this.opens.run(taskId, async () => {
-          if (!this.browsers.has(taskId) && this.checkingOpen.has(taskId))
-            await this.checkingOpen.get(taskId);
+          if (!this.browsers.has(taskId) && earlierCheck) await earlierCheck;
           const { starts, probe } = this.options;
           const existing = this.browsers.get(taskId);
           const options = input.engine

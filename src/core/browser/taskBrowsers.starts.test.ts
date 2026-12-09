@@ -82,6 +82,110 @@ const START = { command: "pnpm dev --port 5173", withinSeconds: 60, cwd: "/work/
 const LOG = "/tasks/t1/temp/page-start.log";
 
 describe("a crewmate's open with --start", () => {
+  it("keeps a later project open behind an earlier explicit Chrome open", async () => {
+    const h = harness({
+      serve: async () => ({
+        folder: "/project",
+        origin: "http://127.0.0.1:41000",
+        close: () => undefined,
+      }),
+    });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    const project = h.browsers.openPage("t1", { folder: "/project", path: "index.html" });
+    expect((await first).refused).toBeUndefined();
+    await project;
+    expect(h.pages[0]?.opened).toMatchObject({
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    h.browsers.closeAll();
+  });
+
+  it("keeps an active Chrome session compatible with its start during navigation", async () => {
+    const starts = startsStandIn();
+    const h = harness({ starts, probe: async () => "answered" });
+    const browser = h.browsers.forTask("t1");
+    const fontconfig = "/tmp/task-fonts/fonts.conf";
+    expect(
+      (await browser.navigate({ url: "http://localhost:5173/", engine: "chrome", fontconfig }))
+        .refused,
+    ).toBeUndefined();
+    const load = deferred<{ ok: true }>();
+    const page = h.pages[0];
+    if (!page) throw new Error("Expected the Chrome page to open");
+    page.pendingLoad = load.promise;
+    const first = browser.navigate({ url: "http://localhost:5173/next" });
+    await flush();
+    const second = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      fontconfig,
+      start: START,
+    });
+    await flush();
+    expect(starts.saved.get("t1")?.command).toBe(START.command);
+    page.pendingLoad = undefined;
+    load.resolve({ ok: true });
+    expect((await first).refused).toBeUndefined();
+    expect((await second).refused).toBeUndefined();
+    h.browsers.closeAll();
+  });
+
+  it("lets a stopped Chrome session reopen during its pending navigation", async () => {
+    const h = harness();
+    const browser = h.browsers.forTask("t1");
+    expect(
+      (
+        await browser.navigate({
+          url: "http://localhost:5173/",
+          engine: "chrome",
+          fontconfig: "/tmp/task-fonts/fonts.conf",
+        })
+      ).refused,
+    ).toBeUndefined();
+    const load = deferred<{ ok: true }>();
+    const page = h.pages[0];
+    if (!page) throw new Error("Expected the Chrome page to open");
+    page.pendingLoad = load.promise;
+    const first = browser.navigate({ url: "http://localhost:5173/next" });
+    await flush();
+    h.browsers.stopByCaptain("t1");
+    const reopened = h.browsers.reopen("t1");
+    page.pendingLoad = undefined;
+    load.resolve({ ok: true });
+    await first;
+    expect((await reopened).ok).toBe(true);
+    expect(h.pages.at(-1)?.opened).toMatchObject({
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    h.browsers.closeAll();
+  });
+
+  it("does not let a later invalid explicit open preempt an ordinary open", async () => {
+    const sites = deferred<readonly string[]>();
+    const h = harness({ privateSites: () => sites.promise });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({ url: "http://localhost:5173/" });
+    await flush();
+    const second = browser.navigate({
+      url: "file:///tmp/example.html",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    sites.resolve([]);
+    expect((await first).refused).toBeUndefined();
+    expect((await second).refused).toBe("refused");
+    expect(h.pages).toHaveLength(1);
+    expect(h.pages[0]?.opened.engine).toBeUndefined();
+    h.browsers.closeAll();
+  });
+
   it("keeps the successful strict selection while the next open checks sites", async () => {
     const starts = startsStandIn();
     const sites = deferred<readonly string[]>();
