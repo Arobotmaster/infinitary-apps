@@ -82,6 +82,54 @@ const START = { command: "pnpm dev --port 5173", withinSeconds: 60, cwd: "/work/
 const LOG = "/tasks/t1/temp/page-start.log";
 
 describe("a crewmate's open with --start", () => {
+  it("does not use a strict selection after its service fails during site checks", async () => {
+    const starts = startsStandIn();
+    const sites = deferred<readonly string[]>();
+    const h = harness({ starts, probe: async () => "refused", privateSites: () => sites.promise });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+      start: START,
+    });
+    await flush();
+    const second = browser.navigate({ url: "http://localhost:5173/next" });
+    await flush();
+    starts.runs[0]?.settle({ kind: "failed", exit: 1, log: LOG });
+    expect((await first).refused).toBe("refused");
+    sites.resolve([]);
+    expect((await second).refused).toBeUndefined();
+    expect(h.pages[0]?.opened.engine).toBeUndefined();
+    expect(h.pages[0]?.opened.fontconfig).toBeUndefined();
+    h.browsers.closeAll();
+  });
+
+  it("does not start a conflicting service while an ordinary open checks sites", async () => {
+    const starts = startsStandIn();
+    const sites = deferred<readonly string[]>();
+    const h = harness({ starts, probe: async () => "refused", privateSites: () => sites.promise });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({ url: "http://localhost:5173/", start: START });
+    await flush();
+    const second = browser.navigate({ url: "http://localhost:5173/next" });
+    await flush();
+    starts.runs[0]?.settle({ kind: "failed", exit: 1, log: LOG });
+    expect((await first).refused).toBe("refused");
+    const third = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      start: { ...START, command: "other server" },
+    });
+    await flush();
+    expect(starts.runs).toHaveLength(1);
+    expect(starts.saved.get("t1")?.command).toBe(START.command);
+    sites.resolve([]);
+    expect((await second).refused).toBeUndefined();
+    expect((await third).refused).toBe("refused");
+    h.browsers.closeAll();
+  });
+
   it("does not inherit Chrome from a rejected address", async () => {
     const h = harness();
     const browser = h.browsers.forTask("t1");

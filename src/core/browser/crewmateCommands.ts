@@ -466,7 +466,12 @@ export class CrewmateCommands {
     return undefined;
   }
 
-  async navigate(taskId: string, input: BrowserNavigateInput, cancelled: () => boolean): Promise<BrowserAnswer> {
+  async navigate(
+    taskId: string,
+    input: BrowserNavigateInput,
+    cancelled: () => boolean,
+    inherited?: () => { engine: "chrome"; fontconfig?: string } | undefined,
+  ): Promise<BrowserAnswer> {
     const given = [input.url, input.go, input.page].filter((value) => value !== undefined).length;
     if (given !== 1) {
       return invalid(
@@ -532,6 +537,8 @@ export class CrewmateCommands {
       });
       return refused(check.reason);
     }
+    const selection = inherited?.();
+    if (selection && !input.engine && !input.fontconfig) input = { ...input, ...selection };
     let browser = this.core.browsers.get(taskId);
     const incompatible = this.incompatible(taskId, input);
     if (incompatible) return incompatible;

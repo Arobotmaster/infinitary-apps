@@ -260,7 +260,7 @@ export class TaskBrowsers {
    */
   private readonly steady = new Queues<Browser>();
   private readonly opens = new Queues<string>();
-  private readonly scheduledStarts = new Map<string, number>();
+  private readonly checkingOpen = new Set<string>();
   private readonly openingTasks = new Map<
     string,
     { engine?: "chrome"; fontconfig?: string; count: number; shareable?: boolean }
@@ -613,6 +613,7 @@ export class TaskBrowsers {
     taskId: string,
     options: { engine?: "chrome"; fontconfig?: string },
   ): (() => void) | undefined {
+    if (this.checkingOpen.has(taskId)) return undefined;
     let current = this.openingTasks.get(taskId);
     if (current && (current.engine !== options.engine || current.fontconfig !== options.fontconfig))
       return undefined;
@@ -676,28 +677,30 @@ export class TaskBrowsers {
               )
               .finally(() => this.outages.answeredAgain(taskId));
           }
-          const existing = this.browsers.get(taskId);
-          const pending = this.openingTasks.get(taskId);
-          if (
-            ((pending && !pending.shareable) || this.scheduledStarts.has(taskId)) &&
-            !input.engine &&
-            !input.fontconfig
-          ) {
+          if (!input.engine && !input.fontconfig) {
             return this.queues
               .run(taskId, async () => {
-                const opening = this.openingTasks.get(taskId);
-                const effective =
-                  opening?.shareable && opening.engine
-                    ? {
-                        ...input,
-                        engine: opening.engine,
-                        ...(opening.fontconfig ? { fontconfig: opening.fontconfig } : {}),
-                      }
-                    : input;
-                return this.control.held(taskId) ?? commands.navigate(taskId, effective);
+                this.checkingOpen.add(taskId);
+                try {
+                  return (
+                    this.control.held(taskId) ??
+                    (await commands.navigate(taskId, input, cancelled, () => {
+                      const opening = this.openingTasks.get(taskId);
+                      return opening?.shareable && opening.engine
+                        ? {
+                            engine: opening.engine,
+                            ...(opening.fontconfig ? { fontconfig: opening.fontconfig } : {}),
+                          }
+                        : undefined;
+                    }))
+                  );
+                } finally {
+                  this.checkingOpen.delete(taskId);
+                }
               })
               .finally(() => this.outages.answeredAgain(taskId));
           }
+          const existing = this.browsers.get(taskId);
           const options: { engine?: "chrome"; fontconfig?: string } = input.engine
             ? {
                 engine: input.engine,
@@ -708,23 +711,13 @@ export class TaskBrowsers {
                   engine: existing.engine,
                   ...(existing.fontconfig ? { fontconfig: existing.fontconfig } : {}),
                 }
-              : pending?.shareable
-                ? pending
-                : (this.strictForTask(taskId) ?? {});
+              : (this.strictForTask(taskId) ?? {});
           const release = this.reserveOpen(taskId, options);
           if (!release) return Promise.resolve(refused(OPENING));
-          const effective =
-            !input.engine && !input.fontconfig && options.engine
-              ? {
-                  ...input,
-                  engine: options.engine,
-                  ...(options.fontconfig ? { fontconfig: options.fontconfig } : {}),
-                }
-              : input;
           return this.queues
             .run(taskId, async () => {
               if (cancelled()) return browserPolicyRefusal();
-              const result = this.control.held(taskId) ?? await commands.navigate(taskId, effective, cancelled);
+              const result = this.control.held(taskId) ?? await commands.navigate(taskId, input, cancelled);
               return cancelled() ? browserPolicyRefusal() : result;
             })
 
@@ -734,64 +727,59 @@ export class TaskBrowsers {
             });
 
         }
-        this.scheduledStarts.set(taskId, (this.scheduledStarts.get(taskId) ?? 0) + 1);
-        return this.opens
-          .run(taskId, async () => {
-            const { starts, probe } = this.options;
-            const existing = this.browsers.get(taskId);
-            const options = input.engine
+        return this.opens.run(taskId, async () => {
+          const { starts, probe } = this.options;
+          const existing = this.browsers.get(taskId);
+          const options = input.engine
+            ? {
+                engine: input.engine,
+                ...(input.fontconfig ? { fontconfig: input.fontconfig } : {}),
+              }
+            : existing?.engine
               ? {
-                  engine: input.engine,
-                  ...(input.fontconfig ? { fontconfig: input.fontconfig } : {}),
+                  engine: existing.engine,
+                  ...(existing.fontconfig ? { fontconfig: existing.fontconfig } : {}),
                 }
-              : existing?.engine
-                ? {
-                    engine: existing.engine,
-                    ...(existing.fontconfig ? { fontconfig: existing.fontconfig } : {}),
-                  }
-                : (this.strictForTask(taskId) ?? {});
-            const release = this.reserveOpen(taskId, options);
-            if (!release) return refused(OPENING);
-            try {
-              const incompatible = commands.incompatible(taskId, input);
-              if (incompatible) return incompatible;
-              // A saved start runs before the queue: the captain's moves never wait behind a build.
-              const before =
-                asked && !this.control.held(taskId)
-                  ? await startBeforeOpen({
-                      taskId,
-                      url: input.url,
-                      asked,
-                      starts,
-                      probe,
-                      onValidated: () => {
-                        const opening = this.openingTasks.get(taskId);
-                        if (opening) opening.shareable = true;
-                      },
-                    })
-                  : undefined;
-              if (before && "refused" in before) return refused(before.refused);
-              const opening = this.openingTasks.get(taskId);
-              if (opening) opening.shareable = false;
-              return await this.queues
-                .run(taskId, async () => {
-                  const answer =
-                    this.control.held(taskId) ?? (await commands.navigate(taskId, input));
-                  const open = this.browsers.has(taskId);
-                  return startAfterOpen(taskId, answer, before, open, this.options.starts);
-                })
-                .finally(() => this.outages.answeredAgain(taskId));
-            } finally {
-              const opening = this.openingTasks.get(taskId);
-              if (opening) opening.shareable = false;
-              release();
-            }
-          })
-          .finally(() => {
-            const remaining = (this.scheduledStarts.get(taskId) ?? 1) - 1;
-            if (remaining) this.scheduledStarts.set(taskId, remaining);
-            else this.scheduledStarts.delete(taskId);
-          });
+              : (this.strictForTask(taskId) ?? {});
+          const release = this.reserveOpen(taskId, options);
+          if (!release) return refused(OPENING);
+          try {
+            const incompatible = commands.incompatible(taskId, input);
+            if (incompatible) return incompatible;
+            // A saved start runs before the queue: the captain's moves never wait behind a build.
+            const before =
+              asked && !this.control.held(taskId)
+                ? await startBeforeOpen({
+                    taskId,
+                    url: input.url,
+                    asked,
+                    starts,
+                    probe,
+                    onValidated: () => {
+                      const opening = this.openingTasks.get(taskId);
+                      if (opening) opening.shareable = true;
+                    },
+                  })
+                : undefined;
+            if (before && "refused" in before) return refused(before.refused);
+            const opening = this.openingTasks.get(taskId);
+            if (opening) opening.shareable = false;
+            return await this.queues
+              .run(taskId, async () => {
+                if (cancelled()) return browserPolicyRefusal();
+                const answer =
+                  this.control.held(taskId) ?? (await commands.navigate(taskId, input, cancelled));
+                if (cancelled()) return browserPolicyRefusal();
+                const open = this.browsers.has(taskId);
+                return startAfterOpen(taskId, answer, before, open, this.options.starts);
+              })
+              .finally(() => this.outages.answeredAgain(taskId));
+          } finally {
+            const opening = this.openingTasks.get(taskId);
+            if (opening) opening.shareable = false;
+            release();
+          }
+        });
 
       },
 
