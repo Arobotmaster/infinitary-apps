@@ -89,11 +89,13 @@ export async function startBeforeOpen(input: {
   starts: Pick<PageStarts, "keep" | "run"> | undefined;
   probe: AnswerProbe | undefined;
   cancelled?: () => boolean;
+  onValidated?: () => void;
 }): Promise<{ refused: string } | { next: string; started: boolean }> {
   const { asked, starts } = input;
   const target = input.url ? answerTarget(input.url) : undefined;
   const why = startRefusal({ starts: Boolean(starts), target, asked });
   if (why || !starts || !target || !asked.cwd) return { refused: why ?? "" };
+  input.onValidated?.();
   const start: PageStart = {
     command: asked.command,
     folder: asked.cwd,

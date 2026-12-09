@@ -82,6 +82,62 @@ const START = { command: "pnpm dev --port 5173", withinSeconds: 60, cwd: "/work/
 const LOG = "/tasks/t1/temp/page-start.log";
 
 describe("a crewmate's open with --start", () => {
+  it("does not inherit Chrome from a rejected address", async () => {
+    const h = harness();
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({
+      url: "file:///tmp/example.html",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    const second = browser.navigate({ url: "http://localhost:5173/" });
+    expect((await first).refused).toBe("refused");
+    expect((await second).refused).toBeUndefined();
+    expect(h.pages).toHaveLength(1);
+    expect(h.pages[0]?.opened.engine).toBeUndefined();
+    expect(h.pages[0]?.opened.fontconfig).toBeUndefined();
+    h.browsers.closeAll();
+  });
+
+  it("keeps an existing ordinary session usable after a rejected Chrome request", async () => {
+    const h = harness();
+    const browser = h.browsers.forTask("t1");
+    expect((await browser.navigate({ url: "http://localhost:5173/" })).refused).toBeUndefined();
+    const rejected = browser.navigate({
+      url: "file:///tmp/example.html",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    const next = browser.navigate({ url: "http://localhost:5173/next" });
+    expect((await rejected).refused).toBe("refused");
+    expect((await next).refused).toBeUndefined();
+    expect(h.pages).toHaveLength(1);
+    expect(h.pages[0]?.opened.engine).toBeUndefined();
+    h.browsers.closeAll();
+  });
+
+  it("keeps the strict selection when the next open follows immediately", async () => {
+    const starts = startsStandIn();
+    const h = harness({ starts, probe: async () => "refused" });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+      start: START,
+    });
+    const second = browser.navigate({ url: "http://localhost:5173/next" });
+    await flush();
+    starts.runs[0]?.settle({ kind: "answered", log: LOG });
+    expect((await first).refused).toBeUndefined();
+    expect((await second).refused).toBeUndefined();
+    expect(h.pages[0]?.opened).toMatchObject({
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    h.browsers.closeAll();
+  });
+
   it("keeps the in-flight Chrome configuration when a later open reaches the host first", async () => {
     const starts = startsStandIn();
     const h = harness({ starts, probe: async () => "refused" });
