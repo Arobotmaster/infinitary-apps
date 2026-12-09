@@ -658,9 +658,25 @@ export class TaskBrowsers {
       navigate: ({ start: asked, ...input }) => {
         if (this.disabled()) return Promise.resolve(browserPolicyRefusal());
         const cancelled = this.policyCancellation();
+        if (
+          asked &&
+          (input.url === undefined || input.go !== undefined || input.page !== undefined)
+        ) {
+          // i18n-exempt: a refusal read by the crewmate
+          return Promise.resolve(refused("A start command requires one address to open."));
+        }
+
         if (!asked) {
+          if (input.url === undefined || input.go !== undefined || input.page !== undefined) {
+            return this.queues
+              .run(
+                taskId,
+                async () => cancelled() ? browserPolicyRefusal() : this.control.held(taskId) ?? commands.navigate(taskId, input, cancelled),
+              )
+              .finally(() => this.outages.answeredAgain(taskId));
+          }
           const existing = this.browsers.get(taskId);
-          const options = input.engine
+          const options: { engine?: "chrome"; fontconfig?: string } = input.engine
             ? {
                 engine: input.engine,
                 ...(input.fontconfig ? { fontconfig: input.fontconfig } : {}),
@@ -673,12 +689,21 @@ export class TaskBrowsers {
               : (this.openingTasks.get(taskId) ?? this.strictForTask(taskId) ?? {});
           const release = this.reserveOpen(taskId, options);
           if (!release) return Promise.resolve(refused(OPENING));
+          const effective =
+            !input.engine && !input.fontconfig && options.engine
+              ? {
+                  ...input,
+                  engine: options.engine,
+                  ...(options.fontconfig ? { fontconfig: options.fontconfig } : {}),
+                }
+              : input;
           return this.queues
             .run(taskId, async () => {
               if (cancelled()) return browserPolicyRefusal();
-              const result = this.control.held(taskId) ?? await commands.navigate(taskId, input, cancelled);
+              const result = this.control.held(taskId) ?? await commands.navigate(taskId, effective, cancelled);
               return cancelled() ? browserPolicyRefusal() : result;
             })
+
             .finally(() => {
               release();
               this.outages.answeredAgain(taskId);

@@ -82,6 +82,48 @@ const START = { command: "pnpm dev --port 5173", withinSeconds: 60, cwd: "/work/
 const LOG = "/tasks/t1/temp/page-start.log";
 
 describe("a crewmate's open with --start", () => {
+  it("keeps the in-flight Chrome configuration when a later open reaches the host first", async () => {
+    const starts = startsStandIn();
+    const h = harness({ starts, probe: async () => "refused" });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+      start: START,
+    });
+    await flush();
+    const second = await browser.navigate({ url: "http://localhost:5173/next" });
+    starts.runs[0]?.settle({ kind: "answered", log: LOG });
+    const initial = await first;
+    expect(second.refused).toBeUndefined();
+    expect(initial.refused).toBeUndefined();
+    expect(h.pages).toHaveLength(1);
+    expect(h.pages[0]?.opened).toMatchObject({
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    h.browsers.closeAll();
+  });
+
+  it("does not reserve an engine for a history command without a browser", async () => {
+    const starts = startsStandIn();
+    const h = harness({ starts, probe: async () => "refused" });
+    const browser = h.browsers.forTask("t1");
+    const history = browser.navigate({ go: "reload" });
+    const first = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      start: START,
+    });
+    await flush();
+    starts.runs[0]?.settle({ kind: "answered", log: LOG });
+    expect((await history).refused).toBe("refused");
+    expect((await first).refused).toBeUndefined();
+    expect(h.pages[0]?.opened.engine).toBe("chrome");
+    h.browsers.closeAll();
+  });
+
   it("waits for an in-flight open before starting a conflicting Chrome service", async () => {
     const starts = startsStandIn();
     const pendingSites = deferred<readonly string[]>();
