@@ -185,6 +185,8 @@ function reachesOrigin(browser: Browser, host: string, port: number): boolean {
 
 const reopenGone = () => ({ ok: false as const, text: "This task has no browser to open again." });
 const OPENED_MEANWHILE = "This task's browser opened meanwhile; press the button again.";
+// i18n-exempt: a refusal read by the crewmate
+const OPENING = "This task's browser is opening; try again once it is ready.";
 
 
 export class TaskBrowsers {
@@ -656,12 +658,32 @@ export class TaskBrowsers {
       navigate: ({ start: asked, ...input }) => {
         if (this.disabled()) return Promise.resolve(browserPolicyRefusal());
         const cancelled = this.policyCancellation();
-        if (this.browsers.has(taskId) && !asked && !input.engine && !input.fontconfig) {
-          return this.queues.run(taskId, async () => {
-            if (cancelled()) return browserPolicyRefusal();
-            const result = this.control.held(taskId) ?? await commands.navigate(taskId, input, cancelled);
-            return cancelled() ? browserPolicyRefusal() : result;
-          }).finally(() => this.outages.answeredAgain(taskId));
+        if (!asked) {
+          const existing = this.browsers.get(taskId);
+          const options = input.engine
+            ? {
+                engine: input.engine,
+                ...(input.fontconfig ? { fontconfig: input.fontconfig } : {}),
+              }
+            : existing?.engine
+              ? {
+                  engine: existing.engine,
+                  ...(existing.fontconfig ? { fontconfig: existing.fontconfig } : {}),
+                }
+              : (this.openingTasks.get(taskId) ?? this.strictForTask(taskId) ?? {});
+          const release = this.reserveOpen(taskId, options);
+          if (!release) return Promise.resolve(refused(OPENING));
+          return this.queues
+            .run(taskId, async () => {
+              if (cancelled()) return browserPolicyRefusal();
+              const result = this.control.held(taskId) ?? await commands.navigate(taskId, input, cancelled);
+              return cancelled() ? browserPolicyRefusal() : result;
+            })
+            .finally(() => {
+              release();
+              this.outages.answeredAgain(taskId);
+            });
+
         }
         return this.opens.run(taskId, async () => {
           const { starts, probe } = this.options;
@@ -678,9 +700,7 @@ export class TaskBrowsers {
                 }
               : (this.strictForTask(taskId) ?? {});
           const release = this.reserveOpen(taskId, options);
-          if (!release)
-            // i18n-exempt: a refusal read by the crewmate
-            return refused("This task's browser is opening; try again once it is ready.");
+          if (!release) return refused(OPENING);
           try {
             const incompatible = commands.incompatible(taskId, input);
             if (incompatible) return incompatible;
