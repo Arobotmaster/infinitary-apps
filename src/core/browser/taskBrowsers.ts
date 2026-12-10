@@ -38,6 +38,7 @@ import {
   type BrowsersCore,
   bareAddress,
   browserCountWord,
+  defaultTimer,
   heldRefusal,
   loadOwn,
   type PageEntry,
@@ -45,6 +46,7 @@ import {
   Queues,
   reachesOrigin,
   sameSize,
+  servedOf,
   shown,
   signedIn,
   siteOf,
@@ -162,12 +164,6 @@ export const TASK_BROWSER_IDLE_MS = 30 * 60 * 1000;
 
 export { RETURNED_NOTICE } from "./browserControl";
 export { FORM_RESEND_CAPTAIN_WORDS } from "./captainInput";
-
-const defaultTimer = (ms: number, fn: () => void): (() => void) => {
-  const handle = setTimeout(fn, ms);
-  handle.unref?.();
-  return () => clearTimeout(handle);
-};
 
 const reopenGone = () => ({ ok: false as const, text: "This task has no browser to open again." });
 const OPENED_MEANWHILE = "This task's browser opened meanwhile; press the button again.";
@@ -1144,7 +1140,7 @@ export class TaskBrowsers {
             session: this.session,
             generation: browser.generation,
           },
-          ...(browser.server ? { served: this.servedOf(browser) } : {}),
+          ...(browser.server ? { served: servedOf(browser) } : {}),
           ...(browser.engine
             ? {
                 strict: {
@@ -1560,7 +1556,7 @@ export class TaskBrowsers {
     browser.stopWatching = undefined;
     if (browser.server) {
       browser.server.close();
-      if (why) this.endedServers.set(taskId, this.servedOf(browser));
+      if (why) this.endedServers.set(taskId, servedOf(browser));
     } else if (why) this.endedServers.delete(taskId);
     // A second page first; the first page's close ends an empty context's
     // site data, while a kept page's close leaves the kept profile as it is.
@@ -1622,18 +1618,6 @@ export class TaskBrowsers {
     for (const taskId of woken) {
       this.options.onSlotFree?.(taskId, { once: `browser-slot-free:${stopped}` });
     }
-  }
-
-  /** The project folder a browser's page serves, as Open again needs it. */
-  private servedOf(browser: Browser): Pick<ProjectServer, "folder" | "origin"> & {
-    captains?: true;
-  } {
-    const server = browser.server as ProjectServer;
-    return {
-      folder: server.folder,
-      origin: server.origin,
-      ...(browser.captains ? { captains: true as const } : {}),
-    };
   }
 
   /**

@@ -540,3 +540,21 @@ export function reachesOrigin(browser: Browser, host: string, port: number): boo
     );
   });
 }
+
+/** The project folder a browser's page serves, as Open again needs it. */
+export function servedOf(browser: Browser): Pick<ProjectServer, "folder" | "origin"> & {
+  captains?: true;
+} {
+  const server = browser.server as ProjectServer;
+  return {
+    folder: server.folder,
+    origin: server.origin,
+    ...(browser.captains ? { captains: true as const } : {}),
+  };
+}
+
+export const defaultTimer = (ms: number, fn: () => void): (() => void) => {
+  const handle = setTimeout(fn, ms);
+  handle.unref?.();
+  return () => clearTimeout(handle);
+};
