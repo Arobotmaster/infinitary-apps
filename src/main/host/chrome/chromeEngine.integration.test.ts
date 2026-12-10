@@ -38,6 +38,7 @@ import {
 } from "./chromeEngine";
 import type { InstalledBrowserPolicy } from "./chromePolicy";
 import { findChrome } from "./findChrome";
+import { strictChromeOptions } from "./strictChromeOptions";
 
 /**
  * Google Chrome as the task browser's second engine (docs/task-browser.md,
@@ -1192,6 +1193,51 @@ describe.skipIf(!chrome)("the organization's rules in Chrome", () => {
 });
 
 describe("a computer whose Chrome cannot open the browser", () => {
+  it("refuses an explicit Chrome session when a managed extension is missing", async () => {
+    const { open } = await opening();
+    const dir = scratchDir("chrome-strict-policy-");
+    const executable = join(dir, "chrome");
+    writeFileSync(
+      executable,
+      `#!${process.execPath}\nconst out = require("node:fs").createWriteStream(null, { fd: 4 });
+require("node:fs").createReadStream(null, { fd: 3 }).on("data", chunk => {
+  for (const text of chunk.toString().split("\\0").filter(Boolean)) {
+    const { id, method } = JSON.parse(text);
+    const result = method === "Browser.getVersion" ? { product: "Chrome/157.0.0.0" } : method === "Target.getTargets" ? { targetInfos: [] } : {};
+    out.write(JSON.stringify({ id, result }) + "\\0");
+  }
+});\n`,
+      { mode: 0o755 },
+    );
+    const input = {
+      ...open,
+      engine: "chrome" as const,
+      installedOnly: true as const,
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    };
+    const profileDir = join(dir, "profile");
+    const missing = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const engine = createChromeEngine({
+      ...strictChromeOptions(input, profileDir),
+      executable: () => executable,
+      platform: process.platform,
+      downloadsDir: join(dir, "downloads"),
+      env: () => process.env,
+      clipboard: NO_CLIPBOARD,
+      log: () => undefined,
+      policy: async () => ({ debugging: true, extensions: [missing] }),
+      extensionsMs: 0,
+    });
+    try {
+      await expect(engine.open(input)).rejects.toMatchObject({
+        reason: "extension-missing",
+        extension: missing,
+      });
+    } finally {
+      await engine.stop();
+    }
+  });
+
   it("says Chrome is not installed when the computer has none", async () => {
     const { open } = await opening();
     const dir = scratchDir("chrome-none-");

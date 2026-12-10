@@ -305,47 +305,6 @@ describe("the task channel and the infinitary-browser-axi launcher", () => {
     expect(look.stdout).toContain("title: Sign in");
     expect(browser.inspect).toHaveBeenCalledTimes(2);
   });
-  it.each(["shell limit", "command limit"])(
-    "keeps a strict Chrome startup failure beyond the %s",
-    async (limit) => {
-      const channel = await openChannel();
-      const browser = standIn("Starting");
-      const entered = deferred<void>();
-      const delayed = deferred<BrowserAnswer>();
-      browser.navigate = vi.fn(() => {
-        entered.resolve();
-        return delayed.promise;
-      });
-      const granted = channel.grant("task-a", { browser });
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      const running = shell(
-        granted,
-        ["open", "http://localhost:5173/", "--engine", "chrome"],
-        limit === "shell limit" ? { [SHELL_CAP_ENV]: "1500" } : {},
-      );
-      await entered.promise;
-      vi.advanceTimersToNextTimer();
-      const waiting = await running;
-      expect(waiting.exitCode).toBe(1);
-      expect(decode(waiting.stdout)).toMatchObject({ code: "RUNNING" });
-      delayed.resolve({
-        text: "Chrome did not start: sandbox failure",
-        refused: "refused",
-        startupError: {
-          name: "ChromeUnavailable",
-          message: "sandbox failure",
-          reason: "would-not-start",
-        },
-      });
-      vi.useRealTimers();
-      const result = await shell(granted, []);
-      expect(result.exitCode).toBe(1);
-      expect(decode(result.stdout)).toMatchObject({ code: "would-not-start" });
-      expect(result.stdout).toContain("sandbox failure");
-      expect(browser.navigate).toHaveBeenCalledTimes(1);
-    },
-  );
-
   it("returns a command's answer through Pi's shell when the app is held up past the shell's limit", async () => {
     // INF-531: on a loaded Mac the app's process did not run from before the
     // channel's deadline until after Pi's limit. When it ran again, Pi's

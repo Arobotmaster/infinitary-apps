@@ -72,6 +72,47 @@ function shell(
 
 describe("strict Chrome command receipts", () => {
   it.each(["shell limit", "command limit"])(
+    "keeps a strict Chrome startup failure beyond the %s",
+    async (limit) => {
+      const channel = await openChannel();
+      const browser = standIn("Starting");
+      const entered = deferred<void>();
+      const delayed = deferred<BrowserAnswer>();
+      browser.navigate = vi.fn(() => {
+        entered.resolve();
+        return delayed.promise;
+      });
+      const granted = channel.grant("task-a", { browser });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const running = shell(
+        granted,
+        ["open", "http://localhost:5173/", "--engine", "chrome"],
+        limit === "shell limit" ? { [SHELL_CAP_ENV]: "1500" } : {},
+      );
+      await entered.promise;
+      vi.advanceTimersToNextTimer();
+      const waiting = await running;
+      expect(waiting.exitCode).toBe(1);
+      expect(decode(waiting.stdout)).toMatchObject({ code: "RUNNING" });
+      delayed.resolve({
+        text: "Chrome did not start: sandbox failure",
+        refused: "refused",
+        startupError: {
+          name: "ChromeUnavailable",
+          message: "sandbox failure",
+          reason: "would-not-start",
+        },
+      });
+      vi.useRealTimers();
+      const result = await shell(granted, []);
+      expect(result.exitCode).toBe(1);
+      expect(decode(result.stdout)).toMatchObject({ code: "would-not-start" });
+      expect(result.stdout).toContain("sandbox failure");
+      expect(browser.navigate).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(["shell limit", "command limit"])(
     "keeps an inherited strict open and early concurrent request beyond the %s",
     async (limit) => {
       const channel = await openChannel();

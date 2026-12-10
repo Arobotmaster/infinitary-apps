@@ -359,6 +359,7 @@ export function harness(
     installedOnly?: TaskBrowsersOptions["installedOnly"];
     /** The organization's rules for the browser (docs/task-browser.md, "An organization's rules"); none when absent. */
     rules?: TaskBrowsersOptions["rules"];
+    disabled?: TaskBrowsersOptions["disabled"];
     /** Why no installed browser opens, as the host refuses an open that may use only one; one opens when absent. */
     installedRefusal?: HostEngineRefused;
     /** Where stopped pages are kept across a restart; none when absent. */
@@ -451,6 +452,7 @@ export function harness(
     ...(options.rules ? { rules: options.rules } : {}),
     ...(options.audit ? { audit: options.audit } : {}),
     ...(options.auditing ? { auditing: options.auditing } : {}),
+    ...(options.disabled ? { disabled: options.disabled } : {}),
     guard: async (guardOptions) => {
       const guard = {
         ...guardOptions,

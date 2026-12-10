@@ -459,9 +459,15 @@ export class CrewmateCommands {
 
   incompatible(taskId: string, input: BrowserNavigateInput): BrowserAnswer | undefined {
     const browser = this.core.browsers.get(taskId);
-    if (input.engine && browser && (browser.engine !== input.engine || browser.fontconfig !== input.fontconfig)) {
+    if (
+      input.engine &&
+      browser &&
+      (browser.engine !== input.engine || browser.fontconfig !== input.fontconfig)
+    ) {
       // i18n-exempt: browser refusal served to the crewmate
-      return refused("This browser was not opened as a Chrome-only session; stop it before opening a Chrome-only session.");
+      return refused(
+        "This browser was not opened as a Chrome-only session; stop it before opening a Chrome-only session.",
+      );
     }
     return undefined;
   }
@@ -473,7 +479,6 @@ export class CrewmateCommands {
     inherited?: () =>
       | { selection?: { engine: "chrome"; fontconfig?: string } }
       | { refusal: BrowserAnswer },
-
   ): Promise<BrowserAnswer> {
     const given = [input.url, input.go, input.page].filter((value) => value !== undefined).length;
     if (given !== 1) {
@@ -565,7 +570,9 @@ export class CrewmateCommands {
         ? { engine: input.engine, ...(input.fontconfig ? { fontconfig: input.fontconfig } : {}) }
         : this.core.strictFor(taskId);
       try {
-        browser = await this.core.start(taskId, check.url.href,
+        browser = await this.core.start(
+          taskId,
+          check.url.href,
           `opened its browser at ${check.url.origin}`,
           { cancelled, ...strict },
         );
@@ -585,7 +592,11 @@ export class CrewmateCommands {
       }
       if (!browser) {
         const engine = this.core.engineRefusal(taskId);
-        return refused(engine ? crewmateEngineRefusal(engine) : `${HERE.This} could not open a browser for this task right now.`);
+        return refused(
+          engine
+            ? crewmateEngineRefusal(engine)
+            : `${HERE.This} could not open a browser for this task right now.`,
+        );
       }
       this.core.stopped.delete(taskId);
       fresh = why

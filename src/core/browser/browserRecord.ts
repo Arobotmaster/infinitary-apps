@@ -525,3 +525,18 @@ export function heldRefusal(browser: Browser, refusal: GuardRefusal): boolean {
   if (refusal.kind === "private") browser.heldPrivate.add(refusal.host);
   return true;
 }
+
+/**
+ * Whether a browser's crewmate opened a loopback origin at this host and
+ * port, or a page's own move reached it: the guard asks this for any page's
+ * socket, since it never knows which page asked.
+ */
+export function reachesOrigin(browser: Browser, host: string, port: number): boolean {
+  // A name the address parser refuses is no origin anyone opened.
+  return ["http:", "https:"].some((scheme) => {
+    const url = URL.parse(`${scheme}//${host}:${port}`);
+    return (
+      url !== null && (browser.origins.has(originKey(url)) || browser.reached.has(originKey(url)))
+    );
+  });
+}

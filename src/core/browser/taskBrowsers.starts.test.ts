@@ -82,6 +82,61 @@ const START = { command: "pnpm dev --port 5173", withinSeconds: 60, cwd: "/work/
 const LOG = "/tasks/t1/temp/page-start.log";
 
 describe("a crewmate's open with --start", () => {
+  it.each(["ordinary", "chrome"] as const)(
+    "refuses a %s start when policy changes during its probe",
+    async (kind) => {
+      let disabled = false;
+      const probe = deferred<AnswerReading>();
+      const entered = deferred<void>();
+      const starts = startsStandIn();
+      const h = harness({
+        starts,
+        disabled: () => disabled,
+        probe: async () => {
+          entered.resolve();
+          return probe.promise;
+        },
+      });
+      const browser = h.browsers.forTask("t1");
+      const result = browser.navigate({
+        url: "http://localhost:5173/",
+        start: START,
+        ...(kind === "chrome" ? { engine: "chrome" as const } : {}),
+      });
+      await entered.promise;
+      disabled = true;
+      h.browsers.policyChanged();
+      probe.resolve("refused");
+      expect((await result).refused).toBe("refused");
+      expect(starts.runs).toHaveLength(0);
+      expect(h.pages).toHaveLength(0);
+    },
+  );
+
+  it.each(["ordinary", "chrome"] as const)(
+    "does not save a queued %s start after policy changes",
+    async (kind) => {
+      let disabled = false;
+      const sites = deferred<readonly string[]>();
+      const starts = startsStandIn();
+      const h = harness({ starts, disabled: () => disabled, privateSites: () => sites.promise });
+      const browser = h.browsers.forTask("t1");
+      const first = browser.navigate({ url: "http://localhost:5173/" });
+      await flush();
+      const result = browser.navigate({
+        url: "http://localhost:5173/",
+        start: START,
+        ...(kind === "chrome" ? { engine: "chrome" as const } : {}),
+      });
+      disabled = true;
+      h.browsers.policyChanged();
+      sites.resolve([]);
+      await first;
+      expect((await result).refused).toBe("refused");
+      expect(starts.saved.size).toBe(0);
+      expect(starts.runs).toHaveLength(0);
+    },
+  );
   it("keeps the project page ahead of a later address", async () => {
     const sites = deferred<readonly string[]>();
     const h = harness({

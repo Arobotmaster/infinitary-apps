@@ -659,7 +659,12 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
           }),
         ]);
         if (options.fresh) {
-          await rm(options.profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+          await rm(options.profileDir, {
+            recursive: true,
+            force: true,
+            maxRetries: 5,
+            retryDelay: 200,
+          });
           options.fresh.stopped();
         }
       } finally {

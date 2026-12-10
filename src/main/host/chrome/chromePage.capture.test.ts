@@ -83,6 +83,7 @@ describe("INA-33 strict screenshot cleanup", () => {
       grants: new AskGrants(async () => undefined),
       pictureFromStream: false,
       showWindow: async () => undefined,
+      claims: () => false,
       close: () => undefined,
     });
     await host.prepared;
@@ -172,6 +173,7 @@ describe("INA-33 strict screenshot cleanup", () => {
       grants: new AskGrants(async () => undefined),
       pictureFromStream: true,
       showWindow: async () => undefined,
+      claims: () => false,
       close,
     });
     await page.prepared;

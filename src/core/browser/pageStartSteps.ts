@@ -94,7 +94,7 @@ export async function startBeforeOpen(input: {
   const { asked, starts } = input;
   const target = input.url ? answerTarget(input.url) : undefined;
   const why = startRefusal({ starts: Boolean(starts), target, asked });
-  if (why || !starts || !target || !asked.cwd) return { refused: why ?? "" };
+  if (why || !starts || !target || !asked.cwd || input.cancelled?.()) return { refused: why ?? "" };
   input.onValidated?.();
   const start: PageStart = {
     command: asked.command,

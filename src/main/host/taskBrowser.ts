@@ -37,6 +37,7 @@ import { deferCoreDisposal } from "../lifecycle";
 import { type ChromeEngine, ChromeUnavailable, createChromeEngine } from "./chrome/chromeEngine";
 import { readInstalledBrowserPolicy } from "./chrome/chromePolicy";
 import { findInstalledBrowser, ownBrowserArguments } from "./chrome/findChrome";
+import { strictChromeOptions } from "./chrome/strictChromeOptions";
 import { installedEngineOrder, openInEngine } from "./engineChoice";
 import { systemClipboard } from "./pageClipboard";
 import {
@@ -906,10 +907,7 @@ export function createTaskBrowserHost(
   const openStrict = async (input: HostBrowserOpen): Promise<HostBrowserPage> => {
     if (input.kept) throw new Error("A Chrome-only session cannot use the shared kept profile.");
     const profileDir = join(app.getPath("temp"), `infinitary-task-chrome-${randomUUID()}`);
-    const engine = chromeEngine("chrome", {
-      profileDir,
-      fontconfig: input.fontconfig,
-    });
+    const engine = chromeEngine("chrome", strictChromeOptions(input, profileDir));
     const shared = globalThis as typeof globalThis & { [CHROME_ENGINES]?: Set<ChromeEngine> };
     if (!app.isPackaged) {
       shared[CHROME_ENGINES] ??= new Set();
@@ -968,19 +966,20 @@ export function createTaskBrowserHost(
     stopStrict,
     open: (input) => {
       return openInEngine(input, {
-        installed: input.engine === "chrome"
-          ? [{ kind: "chrome", open: openStrict }]
-          : installed.map(({ kind, empty, kept }) => ({
-              kind,
-              open: input.kept
-                ? kept.open
-                : input.installedOnly
-                  ? async (input) => {
-                      await cleared;
-                      return freshChrome(kind)(input);
-                    }
-                  : empty.open,
-            })),
+        installed:
+          input.engine === "chrome"
+            ? [{ kind: "chrome", open: openStrict }]
+            : installed.map(({ kind, empty, kept }) => ({
+                kind,
+                open: input.kept
+                  ? kept.open
+                  : input.installedOnly
+                    ? async (input) => {
+                        await cleared;
+                        return freshChrome(kind)(input);
+                      }
+                    : empty.open,
+              })),
         builtIn: openTaskPage,
         declined: (error) =>
           error instanceof ChromeUnavailable
@@ -1092,7 +1091,13 @@ function forget(engine: ChromeEngine): void {
  */
 function chromeEngine(
   browser: InstalledBrowser,
-  options: { kept?: true; profileDir?: string; downloadsDir?: string; fresh?: { stopped: () => void }; fontconfig?: string } = {},
+  options: {
+    kept?: true;
+    profileDir?: string;
+    downloadsDir?: string;
+    fresh?: { stopped: () => void };
+    fontconfig?: string;
+  } = {},
 ): ChromeEngine {
   const data = app.getPath("userData");
   const executable = (): string | undefined =>
@@ -1104,11 +1109,19 @@ function chromeEngine(
     profileDir:
       options.profileDir ??
       (options.kept ? keptBrowserProfile(browser) : join(data, `task-browser-${browser}`)),
-    downloadsDir: options.downloadsDir ?? (options.profileDir
-      ? join(options.profileDir, "downloads")
-      : join(app.getPath("temp"), `infinitary-task-downloads-${process.pid}-${browser}${options.kept ? "-kept" : ""}`)),
+    downloadsDir:
+      options.downloadsDir ??
+      (options.profileDir
+        ? join(options.profileDir, "downloads")
+        : join(
+            app.getPath("temp"),
+            `infinitary-task-downloads-${process.pid}-${browser}${options.kept ? "-kept" : ""}`,
+          )),
     policy: () => installedBrowserPolicy(browser),
-    env: () => ({ ...hostEnv(), ...(options.fontconfig ? { FONTCONFIG_FILE: options.fontconfig } : {}) }),
+    env: () => ({
+      ...hostEnv(),
+      ...(options.fontconfig ? { FONTCONFIG_FILE: options.fontconfig } : {}),
+    }),
     clipboard: systemClipboard,
     log: (line) => console.info(line),
     claims: (url) => app.getApplicationNameForProtocol(url) !== "",
