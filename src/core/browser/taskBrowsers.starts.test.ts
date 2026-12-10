@@ -89,6 +89,12 @@ describe("a crewmate's open with --start", () => {
       const probe = deferred<AnswerReading>();
       const entered = deferred<void>();
       const starts = startsStandIn();
+      const run = starts.run;
+      starts.run = (...args) => {
+        const outcome = run(...args);
+        starts.runs.at(-1)?.settle({ kind: "answered", log: LOG });
+        return outcome;
+      };
       const h = harness({
         starts,
         disabled: () => disabled,
