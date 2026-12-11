@@ -74,16 +74,18 @@ export class ComputerResources {
     // A late result from before reconnect can never populate the new epoch.
     const invalidate = (deviceId: string) => {
       this.networkBoundary.set(deviceId, this.now());
-      this.idle.delete(deviceId);
-      this.diskReceipts.delete(deviceId);
-      this.pauseReceipts.delete(deviceId);
       this.held.delete(deviceId);
       this.failures.delete(deviceId);
       this.last.delete(deviceId);
       this.pending.get(deviceId)?.invalidate();
       this.pending.delete(deviceId);
     };
-    const stopContact = options.work.onWorkDevice(({ deviceId }) => invalidate(deviceId));
+    const stopContact = options.work.onWorkDevice(({ deviceId }) => {
+      this.idle.delete(deviceId);
+      this.diskReceipts.delete(deviceId);
+      this.pauseReceipts.delete(deviceId);
+      invalidate(deviceId);
+    });
     const stopSelection = options.work.onWorkSelection?.(invalidate);
     this.unsubscribe = () => {
       stopContact();

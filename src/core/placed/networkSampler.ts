@@ -176,6 +176,27 @@ function inVirtualMachine(): Promise<boolean | undefined> {
   });
 }
 
+export function linuxDefaultInterfaces(routes: string): Set<string> {
+  return new Set(
+    routes
+      .split("\n")
+      .slice(1)
+      .flatMap((line) => {
+        const fields = line.trim().split(/\s+/);
+        const flags = fields[3];
+        // An active default route must be up and must not reject traffic.
+        return fields[0] &&
+          fields[1] === "00000000" &&
+          fields[7] === "00000000" &&
+          flags &&
+          /^[0-9a-f]+$/i.test(flags) &&
+          (Number.parseInt(flags, 16) & 0x201) === 1
+          ? [fields[0]]
+          : [];
+      }),
+  );
+}
+
 async function linuxSnapshot(): Promise<Snapshot | undefined> {
   if (hostPlatform() !== "linux") return undefined;
   const [counterRead, release, routes, namespace] = await Promise.all([
@@ -187,15 +208,7 @@ async function linuxSnapshot(): Promise<Snapshot | undefined> {
   const { raw, at } = counterRead;
   // Linux assigns this inode to its initial network namespace (PROC_NET_INIT_INO).
   const isolated = namespace.ino !== 0xf0000000;
-  const defaultInterfaces = new Set(
-    routes
-      .split("\n")
-      .slice(1)
-      .flatMap((line) => {
-        const fields = line.trim().split(/\s+/);
-        return fields[0] && fields[1] === "00000000" ? [fields[0]] : [];
-      }),
-  );
+  const defaultInterfaces = linuxDefaultInterfaces(routes);
   const wsl = /microsoft/i.test(release);
   const vm = wsl || isolated ? (wsl ? true : undefined) : await inVirtualMachine();
   const guest = vm === true;
