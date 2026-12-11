@@ -247754,6 +247754,19 @@ ${startersHtml()}`;
     epoch: string().uuid(),
     sequence: number().int().positive().max(Number.MAX_SAFE_INTEGER)
   };
+  const networkObservationSchema = discriminatedUnion("status", [
+    object({
+      status: literal("sampled"),
+      scope: _enum(["host-uplink", "namespace-default-route", "guest-default-route"]),
+      sampleMs: number().positive().max(RESOURCE_MAX_SAMPLE_MS),
+      rxBytesPerSecond: number().finite().nonnegative(),
+      txBytesPerSecond: number().finite().nonnegative()
+    }),
+    object({
+      status: literal("unknown"),
+      reason: _enum(["missing", "unavailable", "unsupported"])
+    })
+  ]);
   const sampledResourceObservationSchema = object({
     ...stamp,
     status: literal("sampled"),
@@ -247767,6 +247780,7 @@ ${startersHtml()}`;
     /** Absent on older computers. Task process identifiers do not cross the connection. */
     processes: processResourcesSchema.optional(),
     disk: diskResourcesSchema.optional(),
+    network: networkObservationSchema.optional(),
     /** macOS system daemon only; absent elsewhere or when its reading is unavailable. */
     fseventsd: fseventsdReadingSchema.optional()
   });
@@ -247803,12 +247817,22 @@ ${startersHtml()}`;
       ])
     })
   ]);
+  const connectionRttSchema = discriminatedUnion("status", [
+    object({
+      status: literal("fresh"),
+      ms: number().finite().nonnegative(),
+      ageMs: number().nonnegative().max(6e4)
+    }),
+    object({ status: literal("stale"), ageMs: number().nonnegative() }),
+    object({ status: literal("unknown"), reason: _enum(["missing", "out-of-reach"]) })
+  ]);
   object({
     computers: array(
       object({
         computerId: string().min(1).max(128).nullable(),
         label: string().min(1).max(256),
         reading: computerResourceReadingSchema,
+        connectionRtt: connectionRttSchema.optional(),
         load: computerLoadReadingSchema.optional()
       })
     )
@@ -247846,7 +247870,8 @@ ${startersHtml()}`;
       computers: view.computers.map((computer) => ({
         computerId: computer.computerId,
         label: computer.label,
-        reading: panelReading(computer.reading)
+        reading: panelReading(computer.reading),
+        ...computer.connectionRtt ? { connectionRtt: computer.connectionRtt } : {}
       }))
     };
   }
@@ -247862,6 +247887,7 @@ ${startersHtml()}`;
         epoch: reading.observation.epoch,
         sequence: reading.observation.sequence,
         sampleMs: reading.observation.sampleMs,
+        ...reading.observation.network ? { network: reading.observation.network } : {},
         cpu: {
           logicalCpus: reading.observation.cpu.logicalCpus,
           idleFraction: reading.observation.cpu.idleFraction

@@ -1,5 +1,6 @@
 import { channelIn, type Spelling } from "@shared/codeNames";
 import { REPLACED_PUSH_CHANNEL } from "@shared/connection";
+import type { ConnectionRtt } from "@shared/resources";
 import { WebSocket } from "ws";
 import { partsHeader } from "./frameParts";
 import { replacedFrame, WHOLE_LISTS } from "./journal";
@@ -39,6 +40,7 @@ export type OutboxOptions = {
    */
   aheadBytes: number;
   now?: () => number;
+  monotonicNow?: () => number;
 };
 
 /**
@@ -148,6 +150,8 @@ export class Outbox {
   /** When the first byte after the newest mark was written. */
   private writingFrom: number | undefined;
   private readonly now: () => number;
+  private heartbeatPending: { payload: string; at: number } | undefined;
+  private heartbeatReading: { ms: number; at: number } | undefined;
   /** Whether the device reads a frame longer than one piece as parts (`readsFrameParts`), from its hello. */
   parts = false;
 
@@ -427,9 +431,10 @@ export class Outbox {
   }
 
   /** A ping naming everything written so far: the heartbeat's, and each piece's. */
-  mark(): void {
+  mark(heartbeat = false): void {
     if (this.ws.readyState !== WebSocket.OPEN) return;
     const n = ++this.lastMark;
+    if (heartbeat) this.heartbeatPending = { payload: String(n), at: this.monotonicNow() };
     const now = this.now();
     const filled = this.filled || (this.queue.length > 0 && this.unanswered >= this.window);
     const from = this.writingFrom ?? now;
@@ -446,6 +451,20 @@ export class Outbox {
     this.writingFrom = undefined;
     this.filled = false;
     this.ws.ping(String(n));
+  }
+
+  heartbeatRtt(): ConnectionRtt | undefined {
+    if (this.ws.readyState !== WebSocket.OPEN) return undefined;
+    if (!this.heartbeatReading) return { status: "unknown", reason: "missing" };
+    const ageMs = this.monotonicNow() - this.heartbeatReading.at;
+    if (ageMs < 0) return { status: "unknown", reason: "missing" };
+    return ageMs <= 60_000
+      ? { status: "fresh", ms: this.heartbeatReading.ms, ageMs }
+      : { status: "stale", ageMs };
+  }
+
+  private monotonicNow(): number {
+    return (this.options.monotonicNow ?? (() => performance.now()))();
   }
 
   private pieceSize(): number {
@@ -492,6 +511,12 @@ export class Outbox {
    * its newest ping, never a ping it has not read.
    */
   private answer(data: Buffer): void {
+    const heartbeat = this.heartbeatPending;
+    if (heartbeat && data.equals(Buffer.from(heartbeat.payload))) {
+      const at = this.monotonicNow();
+      this.heartbeatPending = undefined;
+      this.heartbeatReading = { ms: at - heartbeat.at, at };
+    }
     if (!this.marks.length) return;
     const named = Number(data.toString("utf8"));
     const found = this.marks.findIndex((mark) => mark.n === named);

@@ -122,6 +122,21 @@ const stamp = {
   epoch: z.string().uuid(),
   sequence: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
 };
+export const networkObservationSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("sampled"),
+    scope: z.enum(["host-uplink", "namespace-default-route", "guest-default-route"]),
+    sampleMs: z.number().positive().max(RESOURCE_MAX_SAMPLE_MS),
+    rxBytesPerSecond: z.number().finite().nonnegative(),
+    txBytesPerSecond: z.number().finite().nonnegative(),
+  }),
+  z.object({
+    status: z.literal("unknown"),
+    reason: z.enum(["missing", "unavailable", "unsupported"]),
+  }),
+]);
+export type NetworkObservation = z.infer<typeof networkObservationSchema>;
+
 const sampledResourceObservationSchema = z.object({
   ...stamp,
   status: z.literal("sampled"),
@@ -135,6 +150,7 @@ const sampledResourceObservationSchema = z.object({
   /** Absent on older computers. Task process identifiers do not cross the connection. */
   processes: processResourcesSchema.optional(),
   disk: diskResourcesSchema.optional(),
+  network: networkObservationSchema.optional(),
   /** macOS system daemon only; absent elsewhere or when its reading is unavailable. */
   fseventsd: fseventsdReadingSchema.optional(),
 });
@@ -176,6 +192,17 @@ export const computerResourceReadingSchema = z.discriminatedUnion("status", [
 ]);
 export type ComputerResourceReading = z.infer<typeof computerResourceReadingSchema>;
 
+export const connectionRttSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("fresh"),
+    ms: z.number().finite().nonnegative(),
+    ageMs: z.number().nonnegative().max(60_000),
+  }),
+  z.object({ status: z.literal("stale"), ageMs: z.number().nonnegative() }),
+  z.object({ status: z.literal("unknown"), reason: z.enum(["missing", "out-of-reach"]) }),
+]);
+export type ConnectionRtt = z.infer<typeof connectionRttSchema>;
+
 /** A current reading for each work computer, including this home as null. */
 export const computerResourcesSchema = z.object({
   computers: z.array(
@@ -183,6 +210,7 @@ export const computerResourcesSchema = z.object({
       computerId: z.string().min(1).max(128).nullable(),
       label: z.string().min(1).max(256),
       reading: computerResourceReadingSchema,
+      connectionRtt: connectionRttSchema.optional(),
       load: computerLoadReadingSchema.optional(),
     }),
   ),
@@ -272,9 +300,10 @@ export function validMemoryUsedBytes(
 }
 
 /**
- * What a panel is given for `computers.resources`: installed memory, the one
- * figure and Mac pressure. The raw counts stay on the published reading and
- * never reach a panel, so a panel cannot compute its own RAM used.
+ * What a panel is given for `computers.resources`: CPU, network rates, connection
+ * latency, installed memory, the one memory-used figure and Mac pressure. Raw
+ * memory counts stay on the published reading, so a panel cannot compute its
+ * own RAM used.
  */
 export function panelComputerResources(view: ComputerResourcesView): PanelComputerResources {
   return {
@@ -282,6 +311,7 @@ export function panelComputerResources(view: ComputerResourcesView): PanelComput
       computerId: computer.computerId,
       label: computer.label,
       reading: panelReading(computer.reading),
+      ...(computer.connectionRtt ? { connectionRtt: computer.connectionRtt } : {}),
     })),
   };
 }
@@ -298,6 +328,7 @@ function panelReading(reading: ComputerResourceReading): PanelComputerResourceRe
       epoch: reading.observation.epoch,
       sequence: reading.observation.sequence,
       sampleMs: reading.observation.sampleMs,
+      ...(reading.observation.network ? { network: reading.observation.network } : {}),
       cpu: {
         logicalCpus: reading.observation.cpu.logicalCpus,
         idleFraction: reading.observation.cpu.idleFraction,

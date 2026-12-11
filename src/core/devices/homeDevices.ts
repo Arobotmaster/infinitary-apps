@@ -414,6 +414,7 @@ export async function startHomeDevices(options: {
     // whole task history to learn whether one task is active.
     working: () => loadLine.active || tasks.hasStatus("active"),
     load: (computerId) => computerLoads.read(computerId),
+    connectionRtt: (computerId) => workDevices.connectionRtt(computerId),
     refreshLoad: (computerId) => computerLoads.refresh(computerId),
     onContact: (listener) => workDevices.onWorkDevice(listener),
     emit: (view) => {

@@ -132,6 +132,7 @@ import { answerPair } from "./pairRequest";
 import { reposFor } from "./projectFileCompatibility";
 import { socketRoute } from "./remoteRoute";
 import { readBody } from "./requestBody";
+import { resourcesFor } from "./resourceCompatibility";
 import { secretConsumersFor } from "./secretConsumersCompatibility";
 import {
   carriesTerminalStep,
@@ -610,8 +611,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         const mode = how(client);
         if (mode === "none") continue;
         const spelled = channelIn(channel, client.spelling);
+        const projected = resourcesFor(channel, payload, client.changes, client.local);
         if (mode === "live") {
-          send(client, JSON.stringify({ t: "live", channel: spelled, payload }), "live");
+          send(client, JSON.stringify({ t: "live", channel: spelled, payload: projected }), "live");
           continue;
         }
         // A view from before the change reads only numbered pushes: the newest
@@ -619,7 +621,11 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         const { seq } = journal;
         const about = { seq, channel, spelling: client.spelling };
         if (seq > 0)
-          send(client, JSON.stringify({ t: "push", seq, channel: spelled, payload }), about);
+          send(
+            client,
+            JSON.stringify({ t: "push", seq, channel: spelled, payload: projected }),
+            about,
+          );
       }
     };
     // Never throws into the core's emit. A push that cannot be written would
@@ -1065,10 +1071,11 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
               ),
           client.unreadLook,
         );
-        const value = decisionsFor(
+        const value = resourcesFor(
           channel,
           pastCardFor(channel, looked, client.changes, client.cardReads.modelEffort),
           client.changes,
+          client.local,
         );
         const read =
           channel === "inf:cards:list"
@@ -1413,7 +1420,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         } else {
           client.waitedForHello = true;
           client.answeredPing = false;
-          client.out.mark();
+          client.out.mark(true);
         }
       }
     }, heartbeatMs);
@@ -1709,6 +1716,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         ...(client.phone && standbys ? { standbys } : {}),
       }));
     },
+    connectionRtt: (deviceId) => workClient(deviceId)?.out.heartbeatRtt(),
     settled: () => tail,
     acceptSocket: (socket: Socket) => {
       const target = run?.servers[0];

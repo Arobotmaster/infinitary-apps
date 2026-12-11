@@ -1,6 +1,7 @@
 import { type ComputerLoadReading, loadRunsKey } from "@shared/load";
 import {
   type ComputerResourcesView,
+  type ConnectionRtt,
   RESOURCE_DEMAND_LEASE_MS,
   RESOURCE_REFRESH_MS,
 } from "@shared/resources";
@@ -55,6 +56,7 @@ export class ComputerResourceFeed {
       /** Crew work keeps observations alive even with no screen subscriber. */
       working?: () => boolean;
       load?: (computerId: string | null) => ComputerLoadReading | undefined;
+      connectionRtt?: (computerId: string) => ConnectionRtt | undefined;
       refreshLoad?: (computerId: string | null) => Promise<unknown>;
       now?: () => number;
       /** Times its rounds and their pushes for the freeze recorder (`PassSteps.run`), tallied. */
@@ -149,11 +151,18 @@ export class ComputerResourceFeed {
   /** Current receiver ages, without extending demand or initiating a sample. */
   snapshot(): ComputerResourcesView {
     return {
-      computers: this.options.computers().map((computer) => ({
-        ...computer,
-        reading: this.options.resources.read(computer.computerId),
-        ...(this.options.load ? { load: this.options.load(computer.computerId) } : {}),
-      })),
+      computers: this.options.computers().map((computer) => {
+        const connectionRtt =
+          computer.computerId === null
+            ? undefined
+            : this.options.connectionRtt?.(computer.computerId);
+        return {
+          ...computer,
+          reading: this.options.resources.read(computer.computerId),
+          ...(connectionRtt ? { connectionRtt } : {}),
+          ...(this.options.load ? { load: this.options.load(computer.computerId) } : {}),
+        };
+      }),
     };
   }
 

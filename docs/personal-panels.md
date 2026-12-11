@@ -114,6 +114,9 @@ Each catalog line has a panel value or a ground from a closed set for having non
 It re-reads when the preferences are pushed or a catalog change leaves its `personalized` line.
 
 `computers.resources` reads current CPU and memory observations for the home and each paired work computer, including receiver-owned age or an explicit unavailable reason (`PanelComputerResources`, `docs/helper.md`, "Shared live readings").
+A fresh observation can also contain a network scope, sample window, and receive and send rates in bytes per second.
+A work computer can separately carry a connection RTT in milliseconds and the age of its last matching heartbeat.
+A connection reading distinguishes missing, out-of-reach, fresh, and stale states.
 A panel declares it in `reads` and calls `reads.subscribe("computers.resources", listener)`; no server module or polling background task is needed.
 All subscribing screens and panels use the same core source and cache, not one sampler per panel.
 A fresh reading gives a panel installed memory, the one memory-used figure and, on a Mac, pressure.

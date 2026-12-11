@@ -1191,7 +1191,7 @@
     {
       "from": "placed",
       "to": "the system",
-      "why": "reads file change service footprint, asks macOS to authorize a sampled restart, and installs and reads the opt-in root job that restarts it"
+      "why": "reads network counters and file change service footprint, asks macOS to authorize a sampled restart, and installs and reads the opt-in root job that restarts it"
     },
     {
       "from": "placed",

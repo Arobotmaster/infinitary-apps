@@ -717,6 +717,16 @@ Screens, personal panels and Automatic placement share the `computers.resources`
 ### Shared live readings
 
 `computers.resources` is the read-only catalog interface for screens and personal panels, served by `inf:computers:resources` and the same-named push.
+A fresh observation can include a network sample with its scope, actual window, and received and sent bytes per second.
+The sampler takes one counter snapshot per complete resource sample and resets its baseline when the interface set, counters, or timing changes.
+Linux reads its visible interfaces, virtual guests report their default route, and macOS matches `netstat` link counters to hardware ports.
+A Kubernetes work container can report its default route as its network namespace when it cannot see a physical uplink.
+When Linux cannot determine whether it runs in a virtual machine, it leaves the physical-uplink reading unavailable.
+A system without a supported counter reports network as unknown.
+The scopes are `host-uplink` for selected physical interfaces, `guest-default-route` for a virtual guest's default route, and `namespace-default-route` for a container's default route.
+Raw counters and interface identities stay on the sampled computer.
+A work computer can also carry a connection RTT and its own age, independent of its resource reading.
+The connection reading distinguishes a missing echo, an out-of-reach worker, and a reading older than 60 seconds.
 A paired view is sent that push as a `live` frame outside the numbering, and a phone, which never shows it, is sent none (`docs/connection.md`, "Live pushes").
 A panel must declare that read in its manifest; the frame controller and personal-panel binding refuse an undeclared subscription before making any request.
 An authenticated paired view may read it, but a work connection cannot ask it.

@@ -1,4 +1,5 @@
 import { takesWork } from "@shared/contractFeatures";
+import type { ConnectionRtt } from "@shared/resources";
 import {
   DeviceOutOfReachError,
   type HomeConnection,
@@ -34,6 +35,7 @@ export type WorkDeviceLink = Pick<HomeConnection, "ask" | "onWorkDevice" | "onVi
   Partial<
     Pick<
       HomeConnection,
+      | "connectionRtt"
       | "settled"
       | "listening"
       | "onWorkVersion"
@@ -190,6 +192,10 @@ export class WorkDevices {
   /** Live versions of every connected device, not just computers taking work. */
   runningVersions(): RunningDeviceVersion[] {
     return this.link?.runningVersions?.() ?? [];
+  }
+
+  connectionRtt(deviceId: string): ConnectionRtt {
+    return this.link?.connectionRtt?.(deviceId) ?? { status: "unknown", reason: "out-of-reach" };
   }
 
   /** The computer is welcomed and takes work now. */

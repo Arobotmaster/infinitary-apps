@@ -16,6 +16,7 @@ import { DiskBrake } from "./diskBrake";
 import type { DiskTaskFolders } from "./diskFolders";
 import type { VolumeRead } from "./diskVolumes";
 import { DiskWatch, type DiskWatchOptions } from "./diskWatch";
+import { NetworkSampler } from "./networkSampler";
 import {
   ProcessAttribution,
   type ProcessPass,
@@ -61,6 +62,7 @@ export class ResourceSampler {
   private readonly epoch = randomUUID();
   private sequence = 0;
   private readonly attribution = new ProcessAttribution();
+  private readonly network = new NetworkSampler();
   private readonly disk: DiskWatch | undefined;
   private readonly brake?: DiskBrake;
   private pending: Promise<ResourceObservation> | undefined;
@@ -246,11 +248,10 @@ export class ResourceSampler {
     this.processWindow = undefined;
     this.cpuWindow = undefined;
     const stamp = { epoch: this.epoch, sequence: ++this.sequence };
-    const unknown = (reason: "unavailable" | "interrupted"): ResourceObservation => ({
-      ...stamp,
-      status: "unknown",
-      reason,
-    });
+    const unknown = (reason: "unavailable" | "interrupted"): ResourceObservation => {
+      this.network.reset();
+      return { ...stamp, status: "unknown", reason };
+    };
     if (!this.options.memory) return unknown("unavailable");
     try {
       const diskTasks = this.diskTasks();
@@ -339,6 +340,7 @@ export class ResourceSampler {
         this.daemonWatched && this.daemon && performance.now() - this.daemon.at < 90_000
           ? this.daemon.reading
           : undefined;
+      const network = await this.network.read();
       this.cpuWindow = { epoch: this.epoch, start, end: at };
       return {
         ...stamp,
@@ -346,6 +348,7 @@ export class ResourceSampler {
         sampleMs,
         cpu: { logicalCpus: last.length, idleFraction: idle / total },
         memory,
+        network,
         ...(disk ? { disk } : {}),
         ...(readProcess ? { processes } : {}),
         ...(fseventsd ? { fseventsd } : {}),

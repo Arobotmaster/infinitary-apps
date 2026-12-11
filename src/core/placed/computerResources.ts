@@ -7,6 +7,7 @@ import {
 import {
   type ComputerResourceReading,
   DISK_ORDER,
+  networkObservationSchema,
   RESOURCE_MAX_AGE_MS,
   RESOURCE_ORDER,
   RESOURCE_READ_TIMEOUT_MS,
@@ -18,6 +19,13 @@ import { contractChange, listsChange } from "../connection/contractChanges";
 import { memoryUsedBytes } from "./memoryUsed";
 import type { ResourceSampler } from "./resourceSampler";
 import type { WorkDevices } from "./workDevices";
+
+function withoutInvalidNetwork(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || !("network" in raw)) return raw;
+  if (networkObservationSchema.safeParse(raw.network).success) return raw;
+  const { network: _network, ...rest } = raw;
+  return rest;
+}
 
 export type { ComputerResourceReading } from "@shared/resources";
 
@@ -45,6 +53,7 @@ export class ComputerResources {
   private readonly diskReceipts = new Map<string | null, DiskReceipt>();
   private readonly idle = new Map<string | null, object>();
   private readonly pending = new Map<string | null, Pending>();
+  private readonly networkBaseline = new Set<string>();
   private readonly unsubscribe: () => void;
   private stopped = false;
 
@@ -63,6 +72,7 @@ export class ComputerResources {
     // Every connection transition invalidates both the answer and an old ask.
     // A late result from before reconnect can never populate the new epoch.
     this.unsubscribe = options.work.onWorkDevice(({ deviceId }) => {
+      this.networkBaseline.add(deviceId);
       this.idle.delete(deviceId);
       this.diskReceipts.delete(deviceId);
       this.pauseReceipts.delete(deviceId);
@@ -165,7 +175,7 @@ export class ComputerResources {
           finish(this.failed(deviceId, "timeout", started));
           return;
         }
-        const parsed = resourceObservationSchema.safeParse(raw);
+        const parsed = resourceObservationSchema.safeParse(withoutInvalidNetwork(raw));
         const previous = this.last.get(deviceId);
         if (
           !parsed.success ||
@@ -179,7 +189,16 @@ export class ComputerResources {
         this.last.set(deviceId, { epoch: parsed.data.epoch, sequence: parsed.data.sequence });
         this.failures.delete(deviceId);
         // A computer built before the skip still reads it; the home drops it.
-        const observation = watched ? parsed.data : withoutFseventsd(parsed.data);
+        let observation = watched ? parsed.data : withoutFseventsd(parsed.data);
+        if (
+          deviceId !== null &&
+          this.networkBaseline.has(deviceId) &&
+          observation.status === "sampled" &&
+          observation.network
+        ) {
+          this.networkBaseline.delete(deviceId);
+          observation = { ...observation, network: { status: "unknown", reason: "missing" } };
+        }
         this.held.set(deviceId, { observation, started });
         finish(this.read(deviceId));
       })
