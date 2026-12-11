@@ -9,6 +9,7 @@ it("keeps older views on the original resources shape (INA-59)", () => {
     status: "sampled" as const,
     scope: "guest-default-route" as const,
     sampleMs: 301,
+    ageMs: 0,
     rxBytesPerSecond: 0,
     txBytesPerSecond: 0,
   };

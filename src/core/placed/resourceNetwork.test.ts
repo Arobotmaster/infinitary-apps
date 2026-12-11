@@ -15,6 +15,8 @@ it("publishes a late completed INA-59 network sample on the next resource read",
   const pending = new Promise<Parameters<typeof finish>[0]>((resolve) => {
     finish = resolve;
   });
+  const next = new Promise<Parameters<typeof finish>[0]>(() => {});
+  let reads = 0;
   const sampler = new ResourceSampler({
     memory: () => ({ totalBytes: 8 * 1024 ** 3, freeBytes: 3 * 1024 ** 3 }),
     cpus: () => {
@@ -31,7 +33,7 @@ it("publishes a late completed INA-59 network sample on the next resource read",
     wait: async (ms) => {
       clock += ms;
     },
-    network: { read: () => pending, reset: () => {} },
+    network: { read: () => (++reads === 1 ? pending : next), reset: () => {} },
   });
   try {
     const first = await sampler.read();
@@ -56,7 +58,13 @@ it("publishes a late completed INA-59 network sample on the next resource read",
     });
     if (second.status !== "sampled" || second.network?.status !== "sampled")
       throw new Error("Expected a network sample");
-    expect(second.network.ageMs).toBeGreaterThanOrEqual(20);
+    expect(second.network.ageMs).toBe(2_020);
+    clock += 10_001;
+    const expired = await sampler.read();
+    expect(expired).toMatchObject({
+      status: "sampled",
+      network: { status: "unknown", reason: "stale" },
+    });
   } finally {
     sampler.dispose();
   }

@@ -243240,13 +243240,13 @@ ${FRAME_KEYBOARD_SCRIPT}
       status: literal("sampled"),
       scope: _enum(["host-uplink", "namespace-default-route", "guest-default-route"]),
       sampleMs: number().positive().max(RESOURCE_MAX_SAMPLE_MS),
-      ageMs: number().finite().nonnegative().optional(),
+      ageMs: number().finite().nonnegative(),
       rxBytesPerSecond: number().finite().nonnegative(),
       txBytesPerSecond: number().finite().nonnegative()
     }),
     object({
       status: literal("unknown"),
-      reason: _enum(["missing", "unavailable", "unsupported"])
+      reason: _enum(["missing", "stale", "unavailable", "unsupported"])
     })
   ]);
   const sampledResourceObservationSchema = object({

@@ -720,6 +720,7 @@ Screens, personal panels and Automatic placement share the `computers.resources`
 A fresh observation can include a network sample with its scope, actual window, age, and received and sent bytes per second.
 The age includes the time since the counter read and, at the home, the conservative receiver age.
 A network result that finishes after its resource round can be carried by the next round while it is still current.
+An expired network result reports `stale`, independently of the other resource readings.
 After a selected work socket changes, the home exposes a network rate only once its counter window is wholly after that change.
 The sampler takes one counter snapshot per complete resource sample and resets its baseline when the interface set, counters, or timing changes.
 Linux reads physical uplinks only in the initial network namespace, while an isolated namespace or virtual guest reports its default route. macOS matches `netstat` link counters to hardware ports.

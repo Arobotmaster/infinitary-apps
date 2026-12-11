@@ -112,15 +112,11 @@ export class ComputerResources {
     if (network?.status === "sampled") {
       const boundary = deviceId === null ? undefined : this.networkBoundary.get(deviceId);
       const networkAge = network.ageMs;
-      if (
-        boundary !== undefined &&
-        (networkAge === undefined || held.started - boundary <= network.sampleMs + networkAge)
-      )
+      if (networkAge + ageMs > RESOURCE_MAX_AGE_MS)
+        observation = { ...observation, network: { status: "unknown", reason: "stale" } };
+      else if (boundary !== undefined && held.started - boundary <= network.sampleMs + networkAge)
         observation = { ...observation, network: { status: "unknown", reason: "missing" } };
-      else if (networkAge !== undefined && networkAge + ageMs > RESOURCE_MAX_AGE_MS)
-        observation = { ...observation, network: { status: "unknown", reason: "missing" } };
-      else if (networkAge !== undefined)
-        observation = { ...observation, network: { ...network, ageMs: networkAge + ageMs } };
+      else observation = { ...observation, network: { ...network, ageMs: networkAge + ageMs } };
     }
     const used = memoryUsedBytes(observation.memory);
     return {

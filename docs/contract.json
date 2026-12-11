@@ -15673,6 +15673,7 @@
                                     "status",
                                     "scope",
                                     "sampleMs",
+                                    "ageMs",
                                     "rxBytesPerSecond",
                                     "txBytesPerSecond"
                                   ]
@@ -15688,6 +15689,7 @@
                                       "type": "string",
                                       "enum": [
                                         "missing",
+                                        "stale",
                                         "unavailable",
                                         "unsupported"
                                       ]
@@ -176711,6 +176713,7 @@
                                     "status",
                                     "scope",
                                     "sampleMs",
+                                    "ageMs",
                                     "rxBytesPerSecond",
                                     "txBytesPerSecond"
                                   ]
@@ -176726,6 +176729,7 @@
                                       "type": "string",
                                       "enum": [
                                         "missing",
+                                        "stale",
                                         "unavailable",
                                         "unsupported"
                                       ]
@@ -200226,6 +200230,7 @@
                         "status",
                         "scope",
                         "sampleMs",
+                        "ageMs",
                         "rxBytesPerSecond",
                         "txBytesPerSecond"
                       ]
@@ -200241,6 +200246,7 @@
                           "type": "string",
                           "enum": [
                             "missing",
+                            "stale",
                             "unavailable",
                             "unsupported"
                           ]

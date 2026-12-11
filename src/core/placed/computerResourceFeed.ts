@@ -88,7 +88,6 @@ export class ComputerResourceFeed {
             options.onSelection(() => {
               if (!this.demanded()) return;
               this.publish();
-              if (!this.timer) this.tick();
             }),
           ]
         : []),

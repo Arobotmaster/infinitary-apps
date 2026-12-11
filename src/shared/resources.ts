@@ -127,13 +127,13 @@ export const networkObservationSchema = z.discriminatedUnion("status", [
     status: z.literal("sampled"),
     scope: z.enum(["host-uplink", "namespace-default-route", "guest-default-route"]),
     sampleMs: z.number().positive().max(RESOURCE_MAX_SAMPLE_MS),
-    ageMs: z.number().finite().nonnegative().optional(),
+    ageMs: z.number().finite().nonnegative(),
     rxBytesPerSecond: z.number().finite().nonnegative(),
     txBytesPerSecond: z.number().finite().nonnegative(),
   }),
   z.object({
     status: z.literal("unknown"),
-    reason: z.enum(["missing", "unavailable", "unsupported"]),
+    reason: z.enum(["missing", "stale", "unavailable", "unsupported"]),
   }),
 ]);
 export type NetworkObservation = z.infer<typeof networkObservationSchema>;

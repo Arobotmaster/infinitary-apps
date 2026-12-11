@@ -92,3 +92,58 @@ it("keeps CPU and memory when a worker sends an invalid optional network reading
     resources.dispose();
   }
 });
+
+it("marks independently expired INA-59 network data stale while CPU remains fresh", async () => {
+  const fixture = macBookResourcesView.computers[0]?.reading;
+  if (fixture?.status !== "fresh") throw new Error("Missing resource fixture");
+  let clock = 0;
+  const resources = new ComputerResources({
+    local: {
+      read: async () => ({
+        ...fixture.observation,
+        network: {
+          status: "sampled",
+          scope: "guest-default-route",
+          sampleMs: 1000,
+          ageMs: 9999,
+          rxBytesPerSecond: 46502,
+          txBytesPerSecond: 17052,
+        },
+      }),
+    },
+    work: {
+      ask: async () => undefined,
+      inReach: () => true,
+      version: () => ({ contract: PROTOCOL_VERSION, takesWork: true }),
+      onWorkDevice: () => () => {},
+    },
+    now: () => clock,
+  });
+  try {
+    await resources.refresh(null);
+    clock = 2;
+    const reading = resources.read(null);
+    expect(reading).toMatchObject({
+      status: "fresh",
+      observation: {
+        cpu: fixture.observation.cpu,
+        network: { status: "unknown", reason: "stale" },
+      },
+    });
+  } finally {
+    resources.dispose();
+  }
+});
+
+it("requires age on an INA-59 sampled network observation", async () => {
+  const { networkObservationSchema } = await import("@shared/resources");
+  const sample = {
+    status: "sampled",
+    scope: "guest-default-route",
+    sampleMs: 1000,
+    rxBytesPerSecond: 46502,
+    txBytesPerSecond: 17052,
+  };
+  expect(networkObservationSchema.safeParse(sample).success).toBe(false);
+  expect(networkObservationSchema.safeParse({ ...sample, ageMs: 0 }).success).toBe(true);
+});

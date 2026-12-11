@@ -276,13 +276,16 @@ export class ResourceSampler {
     void this.network.read().then(
       (reading) => {
         if (generation === this.networkGeneration)
-          this.networkResult = { reading, at: performance.now() };
+          this.networkResult = {
+            reading,
+            at: (this.options.now ?? performance.now.bind(performance))(),
+          };
       },
       () => {
         if (generation === this.networkGeneration)
           this.networkResult = {
             reading: { status: "unknown", reason: "unavailable" },
-            at: performance.now(),
+            at: (this.options.now ?? performance.now.bind(performance))(),
           };
       },
     );
@@ -374,17 +377,19 @@ export class ResourceSampler {
           ? this.daemon.reading
           : undefined;
       const held = this.networkResult;
-      const networkElapsed = held ? performance.now() - held.at : 0;
+      const networkElapsed = held ? now() - held.at : 0;
       const networkAge =
-        held?.reading.status === "sampled"
-          ? (held.reading.ageMs ?? 0) + networkElapsed
-          : networkElapsed;
+        held?.reading.status === "sampled" ? held.reading.ageMs + networkElapsed : networkElapsed;
       const network: NetworkObservation =
-        !held || networkElapsed < 0 || networkAge > RESOURCE_MAX_AGE_MS
+        !held || networkElapsed < 0
           ? { status: "unknown", reason: "missing" }
           : held.reading.status === "sampled"
-            ? { ...held.reading, ageMs: networkAge }
-            : held.reading;
+            ? networkAge > RESOURCE_MAX_AGE_MS
+              ? { status: "unknown", reason: "stale" }
+              : { ...held.reading, ageMs: networkAge }
+            : networkAge > RESOURCE_MAX_AGE_MS
+              ? { status: "unknown", reason: "missing" }
+              : held.reading;
       this.cpuWindow = { epoch: this.epoch, start, end: at };
       return {
         ...stamp,

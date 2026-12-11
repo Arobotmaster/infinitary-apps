@@ -115,11 +115,11 @@ export type PanelComputerResourceReading =
               status: "sampled";
               scope: "host-uplink" | "namespace-default-route" | "guest-default-route";
               sampleMs: number;
-              ageMs?: number;
+              ageMs: number;
               rxBytesPerSecond: number;
               txBytesPerSecond: number;
             }
-          | { status: "unknown"; reason: "missing" | "unavailable" | "unsupported" };
+          | { status: "unknown"; reason: "missing" | "stale" | "unavailable" | "unsupported" };
         cpu: { logicalCpus: number; idleFraction: number };
         memory: {
           totalBytes: number;
