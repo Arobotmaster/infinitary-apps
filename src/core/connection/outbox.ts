@@ -453,6 +453,11 @@ export class Outbox {
     this.ws.ping(String(n));
   }
 
+  resetHeartbeatRtt(): void {
+    this.heartbeatPending = undefined;
+    this.heartbeatReading = undefined;
+  }
+
   heartbeatRtt(): ConnectionRtt | undefined {
     if (this.ws.readyState !== WebSocket.OPEN) return undefined;
     if (!this.heartbeatReading) return { status: "unknown", reason: "missing" };

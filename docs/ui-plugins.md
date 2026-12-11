@@ -201,7 +201,8 @@ Each entry maps a name onto a `surface: "core"` channel of `src/shared/ipc.ts`, 
 `reads.test.ts` pins the names, that every entry's request parses against its channel, and that nothing account-, auth-, or card-shaped is in it.
 The one new read channel is `inf:observe:live`: the core now holds a session's in-flight turn (`src/core/observe/liveBuffer.ts`, fed at the `broadcastEvent` seam), so a frame that never sees raw events can render the stream, and an Observe pane opened mid-turn shows it - something the React tab could not do.
 
-The `computers.resources` read serves shared live CPU and memory observations, with receiver-owned age and unknown reasons, through `inf:computers:resources` and its same-named value push (`docs/helper.md`, "Shared live readings").
+The `computers.resources` read serves shared live CPU and memory observations, optional network rates and scope, and a work connection's RTT through `inf:computers:resources` and its same-named value push (`docs/helper.md`, "Shared live readings").
+The RTT has its own age and availability state; raw network counters and interface identities stay on the sampled computer.
 Its polling only renews a bounded demand lease; the core's `ComputerResourceFeed`, not a subscriber's executor, owns the single per-computer sampling cadence.
 The renderer shares its upstream resource push and fans the same frozen value out to every local subscriber.
 Personal panels may declare this read; no undeclared frame or panel can subscribe.

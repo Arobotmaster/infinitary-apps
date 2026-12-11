@@ -41,11 +41,12 @@ describe("heartbeat connection RTT (INA-59)", () => {
       await matched;
       const reading = out.heartbeatRtt();
       expect(reading).toEqual({ status: "fresh", ms: 12, ageMs: 0 });
+      monotonic += 7;
       const duplicate = once(socket, "pong");
       peer.pong(payload);
       await duplicate;
-      expect(out.heartbeatRtt()).toEqual(reading);
-      monotonic += 60_001;
+      expect(out.heartbeatRtt()).toEqual({ status: "fresh", ms: 12, ageMs: 7 });
+      monotonic += 59_994;
       expect(out.heartbeatRtt()).toEqual({ status: "stale", ageMs: 60_001 });
       const closed = once(socket, "close");
       socket.terminate();

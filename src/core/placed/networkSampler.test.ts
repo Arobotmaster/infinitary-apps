@@ -47,6 +47,28 @@ describe("network counters (INA-59)", () => {
     expect(await sampler.read()).toEqual({ status: "unknown", reason: "missing" });
   });
 
+  it("drops an in-flight counter snapshot when the work connection changes", async () => {
+    const snapshot = {
+      scope: "guest-default-route" as const,
+      at: 1_000,
+      counters: [{ name: "eth7", identity: "eth7", rx: 2958975047n, tx: 326485121n }],
+    };
+    let finish!: (value: typeof snapshot) => void;
+    const delayed = new Promise<typeof snapshot>((resolve) => {
+      finish = resolve;
+    });
+    let calls = 0;
+    const sampler = new NetworkSampler(() =>
+      ++calls === 1 ? delayed : Promise.resolve({ ...snapshot, at: 2_000 }),
+    );
+    const old = sampler.read();
+    sampler.reset();
+    expect(await sampler.read()).toEqual({ status: "unknown", reason: "missing" });
+    finish(snapshot);
+    expect(await old).toEqual({ status: "unknown", reason: "missing" });
+    expect(await sampler.read()).toEqual({ status: "unknown", reason: "missing" });
+  });
+
   it("keeps a real zero and drops a counter reset", async () => {
     // WSL /proc/net/dev readings from the guest's default interface.
     const readings = [

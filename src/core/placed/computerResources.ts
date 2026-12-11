@@ -53,7 +53,6 @@ export class ComputerResources {
   private readonly diskReceipts = new Map<string | null, DiskReceipt>();
   private readonly idle = new Map<string | null, object>();
   private readonly pending = new Map<string | null, Pending>();
-  private readonly networkBaseline = new Set<string>();
   private readonly unsubscribe: () => void;
   private stopped = false;
 
@@ -72,7 +71,6 @@ export class ComputerResources {
     // Every connection transition invalidates both the answer and an old ask.
     // A late result from before reconnect can never populate the new epoch.
     this.unsubscribe = options.work.onWorkDevice(({ deviceId }) => {
-      this.networkBaseline.add(deviceId);
       this.idle.delete(deviceId);
       this.diskReceipts.delete(deviceId);
       this.pauseReceipts.delete(deviceId);
@@ -189,16 +187,7 @@ export class ComputerResources {
         this.last.set(deviceId, { epoch: parsed.data.epoch, sequence: parsed.data.sequence });
         this.failures.delete(deviceId);
         // A computer built before the skip still reads it; the home drops it.
-        let observation = watched ? parsed.data : withoutFseventsd(parsed.data);
-        if (
-          deviceId !== null &&
-          this.networkBaseline.has(deviceId) &&
-          observation.status === "sampled" &&
-          observation.network
-        ) {
-          this.networkBaseline.delete(deviceId);
-          observation = { ...observation, network: { status: "unknown", reason: "missing" } };
-        }
+        const observation = watched ? parsed.data : withoutFseventsd(parsed.data);
         this.held.set(deviceId, { observation, started });
         finish(this.read(deviceId));
       })

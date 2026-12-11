@@ -192,6 +192,14 @@ export const computerResourceReadingSchema = z.discriminatedUnion("status", [
 ]);
 export type ComputerResourceReading = z.infer<typeof computerResourceReadingSchema>;
 
+/** Durable placement snapshots keep the resource shape without live network telemetry. */
+export const placementResourceReadingSchema = z.discriminatedUnion("status", [
+  computerResourceReadingSchema.options[0].extend({
+    observation: sampledResourceObservationSchema.omit({ network: true }),
+  }),
+  computerResourceReadingSchema.options[1],
+]);
+
 export const connectionRttSchema = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("fresh"),

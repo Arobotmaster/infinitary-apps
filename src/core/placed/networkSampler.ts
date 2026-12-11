@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readFile, realpath } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { promisify } from "node:util";
 import { type NetworkObservation, RESOURCE_MAX_SAMPLE_MS } from "@shared/resources";
 import { hostEnv } from "../hostEnv";
@@ -21,15 +21,29 @@ async function systemSnapshot(): Promise<Snapshot | undefined> {
 /** One baseline per sampler; interface identities and raw counters never leave this computer. */
 export class NetworkSampler {
   private baseline: Snapshot | undefined;
+  private generation = 0;
+  private pending: Promise<NetworkObservation> | undefined;
 
   constructor(private readonly snapshot: () => Promise<Snapshot | undefined> = systemSnapshot) {}
 
   reset(): void {
+    this.generation++;
     this.baseline = undefined;
   }
 
-  async read(): Promise<NetworkObservation> {
+  read(): Promise<NetworkObservation> {
+    if (this.pending) return Promise.resolve({ status: "unknown", reason: "missing" });
+    const generation = this.generation;
+    const pending = this.sample(generation).finally(() => {
+      if (this.pending === pending) this.pending = undefined;
+    });
+    this.pending = pending;
+    return pending;
+  }
+
+  private async sample(generation: number): Promise<NetworkObservation> {
     const snapshot = await this.snapshot().catch(() => undefined);
+    if (generation !== this.generation) return { status: "unknown", reason: "missing" };
     const previous = this.baseline;
     this.baseline = snapshot;
     if (!snapshot)
@@ -76,11 +90,14 @@ export class NetworkSampler {
 async function macSnapshot(): Promise<Snapshot | undefined> {
   const options = { env: hostEnv({ LC_ALL: "C" }), timeout: 2_000, maxBuffer: 1024 * 1024 };
   const [netstat, ports] = await Promise.allSettled([
-    exec("/usr/sbin/netstat", ["-ibn"], options),
+    exec("/usr/sbin/netstat", ["-ibn"], options).then(({ stdout }) => ({
+      stdout,
+      at: performance.now(),
+    })),
     exec("/usr/sbin/networksetup", ["-listallhardwareports"], options),
   ]);
   if (netstat.status !== "fulfilled" || ports.status !== "fulfilled") return undefined;
-  const { stdout } = netstat.value;
+  const { stdout, at } = netstat.value;
   const hardware = ports.value.stdout;
   const hardwarePorts = new Set(
     [...hardware.matchAll(/^Device:\s*(en\d+)\s*$/gm)].map((match) => match[1]),
@@ -124,9 +141,7 @@ async function macSnapshot(): Promise<Snapshot | undefined> {
     entries.push(entry);
   }
   entries.sort((a, b) => a.name.localeCompare(b.name));
-  return entries.length
-    ? { scope: "host-uplink", counters: entries, at: performance.now() }
-    : undefined;
+  return entries.length ? { scope: "host-uplink", counters: entries, at } : undefined;
 }
 
 let virtualMachine: Promise<boolean | undefined> | undefined;
@@ -156,11 +171,15 @@ function inVirtualMachine(): Promise<boolean | undefined> {
 
 async function linuxSnapshot(): Promise<Snapshot | undefined> {
   if (hostPlatform() !== "linux") return undefined;
-  const [raw, release, routes] = await Promise.all([
-    readFile("/proc/net/dev", "utf8"),
+  const [counterRead, release, routes, namespace] = await Promise.all([
+    readFile("/proc/net/dev", "utf8").then((raw) => ({ raw, at: performance.now() })),
     readFile("/proc/sys/kernel/osrelease", "utf8"),
     readFile("/proc/net/route", "utf8"),
+    stat("/proc/self/ns/net"),
   ]);
+  const { raw, at } = counterRead;
+  // Linux assigns this inode to its initial network namespace (PROC_NET_INIT_INO).
+  const isolated = namespace.ino !== 0xf0000000;
   const defaultInterfaces = new Set(
     routes
       .split("\n")
@@ -171,11 +190,10 @@ async function linuxSnapshot(): Promise<Snapshot | undefined> {
       }),
   );
   const wsl = /microsoft/i.test(release);
-  const vm = wsl ? true : await inVirtualMachine();
+  const vm = wsl || isolated ? (wsl ? true : undefined) : await inVirtualMachine();
   const guest = vm === true;
-  const pod = Boolean(process.env.KUBERNETES_SERVICE_HOST);
-  if (!pod && vm === undefined) return undefined;
-  if (guest && defaultInterfaces.size !== 1) return undefined;
+  if (!isolated && vm === undefined) return undefined;
+  if ((isolated || guest) && defaultInterfaces.size !== 1) return undefined;
   const entries: Counter[] = [];
   for (const line of raw.split("\n").slice(2)) {
     const match = /^\s*([^:\s]+):\s*(.*)$/.exec(line);
@@ -193,14 +211,7 @@ async function linuxSnapshot(): Promise<Snapshot | undefined> {
     const path = await realpath(`/sys/class/net/${name}`).catch(() => "");
     if (!path) return undefined;
     const physical = path.includes("/devices/") && !path.includes("/devices/virtual/");
-    if (
-      guest
-        ? !defaultInterfaces.has(name)
-        : pod && !physical
-          ? !defaultInterfaces.has(name)
-          : !physical
-    )
-      continue;
+    if (isolated || guest ? !defaultInterfaces.has(name) : !physical) continue;
     const ifindex = (await readFile(`/sys/class/net/${name}/ifindex`, "utf8")).trim();
     entries.push({
       name,
@@ -209,19 +220,13 @@ async function linuxSnapshot(): Promise<Snapshot | undefined> {
       tx: BigInt(fields[8] ?? "0"),
     });
   }
-  const selected =
-    !guest && entries.some((entry) => !entry.identity.includes("/devices/virtual/"))
-      ? entries.filter((entry) => !entry.identity.includes("/devices/virtual/"))
-      : entries;
+  const selected = entries;
   selected.sort((a, b) => a.name.localeCompare(b.name));
   if (!selected.length) return undefined;
-  if (vm === undefined && selected.some((entry) => !entry.identity.includes("/devices/virtual/")))
-    return undefined;
-  const scope =
-    pod && selected.every((entry) => entry.identity.includes("/devices/virtual/"))
-      ? "namespace-default-route"
-      : guest
-        ? "guest-default-route"
-        : "host-uplink";
-  return { scope, counters: selected, at: performance.now() };
+  const scope = isolated
+    ? "namespace-default-route"
+    : guest
+      ? "guest-default-route"
+      : "host-uplink";
+  return { scope, counters: selected, at };
 }

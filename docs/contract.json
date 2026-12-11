@@ -86530,68 +86530,6 @@
                                     "volumes"
                                   ]
                                 },
-                                "network": {
-                                  "oneOf": [
-                                    {
-                                      "type": "object",
-                                      "properties": {
-                                        "status": {
-                                          "type": "string",
-                                          "const": "sampled"
-                                        },
-                                        "scope": {
-                                          "type": "string",
-                                          "enum": [
-                                            "host-uplink",
-                                            "namespace-default-route",
-                                            "guest-default-route"
-                                          ]
-                                        },
-                                        "sampleMs": {
-                                          "type": "number",
-                                          "exclusiveMinimum": 0,
-                                          "maximum": 5000
-                                        },
-                                        "rxBytesPerSecond": {
-                                          "type": "number",
-                                          "minimum": 0
-                                        },
-                                        "txBytesPerSecond": {
-                                          "type": "number",
-                                          "minimum": 0
-                                        }
-                                      },
-                                      "required": [
-                                        "status",
-                                        "scope",
-                                        "sampleMs",
-                                        "rxBytesPerSecond",
-                                        "txBytesPerSecond"
-                                      ]
-                                    },
-                                    {
-                                      "type": "object",
-                                      "properties": {
-                                        "status": {
-                                          "type": "string",
-                                          "const": "unknown"
-                                        },
-                                        "reason": {
-                                          "type": "string",
-                                          "enum": [
-                                            "missing",
-                                            "unavailable",
-                                            "unsupported"
-                                          ]
-                                        }
-                                      },
-                                      "required": [
-                                        "status",
-                                        "reason"
-                                      ]
-                                    }
-                                  ]
-                                },
                                 "fseventsd": {
                                   "type": "object",
                                   "properties": {

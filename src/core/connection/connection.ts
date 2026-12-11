@@ -460,6 +460,12 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           (client.takesWork || anyVersion) &&
           !client.closing,
       );
+  const notifyFallback = (deviceId: string, wasSelected: boolean) => {
+    if (!wasSelected) return;
+    const selected = workClient(deviceId);
+    selected?.out.resetHeartbeatRtt();
+    if (selected) tellWork({ deviceId, contact: "in-reach" });
+  };
   const listenList = (): { key: string; addresses: string[] } => {
     const read = typeof options.address === "function" ? options.address() : options.address;
     const every = Array.isArray(read)
@@ -544,7 +550,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       if (remoteOff() || (networkOff() && socketRoute(socket) !== "here")) socket.destroy();
     for (const client of run?.clients ?? []) {
       if (!admitted(client)) {
+        const wasSelected = workClient(client.device.id) === client;
         client.closing = true;
+        notifyFallback(client.device.id, wasSelected);
         client.ws.terminate();
       }
     }
@@ -928,7 +936,10 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
               ),
           { seq: entry.seq, channel: replaced ? REPLACED_PUSH_CHANNEL : entry.channel, spelling },
         );
+      const previouslySelected = workClient(client.device.id);
       client.welcomed = true;
+      const selected = workClient(client.device.id);
+      if (selected !== previouslySelected) selected?.out.resetHeartbeatRtt();
       if (client.catchUp && !client.catchUp.waiting) settleCatchUp(client);
       if (client.local) return; // The local door is not a paired device.
       if (hello.system || hello.chip || hello.automaticStartup)
@@ -1177,6 +1188,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         client.answeredPing = true;
       });
       ws.on("close", () => {
+        const wasSelected = workClient(client.device.id) === client;
         clients.delete(client);
         client.catchUp?.gone();
         windowAsked.left(client);
@@ -1201,6 +1213,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         );
         if (client.welcomed && client.takesWork && !stillHere)
           tellWork({ deviceId: client.device.id, contact: "gone" });
+        else notifyFallback(client.device.id, wasSelected);
         const stillViewing = [...clients].some(
           (other) =>
             other.device.id === client.device.id &&
@@ -1413,7 +1426,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
     const heartbeat = setInterval(() => {
       for (const client of clients) {
         if (!client.answeredPing) {
+          const wasSelected = workClient(client.device.id) === client;
           client.closing = true;
+          notifyFallback(client.device.id, wasSelected);
           client.ws.terminate();
         } else if (!client.welcomed && client.waitedForHello) {
           cut(client, CONNECTION_CLOSE.protocol, "hello first");
@@ -1498,7 +1513,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
 
   function cut(client: Client, code: number, reason: string) {
     if (client.closing) return;
+    const wasSelected = workClient(client.device.id) === client;
     client.closing = true;
+    notifyFallback(client.device.id, wasSelected);
     const notice = controlOff.noticeFor(code, listsChange(client.changes, REMOVAL_NOTICE_CHANGE));
     if (notice && client.welcomed && client.ws.readyState === WebSocket.OPEN) {
       // A phone's socket loses a close that arrives while its own send is

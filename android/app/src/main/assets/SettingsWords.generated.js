@@ -22614,6 +22614,12 @@ ${events}` : prompt;
       ])
     })
   ]);
+  const placementResourceReadingSchema = discriminatedUnion("status", [
+    computerResourceReadingSchema.options[0].extend({
+      observation: sampledResourceObservationSchema.omit({ network: true })
+    }),
+    computerResourceReadingSchema.options[1]
+  ]);
   const connectionRttSchema = discriminatedUnion("status", [
     object({
       status: literal("fresh"),
@@ -23766,7 +23772,7 @@ ${events}` : prompt;
         /** What its fresh reading said it runs; absent when unread and on a historical row. */
         system: deviceSystemSchema.optional(),
         chip: deviceChipSchema.optional(),
-        reading: computerResourceReadingSchema,
+        reading: placementResourceReadingSchema,
         factsAgeMs: number().nonnegative().nullable(),
         capacity: demandSchema.nullable(),
         reserved: demandSchema,
