@@ -417,6 +417,7 @@ export async function startHomeDevices(options: {
     connectionRtt: (computerId) => workDevices.connectionRtt(computerId),
     refreshLoad: (computerId) => computerLoads.refresh(computerId),
     onContact: (listener) => workDevices.onWorkDevice(listener),
+    onSelection: (listener) => workDevices.onWorkSelection(listener),
     emit: (view) => {
       emit("inf:computers:resources", view);
       observePressure(view);

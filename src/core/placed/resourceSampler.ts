@@ -5,6 +5,7 @@ import type { DiskObservation, DiskReceipt } from "@shared/diskResources";
 import {
   type FseventsdReading,
   type NetworkObservation,
+  RESOURCE_MAX_AGE_MS,
   RESOURCE_MAX_SAMPLE_MS,
   RESOURCE_SAMPLE_MS,
   type ResourceMemory,
@@ -66,6 +67,7 @@ export class ResourceSampler {
   private readonly attribution = new ProcessAttribution();
   private readonly network: Pick<NetworkSampler, "read" | "reset">;
   private networkGeneration = 0;
+  private networkResult: { reading: NetworkObservation; at: number } | undefined;
   private readonly disk: DiskWatch | undefined;
   private readonly brake?: DiskBrake;
   private pending: Promise<ResourceObservation> | undefined;
@@ -114,6 +116,7 @@ export class ResourceSampler {
 
   resetNetwork(): void {
     this.networkGeneration++;
+    this.networkResult = undefined;
     this.network.reset();
   }
 
@@ -265,20 +268,22 @@ export class ResourceSampler {
     this.cpuWindow = undefined;
     const stamp = { epoch: this.epoch, sequence: ++this.sequence };
     const unknown = (reason: "unavailable" | "interrupted"): ResourceObservation => {
-      this.network.reset();
+      this.resetNetwork();
       return { ...stamp, status: "unknown", reason };
     };
     if (!this.options.memory) return unknown("unavailable");
-    let network: NetworkObservation = {
-      status: "unknown",
-      reason: "missing",
-    };
+    const generation = this.networkGeneration;
     void this.network.read().then(
       (reading) => {
-        network = reading;
+        if (generation === this.networkGeneration)
+          this.networkResult = { reading, at: performance.now() };
       },
       () => {
-        network = { status: "unknown", reason: "unavailable" };
+        if (generation === this.networkGeneration)
+          this.networkResult = {
+            reading: { status: "unknown", reason: "unavailable" },
+            at: performance.now(),
+          };
       },
     );
     try {
@@ -368,6 +373,18 @@ export class ResourceSampler {
         this.daemonWatched && this.daemon && performance.now() - this.daemon.at < 90_000
           ? this.daemon.reading
           : undefined;
+      const held = this.networkResult;
+      const networkElapsed = held ? performance.now() - held.at : 0;
+      const networkAge =
+        held?.reading.status === "sampled"
+          ? (held.reading.ageMs ?? 0) + networkElapsed
+          : networkElapsed;
+      const network: NetworkObservation =
+        !held || networkElapsed < 0 || networkAge > RESOURCE_MAX_AGE_MS
+          ? { status: "unknown", reason: "missing" }
+          : held.reading.status === "sampled"
+            ? { ...held.reading, ageMs: networkAge }
+            : held.reading;
       this.cpuWindow = { epoch: this.epoch, start, end: at };
       return {
         ...stamp,

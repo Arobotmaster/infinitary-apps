@@ -15656,6 +15656,10 @@
                                       "exclusiveMinimum": 0,
                                       "maximum": 5000
                                     },
+                                    "ageMs": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
                                     "rxBytesPerSecond": {
                                       "type": "number",
                                       "minimum": 0
@@ -176690,6 +176694,10 @@
                                       "exclusiveMinimum": 0,
                                       "maximum": 5000
                                     },
+                                    "ageMs": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
                                     "rxBytesPerSecond": {
                                       "type": "number",
                                       "minimum": 0
@@ -200200,6 +200208,10 @@
                           "type": "number",
                           "exclusiveMinimum": 0,
                           "maximum": 5000
+                        },
+                        "ageMs": {
+                          "type": "number",
+                          "minimum": 0
                         },
                         "rxBytesPerSecond": {
                           "type": "number",

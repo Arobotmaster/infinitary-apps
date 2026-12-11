@@ -358,7 +358,7 @@ The `computers.resources` panel read, the `inf:computers:resources` request and 
 The request is read-only and open to paired views but not work connections, and a panel must declare the read to subscribe.
 The push goes to a view as a `live` frame, outside the numbering, and to a phone not at all (`computer-readings-live`, `docs/connection.md`, "Live pushes").
 The published reading keeps raw memory counts, while a panel receives installed memory, the memory-used figure and Mac pressure.
-A sampled network block carries its scope, window and receive and send rates; raw network counters and interface identities remain on the sampled computer.
+A sampled network block carries its scope, window, conservative age and receive and send rates; raw network counters and interface identities remain on the sampled computer.
 A work computer's connection RTT carries its own age and missing, out-of-reach or stale state, independent of the resource reading.
 Durable placement snapshots omit the live network block.
 

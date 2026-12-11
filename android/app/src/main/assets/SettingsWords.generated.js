@@ -22556,6 +22556,7 @@ ${events}` : prompt;
       status: literal("sampled"),
       scope: _enum(["host-uplink", "namespace-default-route", "guest-default-route"]),
       sampleMs: number().positive().max(RESOURCE_MAX_SAMPLE_MS),
+      ageMs: number().finite().nonnegative().optional(),
       rxBytesPerSecond: number().finite().nonnegative(),
       txBytesPerSecond: number().finite().nonnegative()
     }),

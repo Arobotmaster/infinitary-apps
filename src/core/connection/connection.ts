@@ -384,6 +384,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
   let moving: string | null = null;
   const windowAsked = heldAsks<Client>();
   const workListeners = new Set<(contact: WorkDeviceContact) => void>();
+  const workSelectionListeners = new Set<(deviceId: string) => void>();
   const sentListeners = new Set<(deviceId: string, bytes: number) => void>();
   const tellSent = (deviceId: string, bytes: number) => {
     for (const listener of [...sentListeners]) {
@@ -410,6 +411,8 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       }
     }
   };
+  const workListenerFailed = (error: unknown) =>
+    onProblem(`a work listener failed: ${(error as Error).message}`);
   const tellWork = (contact: WorkDeviceContact) => {
     if (contact.contact === "in-reach") toldWork.add(contact.deviceId);
     else toldWork.delete(contact.deviceId);
@@ -417,7 +420,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       try {
         listener(contact);
       } catch (error) {
-        onProblem(`a work listener failed: ${(error as Error).message}`);
+        workListenerFailed(error);
       }
     }
   };
@@ -464,7 +467,15 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
     if (!wasSelected) return;
     const selected = workClient(deviceId);
     selected?.out.resetHeartbeatRtt();
-    if (selected) tellWork({ deviceId, contact: "in-reach" });
+    if (selected) {
+      for (const listener of [...workSelectionListeners]) {
+        try {
+          listener(deviceId);
+        } catch (error) {
+          workListenerFailed(error);
+        }
+      }
+    }
   };
   const listenList = (): { key: string; addresses: string[] } => {
     const read = typeof options.address === "function" ? options.address() : options.address;
@@ -1677,6 +1688,10 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           reject(new Error("A credential's order is longer than SECRET_ORDER_MAX_BYTES."));
         });
       });
+    },
+    onWorkSelection: (listener) => {
+      workSelectionListeners.add(listener);
+      return () => workSelectionListeners.delete(listener);
     },
     onWorkDevice: (listener) => {
       workListeners.add(listener);

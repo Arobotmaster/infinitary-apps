@@ -115,6 +115,7 @@ export type PanelComputerResourceReading =
               status: "sampled";
               scope: "host-uplink" | "namespace-default-route" | "guest-default-route";
               sampleMs: number;
+              ageMs?: number;
               rxBytesPerSecond: number;
               txBytesPerSecond: number;
             }

@@ -16,12 +16,16 @@ describe("network counters (INA-59)", () => {
         counters: [{ name: "eth7", identity: "eth7", rx: 2958975047n, tx: 326485121n }],
       },
     ];
-    const sampler = new NetworkSampler(async () => readings.shift());
+    const sampler = new NetworkSampler(
+      async () => readings.shift(),
+      () => 2_000,
+    );
     expect(await sampler.read()).toEqual({ status: "unknown", reason: "missing" });
     expect(await sampler.read()).toEqual({
       status: "sampled",
       scope: "guest-default-route",
       sampleMs: 1_000,
+      ageMs: 0,
       rxBytesPerSecond: 46_502,
       txBytesPerSecond: 17_052,
     });
@@ -63,8 +67,9 @@ describe("network counters (INA-59)", () => {
     );
     const old = sampler.read();
     sampler.reset();
-    expect(await sampler.read()).toEqual({ status: "unknown", reason: "missing" });
+    const shared = sampler.read();
     finish(snapshot);
+    expect(await shared).toEqual({ status: "unknown", reason: "missing" });
     expect(await old).toEqual({ status: "unknown", reason: "missing" });
     expect(await sampler.read()).toEqual({ status: "unknown", reason: "missing" });
   });

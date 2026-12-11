@@ -52,6 +52,7 @@ export class ComputerResourceFeed {
       onWork?: (listener: () => void) => () => void;
       /** ComputerResources invalidates its receiver before this listener runs. */
       onContact: (listener: (contact: { deviceId: string }) => void) => () => void;
+      onSelection?: (listener: (deviceId: string) => void) => () => void;
       emit: (view: ComputerResourcesView) => void;
       /** Crew work keeps observations alive even with no screen subscriber. */
       working?: () => boolean;
@@ -82,6 +83,15 @@ export class ComputerResourceFeed {
         this.started.delete(deviceId);
         changed();
       }),
+      ...(options.onSelection
+        ? [
+            options.onSelection(() => {
+              if (!this.demanded()) return;
+              this.publish();
+              if (!this.timer) this.tick();
+            }),
+          ]
+        : []),
       ...(options.onWork ? [options.onWork(worked)] : []),
     ];
     if (options.working?.()) this.tick();

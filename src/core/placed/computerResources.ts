@@ -53,13 +53,15 @@ export class ComputerResources {
   private readonly diskReceipts = new Map<string | null, DiskReceipt>();
   private readonly idle = new Map<string | null, object>();
   private readonly pending = new Map<string | null, Pending>();
+  private readonly networkBoundary = new Map<string, number>();
   private readonly unsubscribe: () => void;
   private stopped = false;
 
   constructor(
     private readonly options: {
       local: Pick<ResourceSampler, "read"> & Partial<Pick<ResourceSampler, "readDisk" | "dispose">>;
-      work: Pick<WorkDevices, "ask" | "inReach" | "version" | "onWorkDevice">;
+      work: Pick<WorkDevices, "ask" | "inReach" | "version" | "onWorkDevice"> &
+        Partial<Pick<WorkDevices, "onWorkSelection">>;
       now?: () => number;
       /**
        * Whether any computer's file change service is read; absent reads it.
@@ -70,7 +72,8 @@ export class ComputerResources {
   ) {
     // Every connection transition invalidates both the answer and an old ask.
     // A late result from before reconnect can never populate the new epoch.
-    this.unsubscribe = options.work.onWorkDevice(({ deviceId }) => {
+    const invalidate = (deviceId: string) => {
+      this.networkBoundary.set(deviceId, this.now());
       this.idle.delete(deviceId);
       this.diskReceipts.delete(deviceId);
       this.pauseReceipts.delete(deviceId);
@@ -79,7 +82,13 @@ export class ComputerResources {
       this.last.delete(deviceId);
       this.pending.get(deviceId)?.invalidate();
       this.pending.delete(deviceId);
-    });
+    };
+    const stopContact = options.work.onWorkDevice(({ deviceId }) => invalidate(deviceId));
+    const stopSelection = options.work.onWorkSelection?.(invalidate);
+    this.unsubscribe = () => {
+      stopContact();
+      stopSelection?.();
+    };
   }
 
   read(deviceId: string | null): ComputerResourceReading {
@@ -98,10 +107,25 @@ export class ComputerResources {
     // Age starts before the ask, conservatively including network travel and sampling.
     if (ageMs < 0 || ageMs > RESOURCE_MAX_AGE_MS) return { status: "unknown", reason: "stale" };
     if (held.observation.status === "unknown") return { status: "unknown", reason: "unavailable" };
-    const used = memoryUsedBytes(held.observation.memory);
+    let observation = held.observation;
+    const network = observation.network;
+    if (network?.status === "sampled") {
+      const boundary = deviceId === null ? undefined : this.networkBoundary.get(deviceId);
+      const networkAge = network.ageMs;
+      if (
+        boundary !== undefined &&
+        (networkAge === undefined || held.started - boundary <= network.sampleMs + networkAge)
+      )
+        observation = { ...observation, network: { status: "unknown", reason: "missing" } };
+      else if (networkAge !== undefined && networkAge + ageMs > RESOURCE_MAX_AGE_MS)
+        observation = { ...observation, network: { status: "unknown", reason: "missing" } };
+      else if (networkAge !== undefined)
+        observation = { ...observation, network: { ...network, ageMs: networkAge + ageMs } };
+    }
+    const used = memoryUsedBytes(observation.memory);
     return {
       status: "fresh",
-      observation: held.observation,
+      observation,
       ageMs,
       ...(used === undefined ? {} : { memoryUsedBytes: used }),
     };

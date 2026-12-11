@@ -328,6 +328,7 @@ export type ConnectionOptions = {
 export type RunningDeviceVersion = { deviceId: string; role: DeviceRole; version: string | null };
 
 export type HomeConnection = {
+  onWorkSelection?(listener: (deviceId: string) => void): () => void;
   connectionRtt?(deviceId: string): ConnectionRtt | undefined;
   /** Live hello facts, including views and incompatible work computers; never a cached installation. */
   runningVersions(): RunningDeviceVersion[];

@@ -127,6 +127,7 @@ export const networkObservationSchema = z.discriminatedUnion("status", [
     status: z.literal("sampled"),
     scope: z.enum(["host-uplink", "namespace-default-route", "guest-default-route"]),
     sampleMs: z.number().positive().max(RESOURCE_MAX_SAMPLE_MS),
+    ageMs: z.number().finite().nonnegative().optional(),
     rxBytesPerSecond: z.number().finite().nonnegative(),
     txBytesPerSecond: z.number().finite().nonnegative(),
   }),

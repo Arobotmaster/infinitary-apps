@@ -36,6 +36,7 @@ export type WorkDeviceLink = Pick<HomeConnection, "ask" | "onWorkDevice" | "onVi
     Pick<
       HomeConnection,
       | "connectionRtt"
+      | "onWorkSelection"
       | "settled"
       | "listening"
       | "onWorkVersion"
@@ -59,6 +60,7 @@ export class WorkDevices {
   private holding: string | null = null;
   private stopHearing: (() => void) | null = null;
   private readonly listeners = new Set<(contact: WorkDeviceContact) => void>();
+  private readonly selectionListeners = new Set<(deviceId: string) => void>();
   private readonly reached = new Set<string>();
   private readonly viewListeners = new Set<(contact: ViewDeviceContact) => void>();
   private readonly viewing = new Set<string>();
@@ -78,6 +80,15 @@ export class WorkDevices {
     this.link = link;
     if (this.holding !== null) link.hold?.(this.holding);
     const stopWork = link.onWorkDevice((contact) => this.hear(contact));
+    const stopSelection = link.onWorkSelection?.((deviceId) => {
+      for (const listener of [...this.selectionListeners]) {
+        try {
+          listener(deviceId);
+        } catch (error) {
+          console.warn("[placed] a work selection listener failed:", error);
+        }
+      }
+    });
     const stopViews = link.onViewDevice((contact) => this.see(contact));
     const stopVersion = link.onWorkVersion?.((deviceId, version) => this.heard(deviceId, version));
     const stopListening = link.onListening?.(() => this.moved());
@@ -86,6 +97,7 @@ export class WorkDevices {
     });
     this.stopHearing = () => {
       stopWork();
+      stopSelection?.();
       stopViews();
       stopVersion?.();
       stopListening?.();
@@ -131,6 +143,11 @@ export class WorkDevices {
     return () => {
       this.listeners.delete(listener);
     };
+  }
+
+  onWorkSelection(listener: (deviceId: string) => void): () => void {
+    this.selectionListeners.add(listener);
+    return () => this.selectionListeners.delete(listener);
   }
 
   /**

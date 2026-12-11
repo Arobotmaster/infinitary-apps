@@ -24,7 +24,10 @@ export class NetworkSampler {
   private generation = 0;
   private pending: Promise<NetworkObservation> | undefined;
 
-  constructor(private readonly snapshot: () => Promise<Snapshot | undefined> = systemSnapshot) {}
+  constructor(
+    private readonly snapshot: () => Promise<Snapshot | undefined> = systemSnapshot,
+    private readonly now: () => number = () => performance.now(),
+  ) {}
 
   reset(): void {
     this.generation++;
@@ -32,7 +35,7 @@ export class NetworkSampler {
   }
 
   read(): Promise<NetworkObservation> {
-    if (this.pending) return Promise.resolve({ status: "unknown", reason: "missing" });
+    if (this.pending) return this.pending;
     const generation = this.generation;
     const pending = this.sample(generation).finally(() => {
       if (this.pending === pending) this.pending = undefined;
@@ -81,6 +84,7 @@ export class NetworkSampler {
       status: "sampled",
       scope: snapshot.scope,
       sampleMs,
+      ageMs: Math.max(0, this.now() - snapshot.at),
       rxBytesPerSecond: (Number(rx) * 1000) / sampleMs,
       txBytesPerSecond: (Number(tx) * 1000) / sampleMs,
     };
@@ -166,7 +170,10 @@ function inVirtualMachine(): Promise<boolean | undefined> {
       return undefined;
     },
   );
-  return virtualMachine;
+  return virtualMachine.then((result) => {
+    if (result === undefined) virtualMachine = undefined;
+    return result;
+  });
 }
 
 async function linuxSnapshot(): Promise<Snapshot | undefined> {
