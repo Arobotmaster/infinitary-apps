@@ -188,8 +188,6 @@ for (const outcome of ["save", "cancel", "failure"] as const) {
   });
 }
 
-// #319: Cancel is disabled once the owner begins committing the save, and in first
-// setup a background save offers Connection saved to reopen the first-mate model choice.
 test("Cancel is disabled while committing, and first setup reopens model choice from Connection saved", async () => {
   let resolveSave!: (view: CustomApiView) => void;
   const bridge = fakeBridge({
