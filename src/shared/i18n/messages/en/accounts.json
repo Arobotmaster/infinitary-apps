@@ -107,6 +107,7 @@
   "accountsCustomApiApproveCertificates": "I approve these certificates only for this private connection",
   "accountsCustomApiApproveTitle": "Approve {name}",
   "accountsCustomApiAuthKey": "API key (or no key)",
+  "accountsCustomApiBackground": "Keep checking in background",
   "accountsCustomApiBudget": "Budget",
   "accountsCustomApiBudgetHint": "Optional. Paces the crew's work on this connection to an amount you choose, counted from each model's price on every computer. An allowance reader, when set, wins.",
   "accountsCustomApiCache": "Cache retention",
@@ -358,6 +359,7 @@
     "one": "Save checks {count} model. Checks kept: {kept}.",
     "other": "Save checks {count} models. Checks kept: {kept}."
   },
+  "accountsCustomApiSaved": "Connection saved",
   "accountsCustomApiSavedKeyKept": "Saved key kept · type to replace",
   "accountsCustomApiSavedReasoning": "Saved reasoning setting",
   "accountsCustomApiSavedValueKept": "Saved value kept; type to replace it",

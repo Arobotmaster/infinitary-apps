@@ -108,6 +108,7 @@
     <string name="accountsCustomApiApproveCertificates">これらの証明書をこの非公開の接続でのみ使うことを承認します</string>
     <string name="accountsCustomApiApproveTitle">%1$s を承認</string>
     <string name="accountsCustomApiAuthKey">API キー（またはキーなし）</string>
+    <string name="accountsCustomApiBackground">バックグラウンドでチェックを続行</string>
     <string name="accountsCustomApiBudget">予算</string>
     <string name="accountsCustomApiBudgetHint">任意。この接続での乗組員の作業を、選んだ金額に合わせて配分します。すべてのコンピューターで各モデルの価格から数えます。利用枠リーダーを設定している場合はそちらが優先されます。</string>
     <string name="accountsCustomApiCache">キャッシュの保持</string>
@@ -349,6 +350,7 @@
     <plurals name="accountsCustomApiSavePlanSome">
         <item quantity="other">「保存」で%1$s個のモデルをチェックします。残るチェック：%2$s。</item>
     </plurals>
+    <string name="accountsCustomApiSaved">接続を保存しました</string>
     <string name="accountsCustomApiSavedKeyKept">保存したキーを保持 · 入力すると置き換え</string>
     <string name="accountsCustomApiSavedReasoning">保存済みの推論設定</string>
     <string name="accountsCustomApiSavedValueKept">保存した値を保持。入力すると置き換えます</string>

@@ -29,7 +29,7 @@ source:
   "#sign-in-again":
     "8db1c0aa66b73938"
   "#custom-api":
-    "2e1518e1d11daa32"
+    "8d73670c171cb295"
   "#your-organizations-certificates":
     "59b035e615342af2"
   "#reasoning-on-your-own-server":
@@ -294,6 +294,7 @@ Jedes Modell, das du aus der Liste hinzufügst, übernimmt die Kontext- und Ausg
 Nennt der Server gar keine Größen, bietet ein Modell, dessen Denkaufwand-Profil im Katalog Größen nennt, **Diese Größen verwenden** an: Das füllt beide Felder aus, und du kannst sie ändern; die eigenen Grenzen deines Servers können niedriger sein als die des Katalogs.
 **Speichern** prüft jedes Modell, bevor deine Crew es nutzen kann.
 Danach wählst du auf der **Modelltafel**, ob deine Crew diese Modelle nutzt.
+Wähle während der Prüfung **Im Hintergrund weiter prüfen** oder drücke Esc, um weiterzuarbeiten. Mit der Fortschrittsschaltfläche kannst du die einzelnen Ergebnisse ansehen oder vor dem Speichern abbrechen.
 
 ### Die Zertifikate deiner Organisation {#your-organizations-certificates}
 

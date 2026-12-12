@@ -106,6 +106,7 @@
   "accountsCustomApiApproveCertificates": "我核准這些憑證只用於這個私人連線",
   "accountsCustomApiApproveTitle": "核准 {name}",
   "accountsCustomApiAuthKey": "API 金鑰（或不用金鑰）",
+  "accountsCustomApiBackground": "在背景繼續檢查",
   "accountsCustomApiBudget": "預算",
   "accountsCustomApiBudgetHint": "選填。依每台電腦上各模型的價格計算，把船員在這個連線上的工作節奏控制在你選擇的金額內。設定了額度讀取器時，以額度讀取器為準。",
   "accountsCustomApiCache": "快取保留",
@@ -352,6 +353,7 @@
     "plural": "count",
     "other": "「儲存」會檢查 {count} 個模型。保留的檢查：{kept}。"
   },
+  "accountsCustomApiSaved": "連線已儲存",
   "accountsCustomApiSavedKeyKept": "已保留儲存的金鑰 · 輸入即可取代",
   "accountsCustomApiSavedReasoning": "已儲存的推理設定",
   "accountsCustomApiSavedValueKept": "已保留儲存的值；輸入即可取代",

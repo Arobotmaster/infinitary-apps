@@ -109,6 +109,7 @@
   "accountsCustomApiApproveCertificates": "Я одобряю эти сертификаты только для этого частного подключения",
   "accountsCustomApiApproveTitle": "Одобрить {name}",
   "accountsCustomApiAuthKey": "Ключ API (или без ключа)",
+  "accountsCustomApiBackground": "Продолжить в фоне",
   "accountsCustomApiBudget": "Бюджет",
   "accountsCustomApiBudgetHint": "Необязательно. Распределяет работу экипажа на этом подключении в пределах выбранной вами суммы, считая по цене каждой модели на всех компьютерах. Если задано чтение лимита, действует оно.",
   "accountsCustomApiCache": "Хранение кеша",
@@ -370,6 +371,7 @@
     "many": "Сохранение проверит {count} моделей. Прежние проверки остаются: {kept}.",
     "other": "Сохранение проверит {count} модели. Прежние проверки остаются: {kept}."
   },
+  "accountsCustomApiSaved": "Подключение сохранено",
   "accountsCustomApiSavedKeyKept": "Сохранённый ключ оставлен · введите новый, чтобы заменить",
   "accountsCustomApiSavedReasoning": "Сохранённая настройка рассуждений",
   "accountsCustomApiSavedValueKept": "Сохранённое значение оставлено; введите новое, чтобы заменить его",

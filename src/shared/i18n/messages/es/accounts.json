@@ -108,6 +108,7 @@
   "accountsCustomApiApproveCertificates": "Apruebo estos certificados solo para esta conexión privada",
   "accountsCustomApiApproveTitle": "Aprobar {name}",
   "accountsCustomApiAuthKey": "Clave de API (o sin clave)",
+  "accountsCustomApiBackground": "Seguir en segundo plano",
   "accountsCustomApiBudget": "Presupuesto",
   "accountsCustomApiBudgetHint": "Opcional. Reparte el trabajo de la tripulación en esta conexión según una cantidad que tú eliges, contada a partir del precio de cada modelo en todas las computadoras. Si hay un lector de asignación configurado, tiene prioridad.",
   "accountsCustomApiCache": "Retención de caché",
@@ -364,6 +365,7 @@
     "many": "Guardar comprueba {count} de modelos. Comprobaciones que se mantienen: {kept}.",
     "other": "Guardar comprueba {count} modelos. Comprobaciones que se mantienen: {kept}."
   },
+  "accountsCustomApiSaved": "Conexión guardada",
   "accountsCustomApiSavedKeyKept": "Clave guardada conservada · escribe para reemplazarla",
   "accountsCustomApiSavedReasoning": "Ajuste de razonamiento guardado",
   "accountsCustomApiSavedValueKept": "Valor guardado conservado; escribe para reemplazarlo",

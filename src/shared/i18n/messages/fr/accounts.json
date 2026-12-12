@@ -108,6 +108,7 @@
   "accountsCustomApiApproveCertificates": "J’approuve ces certificats uniquement pour cette connexion privée",
   "accountsCustomApiApproveTitle": "Approuver {name}",
   "accountsCustomApiAuthKey": "Clé API (ou aucune clé)",
+  "accountsCustomApiBackground": "Continuer en arrière-plan",
   "accountsCustomApiBudget": "Budget",
   "accountsCustomApiBudgetHint": "Facultatif. Répartit le travail de l’équipage sur cette connexion selon un montant que vous choisissez, compté à partir du prix de chaque modèle sur chaque ordinateur. Un lecteur d’allocation, s’il est défini, l’emporte.",
   "accountsCustomApiCache": "Conservation du cache",
@@ -364,6 +365,7 @@
     "many": "Enregistrer vérifie {count} modèles. Vérifications conservées : {kept}.",
     "other": "Enregistrer vérifie {count} modèles. Vérifications conservées : {kept}."
   },
+  "accountsCustomApiSaved": "Connexion enregistrée",
   "accountsCustomApiSavedKeyKept": "Clé enregistrée conservée · saisissez pour la remplacer",
   "accountsCustomApiSavedReasoning": "Réglage de raisonnement enregistré",
   "accountsCustomApiSavedValueKept": "Valeur enregistrée conservée ; saisissez pour la remplacer",

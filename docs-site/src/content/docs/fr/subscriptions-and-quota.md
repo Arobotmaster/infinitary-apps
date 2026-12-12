@@ -29,7 +29,7 @@ source:
   "#sign-in-again":
     "8db1c0aa66b73938"
   "#custom-api":
-    "2e1518e1d11daa32"
+    "8d73670c171cb295"
   "#your-organizations-certificates":
     "59b035e615342af2"
   "#reasoning-on-your-own-server":
@@ -294,6 +294,7 @@ Chaque modèle ajouté depuis la liste reprend les tailles de contexte et de sor
 Quand le serveur n’indique aucune taille, un modèle dont le profil de raisonnement en indique dans le catalogue propose **Utiliser ces tailles**, qui remplit les deux pour que vous les modifiiez ; les limites de votre serveur peuvent être plus basses que celles du catalogue.
 **Enregistrer** vérifie chaque modèle avant que votre équipage puisse l’utiliser.
 Vous choisissez ensuite sur le tableau **Modèles** si votre équipage utilise ces modèles.
+Pendant la vérification, choisissez **Continuer en arrière-plan** ou appuyez sur Échap pour travailler ailleurs. Le bouton de progression permet de revenir voir chaque résultat ou d’annuler avant l’enregistrement.
 
 ### Les certificats de votre organisation {#your-organizations-certificates}
 

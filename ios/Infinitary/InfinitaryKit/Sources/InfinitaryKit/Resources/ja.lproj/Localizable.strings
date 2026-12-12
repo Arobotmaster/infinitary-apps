@@ -102,6 +102,7 @@
 "accountsCustomApiApproveCertificates" = "これらの証明書をこの非公開の接続でのみ使うことを承認します";
 "accountsCustomApiApproveTitle" = "%1$@ を承認";
 "accountsCustomApiAuthKey" = "API キー（またはキーなし）";
+"accountsCustomApiBackground" = "バックグラウンドでチェックを続行";
 "accountsCustomApiBudget" = "予算";
 "accountsCustomApiBudgetHint" = "任意。この接続での乗組員の作業を、選んだ金額に合わせて配分します。すべてのコンピューターで各モデルの価格から数えます。利用枠リーダーを設定している場合はそちらが優先されます。";
 "accountsCustomApiCache" = "キャッシュの保持";
@@ -328,6 +329,7 @@
 "accountsCustomApiSaveFailed" = "この接続を保存できませんでした。";
 "accountsCustomApiSavePaused" = "チェックせずに一時停止で保存";
 "accountsCustomApiSavePlanNone" = "「保存」ではどのモデルもチェックしません。残るチェック：%1$@。";
+"accountsCustomApiSaved" = "接続を保存しました";
 "accountsCustomApiSavedKeyKept" = "保存したキーを保持 · 入力すると置き換え";
 "accountsCustomApiSavedReasoning" = "保存済みの推論設定";
 "accountsCustomApiSavedValueKept" = "保存した値を保持。入力すると置き換えます";

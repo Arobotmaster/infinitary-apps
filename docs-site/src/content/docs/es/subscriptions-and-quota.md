@@ -29,7 +29,7 @@ source:
   "#sign-in-again":
     "8db1c0aa66b73938"
   "#custom-api":
-    "2e1518e1d11daa32"
+    "8d73670c171cb295"
   "#your-organizations-certificates":
     "59b035e615342af2"
   "#reasoning-on-your-own-server":
@@ -294,6 +294,7 @@ Cada modelo que agregas desde la lista toma los tamaños de contexto y de salida
 Cuando el servidor no indica ningún tamaño, un modelo cuyo perfil de razonamiento los indica en el catálogo ofrece **Usar estos tamaños**, que rellena ambos para que los cambies; los límites de tu servidor pueden ser menores que los del catálogo.
 **Guardar** comprueba cada modelo antes de que tu tripulación pueda usarlo.
 Luego eliges en el tablero **Modelos** si tu tripulación usa estos modelos.
+Durante la comprobación, elige **Seguir en segundo plano** o pulsa Esc para trabajar en otra parte. El botón de progreso te permite volver para ver cada resultado o cancelar antes de guardar.
 
 ### Los certificados de tu organización {#your-organizations-certificates}
 

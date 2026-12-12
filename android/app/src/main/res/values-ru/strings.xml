@@ -111,6 +111,7 @@
     <string name="accountsCustomApiApproveCertificates">Я одобряю эти сертификаты только для этого частного подключения</string>
     <string name="accountsCustomApiApproveTitle">Одобрить %1$s</string>
     <string name="accountsCustomApiAuthKey">Ключ API (или без ключа)</string>
+    <string name="accountsCustomApiBackground">Продолжить в фоне</string>
     <string name="accountsCustomApiBudget">Бюджет</string>
     <string name="accountsCustomApiBudgetHint">Необязательно. Распределяет работу экипажа на этом подключении в пределах выбранной вами суммы, считая по цене каждой модели на всех компьютерах. Если задано чтение лимита, действует оно.</string>
     <string name="accountsCustomApiCache">Хранение кеша</string>
@@ -367,6 +368,7 @@
         <item quantity="many">Сохранение проверит %1$s моделей. Прежние проверки остаются: %2$s.</item>
         <item quantity="other">Сохранение проверит %1$s модели. Прежние проверки остаются: %2$s.</item>
     </plurals>
+    <string name="accountsCustomApiSaved">Подключение сохранено</string>
     <string name="accountsCustomApiSavedKeyKept">Сохранённый ключ оставлен · введите новый, чтобы заменить</string>
     <string name="accountsCustomApiSavedReasoning">Сохранённая настройка рассуждений</string>
     <string name="accountsCustomApiSavedValueKept">Сохранённое значение оставлено; введите новое, чтобы заменить его</string>

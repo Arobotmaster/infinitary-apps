@@ -29,7 +29,7 @@ source:
   "#sign-in-again":
     "8db1c0aa66b73938"
   "#custom-api":
-    "2e1518e1d11daa32"
+    "8d73670c171cb295"
   "#your-organizations-certificates":
     "59b035e615342af2"
   "#reasoning-on-your-own-server":
@@ -294,6 +294,7 @@ ChatGPT 可以給 Codex 帳號一些已儲存的重設。
 當伺服器完全沒有提供大小時，若模型的推理設定檔在目錄中列出了大小，就會顯示 **使用這些大小**，按下即可填入兩項，之後仍可修改；你的伺服器本身的上限可能低於目錄中的數值。
 **儲存** 會在船員能使用之前檢查每個模型。
 接著你可以在 **模型** 看板上，選擇船員是否使用這些模型。
+檢查時，選擇**在背景繼續檢查**或按 Esc 即可處理其他工作。按下進度按鈕可返回查看各項結果，也可以在儲存前取消。
 
 ### 你組織的憑證 {#your-organizations-certificates}
 

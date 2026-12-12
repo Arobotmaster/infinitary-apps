@@ -109,6 +109,7 @@
     <string name="accountsCustomApiApproveCertificates">I approve these certificates only for this private connection</string>
     <string name="accountsCustomApiApproveTitle">Approve %1$s</string>
     <string name="accountsCustomApiAuthKey">API key (or no key)</string>
+    <string name="accountsCustomApiBackground">Keep checking in background</string>
     <string name="accountsCustomApiBudget">Budget</string>
     <string name="accountsCustomApiBudgetHint">Optional. Paces the crew\'s work on this connection to an amount you choose, counted from each model\'s price on every computer. An allowance reader, when set, wins.</string>
     <string name="accountsCustomApiCache">Cache retention</string>
@@ -355,6 +356,7 @@
         <item quantity="one">Save checks %1$s model. Checks kept: %2$s.</item>
         <item quantity="other">Save checks %1$s models. Checks kept: %2$s.</item>
     </plurals>
+    <string name="accountsCustomApiSaved">Connection saved</string>
     <string name="accountsCustomApiSavedKeyKept">Saved key kept · type to replace</string>
     <string name="accountsCustomApiSavedReasoning">Saved reasoning setting</string>
     <string name="accountsCustomApiSavedValueKept">Saved value kept; type to replace it</string>

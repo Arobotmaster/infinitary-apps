@@ -113,6 +113,7 @@
     <string name="accountsCustomApiApproveCertificates">أوافق على هذه الشهادات لهذا الاتصال الخاص فقط</string>
     <string name="accountsCustomApiApproveTitle">اعتماد %1$s</string>
     <string name="accountsCustomApiAuthKey">مفتاح API (أو دون مفتاح)</string>
+    <string name="accountsCustomApiBackground">متابعة التحقق في الخلفية</string>
     <string name="accountsCustomApiBudget">الميزانية</string>
     <string name="accountsCustomApiBudgetHint">اختياري. يوزّع عمل الطاقم على هذا الاتصال على مبلغ تختاره، محسوبًا من سعر كل نموذج على كل حاسوب. وإذا عُيّن قارئ الرصيد فهو المعتمد.</string>
     <string name="accountsCustomApiCache">الاحتفاظ بالذاكرة المؤقتة</string>
@@ -379,6 +380,7 @@
         <item quantity="many">يفحص «حفظ» %1$s نموذجًا. الفحوص المحفوظة: %2$s.</item>
         <item quantity="other">يفحص «حفظ» %1$s نموذج. الفحوص المحفوظة: %2$s.</item>
     </plurals>
+    <string name="accountsCustomApiSaved">تم حفظ الاتصال</string>
     <string name="accountsCustomApiSavedKeyKept">المفتاح المحفوظ باقٍ · اكتب لاستبداله</string>
     <string name="accountsCustomApiSavedReasoning">إعداد الاستدلال المحفوظ</string>
     <string name="accountsCustomApiSavedValueKept">القيمة المحفوظة باقية؛ اكتب لاستبدالها</string>

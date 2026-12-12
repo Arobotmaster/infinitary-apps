@@ -35,6 +35,7 @@ export async function checkForSave<Row extends { id: string }>(
   context: Omit<FailureContext, "stage">,
   events: SaveCheckEvents<Row>,
   firstAlone = false,
+  signal?: AbortSignal,
 ): Promise<void> {
   let done = 0;
   // From final results only: a refusal for rate limits is tried again before it counts.
@@ -47,6 +48,7 @@ export async function checkForSave<Row extends { id: string }>(
       { after?: CheckedModel; category?: CustomApiFailureCategory; placed?: PlacedFailure }
     >(batch, {
       atOnce,
+      signal,
       check: async (row) => {
         const modelId = row.id.trim();
         events.running(row);
@@ -86,7 +88,7 @@ export async function checkForSave<Row extends { id: string }>(
   const atOnce = customChecksAtOnce(draft.mode);
   if (!firstAlone || rows.length < 2) return run(rows, atOnce);
   await run(rows.slice(0, 1), 1);
-  if (stopped) return;
+  if (stopped || signal?.aborted) return;
   const rest: Row[] = [];
   for (const row of rows.slice(1)) {
     const after = latest?.models.find((model) => model.id === row.id.trim());

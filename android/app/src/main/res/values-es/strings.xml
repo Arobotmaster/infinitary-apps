@@ -110,6 +110,7 @@
     <string name="accountsCustomApiApproveCertificates">Apruebo estos certificados solo para esta conexión privada</string>
     <string name="accountsCustomApiApproveTitle">Aprobar %1$s</string>
     <string name="accountsCustomApiAuthKey">Clave de API (o sin clave)</string>
+    <string name="accountsCustomApiBackground">Seguir en segundo plano</string>
     <string name="accountsCustomApiBudget">Presupuesto</string>
     <string name="accountsCustomApiBudgetHint">Opcional. Reparte el trabajo de la tripulación en esta conexión según una cantidad que tú eliges, contada a partir del precio de cada modelo en todas las computadoras. Si hay un lector de asignación configurado, tiene prioridad.</string>
     <string name="accountsCustomApiCache">Retención de caché</string>
@@ -361,6 +362,7 @@
         <item quantity="many">Guardar comprueba %1$s de modelos. Comprobaciones que se mantienen: %2$s.</item>
         <item quantity="other">Guardar comprueba %1$s modelos. Comprobaciones que se mantienen: %2$s.</item>
     </plurals>
+    <string name="accountsCustomApiSaved">Conexión guardada</string>
     <string name="accountsCustomApiSavedKeyKept">Clave guardada conservada · escribe para reemplazarla</string>
     <string name="accountsCustomApiSavedReasoning">Ajuste de razonamiento guardado</string>
     <string name="accountsCustomApiSavedValueKept">Valor guardado conservado; escribe para reemplazarlo</string>

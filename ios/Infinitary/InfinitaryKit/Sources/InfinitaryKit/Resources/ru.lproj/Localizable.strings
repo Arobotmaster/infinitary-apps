@@ -102,6 +102,7 @@
 "accountsCustomApiApproveCertificates" = "Я одобряю эти сертификаты только для этого частного подключения";
 "accountsCustomApiApproveTitle" = "Одобрить %1$@";
 "accountsCustomApiAuthKey" = "Ключ API (или без ключа)";
+"accountsCustomApiBackground" = "Продолжить в фоне";
 "accountsCustomApiBudget" = "Бюджет";
 "accountsCustomApiBudgetHint" = "Необязательно. Распределяет работу экипажа на этом подключении в пределах выбранной вами суммы, считая по цене каждой модели на всех компьютерах. Если задано чтение лимита, действует оно.";
 "accountsCustomApiCache" = "Хранение кеша";
@@ -328,6 +329,7 @@
 "accountsCustomApiSaveFailed" = "Не удалось сохранить это подключение.";
 "accountsCustomApiSavePaused" = "Сохранить на паузе без проверки";
 "accountsCustomApiSavePlanNone" = "Сохранение не проверит ни одной модели. Прежние проверки остаются: %1$@.";
+"accountsCustomApiSaved" = "Подключение сохранено";
 "accountsCustomApiSavedKeyKept" = "Сохранённый ключ оставлен · введите новый, чтобы заменить";
 "accountsCustomApiSavedReasoning" = "Сохранённая настройка рассуждений";
 "accountsCustomApiSavedValueKept" = "Сохранённое значение оставлено; введите новое, чтобы заменить его";

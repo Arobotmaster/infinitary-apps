@@ -109,6 +109,7 @@
     <string name="accountsCustomApiApproveCertificates">Ich gebe diese Zertifikate nur für diese private Verbindung frei</string>
     <string name="accountsCustomApiApproveTitle">%1$s freigeben</string>
     <string name="accountsCustomApiAuthKey">API-Schlüssel (oder kein Schlüssel)</string>
+    <string name="accountsCustomApiBackground">Im Hintergrund weiter prüfen</string>
     <string name="accountsCustomApiBudget">Budget</string>
     <string name="accountsCustomApiBudgetHint">Optional. Teilt die Arbeit der Crew auf dieser Verbindung auf einen Betrag deiner Wahl ein, gezählt nach dem Preis jedes Modells auf jedem Computer. Ein Kontingent-Leser, falls festgelegt, hat Vorrang.</string>
     <string name="accountsCustomApiCache">Cache-Aufbewahrung</string>
@@ -355,6 +356,7 @@
         <item quantity="one">Speichern prüft %1$s Modell. Behaltene Prüfungen: %2$s.</item>
         <item quantity="other">Speichern prüft %1$s Modelle. Behaltene Prüfungen: %2$s.</item>
     </plurals>
+    <string name="accountsCustomApiSaved">Verbindung gespeichert</string>
     <string name="accountsCustomApiSavedKeyKept">Gespeicherter Schlüssel bleibt · zum Ersetzen tippen</string>
     <string name="accountsCustomApiSavedReasoning">Gespeicherte Denkaufwand-Einstellung</string>
     <string name="accountsCustomApiSavedValueKept">Gespeicherter Wert bleibt; zum Ersetzen tippen</string>

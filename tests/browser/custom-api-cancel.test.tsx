@@ -2,7 +2,8 @@ import type { CustomApiConnectResult, CustomApiView } from "@shared/customApi";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
-import { CustomApiForm } from "../../src/renderer/src/accounts/CustomApiForm";
+import { CustomApiDialog, CustomApiForm } from "../../src/renderer/src/accounts/CustomApiForm";
+import { CustomApiHost } from "../../src/renderer/src/accounts/CustomApiHost";
 import { fakeBridge } from "./bridge";
 import { button, shown } from "./devicesTab";
 
@@ -74,6 +75,181 @@ test("Cancel while Save reaches the server saves nothing, and lets the draft tha
     expect(bridge.requests("inf:accounts:custom:save")).toEqual([]);
     expect(bridge.requests("inf:accounts:custom:cancel")).toEqual([[DRAFT.draftId]]);
     expect(bridge.requests("inf:accounts:custom:check")).toEqual([]);
+  } finally {
+    root.unmount();
+    mount.remove();
+  }
+});
+
+for (const outcome of ["save", "cancel", "failure"] as const) {
+  test(`A background check survives leaving Settings: ${outcome}`, async () => {
+    let answer!: (view: CustomApiView) => void;
+    const bridge = fakeBridge({
+      "inf:accounts:custom:profiles": [],
+      "inf:accounts:custom:address": { destination: SAVED.baseUrl, network: "private" },
+      "inf:accounts:custom:connect": {
+        view: {
+          ...DRAFT,
+          models: DRAFT.models.map((model) => ({
+            ...model,
+            checked: false,
+            state: "untested" as const,
+          })),
+        },
+        listed: [],
+      },
+      "inf:accounts:custom:check": () =>
+        new Promise<CustomApiView>((resolve) => {
+          answer = resolve;
+        }),
+      "inf:accounts:custom:save": () => SAVED,
+      "inf:accounts:custom:cancel": { ok: true },
+    });
+    Object.defineProperty(window, "infinitary", { configurable: true, value: bridge.api });
+    const mount = document.createElement("div");
+    document.body.append(mount);
+    const root = createRoot(mount);
+    const leave = () =>
+      root.render(
+        <CustomApiHost>
+          <input data-work />
+        </CustomApiHost>,
+      );
+    const open = (label: string) =>
+      root.render(
+        <CustomApiHost>
+          <CustomApiDialog label={label} onClose={leave}>
+            <CustomApiForm original={SAVED} onClose={leave} />
+          </CustomApiDialog>
+        </CustomApiHost>,
+      );
+    open("Edit");
+    try {
+      await shown(".fm-custom-body");
+      await userEvent.click(button(document.body, "Save"));
+      await expect.poll(() => bridge.requests("inf:accounts:custom:check").length).toBe(1);
+      if (outcome === "cancel") await userEvent.keyboard("{Escape}");
+      else await userEvent.click(button(document.body, "Keep checking in background"));
+      await shown(".fm-custom-return");
+      // Hiding releases the opener without unmounting its running form.
+      const input = (await shown("[data-work]")) as HTMLInputElement;
+      await userEvent.type(input, "work");
+      expect(input.value).toBe("work");
+      const resume = async () => userEvent.click(await shown(".fm-custom-return button"));
+      if (outcome === "cancel") {
+        for (const label of ["Edit", "Add"]) {
+          open(label);
+          await shown('.fm-custom-overlay [aria-label="Edit"]');
+          expect(bridge.requests("inf:accounts:custom:connect")).toHaveLength(1);
+          await userEvent.keyboard("{Escape}");
+          await shown(".fm-custom-return");
+        }
+        await resume();
+        await userEvent.click(button(document.body, "Cancel"));
+        await expect
+          .poll(() => bridge.requests("inf:accounts:custom:cancel"))
+          .toEqual([[DRAFT.draftId]]);
+      }
+      answer(
+        outcome === "failure"
+          ? {
+              ...DRAFT,
+              models: DRAFT.models.map((model) => ({
+                ...model,
+                checked: false,
+                state: "incompatible" as const,
+                category: "malformed" as const,
+              })),
+            }
+          : DRAFT,
+      );
+      if (outcome === "save") {
+        await expect
+          .poll(() => document.querySelector(".fm-custom-return")?.textContent)
+          .toContain("Connection saved");
+        expect(bridge.requests("inf:accounts:custom:save")).toHaveLength(1);
+        open("Add");
+        await shown('.fm-custom-overlay [aria-label="Add"]');
+        expect(button(document.body, "Save").disabled).toBe(false);
+      } else {
+        if (outcome === "failure") {
+          await expect
+            .poll(() => document.querySelector(".fm-custom-return")?.textContent)
+            .toContain("Not saved");
+          await resume();
+          await shown("[data-custom-model-row] [role=alert]");
+        }
+        expect(bridge.requests("inf:accounts:custom:save")).toEqual([]);
+      }
+    } finally {
+      root.unmount();
+      mount.remove();
+    }
+  });
+}
+
+// #319: Cancel is disabled once the owner begins committing the save, and in first
+// setup a background save offers Connection saved to reopen the first-mate model choice.
+test("Cancel is disabled while committing, and first setup reopens model choice from Connection saved", async () => {
+  let resolveSave!: (view: CustomApiView) => void;
+  const bridge = fakeBridge({
+    "inf:accounts:custom:profiles": [],
+    "inf:accounts:custom:address": { destination: SAVED.baseUrl, network: "private" },
+    "inf:accounts:custom:connect": {
+      view: {
+        ...DRAFT,
+        models: DRAFT.models.map((model) => ({
+          ...model,
+          checked: false,
+          state: "untested" as const,
+        })),
+      },
+      listed: [],
+    },
+    "inf:accounts:custom:check": () => DRAFT,
+    "inf:accounts:custom:save": () =>
+      new Promise<CustomApiView>((resolve) => {
+        resolveSave = resolve;
+      }),
+    "inf:accounts:custom:cancel": { ok: true },
+    "inf:accounts:list": [
+      {
+        id: SAVED.accountId ?? "lab-connection",
+        providerId: "fm-custom-0123456789abcdef",
+        label: SAVED.label,
+        kind: "api_key",
+        enabled: true,
+        connected: true,
+        pinned: false,
+        createdAt: 1,
+      },
+    ],
+  });
+  Object.defineProperty(window, "infinitary", { configurable: true, value: bridge.api });
+  const mount = document.createElement("div");
+  document.body.append(mount);
+  const root = createRoot(mount);
+  const leave = () => root.render(<CustomApiHost>{null}</CustomApiHost>);
+  root.render(
+    <CustomApiHost>
+      <CustomApiDialog label="Add custom API" onClose={leave}>
+        <CustomApiForm original={SAVED} firstSetup onClose={leave} />
+      </CustomApiDialog>
+    </CustomApiHost>,
+  );
+  try {
+    await shown(".fm-custom-body");
+    await userEvent.click(button(document.body, "Save"));
+    await expect.poll(() => bridge.requests("inf:accounts:custom:save").length).toBe(1);
+    expect(button(document.body, "Cancel").disabled).toBe(true);
+    await userEvent.click(button(document.body, "Keep checking in background"));
+    await shown(".fm-custom-return");
+    resolveSave(SAVED);
+    await expect
+      .poll(() => document.querySelector(".fm-custom-return")?.textContent)
+      .toContain("Connection saved");
+    await userEvent.click(await shown(".fm-custom-return button"));
+    await shown("[data-custom-choose]");
   } finally {
     root.unmount();
     mount.remove();

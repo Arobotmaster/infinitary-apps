@@ -215,6 +215,15 @@ Allowance remains unknown unless the connection has an allowance reader ("An all
 
 ## Checking several models at once
 
+While Save checks a connection, **Keep checking in background** and Escape both leave the form running in the current window.
+The progress button returns to the same draft and its per-model results, even after leaving Settings.
+Opening another custom connection during that time returns to this one, so only one Save can run.
+**Cancel** releases the draft before saving.
+Once the owner starts writing, Cancel is unavailable.
+A failure leaves the form available from **Not saved**.
+Success shows **Connection saved** and, in first setup, that button opens the model choice.
+Closing the window ends the form's lifetime.
+
 Save's checks, the first-launch gate's fresh check and the background checks after a connection file or home change check up to four models at once (`runCustomChecks` and `CUSTOM_CHECKS_AT_ONCE`, `src/shared/customCheckPool.ts`; INF-8364's plan, part 2).
 An address on this computer gets one check at a time (`customChecksAtOnce`): a server there often serves one request at a time, so a second check would only wait behind the first and spend its own time limit there.
 The owner keeps the models whose check is in flight per draft, so a draft takes several checks at once, refuses a second check of a model already checking, and refuses Save while any check runs.

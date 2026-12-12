@@ -111,6 +111,7 @@
   "accountsCustomApiApproveCertificates": "أوافق على هذه الشهادات لهذا الاتصال الخاص فقط",
   "accountsCustomApiApproveTitle": "اعتماد {name}",
   "accountsCustomApiAuthKey": "مفتاح API (أو دون مفتاح)",
+  "accountsCustomApiBackground": "متابعة التحقق في الخلفية",
   "accountsCustomApiBudget": "الميزانية",
   "accountsCustomApiBudgetHint": "اختياري. يوزّع عمل الطاقم على هذا الاتصال على مبلغ تختاره، محسوبًا من سعر كل نموذج على كل حاسوب. وإذا عُيّن قارئ الرصيد فهو المعتمد.",
   "accountsCustomApiCache": "الاحتفاظ بالذاكرة المؤقتة",
@@ -382,6 +383,7 @@
     "many": "يفحص «حفظ» {count} نموذجًا. الفحوص المحفوظة: {kept}.",
     "other": "يفحص «حفظ» {count} نموذج. الفحوص المحفوظة: {kept}."
   },
+  "accountsCustomApiSaved": "تم حفظ الاتصال",
   "accountsCustomApiSavedKeyKept": "المفتاح المحفوظ باقٍ · اكتب لاستبداله",
   "accountsCustomApiSavedReasoning": "إعداد الاستدلال المحفوظ",
   "accountsCustomApiSavedValueKept": "القيمة المحفوظة باقية؛ اكتب لاستبدالها",

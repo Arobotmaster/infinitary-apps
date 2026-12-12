@@ -106,6 +106,7 @@
   "accountsCustomApiApproveCertificates": "我批准这些证书只用于此私有连接",
   "accountsCustomApiApproveTitle": "批准 {name}",
   "accountsCustomApiAuthKey": "API 密钥（或不用密钥）",
+  "accountsCustomApiBackground": "在后台继续检查",
   "accountsCustomApiBudget": "预算",
   "accountsCustomApiBudgetHint": "可选。按每台电脑上各模型的价格计算，把船员们在此连接上的工作节奏控制在你选择的金额内。设置了额度读取器时，以额度读取器为准。",
   "accountsCustomApiCache": "缓存保留",
@@ -352,6 +353,7 @@
     "plural": "count",
     "other": "“保存”会检查 {count} 个模型。保留的检查：{kept}。"
   },
+  "accountsCustomApiSaved": "连接已保存",
   "accountsCustomApiSavedKeyKept": "已保留保存的密钥 · 输入即可替换",
   "accountsCustomApiSavedReasoning": "已保存的推理设置",
   "accountsCustomApiSavedValueKept": "已保留保存的值；输入即可替换",

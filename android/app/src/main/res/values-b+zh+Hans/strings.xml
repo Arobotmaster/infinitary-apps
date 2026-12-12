@@ -108,6 +108,7 @@
     <string name="accountsCustomApiApproveCertificates">我批准这些证书只用于此私有连接</string>
     <string name="accountsCustomApiApproveTitle">批准 %1$s</string>
     <string name="accountsCustomApiAuthKey">API 密钥（或不用密钥）</string>
+    <string name="accountsCustomApiBackground">在后台继续检查</string>
     <string name="accountsCustomApiBudget">预算</string>
     <string name="accountsCustomApiBudgetHint">可选。按每台电脑上各模型的价格计算，把船员们在此连接上的工作节奏控制在你选择的金额内。设置了额度读取器时，以额度读取器为准。</string>
     <string name="accountsCustomApiCache">缓存保留</string>
@@ -349,6 +350,7 @@
     <plurals name="accountsCustomApiSavePlanSome">
         <item quantity="other">“保存”会检查 %1$s 个模型。保留的检查：%2$s。</item>
     </plurals>
+    <string name="accountsCustomApiSaved">连接已保存</string>
     <string name="accountsCustomApiSavedKeyKept">已保留保存的密钥 · 输入即可替换</string>
     <string name="accountsCustomApiSavedReasoning">已保存的推理设置</string>
     <string name="accountsCustomApiSavedValueKept">已保留保存的值；输入即可替换</string>

@@ -284,6 +284,9 @@
   flex: 1;
   min-width: 200px;
 }
+.fm-custom-foot[data-checking] > :first-child {
+  min-width: 12ch;
+}
 /* Under Save, at its end: how many models Save will check. */
 .fm-custom-save-plan {
   margin: 0;
@@ -573,4 +576,14 @@
 .fm-custom-pick[aria-pressed="true"] {
   color: var(--fg-2);
   border-color: var(--accent);
+}
+
+.fm-custom-return {
+  position: fixed;
+  z-index: 99;
+  inset-inline-end: var(--space-4);
+  bottom: var(--space-4);
+  background: var(--bg-2);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-2);
 }

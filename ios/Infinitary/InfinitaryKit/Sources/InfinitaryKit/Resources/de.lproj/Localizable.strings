@@ -102,6 +102,7 @@
 "accountsCustomApiApproveCertificates" = "Ich gebe diese Zertifikate nur für diese private Verbindung frei";
 "accountsCustomApiApproveTitle" = "%1$@ freigeben";
 "accountsCustomApiAuthKey" = "API-Schlüssel (oder kein Schlüssel)";
+"accountsCustomApiBackground" = "Im Hintergrund weiter prüfen";
 "accountsCustomApiBudget" = "Budget";
 "accountsCustomApiBudgetHint" = "Optional. Teilt die Arbeit der Crew auf dieser Verbindung auf einen Betrag deiner Wahl ein, gezählt nach dem Preis jedes Modells auf jedem Computer. Ein Kontingent-Leser, falls festgelegt, hat Vorrang.";
 "accountsCustomApiCache" = "Cache-Aufbewahrung";
@@ -328,6 +329,7 @@
 "accountsCustomApiSaveFailed" = "Diese Verbindung konnte nicht gespeichert werden.";
 "accountsCustomApiSavePaused" = "Pausiert speichern, ohne zu prüfen";
 "accountsCustomApiSavePlanNone" = "Speichern prüft kein Modell. Behaltene Prüfungen: %1$@.";
+"accountsCustomApiSaved" = "Verbindung gespeichert";
 "accountsCustomApiSavedKeyKept" = "Gespeicherter Schlüssel bleibt · zum Ersetzen tippen";
 "accountsCustomApiSavedReasoning" = "Gespeicherte Denkaufwand-Einstellung";
 "accountsCustomApiSavedValueKept" = "Gespeicherter Wert bleibt; zum Ersetzen tippen";

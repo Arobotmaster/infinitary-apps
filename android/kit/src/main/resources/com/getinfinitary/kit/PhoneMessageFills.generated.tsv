@@ -102,6 +102,7 @@ accountsCustomApiAnswerReserved	address
 accountsCustomApiApproveCertificates		
 accountsCustomApiApproveTitle	name	
 accountsCustomApiAuthKey		
+accountsCustomApiBackground		
 accountsCustomApiBudget		
 accountsCustomApiBudgetHint		
 accountsCustomApiCache		
@@ -333,6 +334,7 @@ accountsCustomApiSavePaused
 accountsCustomApiSavePlanAll	count	count
 accountsCustomApiSavePlanNone	kept	
 accountsCustomApiSavePlanSome	count,kept	count
+accountsCustomApiSaved		
 accountsCustomApiSavedKeyKept		
 accountsCustomApiSavedReasoning		
 accountsCustomApiSavedValueKept		

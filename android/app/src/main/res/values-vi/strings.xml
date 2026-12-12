@@ -108,6 +108,7 @@
     <string name="accountsCustomApiApproveCertificates">Tôi chỉ chấp thuận các chứng chỉ này cho kết nối riêng tư này</string>
     <string name="accountsCustomApiApproveTitle">Chấp thuận %1$s</string>
     <string name="accountsCustomApiAuthKey">Khóa API (hoặc không dùng khóa)</string>
+    <string name="accountsCustomApiBackground">Tiếp tục kiểm tra trong nền</string>
     <string name="accountsCustomApiBudget">Ngân sách</string>
     <string name="accountsCustomApiBudgetHint">Không bắt buộc. Điều chỉnh nhịp làm việc của thủy thủ đoàn trên kết nối này theo số tiền bạn chọn, tính từ giá của từng mô hình trên mọi máy tính. Nếu có trình đọc hạn mức, trình đọc hạn mức được ưu tiên.</string>
     <string name="accountsCustomApiCache">Lưu giữ bộ nhớ đệm</string>
@@ -349,6 +350,7 @@
     <plurals name="accountsCustomApiSavePlanSome">
         <item quantity="other">Nhấn Lưu sẽ kiểm tra %1$s mô hình. Các kiểm tra được giữ lại: %2$s.</item>
     </plurals>
+    <string name="accountsCustomApiSaved">Đã lưu kết nối</string>
     <string name="accountsCustomApiSavedKeyKept">Giữ nguyên khóa đã lưu · nhập để thay thế</string>
     <string name="accountsCustomApiSavedReasoning">Cài đặt suy luận đã lưu</string>
     <string name="accountsCustomApiSavedValueKept">Giữ nguyên giá trị đã lưu; nhập để thay thế</string>

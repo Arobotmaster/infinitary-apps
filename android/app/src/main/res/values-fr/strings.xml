@@ -110,6 +110,7 @@
     <string name="accountsCustomApiApproveCertificates">J’approuve ces certificats uniquement pour cette connexion privée</string>
     <string name="accountsCustomApiApproveTitle">Approuver %1$s</string>
     <string name="accountsCustomApiAuthKey">Clé API (ou aucune clé)</string>
+    <string name="accountsCustomApiBackground">Continuer en arrière-plan</string>
     <string name="accountsCustomApiBudget">Budget</string>
     <string name="accountsCustomApiBudgetHint">Facultatif. Répartit le travail de l’équipage sur cette connexion selon un montant que vous choisissez, compté à partir du prix de chaque modèle sur chaque ordinateur. Un lecteur d’allocation, s’il est défini, l’emporte.</string>
     <string name="accountsCustomApiCache">Conservation du cache</string>
@@ -361,6 +362,7 @@
         <item quantity="many">Enregistrer vérifie %1$s modèles. Vérifications conservées : %2$s.</item>
         <item quantity="other">Enregistrer vérifie %1$s modèles. Vérifications conservées : %2$s.</item>
     </plurals>
+    <string name="accountsCustomApiSaved">Connexion enregistrée</string>
     <string name="accountsCustomApiSavedKeyKept">Clé enregistrée conservée · saisissez pour la remplacer</string>
     <string name="accountsCustomApiSavedReasoning">Réglage de raisonnement enregistré</string>
     <string name="accountsCustomApiSavedValueKept">Valeur enregistrée conservée ; saisissez pour la remplacer</string>

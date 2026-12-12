@@ -1,5 +1,6 @@
 import { currentLanguage, onLanguageChange } from "@shared/i18n/current";
 import { useSyncExternalStore } from "react";
+import { CustomApiHost } from "../accounts/CustomApiHost";
 import { App } from "./App";
 
 /**
@@ -12,5 +13,9 @@ import { App } from "./App";
  */
 export function LanguageRoot() {
   const language = useSyncExternalStore(onLanguageChange, currentLanguage);
-  return <App key={language} />;
+  return (
+    <CustomApiHost key={language}>
+      <App />
+    </CustomApiHost>
+  );
 }
