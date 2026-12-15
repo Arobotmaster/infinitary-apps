@@ -85,7 +85,6 @@ import {
   CARD_NOTE_PLACES,
   cardPushFor,
   carriesFileKinds,
-  decisionsFor,
   FIRSTMATE_CARD_EFFORT,
   FSEVENTSD_AUTO_RESTART,
   FSEVENTSD_RESOURCE_READING,
