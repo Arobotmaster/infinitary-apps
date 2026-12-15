@@ -504,7 +504,10 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
           // i18n-exempt: startup diagnostic returned to the command
           throw new ChromeUnavailable("would-not-start", `unexpected browser product: ${product}`);
         if (chromeTooOld(product, options.platform))
-          throw new ChromeUnavailable("too-old", `${product} is older than ${minimumChromeMajor(options.platform)}`);
+          throw new ChromeUnavailable(
+            "too-old",
+            `${product} is older than ${minimumChromeMajor(options.platform)}`,
+          );
         const state: Running = {
           pipe,
           child,

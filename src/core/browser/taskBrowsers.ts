@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { type BrowserRules, NO_BROWSER_RULES } from "@shared/browserRules";
 import { HERE } from "@shared/deviceNames";
 import * as m from "@shared/i18n/messages.generated";
 import { listsPrivateSite } from "@shared/privateSites";
@@ -30,7 +29,7 @@ import {
 import { auditDownload, auditSender } from "./browserAudit";
 import { BrowserControl } from "./browserControl";
 import { taskBrowserLimit, thisComputerSize } from "./browserLimit";
-import { browserPolicyRefusal, browserPolicyResult } from "./browserPolicy";
+import { browserPolicyRefusal, browserPolicyResult, browserRules } from "./browserPolicy";
 import {
   addressOf,
   allowsHttp,
@@ -53,6 +52,7 @@ import {
   titleOf,
   toldApp,
 } from "./browserRecord";
+import { TASK_BROWSER_IDLE_MS, UNSIGNED_INSTALL_MS } from "./browserTimings";
 import { CaptainInput } from "./captainInput";
 import { type ConnectionGuardHandle, startConnectionGuard } from "./connectionGuard";
 import { CrewmateCommands, refused } from "./crewmateCommands";
@@ -60,6 +60,13 @@ import { checkOpenable, decidePageRequest, headersOf, originKey, pageBlock } fro
 import { PageDiagnostics } from "./diagnostics";
 import { captainEngineRefusal } from "./engineRefusal";
 import { saveDownload } from "./evidenceFiles";
+import {
+  OPENED_MEANWHILE,
+  OPENING,
+  type OpeningTasks,
+  reopenGone,
+  reserveOpen,
+} from "./openReservations";
 import { RefBook } from "./outline";
 import { PageActions } from "./pageActions";
 import { PageEvents } from "./pageEvents";
@@ -153,22 +160,9 @@ export type {
  * Removing a saved sign-in signs out every browser using it.
  */
 
-/**
- * The longest an installed browser under the organization's policy key is
- * carried by its guard without the sign-in while it starts, as long as the
- * host waits for its forced extensions.
- */
-const UNSIGNED_INSTALL_MS = 30_000;
-/** A browser no command touched for this long stops, and says so on its task's record. */
-export const TASK_BROWSER_IDLE_MS = 30 * 60 * 1000;
-
 export { RETURNED_NOTICE } from "./browserControl";
+export { TASK_BROWSER_IDLE_MS } from "./browserTimings";
 export { FORM_RESEND_CAPTAIN_WORDS } from "./captainInput";
-
-const reopenGone = () => ({ ok: false as const, text: "This task has no browser to open again." });
-const OPENED_MEANWHILE = "This task's browser opened meanwhile; press the button again.";
-// i18n-exempt: a refusal read by the crewmate
-const OPENING = "This task's browser is opening; try again once it is ready.";
 
 export class TaskBrowsers {
   private readonly browsers = new Map<string, Browser>();
@@ -242,10 +236,7 @@ export class TaskBrowsers {
   private readonly steady = new Queues<Browser>();
   private readonly opens = new Queues<string>();
   private readonly checkingOpen = new Map<string, Promise<void>>();
-  private readonly openingTasks = new Map<
-    string,
-    { engine?: "chrome"; fontconfig?: string; count: number; shareable?: boolean }
-  >();
+  private readonly openingTasks: OpeningTasks = new Map();
   private readonly max: number;
   private readonly idleMs: number;
   private readonly timer: (ms: number, fn: () => void) => () => void;
@@ -298,7 +289,7 @@ export class TaskBrowsers {
       handBack: (taskId, browser, back) => this.control.handBack(taskId, browser, back),
       serial: (taskId, run) => this.queues.run(taskId, run),
       listed: (hostname) => listsPrivateSite(this.sites, hostname),
-      rules: () => this.rules(),
+      rules: () => browserRules(this.options),
       readSites: (taskId) => this.readSites(taskId),
       steadily: (browser, run) => this.steady.run(browser, run),
       newBook: (taskId) => this.newBook(taskId),
@@ -456,7 +447,7 @@ export class TaskBrowsers {
           }
         : {}),
       ...this.blockOf(browser),
-      ...(this.rules().httpLocked ? { httpLocked: true as const } : {}),
+      ...(browserRules(this.options).httpLocked ? { httpLocked: true as const } : {}),
       session: this.session,
       generation: browser.generation,
     };
@@ -469,20 +460,6 @@ export class TaskBrowsers {
     return block.kind === "policy" ? { policyBlocked: true } : { blocked: block.kind };
   }
 
-  /**
-   * The organization's rules for this computer's browsers, read as each
-   * asks (docs/task-browser.md, "An organization's rules"). A read that
-   * throws holds the strictest rules, since this cannot tell what the
-   * organization set: every page refused, downloads off, no Open over http.
-   */
-  private rules(): BrowserRules {
-    try {
-      return this.options.rules?.() ?? NO_BROWSER_RULES;
-    } catch {
-      return { blocked: ["*"], allowed: [], headers: [], downloadsOff: true, httpLocked: true };
-    }
-  }
-
   /** Why the current page's own address is refused, so it shows the browser's refusal; nothing otherwise. */
   private pageBlockOf(browser: Browser, entry = browser.current): ReturnType<typeof pageBlock> {
     return pageBlock(
@@ -490,7 +467,7 @@ export class TaskBrowsers {
       new Set([...browser.origins, ...browser.reached]),
       (host) => listsPrivateSite(this.sites, host),
       browser.insecure,
-      this.rules(),
+      browserRules(this.options),
     );
   }
 
@@ -590,23 +567,6 @@ export class TaskBrowsers {
     return { ok: true };
   }
 
-  private reserveOpen(
-    taskId: string,
-    options: { engine?: "chrome"; fontconfig?: string },
-  ): (() => void) | undefined {
-    let current = this.openingTasks.get(taskId);
-    if (current && (current.engine !== options.engine || current.fontconfig !== options.fontconfig))
-      return undefined;
-    if (!current) {
-      current = { ...options, count: 0 };
-      this.openingTasks.set(taskId, current);
-    }
-    current.count += 1;
-    return () => {
-      if (--current.count === 0) this.openingTasks.delete(taskId);
-    };
-  }
-
   /**
    * The captain's Open again: a fresh browser, signed in only where the
    * task may use a kept sign-in, at the page the stopped one was on. Its crewmate is told once.
@@ -616,10 +576,11 @@ export class TaskBrowsers {
     const checking = this.checkingOpen.has(taskId);
     const reserved = checking
       ? undefined
-      : this.reserveOpen(taskId, this.strictForTask(taskId) ?? {});
+      : reserveOpen(this.openingTasks, taskId, this.strictForTask(taskId) ?? {});
     if (!checking && !reserved) return { ok: false, text: OPENED_MEANWHILE };
     return this.queues.run(taskId, async () => {
-      const release = reserved ?? this.reserveOpen(taskId, this.strictForTask(taskId) ?? {});
+      const release =
+        reserved ?? reserveOpen(this.openingTasks, taskId, this.strictForTask(taskId) ?? {});
       if (!release) return { ok: false, text: OPENED_MEANWHILE };
       try {
         if (cancelled()) return browserPolicyResult();
@@ -701,7 +662,7 @@ export class TaskBrowsers {
                                 ...(opening.fontconfig ? { fontconfig: opening.fontconfig } : {}),
                               }
                             : this.strictForTask(taskId);
-                      release = this.reserveOpen(taskId, selection ?? {});
+                      release = reserveOpen(this.openingTasks, taskId, selection ?? {});
                       finished();
                       return release ? { selection } : { refusal: refused(OPENING) };
                     }))
@@ -731,7 +692,7 @@ export class TaskBrowsers {
                   ...(existing.fontconfig ? { fontconfig: existing.fontconfig } : {}),
                 }
               : (this.strictForTask(taskId) ?? {});
-          const release = this.reserveOpen(taskId, options);
+          const release = reserveOpen(this.openingTasks, taskId, options);
           if (!release) return refused(OPENING);
           try {
             const incompatible = commands.incompatible(taskId, input);
@@ -908,10 +869,11 @@ export class TaskBrowsers {
     const checking = this.checkingOpen.has(taskId);
     const reserved = checking
       ? undefined
-      : this.reserveOpen(taskId, this.strictForTask(taskId) ?? {});
+      : reserveOpen(this.openingTasks, taskId, this.strictForTask(taskId) ?? {});
     if (!checking && !reserved) return { ok: false, text: OPENED_MEANWHILE };
     return this.queues.run(taskId, async () => {
-      const release = reserved ?? this.reserveOpen(taskId, this.strictForTask(taskId) ?? {});
+      const release =
+        reserved ?? reserveOpen(this.openingTasks, taskId, this.strictForTask(taskId) ?? {});
       if (!release) return { ok: false, text: OPENED_MEANWHILE };
       try {
         if (this.browsers.has(taskId)) {
@@ -1377,7 +1339,7 @@ export class TaskBrowsers {
             browser.reached,
             (host) => listsPrivateSite(this.sites, host),
             browser.insecure,
-            this.rules(),
+            browserRules(this.options),
           );
           // A top-level page is the audit stream's, but never one the captain holds.
           const page = (outcome: "opened" | "refused", refusal?: string) => {
@@ -1412,11 +1374,11 @@ export class TaskBrowsers {
           const words = refusalWords(refusal);
           if (!notices.refusals.includes(words)) notices.keep("refusals", words);
         },
-        headers: (url) => headersOf(this.rules(), url),
+        headers: (url) => headersOf(browserRules(this.options), url),
         onDownload: (offer) => {
           // The organization turned downloads off: nothing is saved, and the
           // crewmate's next answer says why (docs/task-browser.md, "A download").
-          if (this.rules().downloadsOff) {
+          if (browserRules(this.options).downloadsOff) {
             if (browser.control !== "captain") {
               notices.keep("refusals", downloadsOffWords(offer));
               // The organization's collector hears it start and end unsaved, as any download.
@@ -1703,7 +1665,7 @@ export class TaskBrowsers {
     const check = checkOpenable(
       address,
       (host) => listsPrivateSite(this.sites, host),
-      this.rules(),
+      browserRules(this.options),
     );
     if (!check.ok) {
       server?.close();
