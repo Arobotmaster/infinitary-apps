@@ -85,6 +85,7 @@ import {
   CARD_NOTE_PLACES,
   cardPushFor,
   carriesFileKinds,
+  decisionsFor,
   FIRSTMATE_CARD_EFFORT,
   FSEVENTSD_AUTO_RESTART,
   FSEVENTSD_RESOURCE_READING,
@@ -1094,7 +1095,11 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         );
         const value = resourcesFor(
           channel,
-          pastCardFor(channel, looked, client.changes, client.cardReads.modelEffort),
+          decisionsFor(
+            channel,
+            pastCardFor(channel, looked, client.changes, client.cardReads.modelEffort),
+            client.changes,
+          ),
           client.changes,
           client.local,
         );
