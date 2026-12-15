@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { HostBrowserOpen } from "@core/host";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
+import type { PageClipboard } from "../pageProtocol";
 import { ChromeUnavailable, createChromeEngine } from "./chromeEngine";
 import { strictChromeOptions } from "./strictChromeOptions";
 
@@ -11,12 +12,7 @@ export function chromeStartFailureCases(
   opening: () => Promise<{ open: HostBrowserOpen }>,
   until: <T>(read: () => T | undefined | Promise<T | undefined>) => Promise<T>,
   platform: NodeJS.Platform,
-  NO_CLIPBOARD: {
-    readText: () => string;
-    keep: () => void;
-    clear: () => void;
-    empty: () => boolean;
-  },
+  NO_CLIPBOARD: PageClipboard,
 ): void {
   describe("a computer whose Chrome cannot open the browser", () => {
     it("refuses an explicit Chrome session when a managed extension is missing", async () => {
@@ -98,6 +94,7 @@ require("node:fs").createReadStream(null, { fd: 3 }).on("data", (chunk) => {
     it.each([
       ["too-old", "Chrome/120.0.6099.71"],
       ["would-not-start", undefined],
+      // i18n-exempt: test name or expected diagnostic
     ] as const)("says %s for a Chrome that answers as %s", async (reason, product) => {
       const { open } = await opening();
       const dir = scratchDir("chrome-stand-in-");
@@ -169,8 +166,11 @@ setInterval(() => {}, 1000);
         );
         expect(error).toBeInstanceOf(ChromeUnavailable);
         expect(error).toMatchObject({ reason: "too-old" });
+        // i18n-exempt: test name or expected diagnostic
         expect((error as Error).message).toContain("older than");
+        // i18n-exempt: test name or expected diagnostic
         expect((error as Error).message).toContain("old version diagnostic");
+        // i18n-exempt: test name or expected diagnostic
         expect((error as Error).message).toContain("did not exit");
       } finally {
         blocked.mockRestore();
@@ -221,6 +221,7 @@ require("node:fs").createReadStream(null, { fd: 3 }).on("data", (chunk) => {
         );
         expect(error).toBeInstanceOf(ChromeUnavailable);
         expect(error).toMatchObject({ reason: "would-not-start" });
+        // i18n-exempt: test name or expected diagnostic
         expect((error as Error).message).toContain("exit during minimization");
       } finally {
         await engine.stop().catch(() => undefined);
@@ -276,6 +277,7 @@ setInterval(() => {}, 1000);
       try {
         const page = await engine.open(open);
         expect(page).toBeDefined();
+        // i18n-exempt: test name or expected diagnostic
         await expect(engine.stop()).rejects.toThrow("Chrome did not exit after termination");
         expect(child).toBeDefined();
         blocked.mockRestore();
@@ -334,6 +336,7 @@ fs.createReadStream(null, { fd: 3 }).on("data", (chunk) => {
       await until(() => existsSync(closed));
     });
     it.each(["reject", "hang"] as const)(
+      // i18n-exempt: test name or expected diagnostic
       "ends a child whose startup handshake %s",
       async (mode) => {
         const { open } = await opening();
@@ -377,6 +380,7 @@ fs.createReadStream(null, { fd: 3 }).on("data", (chunk) => {
         if (mode === "hang") await engine.stop();
         const error = await outcome;
         expect(error).toBeInstanceOf(ChromeUnavailable);
+        // i18n-exempt: test name or expected diagnostic
         expect((error as Error).message).toContain("handshake diagnostic");
         expect(() => process.kill(pid, 0)).toThrow();
         await engine.stop();

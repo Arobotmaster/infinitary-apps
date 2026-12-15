@@ -2,10 +2,12 @@ type Opening = { engine?: "chrome"; fontconfig?: string; count: number; shareabl
 
 export type OpeningTasks = Map<string, Opening>;
 
+// i18n-exempt: refusal returned to the task command
 export const reopenGone = () => ({
   ok: false as const,
   text: "This task has no browser to open again.",
 });
+// i18n-exempt: refusal returned to the task command
 export const OPENED_MEANWHILE = "This task's browser opened meanwhile; press the button again.";
 // i18n-exempt: a refusal read by the crewmate
 export const OPENING = "This task's browser is opening; try again once it is ready.";
