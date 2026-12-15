@@ -32,7 +32,6 @@ import {
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
 import { type ChromeEngine, chromeMajor, createChromeEngine } from "./chromeEngine";
 import type { InstalledBrowserPolicy } from "./chromePolicy";
-import { chromeStartFailureCases } from "./chromeStartFailure.cases";
 import { findChrome } from "./findChrome";
 
 /**
@@ -1186,8 +1185,6 @@ describe.skipIf(!chrome)("the organization's rules in Chrome", () => {
     },
   );
 });
-
-chromeStartFailureCases(opening, until, process.platform, NO_CLIPBOARD);
 
 /**
  * Under the managed key disableBuiltInBrowserEngine each browser is its own

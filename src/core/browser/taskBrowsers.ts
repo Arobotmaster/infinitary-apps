@@ -60,13 +60,7 @@ import { checkOpenable, decidePageRequest, headersOf, originKey, pageBlock } fro
 import { PageDiagnostics } from "./diagnostics";
 import { captainEngineRefusal } from "./engineRefusal";
 import { saveDownload } from "./evidenceFiles";
-import {
-  OPENED_MEANWHILE,
-  OPENING,
-  type OpeningTasks,
-  reopenGone,
-  reserveOpen,
-} from "./openReservations";
+import { OPENING, type OpeningTasks, reserveOpen } from "./openReservations";
 import { RefBook } from "./outline";
 import { PageActions } from "./pageActions";
 import { PageEvents } from "./pageEvents";
@@ -163,6 +157,9 @@ export type {
 export { RETURNED_NOTICE } from "./browserControl";
 export { TASK_BROWSER_IDLE_MS } from "./browserTimings";
 export { FORM_RESEND_CAPTAIN_WORDS } from "./captainInput";
+
+const reopenGone = () => ({ ok: false as const, text: "This task has no browser to open again." });
+const OPENED_MEANWHILE = "This task's browser opened meanwhile; press the button again.";
 
 export class TaskBrowsers {
   private readonly browsers = new Map<string, Browser>();
