@@ -9,7 +9,6 @@
   "src/core/antigravity/antigravityTools.live.test.ts": 0.1,
   "src/core/axi/appToolCommands.integration.test.ts": 15.7,
   "src/core/axi/captainCommands.test.ts": 30.3,
-  "src/core/axi/channel.chromeOnly.test.ts": 9.3,
   "src/core/axi/channel.secrets.test.ts": 22.2,
   "src/core/axi/channel.test.ts": 39.7,
   "src/core/axi/secretAskStatus.test.ts": 10.8,

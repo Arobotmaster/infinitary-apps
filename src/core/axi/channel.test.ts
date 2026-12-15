@@ -305,6 +305,7 @@ describe("the task channel and the infinitary-browser-axi launcher", () => {
     expect(look.stdout).toContain("title: Sign in");
     expect(browser.inspect).toHaveBeenCalledTimes(2);
   });
+
   it("returns a command's answer through Pi's shell when the app is held up past the shell's limit", async () => {
     // INF-531: on a loaded Mac the app's process did not run from before the
     // channel's deadline until after Pi's limit. When it ran again, Pi's
