@@ -636,13 +636,14 @@ export const BROWSER_COMMANDS: Record<string, AxiCommand<BrowserConnection>> = b
 /**
  * The home view (AXI's content first): the page as it is now with how to
  * use it, or that no browser is open and how to open one. A kept answer
- * from a command past the shell's limit is read here. It never refuses.
+ * from a command past the shell's limit is read here. A strict Chrome startup
+ * failure keeps its original error; other kept refusals precede a fresh look.
  */
 async function home(browser: BrowserConnection): Promise<string> {
   const reply = await browser.call("snapshot", "inspect", {});
-  // A kept refusal is told above a fresh look, which this call takes now
-  // that the kept answer is read.
+  // Other kept refusals are told above a fresh look, taken after the answer is read.
   if (reply.kind === "earlier" && reply.answer.refused) {
+    if (reply.answer.startupError) refusal(reply.answer);
     // i18n-exempt: a kept refusal read in the crewmate's shell
     const earlier = `Your earlier ${reply.command} was refused: ${reply.answer.text}`;
     const fresh = await browser.call("snapshot", "inspect", {});
