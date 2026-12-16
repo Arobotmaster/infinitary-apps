@@ -1408,6 +1408,36 @@ describe("refreshManagedCheckout", () => {
   });
 });
 
+/**
+ * Runs `land` as on a computer with no git name saved anywhere: none in the
+ * project, an empty home folder, no system settings and none in the app's
+ * environment. The fixture's project saves the app's name, which a person's
+ * own project does not. `user.useConfigOnly` stops git guessing one from the
+ * account and computer names, so git refuses a commit here the way it does
+ * where that guess fails.
+ */
+async function withoutSavedName(repoDir: string, land: () => Promise<void>): Promise<void> {
+  await git(repoDir, ["config", "--unset", "user.name"]);
+  await git(repoDir, ["config", "--unset", "user.email"]);
+  await git(repoDir, ["config", "user.useConfigOnly", "true"]);
+  for (const name of [
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
+    "GIT_CONFIG_GLOBAL",
+    "XDG_CONFIG_HOME",
+  ])
+    vi.stubEnv(name, undefined);
+  vi.stubEnv("HOME", scratchDir("infinitary-no-git-name-"));
+  vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+  try {
+    await land();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+}
+
 describe("landTaskWork (forge-agnostic local landing)", () => {
   it("fast-forwards a clean branch and reports the mode", async () => {
     const { workspace } = await service();
@@ -1494,9 +1524,46 @@ describe("landTaskWork (forge-agnostic local landing)", () => {
     await git(task.repoDir, ["commit", "-m", "chore: main readme"]);
     const headBefore = await git(task.repoDir, ["rev-parse", "HEAD"]);
 
-    await expect(workspace.landTaskWork(task)).rejects.toThrow(/conflict/);
+    await expect(workspace.landTaskWork(task)).rejects.toThrow(
+      /^Merging fm\/task-land3333 into main hit a conflict; resolve it manually\. CONFLICT in README\.md$/,
+    );
     expect(await git(task.repoDir, ["rev-parse", "HEAD"])).toBe(headBefore);
     expect(await git(task.repoDir, ["status", "--porcelain"])).toBe("");
+  });
+
+  // A merge commit on a computer with no saved git name: git refused it as
+  // "Committer identity unknown", and the refusal read as a conflict.
+  it("writes the merge commit under the app's name when the computer saves none", async () => {
+    const { workspace } = await service();
+    const task = await workspace.createTaskWorktree("land6666");
+    await git(task.cwd, ["commit", "--allow-empty", "-m", "feat: branch work"]);
+    await git(task.repoDir, ["commit", "--allow-empty", "-m", "chore: mainline moved"]);
+    await withoutSavedName(task.repoDir, async () => {
+      expect(await workspace.landTaskWork(task)).toEqual({ mode: "merge", into: "main" });
+    });
+    expect(await git(task.repoDir, ["log", "-1", "--format=%an <%ae>|%cn <%ce>"])).toBe(
+      "Infinitary <infinitary@localhost>|Infinitary <infinitary@localhost>",
+    );
+  });
+
+  it("says what git said, not a conflict, when the merge fails for another reason", async () => {
+    const { workspace } = await service();
+    const task = await workspace.createTaskWorktree("land7777");
+    await git(task.cwd, ["commit", "--allow-empty", "-m", "feat: branch work"]);
+    await git(task.repoDir, ["commit", "--allow-empty", "-m", "chore: mainline moved"]);
+    const before = await git(task.repoDir, ["rev-parse", "HEAD"]);
+    // A git that crashed mid-write leaves its lock behind.
+    writeFileSync(join(task.repoDir, ".git", "index.lock"), "");
+    // Git speaks the computer's language; English keeps its words fixed here.
+    vi.stubEnv("LC_ALL", "C");
+    try {
+      await expect(workspace.landTaskWork(task)).rejects.toThrow(
+        /^Merging fm\/task-land7777 into main failed: fatal: Unable to write index\.$/,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(await git(task.repoDir, ["rev-parse", "HEAD"])).toBe(before);
   });
 
   it("refuses a tracked edit in the repository before touching anything", async () => {
@@ -1644,6 +1711,22 @@ describe("landTaskWork (forge-agnostic local landing)", () => {
       );
       expect(await git(task.repoDir, ["show", "main:feature.txt"])).toBe("done");
       expect(await git(task.repoDir, ["show", "main:elsewhere.txt"])).toBe("moved");
+      await folderUnchanged(task.repoDir, chapter);
+    });
+
+    it("writes the merge commit under the app's name when the computer saves none", async () => {
+      const { workspace, task, chapter } = await onChapter("away6666");
+      await git(task.cwd, ["commit", "--allow-empty", "-m", "feat: branch work"]);
+      const other = await workspace.createTaskWorktree("away6667");
+      await git(other.cwd, ["commit", "--allow-empty", "-m", "chore: mainline moved"]);
+      await workspace.landTaskWork(other);
+
+      await withoutSavedName(task.repoDir, async () => {
+        expect(await workspace.landTaskWork(task)).toEqual({ mode: "merge", into: "main" });
+      });
+      expect(await git(task.repoDir, ["log", "-1", "--format=%an <%ae>|%cn <%ce>", "main"])).toBe(
+        "Infinitary <infinitary@localhost>|Infinitary <infinitary@localhost>",
+      );
       await folderUnchanged(task.repoDir, chapter);
     });
 
