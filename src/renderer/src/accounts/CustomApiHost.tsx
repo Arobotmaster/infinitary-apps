@@ -2,6 +2,7 @@ import * as m from "@shared/i18n/messages.generated";
 import {
   createContext,
   type ReactNode,
+  type RefObject,
   useContext,
   useId,
   useLayoutEffect,
@@ -175,4 +176,56 @@ export function CheckControls({
       {m.accountsCustomApiBackground()}
     </Button>
   ) : null;
+}
+
+export function CustomApiFooter({
+  footHint,
+  progress,
+  busy,
+  committing,
+  saveButton,
+  savePlanText,
+  onCancel,
+  onSave,
+}: {
+  footHint: string;
+  progress: string;
+  busy: "" | "fetch" | "save";
+  committing: boolean;
+  saveButton: RefObject<HTMLButtonElement | null>;
+  savePlanText: string;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  const dialog = useContext(CheckDialog);
+  const checking = busy === "save";
+  return (
+    <>
+      <div className="fm-custom-foot" data-checking={dialog && checking ? true : undefined}>
+        <span className="fm-custom-hint" aria-live="polite">
+          {footHint}
+        </span>
+        <CheckControls progress={progress} checking={checking} />
+        <Button variant="ghost" size="sm" disabled={committing} onClick={onCancel}>
+          {m.accountsCustomApiCancel()}
+        </Button>
+        <Button
+          ref={saveButton}
+          variant="primary"
+          size="sm"
+          pending={checking}
+          pendingLabel={m.accountsCustomApiCheckingPending()}
+          disabled={busy !== ""}
+          onClick={onSave}
+        >
+          {m.accountsCustomApiSave()}
+        </Button>
+      </div>
+      {savePlanText && !checking && (
+        <p className="fm-custom-hint fm-custom-save-plan" data-custom-save-plan>
+          {savePlanText}
+        </p>
+      )}
+    </>
+  );
 }

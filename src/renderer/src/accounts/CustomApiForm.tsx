@@ -18,7 +18,7 @@ import { Button, IconButton, StatusDot, type StatusDotTone } from "../design";
 import { useHeldUnderPress } from "../design/core/heldUnderPress";
 import { focusWithRing } from "../design/focus";
 import { useFirstMatePlace } from "../devices/useFirstMatePlace";
-import { CheckControls, CheckDialog } from "./CustomApiHost";
+import { CheckControls, CheckDialog, CustomApiFooter } from "./CustomApiHost";
 import {
   CUSTOM_EXCEPTION_WORDS,
   destinationWords,
@@ -1774,31 +1774,16 @@ export function CustomApiForm({
         </div>
       )}
       {auth === "command" && reader.trim() && <CustomReaderApproval command={reader.trim()} />}
-      <div className="fm-custom-foot" data-checking={dialog && busy === "save" ? true : undefined}>
-        <span className="fm-custom-hint" aria-live="polite">
-          {footHint}
-        </span>
-        <CheckControls progress={progress} checking={busy === "save"} />
-        <Button variant="ghost" size="sm" disabled={committing} onClick={cancel}>
-          {m.accountsCustomApiCancel()}
-        </Button>
-        <Button
-          ref={saveButton}
-          variant="primary"
-          size="sm"
-          pending={busy === "save"}
-          pendingLabel={m.accountsCustomApiCheckingPending()}
-          disabled={busy !== ""}
-          onClick={save}
-        >
-          {m.accountsCustomApiSave()}
-        </Button>
-      </div>
-      {savePlan.text && busy !== "save" && (
-        <p className="fm-custom-hint fm-custom-save-plan" data-custom-save-plan>
-          {savePlan.text}
-        </p>
-      )}
+      <CustomApiFooter
+        footHint={footHint}
+        progress={progress}
+        busy={busy}
+        committing={committing}
+        saveButton={saveButton}
+        savePlanText={savePlan.text}
+        onCancel={cancel}
+        onSave={save}
+      />
     </section>
   );
 }
