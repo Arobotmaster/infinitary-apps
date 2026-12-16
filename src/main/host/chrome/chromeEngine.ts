@@ -131,6 +131,10 @@ export function chromeMajor(product: string): number | undefined {
  * the computer's login and its disk (docs/task-browser.md, "Signed-in sites").
  * Chrome neither installs nor wakes Google's updater, which would outlive it
  * (the updater the person's own Chrome set up still keeps Chrome current).
+ * Every page is laid out at one pixel per point (`layOut` in pageProtocol.ts);
+ * starting Chrome at that same scale (`--force-device-scale-factor=1`) keeps
+ * Chrome 159 on HiDPI displays from mis-scaling cross-site frames' viewports
+ * and hit-testing when the display scale differs from the emulated scale.
  */
 export function chromeArguments(
   profileDir: string,
@@ -151,6 +155,7 @@ export function chromeArguments(
     "--disable-backgrounding-occluded-windows",
     "--disable-renderer-backgrounding",
     "--disable-background-timer-throttling",
+    "--force-device-scale-factor=1",
     "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
     "--disable-updater-scheduler",
     "--disable-features=EnableBoundSessionCredentials,DeviceBoundSessions,DeviceBoundSessionCredentialsMac",

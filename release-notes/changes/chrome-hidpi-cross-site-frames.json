@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "chrome-hidpi-cross-site-frames",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Clicks and downloads inside embedded frames work reliably on high-resolution displays in Google Chrome and Microsoft Edge",
+      "body": "When a task's browser runs in Google Chrome or Microsoft Edge on a high-resolution display, frames from another site, and frames nested inside them, could lay out at the wrong scale, causing clicks to miss buttons or fail after a reload. The browser now starts at one pixel per point to match the page's layout, so clicks and file downloads inside embedded frames land where expected.",
+      "noPicture": "No view changes: the fix corrects pointer hit-testing and frame scaling in the hidden browser engine on high-resolution displays.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

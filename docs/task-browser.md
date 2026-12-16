@@ -997,6 +997,7 @@ It uses its installed browser identity and does not suppress its automation indi
 - Chrome adds no automation sign of its own to the page (`--disable-blink-features=AutomationControlled`), and the host sets no user agent: sites see the Chrome that is installed.
   On a Mac it uses a stand-in keychain (`--use-mock-keychain`), so Chrome's own stored passwords and keys never reach the person's keychain; the system's passkeys are still offered, as "A passkey request" says.
 - The page is sized, never the installed browser's window, whose own bars take room of their own.
+  The installed browser also starts at one pixel per point (`--force-device-scale-factor=1`), matching the page's layout override, so cross-site frames and nested frames on HiDPI displays keep their CSS geometry and hit-testing.
   On Linux, Chrome never answers its own screenshot of a minimized window, so a picture comes from the page's picture stream instead and the window stays minimized (`streamCapture` in `src/main/host/pageProtocol.ts`).
   A picture of the visible page is one PNG frame of the stream, drawn after the page's last change, and a picture of an element is cut from one (`src/main/host/pngCrop.ts`).
   A whole-page picture scrolls the page to its top, lays it out at the picture's size through the protocol for one frame, then puts the page back at its own size and scroll position; a page scrolled down sees a scroll to its top and back.
