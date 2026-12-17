@@ -1568,10 +1568,12 @@ describe("landTaskWork (forge-agnostic local landing)", () => {
     // A git that crashed mid-write leaves its lock behind.
     writeFileSync(join(task.repoDir, ".git", "index.lock"), "");
     // Git speaks the computer's language; English keeps its words fixed here.
+    // Its sentence about a held lock differs by version ("fatal: Unable to write index." in
+    // 2.47, "error: Unable to create '.../index.lock'" in 2.56), so only the index is pinned.
     vi.stubEnv("LC_ALL", "C");
     try {
       await expect(workspace.landTaskWork(task)).rejects.toThrow(
-        /^Merging fm\/task-land7777 into main failed: fatal: Unable to write index\.$/,
+        /^Merging fm\/task-land7777 into main failed: (?:fatal|error): .*index/,
       );
     } finally {
       vi.unstubAllEnvs();
