@@ -4,6 +4,8 @@ import { setTimeout as wait } from "node:timers/promises";
 import type { DiskObservation, DiskReceipt } from "@shared/diskResources";
 import {
   type FseventsdReading,
+  type NetworkObservation,
+  RESOURCE_MAX_AGE_MS,
   RESOURCE_MAX_SAMPLE_MS,
   RESOURCE_SAMPLE_MS,
   type ResourceMemory,
@@ -16,6 +18,7 @@ import { DiskBrake } from "./diskBrake";
 import type { DiskTaskFolders } from "./diskFolders";
 import type { VolumeRead } from "./diskVolumes";
 import { DiskWatch, type DiskWatchOptions } from "./diskWatch";
+import { NetworkSampler } from "./networkSampler";
 import {
   ProcessAttribution,
   type ProcessPass,
@@ -43,6 +46,7 @@ export type ResourceSamplerOptions = {
   /** Monotonic, so a clock correction cannot make an old reading new. */
   now?: () => number;
   wait?: (ms: number) => Promise<unknown>;
+  network?: Pick<NetworkSampler, "read" | "reset">;
   disk?: DiskWatchOptions;
   /** The clock the disk pause scan repeats on: the rest clock in the app, deadlines of its own unless told. */
   repeat?: Repeat;
@@ -61,6 +65,9 @@ export class ResourceSampler {
   private readonly epoch = randomUUID();
   private sequence = 0;
   private readonly attribution = new ProcessAttribution();
+  private readonly network: Pick<NetworkSampler, "read" | "reset">;
+  private networkGeneration = 0;
+  private networkResult: { reading: NetworkObservation; at: number } | undefined;
   private readonly disk: DiskWatch | undefined;
   private readonly brake?: DiskBrake;
   private pending: Promise<ResourceObservation> | undefined;
@@ -76,6 +83,7 @@ export class ResourceSampler {
     | undefined;
 
   constructor(private readonly options: ResourceSamplerOptions = {}) {
+    this.network = options.network ?? new NetworkSampler();
     const disk = options.disk;
     const watch = disk ? new DiskWatch(disk) : undefined;
     this.disk = watch;
@@ -106,6 +114,12 @@ export class ResourceSampler {
     }
   }
 
+  resetNetwork(): void {
+    this.networkGeneration++;
+    this.networkResult = undefined;
+    this.network.reset();
+  }
+
   dispose(): void {
     this.brake?.dispose();
   }
@@ -120,8 +134,15 @@ export class ResourceSampler {
     if (!this.daemonWatched) this.daemon = undefined;
     if (this.pending) return this.pending;
     const started = (this.options.now ?? (() => performance.now()))();
+    const networkGeneration = this.networkGeneration;
     const pending = this.sample()
-      .then((observation) => {
+      .then((sample) => {
+        const observation =
+          sample.status === "sampled" &&
+          sample.network?.status === "sampled" &&
+          networkGeneration !== this.networkGeneration
+            ? { ...sample, network: { status: "unknown" as const, reason: "missing" as const } }
+            : sample;
         this.options.observed?.(
           observation,
           this.lastProcesses,
@@ -246,12 +267,28 @@ export class ResourceSampler {
     this.processWindow = undefined;
     this.cpuWindow = undefined;
     const stamp = { epoch: this.epoch, sequence: ++this.sequence };
-    const unknown = (reason: "unavailable" | "interrupted"): ResourceObservation => ({
-      ...stamp,
-      status: "unknown",
-      reason,
-    });
+    const unknown = (reason: "unavailable" | "interrupted"): ResourceObservation => {
+      this.resetNetwork();
+      return { ...stamp, status: "unknown", reason };
+    };
     if (!this.options.memory) return unknown("unavailable");
+    const generation = this.networkGeneration;
+    void this.network.read().then(
+      (reading) => {
+        if (generation === this.networkGeneration)
+          this.networkResult = {
+            reading,
+            at: (this.options.now ?? performance.now.bind(performance))(),
+          };
+      },
+      () => {
+        if (generation === this.networkGeneration)
+          this.networkResult = {
+            reading: { status: "unknown", reason: "unavailable" },
+            at: (this.options.now ?? performance.now.bind(performance))(),
+          };
+      },
+    );
     try {
       const diskTasks = this.diskTasks();
       void this.refreshDisk(diskTasks);
@@ -339,6 +376,20 @@ export class ResourceSampler {
         this.daemonWatched && this.daemon && performance.now() - this.daemon.at < 90_000
           ? this.daemon.reading
           : undefined;
+      const held = this.networkResult;
+      const networkElapsed = held ? now() - held.at : 0;
+      const networkAge =
+        held?.reading.status === "sampled" ? held.reading.ageMs + networkElapsed : networkElapsed;
+      const network: NetworkObservation =
+        !held || networkElapsed < 0
+          ? { status: "unknown", reason: "missing" }
+          : held.reading.status === "sampled"
+            ? networkAge > RESOURCE_MAX_AGE_MS
+              ? { status: "unknown", reason: "stale" }
+              : { ...held.reading, ageMs: networkAge }
+            : networkAge > RESOURCE_MAX_AGE_MS
+              ? { status: "unknown", reason: "missing" }
+              : held.reading;
       this.cpuWindow = { epoch: this.epoch, start, end: at };
       return {
         ...stamp,
@@ -346,6 +397,7 @@ export class ResourceSampler {
         sampleMs,
         cpu: { logicalCpus: last.length, idleFraction: idle / total },
         memory,
+        network,
         ...(disk ? { disk } : {}),
         ...(readProcess ? { processes } : {}),
         ...(fseventsd ? { fseventsd } : {}),

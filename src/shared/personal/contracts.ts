@@ -92,8 +92,9 @@ export type PanelReadName =
 
 /**
  * Physical-system observations, not task limits or available scheduling capacity.
- * A panel sees installed memory, the one memory-used figure and Mac pressure.
- * It does not see the raw counts, so it cannot compute its own RAM used.
+ * A panel sees CPU, network rates, connection RTT, installed memory, the one
+ * memory-used figure and Mac pressure. It does not see the raw memory counts,
+ * so it cannot compute its own RAM used.
  * Unknown never means zero usage. A missing figure is unknown, never zero.
  * Ages come from the home's receiver, not a computer's wall clock.
  * Live readings stay in memory and are not history.
@@ -109,6 +110,16 @@ export type PanelComputerResourceReading =
         epoch: string;
         sequence: number;
         sampleMs: number;
+        network?:
+          | {
+              status: "sampled";
+              scope: "host-uplink" | "namespace-default-route" | "guest-default-route";
+              sampleMs: number;
+              ageMs: number;
+              rxBytesPerSecond: number;
+              txBytesPerSecond: number;
+            }
+          | { status: "unknown"; reason: "missing" | "stale" | "unavailable" | "unsupported" };
         cpu: { logicalCpus: number; idleFraction: number };
         memory: {
           totalBytes: number;
@@ -135,6 +146,10 @@ export type PanelComputerResources = {
     computerId: string | null;
     label: string;
     reading: PanelComputerResourceReading;
+    connectionRtt?:
+      | { status: "fresh"; ms: number; ageMs: number }
+      | { status: "stale"; ageMs: number }
+      | { status: "unknown"; reason: "missing" | "out-of-reach" };
   }[];
 };
 

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "local-merge-without-git-name",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Merging finished work into a project kept on this computer works after the project moved on",
+      "body": "When your project had new work since a task began, merging the task on a computer with no git name set stopped with a note that it could not bring the work up to date, though nothing clashed. The merge now goes through under the name your project's git settings give, or Infinitary's own when none is set. A merge that fails for any other reason now says what git said instead of calling it a clash.",
+      "noPicture": "The change is in whether the merge succeeds and the words of its failure note; no view changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

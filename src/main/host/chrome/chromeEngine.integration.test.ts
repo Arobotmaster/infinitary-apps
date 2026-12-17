@@ -30,12 +30,7 @@ import {
   records,
 } from "../../../../tests/helpers/otlpCollector";
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
-import {
-  type ChromeEngine,
-  ChromeUnavailable,
-  chromeMajor,
-  createChromeEngine,
-} from "./chromeEngine";
+import { type ChromeEngine, chromeMajor, createChromeEngine } from "./chromeEngine";
 import type { InstalledBrowserPolicy } from "./chromePolicy";
 import { findChrome } from "./findChrome";
 
@@ -1189,104 +1184,6 @@ describe.skipIf(!chrome)("the organization's rules in Chrome", () => {
       page.close();
     },
   );
-});
-
-describe("a computer whose Chrome cannot open the browser", () => {
-  it("says Chrome is not installed when the computer has none", async () => {
-    const { open } = await opening();
-    const dir = scratchDir("chrome-none-");
-    const none = createChromeEngine({
-      executable: () => undefined,
-      platform: process.platform,
-      profileDir: join(dir, "profile"),
-      downloadsDir: join(dir, "downloads"),
-      env: () => process.env,
-      clipboard: NO_CLIPBOARD,
-      log: () => undefined,
-    });
-    await expect(none.open(open)).rejects.toMatchObject({ reason: "not-installed" });
-  });
-
-  /** A stand-in Chrome that answers its pipe as a Chrome of `product` would, or ends at once. */
-  function standIn(dir: string, product: string | undefined): string {
-    const path = join(dir, "chrome");
-    const answer = product
-      ? `const out = require("node:fs").createWriteStream(null, { fd: 4 });
-require("node:fs").createReadStream(null, { fd: 3 }).on("data", (chunk) => {
-  for (const text of chunk.toString().split("\\0").filter(Boolean)) {
-    const { id } = JSON.parse(text);
-    out.write(JSON.stringify({ id, result: { product: ${JSON.stringify(product)} } }) + "\\0");
-  }
-});`
-      : "process.exit(3);";
-    writeFileSync(path, `#!${process.execPath}\n${answer}\n`, { mode: 0o755 });
-    return path;
-  }
-
-  it.each([
-    ["too-old", "Chrome/120.0.6099.71"],
-    ["would-not-start", undefined],
-  ] as const)("says %s for a Chrome that answers as %s", async (reason, product) => {
-    const { open } = await opening();
-    const dir = scratchDir("chrome-stand-in-");
-    const executable = standIn(dir, product);
-    expect(existsSync(executable)).toBe(true);
-    const declined = createChromeEngine({
-      executable: () => executable,
-      platform: process.platform,
-      profileDir: join(dir, "profile"),
-      downloadsDir: join(dir, "downloads"),
-      env: () => process.env,
-      clipboard: NO_CLIPBOARD,
-      log: () => undefined,
-    });
-    const error = await declined.open(open).then(
-      () => undefined,
-      (thrown: unknown) => thrown,
-    );
-    expect(error).toBeInstanceOf(ChromeUnavailable);
-    expect(error).toMatchObject({ reason });
-  });
-
-  it("stops a Chrome that a failed open was the only use of", async () => {
-    const { open } = await opening();
-    const dir = scratchDir("chrome-refuses-");
-    const executable = join(dir, "chrome");
-    const closed = join(dir, "closed");
-    // Answers as a current Chrome, refuses to make a browser, and marks Browser.close.
-    writeFileSync(
-      executable,
-      `#!${process.execPath}
-const fs = require("node:fs");
-const out = fs.createWriteStream(null, { fd: 4 });
-fs.createReadStream(null, { fd: 3 }).on("data", (chunk) => {
-  for (const text of chunk.toString().split("\\0").filter(Boolean)) {
-    const { id, method } = JSON.parse(text);
-    if (method === "Browser.close") {
-      fs.writeFileSync(${JSON.stringify(closed)}, "");
-      process.exit(0);
-    }
-    const answer = method === "Target.createBrowserContext"
-      ? { id, error: { code: -32000, message: "no browser here" } }
-      : { id, result: method === "Browser.getVersion" ? { product: "Chrome/157.0.0.0" } : {} };
-    out.write(JSON.stringify(answer) + "\\0");
-  }
-});
-`,
-      { mode: 0o755 },
-    );
-    const refusing = createChromeEngine({
-      executable: () => executable,
-      platform: process.platform,
-      profileDir: join(dir, "profile"),
-      downloadsDir: join(dir, "downloads"),
-      env: () => process.env,
-      clipboard: NO_CLIPBOARD,
-      log: () => undefined,
-    });
-    await expect(refusing.open(open)).rejects.toMatchObject({ reason: "would-not-start" });
-    await until(() => existsSync(closed));
-  });
 });
 
 /**

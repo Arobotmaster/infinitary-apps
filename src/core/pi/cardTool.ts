@@ -961,13 +961,13 @@ const BROWSER_HANDOFF_DESCRIPTION = [
 
 /**
  * The handoff's sign-in mark (docs/task-browser.md, "Signed-in sites"): the
- * captain's Take control opens the site in the computer's kept profile, so
- * the sign-in stays there for later tasks under the captain's rule. Its
+ * captain's Take control opens the kept profile for ordinary sessions; a
+ * Chrome-only session keeps its sign-in only until that session stops. Its
  * rules ride its own top-level description, which a Claude model reads.
  */
 const BROWSER_SIGN_IN_DESCRIPTION = [
   "Optional, only beside browser_handoff: true whenever the captain will sign in to the site or create an account there.",
-  "The captain's Take control then opens the site in this computer's kept browser profile, where the sign-in stays for later tasks under the captain's rule.",
+  "For an ordinary session, Take control opens the site in the kept profile, where the sign-in stays for later tasks under the captain's rule. For a Chrome-only session, tell the captain before handoff that the sign-in stays only until this browser stops.",
   "Never for a code, a payment or a review alone.",
 ].join(" ");
 

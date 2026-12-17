@@ -66,7 +66,8 @@ A request that arrives once that limit has already run out counts from when it a
 A computer that runs work uses this same channel and this same shell, so its commands keep the same limit.
 That answer is kept for the task's next command: if it has finished by then, that command prints it under `earlier:` and does not run, saying so; if not, it refuses with `BUSY` and does not run either.
 A browser command's refusal only because the captain held the browser, or was asked to (`held` on the answer, set where `BrowserControl.held` makes it), did nothing, so it is never served: the next command runs in its place and reads who holds the browser now, so a command kept while the captain took control never answers after Return control that he still holds it.
-The bare browser command never refuses: any other kept refusal it reads goes under `earlier:` above a fresh look at the page.
+The bare browser command returns a kept strict Chrome startup failure as an error with its original diagnostic.
+It prints any other kept refusal under `earlier:` above a fresh look at the page.
 The bare command is the way to look again, so an action is never sent twice.
 A shell with no limit, such as the Claude client's, waits for every answer except file copies and bridged app-tool verbs, which still park before the command process's one-minute bound so a slow effect never loses its answer.
 Every answer comes back through the shell that ran the command, and on a loaded Mac that way back, or the app's own process, can be held up past the limit, which no margin covers.
@@ -115,6 +116,7 @@ A ref is written as the outline shows it, with or without `@`: `@g1:e5`, `g1:e5`
 | --- | --- |
 | `infinitary-browser-axi` | Home: the page now, with how to use it, or that no browser is open and how to open one; reads a kept answer. |
 | `open <url>` | Open a public website over https, a private site the captain allowed, or a page this Mac serves. |
+| `open <url> --engine chrome [--fontconfig <path>]` | Require Chrome for this session; a failed start returns its diagnostic without trying another engine. |
 | `open <url> --start <command> --within <seconds>` | The same open of a page this Mac serves, saving the command that starts it and how long it may take to answer, which the host runs when nothing answers there (`docs/task-browser.md`, "Starting a page again"). |
 | `back`, `forward`, `reload` | Move the page; a form's answer is never reloaded. |
 | `snapshot [@ref] [--from <line>] [--find <words>] [--full]` | Read the page as an outline window, from a line or around words; `--full` shows every line; a ref reads a cut passage in full. |
@@ -125,11 +127,15 @@ A ref is written as the outline shows it, with or without `@`: `@g1:e5`, `g1:e5`
 | `upload <path>...` | Give a page that asked for a file one from the task's working copy (`docs/task-browser.md`, "A page that asks for a file"). |
 | `press <key> [@ref]` | Press a key on a control or on what has focus. |
 | `scroll <up\|down\|top\|bottom> [@ref]` | Scroll the page, or bring an element into view. |
-| `screenshot [name] [--uid @ref] [--full-page] [--reason <why>]` | Photograph into the evidence folder; the crewmate opens the file with its read tool. |
+| `screenshot [name] [--uid @ref] [--full-page] [--reason <why>]` | Photograph into the evidence folder and return the captured page's identity, dimensions, mode, PNG digest, and engine when reported. |
 | `pages`, `selectpage <n>`, `closepage <n>` | The browser's pages, which is current, and closing a second one. |
 | `console`, `network` | The page's bounded diagnostic lists. |
 | `withdraw` | Take back a request still waiting for the captain, keeping the browser as it is. |
 | `stop` | Stop the browser, or withdraw a request still waiting for the captain. |
+
+A Chrome-only open still running when the command must answer exits with `RUNNING`, not a successful acceptance.
+Run `infinitary-browser-axi` to read the same kept answer, including a late failure; do not repeat the open.
+This also applies when the shell has no shorter limit than the command process.
 
 It offers nothing that runs script on a page (`eval`, `run`), uploads a file the page did not ask for or one from outside the task's working copy, answers a dialog, emulates a device, profiles (`lighthouse`, `perf`, `heap`), updates itself or installs a hook.
 It shows content first, following the captain's ten AXI principles:

@@ -107,7 +107,7 @@ export type IntegrationChannelAnswer = {
  */
 export type ChannelReply<Answer> =
   | { kind: "answer"; answer: Answer }
-  | { kind: "running"; command: string }
+  | { kind: "running"; command: string; strictBrowser?: true }
   | { kind: "earlier"; command: string; answer: Answer }
   | { kind: "busy"; command: string };
 

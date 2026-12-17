@@ -5,6 +5,7 @@ import type { BuildIdentity } from "@shared/buildIdentity";
 import type { Spelling } from "@shared/codeNames";
 import type { FetchAppRefusal, PairGrant, PairRefusal } from "@shared/connection";
 import type { DeviceChip, DeviceKind, DeviceRole, DeviceSystem } from "@shared/devices";
+import type { ConnectionRtt } from "@shared/resources";
 import type { PhoneStandby } from "@shared/standbyPhone";
 import type { SystemPackageKind } from "@shared/workUpdate";
 import type { FarBuild } from "../devices/farBuilds";
@@ -335,6 +336,8 @@ export type ConnectionOptions = {
 export type RunningDeviceVersion = { deviceId: string; role: DeviceRole; version: string | null };
 
 export type HomeConnection = {
+  onWorkSelection?(listener: (deviceId: string) => void): () => void;
+  connectionRtt?(deviceId: string): ConnectionRtt | undefined;
   /** Live hello facts, including views and incompatible work computers; never a cached installation. */
   runningVersions(): RunningDeviceVersion[];
   /** Whether a reachable window can send changes and lists this feature in its hello. */

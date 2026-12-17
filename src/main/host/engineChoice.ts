@@ -42,6 +42,11 @@ export async function openInEngine(
     log: (line: string) => void;
   },
 ): Promise<HostBrowserPage> {
+  if (input.engine === "chrome") {
+    const chrome = engines.installed.find((engine) => engine.kind === "chrome");
+    if (!chrome) throw new Error("Chrome is unavailable");
+    return chrome.open(input);
+  }
   let declined:
     | { kind: InstalledBrowser; reason: HostChromeFallback; extension?: string }
     | undefined;

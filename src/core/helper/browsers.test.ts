@@ -204,22 +204,27 @@ describe('a work computer\'s kept page and outage, heard at the home (docs/task-
     await new Promise<void>((resolve) => site.close(() => resolve()));
     await start();
     inReach?.({ contact: "in-reach", deviceId: "work" });
-    await flush();
-    expect(home.fact("t1")).toMatchObject({ state: "stopped", url, quit: true });
+    await expect
+      .poll(() => home.fact("t1"), { timeout: 2_500 })
+      .toMatchObject({ state: "stopped", url, quit: true });
     // The captain's Try it: the reopen order reaches that computer and opens the page there.
     expect(await home.reopen("t1")).toEqual({ ok: true });
     expect(pages.at(-1)?.effects).toContain(`load ${url}`);
-    for (let i = 0; i < 20 && told.length === 0; i += 1) await flush();
+    await expect.poll(() => told.length, { timeout: 2_500 }).toBe(1);
     expect(told).toEqual([
       { task: "t1", unanswered: expect.objectContaining({ url, once: expect.any(String) }) },
     ]);
-    expect(home.fact("t1")).toMatchObject({ state: "open", unanswered: true });
+    await expect
+      .poll(() => home.fact("t1"), { timeout: 2_500 })
+      .toMatchObject({ state: "open", unanswered: true });
     // The captain looks again while it is still down: the same outage, the same name.
+    // watch triggers a real loopback probe on the work computer, so ECONNREFUSED lands outside a microtask flush.
     const unwatch = home.watch("t1", () => undefined);
-    for (let i = 0; i < 20 && told.length < 2; i += 1) await flush();
-    unwatch();
-    // A second check ran and reached the home, still under the outage's one name.
-    expect(told).toHaveLength(2);
+    try {
+      await expect.poll(() => told.length, { timeout: 2_500 }).toBe(2);
+    } finally {
+      unwatch();
+    }
     expect(new Set(told.map((entry) => entry.unanswered.once)).size).toBe(1);
   });
 });

@@ -39,7 +39,7 @@
     {
       "name": "orchestrator",
       "path": "src/core/orchestrator",
-      "about": "The first mate's turns, the crew supervisor, cards, merges and wakes",
+      "about": "The first mate assigns and steers work, supervises tasks, changes settings and schedules rules. The host routes wakes, card replies and merge choices.",
       "group": "First mate and crew"
     },
     {
@@ -99,7 +99,7 @@
     {
       "name": "pi",
       "path": "src/core/pi",
-      "about": "Sessions through Pi: the crew's tools, accounts and card checks",
+      "about": "Pi sessions, accounts and card checks. Both roles can emit and close cards, query tasks, read and record knowledge and use integrations.",
       "group": "Models and accounts"
     },
     {
@@ -151,6 +151,12 @@
       "group": "Projects"
     },
     {
+      "name": "projectFiles",
+      "path": "src/core/projectFiles",
+      "about": "Rules and settings from the default branch. New rules start as drafts. Active rules take new text after the captain merges it or selects Apply.",
+      "group": "Projects"
+    },
+    {
       "name": "forge",
       "path": "src/core/forge",
       "about": "Where projects live: pull requests, checks and merges",
@@ -175,6 +181,18 @@
       "group": "A crewmate's reach"
     },
     {
+      "name": "search",
+      "path": "src/core/search",
+      "about": "Routes web_search through the configured services or subscriptions",
+      "group": "A crewmate's reach"
+    },
+    {
+      "name": "image",
+      "path": "src/core/image",
+      "about": "Routes generate_image through available plans and saves the result in the task",
+      "group": "A crewmate's reach"
+    },
+    {
       "name": "web",
       "path": "src/core/web",
       "about": "Reads a public web page as text, signed out, for an unsafe data reader",
@@ -195,7 +213,7 @@
     {
       "name": "secrets",
       "path": "src/core/secrets",
-      "about": "Approved uses of the person's secrets",
+      "about": "ProtectedSecrets checks the recipient and operation. The task gets a receipt without the value or raw program output.",
       "group": "A crewmate's reach"
     },
     {
@@ -327,7 +345,7 @@
     {
       "name": "selfSource",
       "path": "src/core/selfSource",
-      "about": "The app's own source, for the crew to read",
+      "about": "The installed build and its source index. The tools and crewmateTools catalogs identify each role’s tools and their owners.",
       "group": "The app's upkeep"
     },
     {
@@ -430,6 +448,10 @@
     {
       "name": "policy addresses",
       "about": "The HTTPS address an organization's administrator serves its signed policy from"
+    },
+    {
+      "name": "search services",
+      "about": "Exa Free, Brave Search and Exa with a key"
     }
   ],
   "links": [
@@ -546,7 +568,7 @@
     {
       "from": "axi",
       "to": "secrets",
-      "why": "runs the secrets command"
+      "why": "requests a specific operation by reference and reads its status"
     },
     {
       "from": "orchestrator",
@@ -996,7 +1018,7 @@
     {
       "from": "orchestrator",
       "to": "integrations",
-      "why": "carries integration outcomes"
+      "why": "listens for automation events and carries integration outcomes"
     },
     {
       "from": "orchestrator",
@@ -1021,7 +1043,7 @@
     {
       "from": "orchestrator",
       "to": "pi",
-      "why": "builds prompts and checks cards"
+      "why": "binds role-specific tools, builds prompts and checks cards"
     },
     {
       "from": "orchestrator",
@@ -1071,12 +1093,12 @@
     {
       "from": "orchestrator",
       "to": "storage",
-      "why": "keeps cards, asks, the inbox and changes"
+      "why": "keeps asks, card threads, choices, schedules, runs, the inbox and changes"
     },
     {
       "from": "orchestrator",
       "to": "tasks",
-      "why": "starts, steers and closes tasks"
+      "why": "uses spawn_crewmate, steer_crewmate and settle_task to direct work"
     },
     {
       "from": "orchestrator",
@@ -1131,12 +1153,12 @@
     {
       "from": "pi",
       "to": "orchestrator",
-      "why": "words holds, briefs and schedules for the crew's tools"
+      "why": "connects schedule_prompt to the Scheduler and describes holds and briefs"
     },
     {
       "from": "pi",
       "to": "personal",
-      "why": "mounts and words panels"
+      "why": "mounts panels and exposes lint_panel, place_panel and capture_panel"
     },
     {
       "from": "pi",
@@ -1156,7 +1178,7 @@
     {
       "from": "pi",
       "to": "secrets",
-      "why": "tells the crew about secrets"
+      "why": "describes Secrets and offers ask_secret for masked entry"
     },
     {
       "from": "pi",
@@ -1171,7 +1193,7 @@
     {
       "from": "pi",
       "to": "tasks",
-      "why": "queries tasks for the task tools"
+      "why": "queries tasks and records handover files for reports"
     },
     {
       "from": "pi",
@@ -1211,7 +1233,7 @@
     {
       "from": "placed",
       "to": "the system",
-      "why": "reads file change service footprint, asks macOS to authorize a sampled restart, and installs and reads the opt-in root job that restarts it"
+      "why": "reads network counters and file change service footprint, asks macOS to authorize a sampled restart, and installs and reads the opt-in root job that restarts it"
     },
     {
       "from": "placed",
@@ -1871,7 +1893,7 @@
     {
       "from": "main",
       "to": "secrets",
-      "why": "keeps secrets in the system's custody"
+      "why": "supplies native custody and system authentication"
     },
     {
       "from": "main",
@@ -2806,7 +2828,7 @@
     {
       "from": "dispatcher",
       "to": "orchestrator",
-      "why": "resolves a direction's until task and refuses a gone card choice"
+      "why": "checks card choices and direction expiry, and sends edits to the Scheduler"
     },
     {
       "from": "dispatcher",
@@ -2886,12 +2908,137 @@
     {
       "from": "orchestrator",
       "to": "secrets",
-      "why": "names secret ask cards and answers older computers"
+      "why": "identifies masked entry cards and answers older computers"
     },
     {
       "from": "releaseNotes",
       "to": "shared",
       "why": "compares versions and reads release tracking words"
+    },
+    {
+      "from": "dispatcher",
+      "to": "projectFiles",
+      "why": "applies the reviewed revision from Settings"
+    },
+    {
+      "from": "orchestrator",
+      "to": "projectFiles",
+      "why": "checks the default branch before a file rule runs"
+    },
+    {
+      "from": "projectFiles",
+      "to": "orchestrator",
+      "why": "adopts and updates rules through the Scheduler"
+    },
+    {
+      "from": "projectFiles",
+      "to": "shared",
+      "why": "parses rule text and settings"
+    },
+    {
+      "from": "projectFiles",
+      "to": "workspace",
+      "why": "reads committed files with git and applies settings through RepoRegistry"
+    },
+    {
+      "from": "workspace",
+      "to": "projectFiles",
+      "why": "identifies rule and setting changes for review"
+    },
+    {
+      "from": "search",
+      "to": "routing",
+      "why": "orders eligible accounts"
+    },
+    {
+      "from": "search",
+      "to": "session",
+      "why": "binds work to the selected computer"
+    },
+    {
+      "from": "search",
+      "to": "shared",
+      "why": "reads provider choices and limits"
+    },
+    {
+      "from": "search",
+      "to": "pi",
+      "why": "uses the Codex client and reads usage"
+    },
+    {
+      "from": "image",
+      "to": "routing",
+      "why": "orders eligible accounts"
+    },
+    {
+      "from": "image",
+      "to": "session",
+      "why": "binds work to the selected computer"
+    },
+    {
+      "from": "image",
+      "to": "shared",
+      "why": "reads provider choices and limits"
+    },
+    {
+      "from": "image",
+      "to": "pi",
+      "why": "uses the Codex client and reads usage"
+    },
+    {
+      "from": "orchestrator",
+      "to": "search",
+      "why": "binds web_search for a crewmate"
+    },
+    {
+      "from": "orchestrator",
+      "to": "image",
+      "why": "binds generate_image for a crewmate"
+    },
+    {
+      "from": "helper",
+      "to": "search",
+      "why": "runs web searches on the work computer"
+    },
+    {
+      "from": "helper",
+      "to": "image",
+      "why": "generates pictures on the work computer"
+    },
+    {
+      "from": "image",
+      "to": "quota",
+      "why": "checks plan allowances and sends Grok requests"
+    },
+    {
+      "from": "pi",
+      "to": "image",
+      "why": "limits reference pictures"
+    },
+    {
+      "from": "search",
+      "to": "secrets",
+      "why": "keeps search keys and sends keyed requests through the broker"
+    },
+    {
+      "from": "search",
+      "to": "storage",
+      "why": "reads the selected search services"
+    },
+    {
+      "from": "search",
+      "to": "model providers",
+      "why": "asks a subscription to search"
+    },
+    {
+      "from": "image",
+      "to": "model providers",
+      "why": "requests a picture"
+    },
+    {
+      "from": "search",
+      "to": "search services",
+      "why": "sends the query to the selected service"
     }
   ],
   "machines": [
@@ -3105,7 +3252,7 @@
     {
       "name": "a card on the stage",
       "in": "orchestrator",
-      "about": "Where a card stands between its author and the captain",
+      "about": "Replies continue the thread. Putting a card aside leaves the choice open. A reply alone grants no approval.",
       "states": ["held", "shown", "awaiting answer", "aside", "resolved", "put off", "ended"],
       "moves": [
         {
@@ -3117,13 +3264,13 @@
         {
           "from": "shown",
           "to": "awaiting answer",
-          "why": "the captain replies",
+          "why": "the captain sends a question to the author",
           "by": "orchestrator"
         },
         {
           "from": "awaiting answer",
           "to": "shown",
-          "why": "the answerer replies",
+          "why": "the answerer replies or revises the card with an answer",
           "by": "orchestrator"
         },
         {
@@ -3135,7 +3282,7 @@
         {
           "from": "shown",
           "to": "aside",
-          "why": "the captain puts it away",
+          "why": "the captain puts it away without choosing",
           "by": "orchestrator"
         },
         {
@@ -3178,6 +3325,65 @@
           "from": "put off",
           "to": "resolved",
           "why": "its own task closes",
+          "by": "orchestrator"
+        }
+      ],
+      "opens": {
+        "put off": "an automation rule"
+      }
+    },
+    {
+      "name": "an automation rule",
+      "in": "orchestrator",
+      "about": "Only enabled rules fire. A timer or event can wake the first mate, restore a card or end a task hold. A completed rule retires after delivery settles.",
+      "states": ["draft", "enabled", "paused", "completed"],
+      "moves": [
+        {
+          "from": "draft",
+          "to": "enabled",
+          "why": "the captain turns it on",
+          "by": "orchestrator"
+        },
+        {
+          "from": "enabled",
+          "to": "paused",
+          "why": "Pause or Pause all",
+          "by": "orchestrator"
+        },
+        {
+          "from": "paused",
+          "to": "enabled",
+          "why": "resume from now",
+          "by": "orchestrator"
+        },
+        {
+          "from": "enabled",
+          "to": "completed",
+          "why": "a one-time trigger fires",
+          "by": "orchestrator"
+        },
+        {
+          "from": "completed",
+          "to": "enabled",
+          "why": "reschedule before retirement",
+          "by": "orchestrator"
+        },
+        {
+          "from": "enabled",
+          "to": "draft",
+          "why": "the repository changes projects",
+          "by": "orchestrator"
+        },
+        {
+          "from": "paused",
+          "to": "draft",
+          "why": "the repository changes projects",
+          "by": "orchestrator"
+        },
+        {
+          "from": "completed",
+          "to": "draft",
+          "why": "the repository changes projects",
           "by": "orchestrator"
         }
       ]
@@ -3355,7 +3561,7 @@
     {
       "name": "a secret use",
       "in": "secrets",
-      "about": "One approved use of a secret, from asking to its outcome",
+      "about": "A request names references and an exact operation. The protected owner keeps values and recipient output out of the conversation.",
       "states": [
         "unavailable",
         "waiting",
@@ -3371,7 +3577,7 @@
         {
           "from": "unavailable",
           "to": "waiting",
-          "why": "prepared",
+          "why": "the owner prepares the exact recipient and operation",
           "by": "secrets"
         },
         {
@@ -3383,7 +3589,7 @@
         {
           "from": "waiting",
           "to": "executing",
-          "why": "approved",
+          "why": "a saved allowance or a fresh approval covers the operation",
           "by": "secrets"
         },
         {
@@ -3413,7 +3619,7 @@
         {
           "from": "executing",
           "to": "completed",
-          "why": "finished",
+          "why": "the owner records the outcome and returns a receipt",
           "by": "secrets"
         },
         {

@@ -15646,6 +15646,74 @@
                                 "volumes"
                               ]
                             },
+                            "network": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "status": {
+                                      "type": "string",
+                                      "const": "sampled"
+                                    },
+                                    "scope": {
+                                      "type": "string",
+                                      "enum": [
+                                        "host-uplink",
+                                        "namespace-default-route",
+                                        "guest-default-route"
+                                      ]
+                                    },
+                                    "sampleMs": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 5000
+                                    },
+                                    "ageMs": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "rxBytesPerSecond": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "txBytesPerSecond": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    }
+                                  },
+                                  "required": [
+                                    "status",
+                                    "scope",
+                                    "sampleMs",
+                                    "ageMs",
+                                    "rxBytesPerSecond",
+                                    "txBytesPerSecond"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "status": {
+                                      "type": "string",
+                                      "const": "unknown"
+                                    },
+                                    "reason": {
+                                      "type": "string",
+                                      "enum": [
+                                        "missing",
+                                        "stale",
+                                        "unavailable",
+                                        "unsupported"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "status",
+                                    "reason"
+                                  ]
+                                }
+                              ]
+                            },
                             "fseventsd": {
                               "type": "object",
                               "properties": {
@@ -15770,6 +15838,70 @@
                             "unavailable",
                             "invalid",
                             "timeout"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "reason"
+                      ]
+                    }
+                  ]
+                },
+                "connectionRtt": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "fresh"
+                        },
+                        "ms": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "ageMs": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 60000
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "ms",
+                        "ageMs"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "stale"
+                        },
+                        "ageMs": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "ageMs"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "unknown"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "missing",
+                            "out-of-reach"
                           ]
                         }
                       },
@@ -177521,6 +177653,74 @@
                                 "volumes"
                               ]
                             },
+                            "network": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "status": {
+                                      "type": "string",
+                                      "const": "sampled"
+                                    },
+                                    "scope": {
+                                      "type": "string",
+                                      "enum": [
+                                        "host-uplink",
+                                        "namespace-default-route",
+                                        "guest-default-route"
+                                      ]
+                                    },
+                                    "sampleMs": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 5000
+                                    },
+                                    "ageMs": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "rxBytesPerSecond": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "txBytesPerSecond": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    }
+                                  },
+                                  "required": [
+                                    "status",
+                                    "scope",
+                                    "sampleMs",
+                                    "ageMs",
+                                    "rxBytesPerSecond",
+                                    "txBytesPerSecond"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "status": {
+                                      "type": "string",
+                                      "const": "unknown"
+                                    },
+                                    "reason": {
+                                      "type": "string",
+                                      "enum": [
+                                        "missing",
+                                        "stale",
+                                        "unavailable",
+                                        "unsupported"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "status",
+                                    "reason"
+                                  ]
+                                }
+                              ]
+                            },
                             "fseventsd": {
                               "type": "object",
                               "properties": {
@@ -177645,6 +177845,70 @@
                             "unavailable",
                             "invalid",
                             "timeout"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "reason"
+                      ]
+                    }
+                  ]
+                },
+                "connectionRtt": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "fresh"
+                        },
+                        "ms": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "ageMs": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 60000
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "ms",
+                        "ageMs"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "stale"
+                        },
+                        "ageMs": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "ageMs"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "unknown"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "missing",
+                            "out-of-reach"
                           ]
                         }
                       },
@@ -201038,6 +201302,74 @@
                   "required": [
                     "incomplete",
                     "volumes"
+                  ]
+                },
+                "network": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "sampled"
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": [
+                            "host-uplink",
+                            "namespace-default-route",
+                            "guest-default-route"
+                          ]
+                        },
+                        "sampleMs": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 5000
+                        },
+                        "ageMs": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "rxBytesPerSecond": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "txBytesPerSecond": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "scope",
+                        "sampleMs",
+                        "ageMs",
+                        "rxBytesPerSecond",
+                        "txBytesPerSecond"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "unknown"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "missing",
+                            "stale",
+                            "unavailable",
+                            "unsupported"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "reason"
+                      ]
+                    }
                   ]
                 },
                 "fseventsd": {

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "work-browser-reopen-unanswered-poll",
+      "reason": "Internal: wait for the real loopback outage probe in src/core/helper/browsers.test.ts with expect.poll instead of 20 setImmediate flushes; app behavior is unchanged."
+    }
+  ]
+}

@@ -1,7 +1,8 @@
-import { mkdir } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, rm } from "node:fs/promises";
 import { HERE } from "@shared/deviceNames";
 import { FRESH_LOOK_WORDS } from "@shared/taskBrowser";
-import { FORM_RESEND, type HostLoadOutcome } from "../host";
+import { FORM_RESEND, type HostBrowserPage, type HostLoadOutcome } from "../host";
 import { KEY_HIDDEN } from "../keyFormats";
 import { auditSender } from "./browserAudit";
 import { browserPolicyRefusal } from "./browserPolicy";
@@ -15,6 +16,7 @@ import {
   type PageEntry,
   quoted,
   shown,
+  shownTitle,
   signedIn,
   siteOf,
   titleOf,
@@ -117,11 +119,29 @@ export type BrowserAnswer = {
    * (docs/axi-commands.md, "A shell's limit").
    */
   held?: "waiting" | "captain";
+  startupError?: { name: string; message: string; reason?: string };
   page?: BrowserPageFacts;
   body?: string;
   next?: string[];
   /** A picture the answer saved in the evidence folder. */
   picture?: { path: string; width: number; height: number; what: string };
+  capture?: {
+    sha256: string;
+    task: string;
+    session: string;
+    generation: number;
+    page: number;
+    pageId: string;
+    engine?: HostBrowserPage["engine"];
+    mode: "element" | "full-page" | "viewport";
+    attribution?: {
+      method: "cdp-1.3-best-effort";
+      targetId: string;
+      frameId: string;
+      loaderId: string;
+      limitation: "not-an-atomic-pixel-binding";
+    };
+  };
   /** A page's console or network list (docs/task-browser.md, "Console and network lists"). */
   diagnostics?: DiagnosticsList;
   /** Every page the browser holds, for a crewmate that lists them. */
@@ -144,6 +164,8 @@ export function invalid(text: string): BrowserAnswer {
 }
 
 export type BrowserNavigateInput = {
+  engine?: "chrome";
+  fontconfig?: string;
   url?: string;
   go?: "back" | "forward" | "reload";
   /** Switch to the browser's page with this place, from 1. */
@@ -252,10 +274,6 @@ function entryLine(browser: Browser, entry: PageEntry): string {
   return `${title ? `${quoted(title)} at ` : ""}${shown(browser, entry.page.url())}`;
 }
 
-function pageLine(browser: Browser): string {
-  return entryLine(browser, browser.current);
-}
-
 /** Every page the browser holds, by its place, for a crewmate that named one it does not. */
 function pagesLine(browser: Browser): string {
   return `Its pages: ${browser.pages
@@ -267,21 +285,24 @@ function pagesLine(browser: Browser): string {
  * The page the answer reads, and with two, which it is and what else is
  * open: its words, the page's place, and the line naming the others.
  */
-function pageHead(browser: Browser): {
+function pageHead(
+  browser: Browser,
+  current = browser.current,
+): {
   lines: string[];
   place?: { place: number; of: number };
   also?: string;
 } {
-  if (browser.pages.length === 1) return { lines: [`Page: ${pageLine(browser)}`] };
-  const place = browser.pages.indexOf(browser.current) + 1;
+  if (browser.pages.length === 1) return { lines: [`Page: ${entryLine(browser, current)}`] };
+  const place = browser.pages.indexOf(current) + 1;
   const others = browser.pages
     .map((entry, index) =>
-      entry === browser.current ? undefined : `page ${index + 1}, ${entryLine(browser, entry)}`,
+      entry === current ? undefined : `page ${index + 1}, ${entryLine(browser, entry)}`,
     )
     .filter((line): line is string => line !== undefined);
   const also = `Also open: ${others.join("; ")}. ${browserCommand("selectpage <n>")} switches to it.`;
   return {
-    lines: [`Page ${place} of ${browser.pages.length}: ${pageLine(browser)}`, also],
+    lines: [`Page ${place} of ${browser.pages.length}: ${entryLine(browser, current)}`, also],
     place: { place, of: browser.pages.length },
     also,
   };
@@ -299,9 +320,9 @@ function factsOf(
   did: string,
   errors: number,
   controls?: number,
+  entry = browser.current,
 ): BrowserPageFacts {
-  const entry = browser.current;
-  const head = pageHead(browser);
+  const head = pageHead(browser, entry);
   return {
     title: titleOf(browser, entry),
     url: shown(browser, entry.page.url()),
@@ -432,12 +453,32 @@ function loadLead(browser: Browser, outcome: HostLoadOutcome, done: string, href
  * not hold the browser.
  */
 export class CrewmateCommands {
+  private readonly pageIds = new WeakMap<HostBrowserPage, string>();
+
   constructor(private readonly core: BrowsersCore) {}
+
+  incompatible(taskId: string, input: BrowserNavigateInput): BrowserAnswer | undefined {
+    const browser = this.core.browsers.get(taskId);
+    if (
+      input.engine &&
+      browser &&
+      (browser.engine !== input.engine || browser.fontconfig !== input.fontconfig)
+    ) {
+      // i18n-exempt: browser refusal served to the crewmate
+      return refused(
+        "This browser was not opened as a Chrome-only session; stop it before opening a Chrome-only session.",
+      );
+    }
+    return undefined;
+  }
 
   async navigate(
     taskId: string,
     input: BrowserNavigateInput,
     cancelled: () => boolean,
+    inherited?: () =>
+      | { selection?: { engine: "chrome"; fontconfig?: string } }
+      | { refusal: BrowserAnswer },
   ): Promise<BrowserAnswer> {
     const given = [input.url, input.go, input.page].filter((value) => value !== undefined).length;
     if (given !== 1) {
@@ -447,6 +488,12 @@ export class CrewmateCommands {
           : "Give one of url, go or page - not more than one.",
       );
     }
+    if (input.fontconfig && !input.engine)
+      // i18n-exempt: browser refusal served to the crewmate's model
+      return invalid("Fontconfig requires a Chrome-only session.");
+    if (input.engine && !input.url)
+      // i18n-exempt: browser refusal served to the crewmate's model
+      return invalid("--engine requires an address to open.");
     if (input.page !== undefined) {
       const browser = this.core.browsers.get(taskId);
       if (!browser) return this.noBrowser(taskId);
@@ -498,7 +545,13 @@ export class CrewmateCommands {
       });
       return refused(check.reason);
     }
+    const inheritedOpen = inherited?.();
+    if (inheritedOpen && "refusal" in inheritedOpen) return inheritedOpen.refusal;
+    const selection = inheritedOpen?.selection;
+    if (selection && !input.engine && !input.fontconfig) input = { ...input, ...selection };
     let browser = this.core.browsers.get(taskId);
+    const incompatible = this.incompatible(taskId, input);
+    if (incompatible) return incompatible;
     // The site the captain already reads, when this page is on another one.
     const site = browser ? siteOf(addressOf(browser, browser.current)) : undefined;
     let fresh = "";
@@ -513,12 +566,30 @@ export class CrewmateCommands {
         );
       }
       const why = this.core.stopped.get(taskId);
-      browser = await this.core.start(
-        taskId,
-        check.url.href,
-        `opened its browser at ${check.url.origin}`,
-        { cancelled },
-      );
+      const strict = input.engine
+        ? { engine: input.engine, ...(input.fontconfig ? { fontconfig: input.fontconfig } : {}) }
+        : this.core.strictFor(taskId);
+      try {
+        browser = await this.core.start(
+          taskId,
+          check.url.href,
+          `opened its browser at ${check.url.origin}`,
+          { cancelled, ...strict },
+        );
+      } catch (error) {
+        if (!strict) throw error;
+        const name = error instanceof Error ? error.name : "Error";
+        const message = error instanceof Error ? error.message : String(error);
+        const reason =
+          error instanceof Error && "reason" in error && typeof error.reason === "string"
+            ? error.reason
+            : undefined;
+        return {
+          text: `${name}: ${message}`,
+          refused: "refused",
+          startupError: { name, message, ...(reason ? { reason } : {}) },
+        };
+      }
       if (!browser) {
         const engine = this.core.engineRefusal(taskId);
         return refused(
@@ -657,10 +728,21 @@ export class CrewmateCommands {
   async capture(taskId: string, input: BrowserCaptureInput): Promise<BrowserAnswer> {
     const browser = this.core.browsers.get(taskId);
     if (!browser) return this.noBrowser(taskId);
+    const capturedPage = browser.current;
+    const pageNumber = browser.pages.indexOf(capturedPage) + 1;
+    const pageId = this.pageIds.get(capturedPage.page) ?? randomUUID();
+    this.pageIds.set(capturedPage.page, pageId);
+    if (
+      browser.engine === "chrome" &&
+      (capturedPage.page.engine?.kind !== "chrome" || !capturedPage.page.engine.version)
+    ) {
+      // i18n-exempt: browser refusal served to the crewmate's model
+      return refused("The page did not report its Chrome version, so no screenshot was taken.");
+    }
     let entry: RefEntry | undefined;
     if (input.ref) {
       if (input.fullPage) return invalid("Give an element's ref or the whole page, not both.");
-      entry = browser.current.refs.resolve(input.ref);
+      entry = capturedPage.refs.resolve(input.ref);
       if (!entry) return refused(this.refusedRef(taskId, browser, input.ref));
     }
     // A page that may show the captain's account is photographed only for a
@@ -677,14 +759,19 @@ export class CrewmateCommands {
       );
     }
     browser.did = input.fullPage === true ? "photographed the whole page" : "photographed the page";
-    return this.guarded(taskId, browser, "photograph the page", async () => {
+    return this.guarded(taskId, browser, "photograph the page", async (signal) => {
+      const check = () => {
+        if (browser.engine === "chrome" && signal.aborted) throw new BoundExceeded();
+      };
+      const documentVersion = capturedPage.documentVersion;
       if (signedIn(browser)) {
         // A picture would show the typed text, or a key, the outline holds back.
         const { withheld, keys } = outlinePage(
-          await browser.current.page.nodes(),
-          browser.current.refs,
+          await capturedPage.page.nodes(),
+          capturedPage.refs,
           outlineOptions(browser),
         );
+        check();
         if (withheld.length > 0) {
           browser.did = "did not photograph the page";
           return refused(
@@ -699,17 +786,56 @@ export class CrewmateCommands {
         }
       }
       const fullPage = input.fullPage === true;
-      const shot = await browser.current.page.capture({
+      const documentRefs = capturedPage.refs;
+      const capturedLine = entryLine(browser, capturedPage);
+      const capturedFacts = factsOf(browser, "", 0, undefined, capturedPage);
+      check();
+      const shot = await capturedPage.page.capture({
         fullPage,
+        ...(browser.engine === "chrome" ? { signal } : {}),
         ...(entry ? { target: entry.target } : {}),
       });
+      check();
       if (!shot)
         return refused(
           `Did not photograph: that element is hidden or removed. Read the page with ${browserCommand("snapshot")}.`,
         );
+      if (browser.engine === "chrome" && !shot.document)
+        // i18n-exempt: browser refusal served to the crewmate's model
+        return refused("The screenshot did not report its checked document generation.");
+      if (
+        capturedPage.documentVersion !== documentVersion ||
+        capturedPage.refs !== documentRefs ||
+        entryLine(browser, capturedPage) !== capturedLine ||
+        !browser.pages.includes(capturedPage)
+      ) {
+        // i18n-exempt: browser refusal served to the crewmate
+        return refused(
+          "The page changed during the screenshot, so its document could not be confirmed and no picture was saved.",
+        );
+      }
+      const checkedTitle =
+        browser.engine === "chrome" && shot.document
+          ? shownTitle(browser, shot.document.title, capturedPage.page.url())
+          : undefined;
+      if (checkedTitle !== undefined) capturedFacts.title = checkedTitle;
+      const screenshotLine =
+        checkedTitle === undefined
+          ? capturedLine
+          : `${checkedTitle ? `${quoted(checkedTitle)} at ` : ""}${shown(browser, capturedFacts.url)}`;
       const dir = this.core.options.evidenceDir(taskId);
       await mkdir(dir, { recursive: true });
-      const path = await writePicture(dir, captureFileName(input.name), shot.png);
+      check();
+      const path = await writePicture(
+        dir,
+        captureFileName(input.name),
+        shot.png,
+        browser.engine === "chrome",
+      );
+      if (browser.engine === "chrome" && signal.aborted) {
+        await rm(path, { force: true });
+        throw new BoundExceeded();
+      }
       const what = entry
         ? `the visible part of ${labelOf(entry)}`
         : fullPage
@@ -718,17 +844,39 @@ export class CrewmateCommands {
       if (signedIn(browser) && reason) {
         this.core.options.note?.(
           taskId,
-          `photographed its browser's page at ${siteOf(addressOf(browser, browser.current))} ${browser.returns > 0 ? "after you returned control" : "while it used your saved sign-in"}: ${clip(reason, CAPTURE_REASON_SHOWN)}`,
+          `photographed its browser's page at ${siteOf(capturedFacts.url)} ${browser.returns > 0 ? "after you returned control" : "while it used your saved sign-in"}: ${clip(reason, CAPTURE_REASON_SHOWN)}`,
         );
       }
       const notice = browser.notices.take();
       const did = `Saved ${what} as ${path} (${shot.width}×${shot.height}).`;
       return {
-        text: `${notice}${did} A card can show it by this path. Page: ${pageLine(browser)}`,
+        // i18n-exempt: screenshot answer served to the crewmate's model
+        text: `${notice}${did} A card can show it by this path. Page: ${screenshotLine}`,
         image: { data: Buffer.from(shot.png).toString("base64"), mimeType: "image/png" },
-        page: factsOf(browser, did, 0),
+        page: { ...capturedFacts, did },
         body: notice.trim(),
         picture: { path, width: shot.width, height: shot.height, what },
+        capture: {
+          sha256: createHash("sha256").update(shot.png).digest("hex"),
+          task: taskId,
+          session: this.core.session,
+          generation: browser.generation,
+          page: pageNumber,
+          pageId,
+          ...(capturedPage.page.engine ? { engine: capturedPage.page.engine } : {}),
+          mode: entry ? "element" : fullPage ? "full-page" : "viewport",
+          ...(shot.document
+            ? {
+                attribution: {
+                  method: "cdp-1.3-best-effort" as const,
+                  targetId: shot.document.targetId,
+                  frameId: shot.document.frameId,
+                  loaderId: shot.document.loaderId,
+                  limitation: "not-an-atomic-pixel-binding" as const,
+                },
+              }
+            : {}),
+        },
       };
     });
   }
@@ -788,7 +936,7 @@ export class CrewmateCommands {
     taskId: string,
     browser: Browser,
     what: string,
-    run: () => Promise<BrowserAnswer>,
+    run: (signal: AbortSignal) => Promise<BrowserAnswer>,
   ): Promise<BrowserAnswer> {
     this.core.touch(taskId, browser);
     // Whatever the crewmate does first after a handoff, it has looked anew.
@@ -796,10 +944,14 @@ export class CrewmateCommands {
     // The captain's line says what the crewmate is doing as it starts.
     this.core.options.onChange?.(taskId);
     let cancel: (() => void) | undefined;
+    const controller = new AbortController();
     const bound = new Promise<never>((_, reject) => {
-      cancel = this.core.timer(TASK_BROWSER_COMMAND_MS, () => reject(new BoundExceeded()));
+      cancel = this.core.timer(TASK_BROWSER_COMMAND_MS, () => {
+        controller.abort();
+        reject(new BoundExceeded());
+      });
     });
-    const work = run();
+    const work = run(controller.signal);
     // A command past its bound may still settle; its outcome has no one left to tell.
     work.catch(() => undefined);
     try {

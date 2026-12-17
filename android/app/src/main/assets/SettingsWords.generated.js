@@ -25204,6 +25204,20 @@ ${events}` : prompt;
     epoch: string().uuid(),
     sequence: number().int().positive().max(Number.MAX_SAFE_INTEGER)
   };
+  const networkObservationSchema = discriminatedUnion("status", [
+    object({
+      status: literal("sampled"),
+      scope: _enum(["host-uplink", "namespace-default-route", "guest-default-route"]),
+      sampleMs: number().positive().max(RESOURCE_MAX_SAMPLE_MS),
+      ageMs: number().finite().nonnegative(),
+      rxBytesPerSecond: number().finite().nonnegative(),
+      txBytesPerSecond: number().finite().nonnegative()
+    }),
+    object({
+      status: literal("unknown"),
+      reason: _enum(["missing", "stale", "unavailable", "unsupported"])
+    })
+  ]);
   const sampledResourceObservationSchema = object({
     ...stamp,
     status: literal("sampled"),
@@ -25217,6 +25231,7 @@ ${events}` : prompt;
     /** Absent on older computers. Task process identifiers do not cross the connection. */
     processes: processResourcesSchema.optional(),
     disk: diskResourcesSchema.optional(),
+    network: networkObservationSchema.optional(),
     /** macOS system daemon only; absent elsewhere or when its reading is unavailable. */
     fseventsd: fseventsdReadingSchema.optional()
   });
@@ -25253,12 +25268,28 @@ ${events}` : prompt;
       ])
     })
   ]);
+  const placementResourceReadingSchema = discriminatedUnion("status", [
+    computerResourceReadingSchema.options[0].extend({
+      observation: sampledResourceObservationSchema.omit({ network: true })
+    }),
+    computerResourceReadingSchema.options[1]
+  ]);
+  const connectionRttSchema = discriminatedUnion("status", [
+    object({
+      status: literal("fresh"),
+      ms: number().finite().nonnegative(),
+      ageMs: number().nonnegative().max(6e4)
+    }),
+    object({ status: literal("stale"), ageMs: number().nonnegative() }),
+    object({ status: literal("unknown"), reason: _enum(["missing", "out-of-reach"]) })
+  ]);
   object({
     computers: array(
       object({
         computerId: string().min(1).max(128).nullable(),
         label: string().min(1).max(256),
         reading: computerResourceReadingSchema,
+        connectionRtt: connectionRttSchema.optional(),
         load: computerLoadReadingSchema.optional()
       })
     )
@@ -26395,7 +26426,7 @@ ${events}` : prompt;
         /** What its fresh reading said it runs; absent when unread and on a historical row. */
         system: deviceSystemSchema.optional(),
         chip: deviceChipSchema.optional(),
-        reading: computerResourceReadingSchema,
+        reading: placementResourceReadingSchema,
         factsAgeMs: number().nonnegative().nullable(),
         capacity: demandSchema.nullable(),
         reserved: demandSchema,

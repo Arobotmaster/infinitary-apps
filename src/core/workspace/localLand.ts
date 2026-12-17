@@ -18,6 +18,8 @@ export async function landBesideFolder(input: {
   target: string;
   head: string;
   message: string;
+  /** The merge commit's name (`mergeCommitEnv`). */
+  env: NodeJS.ProcessEnv;
   check: () => void;
 }): Promise<"fast-forward" | "merge"> {
   const { repoDir, branch, into, target, head } = input;
@@ -60,16 +62,11 @@ export async function landBesideFolder(input: {
       `Merging ${branch} into ${into} hit a conflict; resolve it manually.${paths.length ? ` CONFLICT in ${paths.join(", ")}` : ""}`,
     );
   }
-  const commit = await git(repoDir, [
-    "commit-tree",
-    tree.split("\n")[0] ?? "",
-    "-p",
-    target,
-    "-p",
-    head,
-    "-m",
-    input.message,
-  ]);
+  const commit = await git(
+    repoDir,
+    ["commit-tree", tree.split("\n")[0] ?? "", "-p", target, "-p", head, "-m", input.message],
+    { env: input.env },
+  );
   await git(repoDir, ["update-ref", "-m", reason, ref, commit, target]);
   return "merge";
 }

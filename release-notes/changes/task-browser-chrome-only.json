@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "task-browser-chrome-only",
+      "reason": "Internal: the task browser command can require Chrome and report the identity of the page that produced a screenshot."
+    }
+  ]
+}

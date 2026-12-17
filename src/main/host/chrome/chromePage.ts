@@ -10,6 +10,8 @@ import {
 } from "@core/host";
 import {
   type AskGrants,
+  CaptureCleanupError,
+  captureCleanupError,
   endAsks,
   layOut,
   type PageClipboard,
@@ -26,6 +28,7 @@ import {
   streamCapture,
 } from "../pageProtocol";
 import type { CdpPipe } from "./cdpPipe";
+import { checkCaptureDocument, waitForCaptureCleanup } from "./documentCapture";
 import { PageFrameIds } from "./pageFrameIds";
 
 /**
@@ -82,22 +85,42 @@ function holdsFrames(headers: { name: string; value: string }[]): boolean {
   );
 }
 
-async function withinCapture<T>(action: (signal: AbortSignal) => Promise<T>): Promise<T> {
+async function withinCapture<T>(
+  action: (signal: AbortSignal) => Promise<T>,
+  cleanup?: (work: Promise<T>) => void,
+  parent?: AbortSignal,
+): Promise<T> {
   const abort = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  let rejectParent: (error: Error) => void = () => undefined;
+  const parentStopped = new Promise<never>((_, reject) => {
+    rejectParent = reject;
+  });
+  const cancel = () => {
+    timedOut = true;
+    abort.abort();
+    rejectParent(new Error("The screenshot was cancelled."));
+  };
+  if (parent?.aborted) cancel();
+  else parent?.addEventListener("abort", cancel, { once: true });
+  const work = action(abort.signal);
   try {
     return await Promise.race([
-      action(abort.signal),
+      work,
+      parentStopped,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error("the browser window did not answer the screenshot")),
-          CAPTURE_MS,
-        );
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error("the browser window did not answer the screenshot"));
+        }, CAPTURE_MS);
       }),
     ]);
   } finally {
     clearTimeout(timer);
+    parent?.removeEventListener("abort", cancel);
     abort.abort();
+    if (timedOut) cleanup?.(work);
   }
 }
 
@@ -170,6 +193,7 @@ export type ChromePageInput = {
 
 export type ChromePage = {
   page: HostBrowserPage;
+  alive: () => boolean;
   /** An event from this page's session or a frame or worker attached under it. */
   message: (method: string, params: Record<string, unknown>, sessionId: string) => void;
   /** A worker of the page's browser Chrome attached on its own: its requests are this page's to judge. */
@@ -225,6 +249,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
   // holds its own frames and workers for the core.
   const state = protocolState(shared, input.viewport, true);
   let closed = false;
+  let previousCapture: Promise<void> = Promise.resolve();
   let url = "";
   let title = "";
   // Chrome tells a target's title only now and then, so the page's own title
@@ -236,6 +261,31 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
         if (typeof value === "string" && value) title = value;
       })
       .catch(() => undefined);
+  };
+  const painted = new Set<string>();
+  const paintWaiters = new Set<(loaderId: string) => void>();
+  const waitForPaint = (
+    frameId: string,
+    loaderId: string,
+    signal: AbortSignal,
+  ): Promise<boolean> => {
+    if (frameId !== targetId || signal.aborted) return Promise.resolve(false);
+    if (painted.has(loaderId)) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const finish = (result: boolean) => {
+        clearTimeout(timer);
+        paintWaiters.delete(onPaint);
+        signal.removeEventListener("abort", onAbort);
+        resolve(result);
+      };
+      const onPaint = (id: string) => {
+        if (id === loaderId) finish(true);
+      };
+      const onAbort = () => finish(false);
+      const timer = setTimeout(() => finish(false), 1000);
+      paintWaiters.add(onPaint);
+      signal.addEventListener("abort", onAbort, { once: true });
+    });
   };
   let lastNav = "";
   let loading = false;
@@ -564,6 +614,16 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     }
     // The rest is the page's own: a frame's or a worker's tells nothing more.
     if (frame) return;
+    if (
+      method === "Page.lifecycleEvent" &&
+      params.frameId === targetId &&
+      (params.name === "firstPaint" || params.name === "firstContentfulPaint") &&
+      typeof params.loaderId === "string"
+    ) {
+      painted.add(params.loaderId);
+      for (const waiter of paintWaiters) waiter(params.loaderId);
+      return;
+    }
     if (method === "Network.loadingFinished") {
       const id = String(params.requestId);
       requestUrls.delete(id);
@@ -587,6 +647,8 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
         unreachableUrl?: string;
       };
       if (frame.parentId || frame.id !== targetId) return;
+      painted.clear();
+      events.onDocumentChanged?.();
       // Chrome's own page for a load that failed is no new document of the
       // site's: the built-in engine reports none either.
       if (frame.unreachableUrl) {
@@ -686,6 +748,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
   // A frame in another process and a worker are held until their requests are heard.
   await prepareProtocolPage(queued, state);
   void queue("Inspector.enable");
+  if (open.engine === "chrome") void queue("Page.setLifecycleEventsEnabled", { enabled: true });
   // A certificate that does not verify comes here first, so the request ends
   // before Chrome draws its page that offers to go on anyway. A Chrome
   // without that command still never goes on: its failed load is told.
@@ -756,12 +819,70 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       await nextLoad(SETTLE_MS);
     },
     ...commands,
-    capture: (options) =>
-      withinCapture((signal) =>
-        input.pictureFromStream
-          ? streamCapture(send, state, commands.box, options, signal)
-          : commands.capture(options),
-      ),
+    capture: (options) => {
+      const strict = input.open.engine === "chrome";
+      const previous = previousCapture;
+      let finished: () => void = () => undefined;
+      if (strict)
+        previousCapture = new Promise<void>((resolve) => {
+          finished = resolve;
+        });
+      return withinCapture(
+        async (signal) => {
+          try {
+            if (strict)
+              await waitForCaptureCleanup(previous, CAPTURE_MS - 500, () => {
+                if (closed) return;
+                gone(captureCleanupError().message);
+                input.close();
+              });
+            if (signal.aborted) throw new Error("The screenshot was cancelled.");
+            const take = () =>
+              input.pictureFromStream
+                ? streamCapture(
+                    send,
+                    state,
+                    (target) => commands.box(target, strict ? signal : undefined),
+                    { ...options, requireDraw: strict },
+                    signal,
+                  )
+                : commands.capture(strict ? { ...options, signal } : options);
+            return strict
+              ? await checkCaptureDocument(
+                  send,
+                  input.targetId,
+                  take,
+                  () => signal.aborted || closed,
+                  (frameId, loaderId) => waitForPaint(frameId, loaderId, signal),
+                  signal,
+                )
+              : await take();
+          } catch (error) {
+            if (strict && error instanceof CaptureCleanupError && !closed) {
+              gone(captureCleanupError().message);
+              input.close();
+            }
+            throw error;
+          } finally {
+            finished();
+          }
+        },
+        strict
+          ? (work) => {
+              const timer = setTimeout(() => {
+                if (closed) return;
+                gone(captureCleanupError().message);
+                input.close();
+              }, 1000);
+              void work.then(
+                () => clearTimeout(timer),
+                () => clearTimeout(timer),
+              );
+            }
+          : undefined,
+        strict ? options.signal : undefined,
+      );
+    },
     // Chrome drops a pointer event that reaches a new document before its
     // first frame, so pointer input waits for the page to draw.
     click: async (point) => {
@@ -820,6 +941,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
 
   return {
     page,
+    alive: () => !closed,
     message,
     adopt: (worker) => {
       void hold(worker).catch(() => undefined);

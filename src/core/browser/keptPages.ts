@@ -31,6 +31,12 @@ const keptPageSchema = z.object({
       captains: z.literal(true).optional(),
     })
     .optional(),
+  strict: z
+    .object({
+      engine: z.literal("chrome"),
+      fontconfig: z.string().min(1).optional(),
+    })
+    .optional(),
   /** The signed-in sites the task may use: site to entry id. */
   saved: z.record(z.string().min(1), z.string().min(1)).optional(),
 });
@@ -38,6 +44,7 @@ const keptPageSchema = z.object({
 export type KeptPage = {
   fact: StoppedFact;
   served?: z.infer<typeof keptPageSchema>["served"];
+  strict?: { engine: "chrome"; fontconfig?: string };
   saved?: Record<string, string>;
 };
 
@@ -60,8 +67,13 @@ export function keptPagesIn(folderOf: (taskId: string) => string | undefined): K
       try {
         const parsed = keptPageSchema.safeParse(JSON.parse(readFileSync(path, "utf8")));
         if (!parsed.success) return undefined;
-        const { fact, served, saved } = parsed.data;
-        return { fact, ...(served ? { served } : {}), ...(saved ? { saved } : {}) };
+        const { fact, served, saved, strict } = parsed.data;
+        return {
+          fact,
+          ...(served ? { served } : {}),
+          ...(saved ? { saved } : {}),
+          ...(strict ? { strict } : {}),
+        };
       } catch {
         // A missing or unreadable file keeps no page.
         return undefined;

@@ -9,7 +9,7 @@ import {
   servedAwayWord,
 } from "./devices";
 import { englishOf, type SaidPart, saidPart, saidPartSchema } from "./i18n/said";
-import { computerResourceReadingSchema, RESOURCE_READ_TIMEOUT_MS } from "./resources";
+import { placementResourceReadingSchema, RESOURCE_READ_TIMEOUT_MS } from "./resources";
 import { computerSignInsSchema } from "./signIns";
 
 /** Work platforms only; a paired phone or an unsupported OS is not a worker. */
@@ -215,7 +215,7 @@ export const placementSnapshotSchema = z.object({
         /** What its fresh reading said it runs; absent when unread and on a historical row. */
         system: deviceSystemSchema.optional(),
         chip: deviceChipSchema.optional(),
-        reading: computerResourceReadingSchema,
+        reading: placementResourceReadingSchema,
         factsAgeMs: z.number().nonnegative().nullable(),
         capacity: demandSchema.nullable(),
         reserved: demandSchema,

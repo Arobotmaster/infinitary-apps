@@ -39,7 +39,18 @@ describe("installed browser compatibility", () => {
         "--user-data-dir=/scratch/task-browser-edge-kept",
         "--proxy-server=127.0.0.1:8123",
         "--proxy-bypass-list=<-loopback>",
+        "--force-device-scale-factor=1",
       ]),
     );
+  });
+
+  it("forces one pixel per point on every platform and installed browser so cross-site frames keep their geometry on HiDPI displays", () => {
+    for (const platform of ["darwin", "linux", "win32"] as const) {
+      for (const browser of ["chrome", "edge"] as const) {
+        expect(chromeArguments("/scratch/profile", platform, undefined, browser)).toContain(
+          "--force-device-scale-factor=1",
+        );
+      }
+    }
   });
 });

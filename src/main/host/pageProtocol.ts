@@ -997,19 +997,37 @@ export async function restream(send: ProtocolSend, state: ProtocolState): Promis
 const FRAME_WAIT_MS = 1_000;
 
 /** Two frames: the one in flight, then one drawn with the document as it is now. */
-export function pageDrawn(send: ProtocolSend): Promise<unknown> {
+export function pageDrawn(send: ProtocolSend): Promise<boolean> {
   return Promise.race([
-    send("Runtime.evaluate", {
+    send<{ result?: { value?: boolean }; exceptionDetails?: unknown }>("Runtime.evaluate", {
       // i18n-exempt: a script the page runs
       expression:
         "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))",
       awaitPromise: true,
-    }).catch(() => undefined),
-    new Promise((resolve) => setTimeout(resolve, FRAME_WAIT_MS)),
+    })
+      .then((answer) => answer.result?.value === true && !answer.exceptionDetails)
+      .catch(() => false),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), FRAME_WAIT_MS)),
   ]);
 }
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+export class CaptureCleanupError extends Error {}
+
+export function captureCleanupError(): CaptureCleanupError {
+  return new CaptureCleanupError(
+    "The previous screenshot did not finish cleanup; reopen the browser.",
+  );
+}
+
+async function stopPicture(send: ProtocolSend, strict: boolean): Promise<void> {
+  try {
+    await send("Page.stopScreencast");
+  } catch {
+    if (strict) throw captureCleanupError();
+  }
+}
 
 /**
  * One PNG of the page as it is laid out now, from its picture stream, which
@@ -1022,6 +1040,7 @@ async function streamPicture(
   send: ProtocolSend,
   state: ProtocolState,
   signal: AbortSignal,
+  strict = false,
 ): Promise<Buffer> {
   const size = { ...state.size };
   let taken = false;
@@ -1043,19 +1062,25 @@ async function streamPicture(
       };
       // Chrome refuses a second stream while one runs, so a watched page's stops first.
       void send("Page.stopScreencast")
-        .catch(() => undefined)
-        .then(() =>
-          send("Page.startScreencast", {
+        .catch(() => {
+          if (strict) throw captureCleanupError();
+        })
+        .then(() => {
+          if (strict && signal.aborted) return;
+          return send("Page.startScreencast", {
             format: "png",
             maxWidth: size.width,
             maxHeight: size.height,
-          }),
-        )
+          });
+        })
         .catch(reject);
     });
   } finally {
-    await send("Page.stopScreencast").catch(() => undefined);
-    state.picture = undefined;
+    try {
+      await stopPicture(send, strict);
+    } finally {
+      state.picture = undefined;
+    }
   }
 }
 
@@ -1072,29 +1097,44 @@ export async function streamCapture(
   send: ProtocolSend,
   state: ProtocolState,
   box: (target: number) => Promise<HostBrowserBox | null>,
-  options: { fullPage: boolean; target?: number },
+  options: { fullPage: boolean; target?: number; requireDraw?: boolean },
   signal: AbortSignal,
 ): Promise<{ png: Buffer; width: number; height: number } | null> {
   const answer = (png: Buffer) => ({ png, ...pngSize(png) });
+  const ensureRunning = () => {
+    if (options.requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
+  };
+  const drawn = async (): Promise<void> => {
+    if (!(await pageDrawn(send)) && options.requireDraw)
+      throw new Error("The page did not confirm it had drawn.");
+  };
+  let cleanupFailed = false;
   try {
+    ensureRunning();
     if (options.target !== undefined) {
       const at = await box(options.target);
+      ensureRunning();
       if (!at) return null;
       // The stream starts with the last frame Chrome drew, so the scroll
       // that brought the element into view is drawn first.
-      await pageDrawn(send);
-      return answer(cropPng(await streamPicture(send, state, signal), at));
+      await drawn();
+      ensureRunning();
+      return answer(cropPng(await streamPicture(send, state, signal, options.requireDraw), at));
     }
     if (!options.fullPage) {
       // As above, for a scroll asked for just before the picture.
-      await pageDrawn(send);
-      return answer(await streamPicture(send, state, signal));
+      await drawn();
+      ensureRunning();
+      return answer(await streamPicture(send, state, signal, options.requireDraw));
     }
-    // A whole page waits for no drawing: it is scrolled before it takes the
-    // picture's size, and only a frame at that size is taken.
-    return answer(await wholePage(send, state, signal));
+    // The full-page layout scrolls to the top before resizing; only a frame
+    // at the resulting size is taken.
+    return answer(await wholePage(send, state, signal, options.requireDraw === true));
+  } catch (error) {
+    cleanupFailed = error instanceof CaptureCleanupError;
+    throw error;
   } finally {
-    if (state.watcher) screencast(send, state);
+    if (state.watcher && !cleanupFailed) screencast(send, state);
   }
 }
 
@@ -1102,34 +1142,55 @@ async function wholePage(
   send: ProtocolSend,
   state: ProtocolState,
   signal: AbortSignal,
+  requireDraw: boolean,
 ): Promise<Buffer> {
   const own = { ...state.size };
   const metrics = await send<{
     cssContentSize?: { width: number; height: number };
     cssVisualViewport: { pageX: number; pageY: number };
   }>("Page.getLayoutMetrics");
+  if (requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
   const scrolled = { x: metrics.cssVisualViewport.pageX, y: metrics.cssVisualViewport.pageY };
   const whole = fullPageClip(own, metrics.cssContentSize ?? own, FULL_PAGE_MAX_HEIGHT);
   try {
     // A whole-page picture starts at the top, and a page taller than the
     // picture's cap would keep its scroll inside the larger layout.
     if (scrolled.x !== 0 || scrolled.y !== 0) {
-      await send("Runtime.evaluate", {
-        expression: 'window.scrollTo({ left: 0, top: 0, behavior: "instant" })',
-      });
+      await scrollTo('window.scrollTo({ left: 0, top: 0, behavior: "instant" })');
     }
+    if (requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
     state.size = whole;
     await layOut(send, state);
-    return await streamPicture(send, state, signal);
+    if (requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
+    if (requireDraw && !(await pageDrawn(send)))
+      throw new Error("The page did not confirm it had drawn.");
+    if (requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
+    return await streamPicture(send, state, signal, requireDraw);
   } finally {
     // A resize the core asked for meanwhile is the page's size now.
     if (state.size === whole) state.size = own;
-    await layOut(send, state).catch(() => undefined);
+    await restore();
+  }
+
+  async function scrollTo(expression: string): Promise<void> {
+    const answer = await send<{ exceptionDetails?: unknown }>("Runtime.evaluate", { expression });
+    if (requireDraw && answer.exceptionDetails)
+      throw new Error("The page could not scroll for the screenshot.");
+  }
+
+  async function restore(): Promise<void> {
+    let failed = false;
+    await layOut(send, state).catch(() => {
+      failed = true;
+    });
     if (scrolled.x !== 0 || scrolled.y !== 0) {
-      await send("Runtime.evaluate", {
-        expression: `window.scrollTo({ left: ${scrolled.x}, top: ${scrolled.y}, behavior: "instant" })`,
-      }).catch(() => undefined);
+      await scrollTo(
+        `window.scrollTo({ left: ${scrolled.x}, top: ${scrolled.y}, behavior: "instant" })`,
+      ).catch(() => {
+        failed = true;
+      });
     }
+    if (failed && requireDraw) throw captureCleanupError();
   }
 }
 
@@ -1175,17 +1236,22 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     return resolved.object?.objectId;
   };
 
-  const boxOf = async (target: number, scroll = true): Promise<HostBrowserBox | null> => {
+  const boxOf = async (
+    target: number,
+    scroll = true,
+    signal?: AbortSignal,
+  ): Promise<HostBrowserBox | null> => {
     try {
       const at = frames.placeOf(target);
       if (!at) return null;
       // A frame from another site measures in its own viewport: moved by
       // where it sits on the page, and cut to the part of it the page shows.
-      const frame = at.chain.length > 0 ? await frames.offset(at.chain, scroll) : undefined;
-      if (frame === null) return null;
+      const frame = at.chain.length > 0 ? await frames.offset(at.chain, scroll, signal) : undefined;
+      if (signal?.aborted || frame === null) return null;
       if (scroll) {
         await sendTo("DOM.scrollIntoViewIfNeeded", { backendNodeId: at.node }, at.sessionId);
       }
+      if (signal?.aborted) return null;
       const { quads } = await sendTo<{ quads?: number[][] }>(
         "DOM.getContentQuads",
         { backendNodeId: at.node },
@@ -1231,7 +1297,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         }
       });
     },
-    box: boxOf,
+    box: (target, signal) => boxOf(target, true, signal),
     setFiles: async (target, paths) => {
       const { sessionId, node } = placed(target);
       await sendTo("DOM.setFileInputFiles", { backendNodeId: node, files: [...paths] }, sessionId);
@@ -1361,7 +1427,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         | undefined;
       return value ?? { kind: "not-a-list" };
     },
-    capture: async ({ fullPage, target }) => {
+    capture: async ({ fullPage, target, signal }) => {
       const size = state.size;
       // A clip is in document coordinates, so the visible page starts where
       // the page is scrolled to, never at the document's top: a clip at
@@ -1369,7 +1435,9 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       // (INF-2375). A whole page starts at the top.
       let clip = { x: 0, y: 0, width: size.width, height: size.height, scale: 1 };
       if (target !== undefined || !fullPage) {
-        const box = target === undefined ? { x: 0, y: 0, ...size } : await boxOf(target);
+        const box =
+          target === undefined ? { x: 0, y: 0, ...size } : await boxOf(target, true, signal);
+        if (signal?.aborted) throw new Error("The screenshot was cancelled.");
         if (!box) return null;
         const { cssVisualViewport } = await send<{
           cssVisualViewport: { pageX: number; pageY: number };
@@ -1381,6 +1449,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
           scale: 1,
         };
       }
+      if (signal?.aborted) throw new Error("The screenshot was cancelled.");
       if (fullPage) {
         const metrics = await send<{ cssContentSize?: { width: number; height: number } }>(
           "Page.getLayoutMetrics",
@@ -1389,6 +1458,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         const fitted = fullPageClip(size, content, FULL_PAGE_MAX_HEIGHT);
         clip = { ...clip, width: fitted.width, height: fitted.height };
       }
+      if (signal?.aborted) throw new Error("The screenshot was cancelled.");
       const shot = await send<{ data: string }>("Page.captureScreenshot", {
         format: "png",
         clip,

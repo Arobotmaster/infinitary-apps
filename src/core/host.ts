@@ -219,6 +219,7 @@ export type HostBrowserNetwork =
 export type HostPageEvents = {
   /** The top frame committed a new document (a link, a redirect, a script). */
   onNavigated: (url: string) => void;
+  onDocumentChanged?: () => void;
   /**
    * The top frame's load of `url` failed, and the page now shows the
    * browser's own error page at that address, such as its refusal of an
@@ -328,6 +329,8 @@ export type HostBrowserProxy = { host: string; port: number; username: string; p
  * the first page's own doings the core reports to the crewmate.
  */
 export type HostBrowserOpen = HostPageEvents & {
+  engine?: "chrome";
+  fontconfig?: string;
   /**
    * The size the first page lays out at: the check's own, or the room the
    * captain's maximized view gives it (docs/task-browser.md, "The view").
@@ -457,7 +460,7 @@ export type HostBrowserPage = {
   settle: () => Promise<void>;
   nodes: () => Promise<BrowserNode[]>;
   /** Scroll an element into view and answer its box; null when it has none. */
-  box: (target: number) => Promise<HostBrowserBox | null>;
+  box: (target: number, signal?: AbortSignal) => Promise<HostBrowserBox | null>;
   /** Give a file field these files, as a person's pick in a picker would. */
   setFiles: (target: number, paths: readonly string[]) => Promise<void>;
   /** A real left click at a point of the viewport. */
@@ -483,9 +486,15 @@ export type HostBrowserPage = {
   >;
   capture: (options: {
     fullPage: boolean;
+    signal?: AbortSignal;
     /** Photograph only this element; null when it has no visible box. */
     target?: number;
-  }) => Promise<{ png: Uint8Array; width: number; height: number } | null>;
+  }) => Promise<{
+    png: Uint8Array;
+    width: number;
+    height: number;
+    document?: { targetId: string; frameId: string; loaderId: string; title: string };
+  } | null>;
   /**
    * Pictures of the page while the captain watches it: one now, then one
    * each time it changes, until the answered stop is called. Watching sends

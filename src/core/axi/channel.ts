@@ -270,7 +270,7 @@ type Grant = {
    * command of the same tool: a browser's answer never reaches an
    * integrations command, nor the other way.
    */
-  parked: Map<string, { command: string; work: Promise<OpAnswer> }>;
+  parked: Map<string, { command: string; work: Promise<OpAnswer>; strictBrowser?: true }>;
 };
 
 type Outcome = { exitCode: number; stdout: string };
@@ -377,6 +377,7 @@ function failed(message: string, code: string, exitCode = 1): Outcome {
 
 export class AxiChannel {
   private readonly grants = new Map<string, Grant>();
+  private readonly browserInFlight = new WeakMap<Grant, Map<symbol, string>>();
   private readonly byDigest = new Map<string, Grant>();
   private readonly running = new Set<HostChildProcess>();
   /** Load claims, receipts and peak requests the host is answering itself, each ended by its grant's revoke or the quit. */
@@ -826,8 +827,21 @@ export class AxiChannel {
         ? `${tool}:${message.command}`
         : tool;
     const parked = grant.parked.get(parkedKey);
+    const strictBrowser =
+      tool === BROWSER_COMMAND &&
+      message.op === "navigate" &&
+      typeof message.input === "object" &&
+      message.input !== null &&
+      "url" in message.input &&
+      typeof message.input.url === "string" &&
+      (("engine" in message.input && message.input.engine === "chrome") ||
+        grant.tools.browser?.strict?.() === true);
+    const answerDeadline =
+      strictBrowser || parked?.strictBrowser || tool === FILES_COMMAND || isAppToolCommand(tool)
+        ? Math.min(deadline ?? Number.POSITIVE_INFINITY, stopsAt - CAP_MARGIN_MS)
+        : deadline;
     if (parked) {
-      const settled = await within(parked.work, deadline);
+      const settled = await within(parked.work, answerDeadline);
       if (settled === TIMEOUT) return { kind: "busy", command: parked.command };
       if (grant.parked.get(parkedKey) === parked) grant.parked.delete(parkedKey);
       // A browser command refused only because the captain held the browser
@@ -837,6 +851,9 @@ export class AxiChannel {
         return { kind: "earlier", command: parked.command, answer: settled };
       }
     }
+    const inFlight = this.browserInFlight.get(grant);
+    if (strictBrowser && inFlight?.size)
+      return { kind: "busy", command: inFlight.values().next().value ?? "open" };
     // Every answer and refusal speaks in the words the task's conversation names the app's tools in.
     const work: Promise<OpAnswer> = withAppToolWords(grant.appToolWords, () =>
       tool === LOAD_COMMAND
@@ -863,19 +880,34 @@ export class AxiChannel {
                       ? this.appTool(grant, tool, message)
                       : this.operate(grant, message, command.cwd),
     );
-    // A copy or bridged app-tool verb may outlast the command's process: park it
-    // before the 60-second process bound even on shells with no cap (such as
-    // Claude's) so a slow write never loses its answer while its effect lands.
-    const settled = await within(
-      work,
-      tool === FILES_COMMAND || isAppToolCommand(tool)
-        ? Math.min(deadline ?? Number.POSITIVE_INFINITY, stopsAt - CAP_MARGIN_MS)
-        : deadline,
-    );
-    if (settled === TIMEOUT) {
-      grant.parked.set(parkedKey, { command: message.command, work });
-      return { kind: "running", command: message.command };
+    // These operations may outlast the command process, so park their answer
+    // before its bound even when the shell has no shorter limit.
+    if (tool === BROWSER_COMMAND && !strictBrowser) {
+      const pendingCommands = inFlight ?? new Map<symbol, string>();
+      this.browserInFlight.set(grant, pendingCommands);
+      const token = Symbol();
+      pendingCommands.set(token, message.command);
+      void work.then(
+        () => pendingCommands.delete(token),
+        () => pendingCommands.delete(token),
+      );
     }
+    const pending = {
+      command: message.command,
+      work,
+      ...(strictBrowser ? { strictBrowser: true as const } : {}),
+    };
+    if (strictBrowser) grant.parked.set(parkedKey, pending);
+    const settled = await within(work, answerDeadline);
+    if (settled === TIMEOUT) {
+      if (!strictBrowser) grant.parked.set(parkedKey, pending);
+      return {
+        kind: "running",
+        command: message.command,
+        ...(strictBrowser ? { strictBrowser: true } : {}),
+      };
+    }
+    if (strictBrowser && grant.parked.get(parkedKey) === pending) grant.parked.delete(parkedKey);
     return { kind: "answer", answer: settled };
   }
 

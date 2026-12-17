@@ -307,6 +307,8 @@ The welcome carries `homeNumber` from `devices/home-number.json`.
 What the home writes to a device goes through that device's outbox (`src/core/connection/outbox.ts`), never straight to its socket.
 The outbox writes each frame in pieces, as one WebSocket message in several fragments, and follows each piece with a ping whose payload names it.
 A device's pong echoes that payload, so it says how much has arrived; a pong answers for its ping and every one before it, and one naming no ping answers for the oldest.
+The outbox separately times an exact echo of the periodic heartbeat on that same socket with a monotonic clock.
+The newest selected work socket exposes this RTT for 60 seconds after the echo, without changing the flow-control estimate or sending another ping.
 Only a window goes ahead of the newest answer, and the rest waits in the outbox.
 The window starts at one piece (`pieceBytes`, 4 KiB) and follows the rate the answers measure: two of the link's round trips of it (`aheadTrips`), about what keeps the link full, growing by at most what was answered, as a TCP connection's start does.
 A round trip is the time from a ping to the pong that names it, and the shortest lately is the link's own, never taken as less than 25 ms (`LEAST_TRIP_MS`), the clock's and the event loop's own grain.

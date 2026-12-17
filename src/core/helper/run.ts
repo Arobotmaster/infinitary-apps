@@ -901,6 +901,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     // with no change of contact here - so what it has not kept goes again,
     // and it hears this computer's sign-ins whole.
     onCaughtUp: () => {
+      resources.resetNetwork();
       void conversations?.then((held) => held.host.reached());
       void signIns?.then((held) => held.host.reached());
       policyReport?.reached();

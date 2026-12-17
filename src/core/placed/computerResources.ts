@@ -7,6 +7,7 @@ import {
 import {
   type ComputerResourceReading,
   DISK_ORDER,
+  networkObservationSchema,
   RESOURCE_MAX_AGE_MS,
   RESOURCE_ORDER,
   RESOURCE_READ_TIMEOUT_MS,
@@ -18,6 +19,13 @@ import { contractChange, listsChange } from "../connection/contractChanges";
 import { memoryUsedBytes } from "./memoryUsed";
 import type { ResourceSampler } from "./resourceSampler";
 import type { WorkDevices } from "./workDevices";
+
+function withoutInvalidNetwork(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || !("network" in raw)) return raw;
+  if (networkObservationSchema.safeParse(raw.network).success) return raw;
+  const { network: _network, ...rest } = raw;
+  return rest;
+}
 
 export type { ComputerResourceReading } from "@shared/resources";
 
@@ -45,13 +53,15 @@ export class ComputerResources {
   private readonly diskReceipts = new Map<string | null, DiskReceipt>();
   private readonly idle = new Map<string | null, object>();
   private readonly pending = new Map<string | null, Pending>();
+  private readonly networkBoundary = new Map<string, number>();
   private readonly unsubscribe: () => void;
   private stopped = false;
 
   constructor(
     private readonly options: {
       local: Pick<ResourceSampler, "read"> & Partial<Pick<ResourceSampler, "readDisk" | "dispose">>;
-      work: Pick<WorkDevices, "ask" | "inReach" | "version" | "onWorkDevice">;
+      work: Pick<WorkDevices, "ask" | "inReach" | "version" | "onWorkDevice"> &
+        Partial<Pick<WorkDevices, "onWorkSelection">>;
       now?: () => number;
       /**
        * Whether any computer's file change service is read; absent reads it.
@@ -62,16 +72,25 @@ export class ComputerResources {
   ) {
     // Every connection transition invalidates both the answer and an old ask.
     // A late result from before reconnect can never populate the new epoch.
-    this.unsubscribe = options.work.onWorkDevice(({ deviceId }) => {
-      this.idle.delete(deviceId);
-      this.diskReceipts.delete(deviceId);
-      this.pauseReceipts.delete(deviceId);
+    const invalidate = (deviceId: string) => {
+      this.networkBoundary.set(deviceId, this.now());
       this.held.delete(deviceId);
       this.failures.delete(deviceId);
       this.last.delete(deviceId);
       this.pending.get(deviceId)?.invalidate();
       this.pending.delete(deviceId);
+    };
+    const stopContact = options.work.onWorkDevice(({ deviceId }) => {
+      this.idle.delete(deviceId);
+      this.diskReceipts.delete(deviceId);
+      this.pauseReceipts.delete(deviceId);
+      invalidate(deviceId);
     });
+    const stopSelection = options.work.onWorkSelection?.(invalidate);
+    this.unsubscribe = () => {
+      stopContact();
+      stopSelection?.();
+    };
   }
 
   read(deviceId: string | null): ComputerResourceReading {
@@ -90,10 +109,21 @@ export class ComputerResources {
     // Age starts before the ask, conservatively including network travel and sampling.
     if (ageMs < 0 || ageMs > RESOURCE_MAX_AGE_MS) return { status: "unknown", reason: "stale" };
     if (held.observation.status === "unknown") return { status: "unknown", reason: "unavailable" };
-    const used = memoryUsedBytes(held.observation.memory);
+    let observation = held.observation;
+    const network = observation.network;
+    if (network?.status === "sampled") {
+      const boundary = deviceId === null ? undefined : this.networkBoundary.get(deviceId);
+      const networkAge = network.ageMs;
+      if (networkAge + ageMs > RESOURCE_MAX_AGE_MS)
+        observation = { ...observation, network: { status: "unknown", reason: "stale" } };
+      else if (boundary !== undefined && held.started - boundary <= network.sampleMs + networkAge)
+        observation = { ...observation, network: { status: "unknown", reason: "missing" } };
+      else observation = { ...observation, network: { ...network, ageMs: networkAge + ageMs } };
+    }
+    const used = memoryUsedBytes(observation.memory);
     return {
       status: "fresh",
-      observation: held.observation,
+      observation,
       ageMs,
       ...(used === undefined ? {} : { memoryUsedBytes: used }),
     };
@@ -165,7 +195,7 @@ export class ComputerResources {
           finish(this.failed(deviceId, "timeout", started));
           return;
         }
-        const parsed = resourceObservationSchema.safeParse(raw);
+        const parsed = resourceObservationSchema.safeParse(withoutInvalidNetwork(raw));
         const previous = this.last.get(deviceId);
         if (
           !parsed.success ||

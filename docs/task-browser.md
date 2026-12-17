@@ -770,7 +770,8 @@ Every browser opened in the kept profile shares it, and one kept connection guar
 
 **Signing in.**
 A crewmate that asks the captain to sign in, or to create an account, marks its request with `emit_card`'s top-level `browser_sign_in` true, beside `browser_handoff` ("Asking for help").
-The captain's click takes the browser and reopens its page at the same address in the kept profile (`BrowserControl.takeControl`, `SavedSignInGrants.openForSignIn`), so what the captain signs in to stays.
+For an ordinary session, the captain's click takes the browser and reopens its page at the same address in the kept profile (`BrowserControl.takeControl`, `SavedSignInGrants.openForSignIn`), so what the captain signs in to stays.
+For a Chrome-only session, the crewmate says before handoff that the sign-in stays only until this browser stops.
 A request without it, such as a payment review, leaves the page where it is, and the captain's sign-in there goes with the browser.
 While the captain signs in, each site the page passes through, such as a separate sign-in service, is noted on the browser (`passed`).
 
@@ -918,7 +919,8 @@ The captain reads and drives it from the home as the captain does one here (`Pla
 - What that computer has the home do once - a line on the task's timeline, the crewmate's wake on a return - arrives as a work request that the conversation's ledger answers once (`inf:work:browser-event`, `docs/helper.md` "Holding a conversation").
   Its stopped pages are kept in each task's folder there, and a page nothing answers at is checked there; the crewmate's wake for it arrives as the `unanswered` event, which that computer sends only to a home that lists the `page-unanswered` change, so an older home wakes nobody.
 - That computer keeps its own signed-in sites, in its own kept profile and its own `WebSignIns`, and nothing of a sign-in crosses between computers (`kept-sign-ins`, `src/shared/contract-changes/`).
-  A crewmate's sign-in request there reaches the home on its card with its mark (`signIn` on `browserHandoff`, `browser-sign-in-mark`), and the home's request card pause sends it back, so the captain's take opens that computer's kept profile; a home without the change drops the mark, and that sign-in ends with the browser.
+  A crewmate's sign-in request there reaches the home on its card with its mark (`signIn` on `browserHandoff`, `browser-sign-in-mark`), and the home's request card pause sends it back, so the captain's take opens that computer's kept profile for ordinary sessions.
+  A Chrome-only session stays isolated; a home without the change drops the mark, and that sign-in ends with the browser.
   The home adds that computer's name to an open browser's fact (`computer`), so the view's kept-profile words - the captions and the return question - name the computer the sign-in stays on (`signInPlace`).
   The captain signs in to its page through the view, its Return control carries the rule (`rule` on `inf:task-browser:return`), and a request card's offer is read off its fact.
   The click on that offer, the crewmate's mark that it failed, the Settings list, the rule, Remove and Remove all are orders to that computer (`inf:task-browser:use-sign-in`, `inf:task-browser:sign-in-failed`, `inf:task-browser:sign-ins`, `inf:task-browser:sign-in-rule`, `inf:task-browser:sign-in-remove`, `inf:task-browser:sign-in-remove-all`), answered there by the same rules.
@@ -966,17 +968,23 @@ These windows are not the app's.
 ## Installed browser engines
 
 When a task opens a browser, the computer running the task tries its own Google Chrome first, then Microsoft Edge, then the built-in engine.
+A task can require Chrome with `infinitary-browser-axi open <url> --engine chrome`.
+That session starts an isolated Chrome process and never tries Edge or the built-in engine; an incompatible existing session is refused and a failed start returns its original diagnostic.
+The requirement stays with the stopped page for Open again and the task command, including after a restart.
+On Linux, `--fontconfig <absolute-path>` passes the task's Fontconfig file to that session's Chrome process; each task provides its own configuration and fonts.
+A Chrome-only session cannot use a shared sign-in.
+A handoff for sign-in stays on its isolated page, and its sign-in goes when that session stops.
 Neither browser is downloaded by Infinitary, and no app setting chooses one.
 An installed browser is skipped if it is missing, too old, or cannot start or answer, including when a company policy prevents it.
 Too old is older than 135, the first version that draws the in-page dropdown, and on a Mac older than 156, the first version that draws a window created minimized, as every task browser's window is: an older one there runs the page but answers no picture and streams no frame.
-The app logs each refusal and the built-in page records the last reason as a typed fact (`HostBrowserEngine`, `src/core/host.ts`).
+For ordinary sessions the app logs each refusal and the built-in page records the last reason as a typed fact (`HostBrowserEngine`, `src/core/host.ts`).
 `findInstalledBrowser` checks the browsers’ standard stable installation paths on macOS, Windows and Linux.
 Automated journeys explicitly pin the built-in engine unless an internal trial requests Chrome, which does not try Edge.
 
 Edge uses the same guarded host as Chrome, with its own empty and kept profile directories.
 It uses its installed browser identity and does not suppress its automation indicator.
 
-- Each installed engine starts on demand through `hostEnv()` with a profile folder under the app's data, no first window and the protocol on a private pipe, so no port is open to any other program (`src/main/host/chrome/cdpPipe.ts`).
+- Each ordinary installed engine starts on demand through `hostEnv()` with a profile folder under the app's data; a strict Chrome session instead uses a temporary task-specific profile, no first window and the protocol on a private pipe, so no port is open to any other program (`src/main/host/chrome/cdpPipe.ts`).
   It neither installs nor wakes Google's updater (`--disable-updater-scheduler`), which would outlive the app, and it starts in its own app folder, so nothing it starts holds a folder of the app's; the updater the person's own Chrome set up still keeps Chrome current.
   It stops once no browser is open, an open that failed included, and when the app quits; the quit waits until Chrome has exited, so nothing writes in the app's data after it.
   The kept profile's Chrome is the exception: once a browser opened in it, it runs until the app quits or Remove all, as the built-in engine's kept partition does, so a sign-in a site keeps only in a cookie for the browser's session lasts for a later task allowed it.
@@ -989,6 +997,7 @@ It uses its installed browser identity and does not suppress its automation indi
 - Chrome adds no automation sign of its own to the page (`--disable-blink-features=AutomationControlled`), and the host sets no user agent: sites see the Chrome that is installed.
   On a Mac it uses a stand-in keychain (`--use-mock-keychain`), so Chrome's own stored passwords and keys never reach the person's keychain; the system's passkeys are still offered, as "A passkey request" says.
 - The page is sized, never the installed browser's window, whose own bars take room of their own.
+  The installed browser also starts at one pixel per point (`--force-device-scale-factor=1`), matching the page's layout override, so cross-site frames and nested frames on HiDPI displays keep their CSS geometry and hit-testing.
   On Linux, Chrome never answers its own screenshot of a minimized window, so a picture comes from the page's picture stream instead and the window stays minimized (`streamCapture` in `src/main/host/pageProtocol.ts`).
   A picture of the visible page is one PNG frame of the stream, drawn after the page's last change, and a picture of an element is cut from one (`src/main/host/pngCrop.ts`).
   A whole-page picture scrolls the page to its top, lays it out at the picture's size through the protocol for one frame, then puts the page back at its own size and scroll position; a page scrolled down sees a scroll to its top and back.
@@ -1022,7 +1031,9 @@ Windows and Linux send a link to the copy of the person's own profile, never to 
 
 ### Under the organization's policy
 
-When the policy key `disableBuiltInBrowserEngine` is on in the task's effective policy, its home's or the computer the browser runs on (`docs/managed-policy.md`), the built-in engine never opens a task browser: `openInEngine` (`src/main/host/engineChoice.ts`) tries the installed Chrome and Edge in their order and, when neither opens, throws `HostEngineRefused` with the last one's reason instead of falling back.
+When the policy key `disableBuiltInBrowserEngine` is on in the task's effective policy, its home's or the computer the browser runs on (`docs/managed-policy.md`), the built-in engine never opens a task browser.
+For an ordinary open, `openInEngine` (`src/main/host/engineChoice.ts`) tries the installed Chrome and Edge in their order and, when neither opens, throws `HostEngineRefused` with the last one's reason instead of falling back.
+An explicit Chrome-only open tries Chrome alone and returns its original startup error without trying Edge or the built-in engine.
 The core reads the key before each open, and a read that fails counts as on (`installedOnly`, `src/core/browser/taskBrowserOptions.ts`).
 A computer that runs work reads its own policy and asks its home for the home's key (`inf:work:browser-policy`) before each open, true winning; a home without the `managed-browser-engine` change has no such key.
 The same answer carries the home's browser rules, which that computer joins with its own (`docs/managed-policy.md`, "The crew's browser").
@@ -1030,8 +1041,10 @@ That computer keeps the home's last answer, off for an older home, in `home-brow
 An older computer that runs work never asks, so its browsers keep the built-in engine until it updates.
 `disableBrowser` wins when both keys are set, since it refuses before any engine is asked.
 
-- Each browser outside the kept profile is its own Chrome or Edge with a fresh profile folder under the app's data (`task-browser-profiles/`), whose one proxy is the browser's connection guard (`--proxy-server`), so the browser's own managed policy reaches it whole, extensions and URL rules included.
-  The folder is removed once that Chrome exits, and every folder left there is removed when the app starts.
+- Each ordinary browser outside the kept profile is its own Chrome or Edge with a fresh profile folder under the app's data (`task-browser-profiles/`), whose one proxy is the browser's connection guard (`--proxy-server`).
+  The folder is removed once that Chrome or Edge exits, and every folder left there is removed when the app starts.
+  An explicit Chrome-only open uses a separate temporary profile; its own cleanup runs when Chrome exits or startup fails, independently of the app data folder's startup sweep.
+  Both paths apply the browser's managed policy, including extensions, URL rules and download restrictions.
   A kept profile started before the key was on restarts once no browser is open in it; while one is open, a browser that needs the key is refused.
 - Before it starts, the host reads that browser's own managed policy from where the browser reads it (`src/main/host/chrome/chromePolicy.ts`): its Mac configuration profiles, its Windows policy keys (with `reg`, or PowerShell where `reg` is blocked, as the app's own policy is read: `readRegistryKey`, `src/core/policy/readPolicy.ts`) or its Linux `policies/managed` folder.
   `ExtensionSettings` is read from a JSON file or profile, or from the registry's string value holding JSON, and an entry naming several ids separated by commas forces each.
@@ -1040,13 +1053,21 @@ An older computer that runs work never asks, so its browsers keep the built-in e
   Its installer reaches the update and download servers through the guard's unsigned window ("Where a page may go"), so an update server the guard refuses, such as one on a private network not on the captain's list, leaves the extension missing.
   An extension's own pages and workers are let run and never driven or policed.
 - A download goes through the browser's own download handling (`Browser.setDownloadBehavior` `default`, with events), so the organization's download rules apply, and lands where the core says once it completes.
-- The refusal names the organization and the reason: the crewmate's tool answer says it in English (`src/core/browser/engineRefusal.ts`), and the browser view says it in the captain's language when they open the page again or open a project page.
+- For ordinary opens, the refusal names the organization and the reason: the crewmate's tool answer says it in English (`src/core/browser/engineRefusal.ts`), and the browser view says it in the captain's language when they open the page again or open a project page.
+  An explicit Chrome-only open instead returns Chrome's original startup error and diagnostic.
 - A journey or test sets the browser's policy through `installed-browsers/<chrome|edge>/*.json` in its stand-in policy folder; a packaged app never reads it.
 
 ## The record and the evidence
 
 The task's timeline gets one line when its browser opens, with the origin, and one when it stops on its own (half an hour unused, or the page stopped working).
-A picture goes to the task's evidence folder under the name the crewmate gave it, or the first free `page-N.png`, and a card may show it by that path (`docs/card-authoring.md`).
+An ordinary screenshot goes to the task's evidence folder under the name the crewmate gave it, or the first free `page-N.png`.
+A Chrome-only screenshot uses a unique path so it cannot overwrite an earlier original; read its actual path from the screenshot answer.
+If a timed-out Chrome-only screenshot cannot finish cleanup, its page closes; reopen the browser or open a new page to retry.
+A card may show a screenshot by its path (`docs/card-authoring.md`).
+The screenshot answer also carries the PNG's SHA-256, dimensions, capture mode, task, browser session and generation, page identity, and the engine and version when the photographed page reports them.
+A Chrome-only session refuses a screenshot if its page did not report a Chrome version.
+A Chrome-only screenshot waits for Chrome's first-paint or first-contentful-paint lifecycle event for the current top-level loader, then checks the target and document generation around the capture.
+Its receipt calls this a CDP 1.3 best-effort check; CDP does not atomically bind the PNG pixels to that document.
 A download goes to its `downloads/` folder and adds one line to the timeline ("A download").
 
 ## Tests

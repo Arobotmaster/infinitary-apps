@@ -133,6 +133,7 @@ import { answerPair } from "./pairRequest";
 import { reposFor } from "./projectFileCompatibility";
 import { socketRoute } from "./remoteRoute";
 import { readBody } from "./requestBody";
+import { resourcesFor } from "./resourceCompatibility";
 import { secretConsumersFor } from "./secretConsumersCompatibility";
 import {
   carriesTerminalStep,
@@ -392,6 +393,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
   let moving: string | null = null;
   const windowAsked = heldAsks<Client>();
   const workListeners = new Set<(contact: WorkDeviceContact) => void>();
+  const workSelectionListeners = new Set<(deviceId: string) => void>();
   const sentListeners = new Set<(deviceId: string, bytes: number) => void>();
   const tellSent = (deviceId: string, bytes: number) => {
     for (const listener of [...sentListeners]) {
@@ -418,6 +420,8 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       }
     }
   };
+  const workListenerFailed = (error: unknown) =>
+    onProblem(`a work listener failed: ${(error as Error).message}`);
   const tellWork = (contact: WorkDeviceContact) => {
     if (contact.contact === "in-reach") toldWork.add(contact.deviceId);
     else toldWork.delete(contact.deviceId);
@@ -425,7 +429,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       try {
         listener(contact);
       } catch (error) {
-        onProblem(`a work listener failed: ${(error as Error).message}`);
+        workListenerFailed(error);
       }
     }
   };
@@ -468,6 +472,20 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           (client.takesWork || anyVersion) &&
           !client.closing,
       );
+  const notifyFallback = (deviceId: string, wasSelected: boolean) => {
+    if (!wasSelected) return;
+    const selected = workClient(deviceId);
+    selected?.out.resetHeartbeatRtt();
+    if (selected) {
+      for (const listener of [...workSelectionListeners]) {
+        try {
+          listener(deviceId);
+        } catch (error) {
+          workListenerFailed(error);
+        }
+      }
+    }
+  };
   const listenList = (): { key: string; addresses: string[] } => {
     const read = typeof options.address === "function" ? options.address() : options.address;
     const every = Array.isArray(read)
@@ -552,7 +570,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       if (remoteOff() || (networkOff() && socketRoute(socket) !== "here")) socket.destroy();
     for (const client of run?.clients ?? []) {
       if (!admitted(client)) {
+        const wasSelected = workClient(client.device.id) === client;
         client.closing = true;
+        notifyFallback(client.device.id, wasSelected);
         client.ws.terminate();
       }
     }
@@ -619,8 +639,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         const mode = how(client);
         if (mode === "none") continue;
         const spelled = channelIn(channel, client.spelling);
+        const projected = resourcesFor(channel, payload, client.changes, client.local);
         if (mode === "live") {
-          send(client, JSON.stringify({ t: "live", channel: spelled, payload }), "live");
+          send(client, JSON.stringify({ t: "live", channel: spelled, payload: projected }), "live");
           continue;
         }
         // A view from before the change reads only numbered pushes: the newest
@@ -628,7 +649,11 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         const { seq } = journal;
         const about = { seq, channel, spelling: client.spelling };
         if (seq > 0)
-          send(client, JSON.stringify({ t: "push", seq, channel: spelled, payload }), about);
+          send(
+            client,
+            JSON.stringify({ t: "push", seq, channel: spelled, payload: projected }),
+            about,
+          );
       }
     };
     // Never throws into the core's emit. A push that cannot be written would
@@ -949,7 +974,10 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
               ),
           { seq: entry.seq, channel: replaced ? REPLACED_PUSH_CHANNEL : entry.channel, spelling },
         );
+      const previouslySelected = workClient(client.device.id);
       client.welcomed = true;
+      const selected = workClient(client.device.id);
+      if (selected !== previouslySelected) selected?.out.resetHeartbeatRtt();
       if (client.catchUp && !client.catchUp.waiting) settleCatchUp(client);
       if (client.local) return; // The local door is not a paired device.
       if (hello.system || hello.chip || hello.automaticStartup)
@@ -1092,10 +1120,15 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
               ),
           client.unreadLook,
         );
-        const value = decisionsFor(
+        const value = resourcesFor(
           channel,
-          pastCardFor(channel, looked, client.changes, client.cardReads.modelEffort),
+          decisionsFor(
+            channel,
+            pastCardFor(channel, looked, client.changes, client.cardReads.modelEffort),
+            client.changes,
+          ),
           client.changes,
+          client.local,
         );
         const read =
           channel === "inf:cards:list"
@@ -1195,6 +1228,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       clients.add(client);
       if (!viaDoor && !devices.holds(device.id)) cut(client, CONNECTION_CLOSE.unpaired, "unpaired");
       ws.on("close", () => {
+        const wasSelected = workClient(client.device.id) === client;
         clients.delete(client);
         client.catchUp?.gone();
         windowAsked.left(client);
@@ -1219,6 +1253,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         );
         if (client.welcomed && client.takesWork && !stillHere)
           tellWork({ deviceId: client.device.id, contact: "gone" });
+        else notifyFallback(client.device.id, wasSelected);
         const stillViewing = [...clients].some(
           (other) =>
             other.device.id === client.device.id &&
@@ -1445,10 +1480,12 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         for (const client of clients) {
           const heard = beat(client.heart, client.wire.bytesRead, client.welcomed);
           if (heard === "silent") {
+            const wasSelected = workClient(client.device.id) === client;
             client.closing = true;
+            notifyFallback(client.device.id, wasSelected);
             client.ws.terminate();
           } else if (heard === "no-hello") cut(client, CONNECTION_CLOSE.protocol, "hello first");
-          else client.out.mark();
+          else client.out.mark(true);
         }
       });
     }, heartbeatMs);
@@ -1530,7 +1567,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
 
   function cut(client: Client, code: number, reason: string) {
     if (client.closing) return;
+    const wasSelected = workClient(client.device.id) === client;
     client.closing = true;
+    notifyFallback(client.device.id, wasSelected);
     const notice = controlOff.noticeFor(code, listsChange(client.changes, REMOVAL_NOTICE_CHANGE));
     if (notice && client.welcomed && client.ws.readyState === WebSocket.OPEN) {
       // A phone's socket loses a close that arrives while its own send is
@@ -1693,6 +1732,10 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         });
       });
     },
+    onWorkSelection: (listener) => {
+      workSelectionListeners.add(listener);
+      return () => workSelectionListeners.delete(listener);
+    },
     onWorkDevice: (listener) => {
       workListeners.add(listener);
       return () => workListeners.delete(listener);
@@ -1748,6 +1791,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         ...(client.phone && standbys ? { standbys } : {}),
       }));
     },
+    connectionRtt: (deviceId) => workClient(deviceId)?.out.heartbeatRtt(),
     settled: () => tail,
     acceptSocket: (socket: Socket) => {
       const target = run?.servers[0];

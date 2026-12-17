@@ -110,7 +110,7 @@ export class SavedSignInGrants {
    * and the captain signs in - or the captain's own click opened it.
    */
   offerOf(browser: Browser): { offer?: OfferedSignIn } {
-    if (browser.captains) return {};
+    if (browser.captains || browser.engine === "chrome") return {};
     const address = addressOf(browser, browser.current);
     if (!isWebAddress(address)) return {};
     const record = this.find(browser, siteOf(address));
@@ -285,7 +285,7 @@ export class SavedSignInGrants {
     browser: Browser,
     url: string,
   ): Promise<HostLoadOutcome | undefined> {
-    if (browser.control !== "crewmate") return undefined;
+    if (browser.control !== "crewmate" || browser.engine === "chrome") return undefined;
     if (browser.kept) {
       if (this.allows(browser, url)) return undefined;
       return this.move(taskId, browser, false, url);
@@ -341,12 +341,13 @@ export class SavedSignInGrants {
 
   /**
    * The captain took a browser whose crewmate asked for a sign-in: its
-   * page reopens in the kept profile, at the same address, so what the
-   * captain signs in to stays (docs/task-browser.md, "Signed-in sites").
+   * page reopens in the kept profile at the same address. A Chrome-only
+   * session stays isolated, so its sign-in goes when the browser stops.
    */
   async openForSignIn(taskId: string, browser: Browser): Promise<void> {
     const url = addressOf(browser, browser.current);
     if (!isWebAddress(url) || browser.captains || !this.core.options.signIns) return;
+    if (browser.engine === "chrome") return;
     if (!(await this.move(taskId, browser, true, url))) {
       this.core.options.note?.(
         taskId,
@@ -406,7 +407,11 @@ export class SavedSignInGrants {
       };
     }
     return this.core.serial(taskId, async () => {
-      if (this.core.browsers.get(taskId) !== browser || browser.control !== "waiting") {
+      if (
+        this.core.browsers.get(taskId) !== browser ||
+        browser.control !== "waiting" ||
+        browser.engine === "chrome"
+      ) {
         return { ok: false, text: "This browser is no longer waiting for your sign-in." };
       }
       const address = addressOf(browser, browser.current);

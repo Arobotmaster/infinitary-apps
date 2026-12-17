@@ -297,17 +297,19 @@ export class PageFrames {
   async offset(
     chain: readonly FrameTarget[],
     scroll: boolean,
+    signal?: AbortSignal,
   ): Promise<{ x: number; y: number; clip: HostBrowserBox } | null> {
     let x = 0;
     let y = 0;
     let clip: HostBrowserBox | undefined;
     for (const frame of chain) {
+      if (signal?.aborted) return null;
       const owner = await this.send<{ backendNodeId?: number }>(
         "DOM.getFrameOwner",
         { frameId: frame.frameId },
         frame.parent,
       );
-      if (owner.backendNodeId === undefined) return null;
+      if (signal?.aborted || owner.backendNodeId === undefined) return null;
       if (scroll) {
         await this.send(
           "DOM.scrollIntoViewIfNeeded",
@@ -315,6 +317,7 @@ export class PageFrames {
           frame.parent,
         );
       }
+      if (signal?.aborted) return null;
       const { model } = await this.send<{ model?: { content?: number[] } }>(
         "DOM.getBoxModel",
         { backendNodeId: owner.backendNodeId },
