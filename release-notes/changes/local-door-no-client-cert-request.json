@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "local-door-no-client-cert-request",
+      "kind": "fix",
+      "area": "other",
+      "title": "infinitary-axi connects reliably on Mac",
+      "body": "The local door that infinitary-axi reaches on this computer no longer asks for a client certificate it never reads, fixing a handshake failure that could stop infinitary-axi from reaching Infinitary on a Mac.",
+      "noPicture": "This fixes a terminal command connection handshake; nothing on screen changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}
