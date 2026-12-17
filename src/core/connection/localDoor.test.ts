@@ -1,5 +1,9 @@
+import { createDecipheriv, createHmac } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
+import { connect as plainConnect } from "node:net";
 import { join } from "node:path";
+import { Duplex } from "node:stream";
+import { connect as tlsConnect } from "node:tls";
 import { CONNECTION_PATH, LOCAL_DOOR_FILES, LOCAL_DOOR_KEY_HEADER } from "@shared/connection";
 import type { DeviceGrant } from "@shared/devices";
 import { CORE_INVOKE_CHANNELS, invokeContract, PROTOCOL_VERSION } from "@shared/ipc";
@@ -29,6 +33,105 @@ async function doorSocket(
     ...(tamper.origin ? { origin: tamper.origin } : {}),
     ...(key === null ? {} : { headers: { [LOCAL_DOOR_KEY_HEADER]: key } }),
   });
+}
+
+/**
+ * TLS 1.3 HKDF-Expand-Label (RFC 8446 §7.1) for a single-block SHA-256 key or IV.
+ */
+function tls13ExpandLabel(secret: Buffer, label: string, length: number): Buffer {
+  const full = Buffer.from(`tls13 ${label}`);
+  const info = Buffer.from([length >> 8, length & 0xff, full.length, ...full, 0, 1]);
+  return createHmac("sha256", secret).update(info).digest().subarray(0, length);
+}
+
+/**
+ * Completes a TLS 1.3 handshake against `host:port` and returns the RFC 8446
+ * handshake message types from the server's encrypted flight (e.g. 13 = CertificateRequest).
+ */
+async function serverHandshakeMessageTypes(host: string, port: number): Promise<number[]> {
+  const raw = plainConnect(port, host);
+  const serverChunks: Buffer[] = [];
+  const tap = new Duplex({
+    read() {},
+    write(chunk, _encoding, callback) {
+      raw.write(chunk, callback);
+    },
+    final(callback) {
+      raw.end(callback);
+    },
+  });
+  raw.on("data", (chunk: Buffer) => {
+    serverChunks.push(chunk);
+    tap.push(chunk);
+  });
+  raw.on("end", () => tap.push(null));
+  raw.on("error", (error) => tap.destroy(error));
+
+  let serverHandshakeSecret: Buffer | null = null;
+  const socket = tlsConnect({
+    socket: tap,
+    rejectUnauthorized: false,
+    minVersion: "TLSv1.3",
+    ciphers: "TLS_AES_128_GCM_SHA256",
+  });
+  socket.on("keylog", (line) => {
+    const [label, , hex] = line.toString("utf8").trim().split(" ");
+    if (label === "SERVER_HANDSHAKE_TRAFFIC_SECRET" && hex)
+      serverHandshakeSecret = Buffer.from(hex, "hex");
+  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      socket.once("secureConnect", resolve);
+      socket.once("error", reject);
+    });
+  } finally {
+    socket.destroy();
+    raw.destroy();
+  }
+  if (!serverHandshakeSecret) throw new Error("missing SERVER_HANDSHAKE_TRAFFIC_SECRET");
+
+  const key = tls13ExpandLabel(serverHandshakeSecret, "key", 16);
+  const iv = tls13ExpandLabel(serverHandshakeSecret, "iv", 12);
+  const wire = Buffer.concat(serverChunks);
+  const handshakeBytes: Buffer[] = [];
+  let seq = 0;
+  for (let offset = 0; offset + 5 <= wire.length; ) {
+    const recordType = wire[offset];
+    const length = wire.readUInt16BE(offset + 3);
+    if (offset + 5 + length > wire.length) break;
+    const header = wire.subarray(offset, offset + 5);
+    const body = wire.subarray(offset + 5, offset + 5 + length);
+    offset += 5 + length;
+    if (recordType !== 0x17) continue;
+    const nonce = Buffer.from(iv);
+    nonce.writeUInt8(nonce.readUInt8(11) ^ seq, 11);
+    seq += 1;
+    const decipher = createDecipheriv("aes-128-gcm", key, nonce);
+    decipher.setAAD(header);
+    decipher.setAuthTag(body.subarray(body.length - 16));
+    const plain = Buffer.concat([
+      decipher.update(body.subarray(0, body.length - 16)),
+      decipher.final(),
+    ]);
+    let end = plain.length - 1;
+    while (end > 0 && plain[end] === 0) end -= 1;
+    if (plain[end] === 0x16) {
+      handshakeBytes.push(plain.subarray(0, end));
+      // Stop once server Finished (20) has arrived so any later app-traffic record is ignored.
+      const combined = Buffer.concat(handshakeBytes);
+      let cursor = 0;
+      const types: number[] = [];
+      while (cursor + 4 <= combined.length) {
+        const type = combined.readUInt8(cursor);
+        const size = combined.readUIntBE(cursor + 1, 3);
+        if (cursor + 4 + size > combined.length) break;
+        types.push(type);
+        cursor += 4 + size;
+      }
+      if (types.includes(20)) return types;
+    }
+  }
+  throw new Error("server Finished message not observed");
 }
 
 /** A client of the local door, which holds no grant: the grant here only satisfies the helper. */
@@ -233,6 +336,27 @@ describe("the local door", () => {
       [cursor.seq + 1, "inf:models:changed"],
     ]);
     await back.close();
+  });
+
+  // docs/connection.md ("The local door", "Its listener"): the local door admits by its door key
+  // alone and asks for no client certificate, avoiding LibreSSL 3.3.6 (`/usr/bin/curl` on macOS)
+  // aborting TLS 1.3 when OpenSSL's CertificateRequest lists >32 signature algorithms.
+  it("requests no client certificate on the local door while keeping mTLS for paired devices", async () => {
+    const at = await withDoor();
+    const doorAddress = at.connection.localDoor();
+    expect(doorAddress).not.toBeNull();
+    if (!doorAddress) return;
+    const [doorHost = "", doorPort] = doorAddress.split(":");
+    const doorTypes = await serverHandshakeMessageTypes(doorHost, Number(doorPort));
+    // RFC 8446 §4: 8=EncryptedExtensions, 11=Certificate, 13=CertificateRequest, 15=CertificateVerify, 20=Finished.
+    expect(doorTypes).toEqual([8, 11, 15, 20]);
+    expect(doorTypes).not.toContain(13);
+
+    // Paired-device listeners still request a client certificate for mTLS admission.
+    at.link();
+    await at.connection.settled();
+    const deviceTypes = await serverHandshakeMessageTypes("127.0.0.1", at.port);
+    expect(deviceTypes).toContain(13);
   });
 
   it("keeps its clients while devices start and stop being listened for", async () => {
