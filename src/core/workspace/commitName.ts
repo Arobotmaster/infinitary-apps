@@ -81,3 +81,18 @@ export function withCommitName(shell: TaskShell | undefined, commit: CommitName)
     path: shell?.path ?? [],
   };
 }
+
+/**
+ * The name a local merge commit carries: the person's whose click approved
+ * it, from the project folder's own git settings, or the app's where none is
+ * set. Without it git refuses a merge commit on a computer with no saved
+ * name, which a fast-forward never needs.
+ */
+export function mergeCommitEnv({ name, email }: CommitName): NodeJS.ProcessEnv {
+  return {
+    GIT_AUTHOR_NAME: name,
+    GIT_AUTHOR_EMAIL: email,
+    GIT_COMMITTER_NAME: name,
+    GIT_COMMITTER_EMAIL: email,
+  };
+}

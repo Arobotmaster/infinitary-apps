@@ -175,6 +175,7 @@ import {
   unreadLook,
   viewHas,
 } from "./viewHello";
+import { workSelection } from "./workSelection";
 
 export type {
   ConnectionOptions,
@@ -393,7 +394,6 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
   let moving: string | null = null;
   const windowAsked = heldAsks<Client>();
   const workListeners = new Set<(contact: WorkDeviceContact) => void>();
-  const workSelectionListeners = new Set<(deviceId: string) => void>();
   const sentListeners = new Set<(deviceId: string, bytes: number) => void>();
   const tellSent = (deviceId: string, bytes: number) => {
     for (const listener of [...sentListeners]) {
@@ -420,8 +420,6 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       }
     }
   };
-  const workListenerFailed = (error: unknown) =>
-    onProblem(`a work listener failed: ${(error as Error).message}`);
   const tellWork = (contact: WorkDeviceContact) => {
     if (contact.contact === "in-reach") toldWork.add(contact.deviceId);
     else toldWork.delete(contact.deviceId);
@@ -429,7 +427,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       try {
         listener(contact);
       } catch (error) {
-        workListenerFailed(error);
+        onProblem(`a work listener failed: ${(error as Error).message}`);
       }
     }
   };
@@ -472,20 +470,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           (client.takesWork || anyVersion) &&
           !client.closing,
       );
-  const notifyFallback = (deviceId: string, wasSelected: boolean) => {
-    if (!wasSelected) return;
-    const selected = workClient(deviceId);
-    selected?.out.resetHeartbeatRtt();
-    if (selected) {
-      for (const listener of [...workSelectionListeners]) {
-        try {
-          listener(deviceId);
-        } catch (error) {
-          workListenerFailed(error);
-        }
-      }
-    }
-  };
+  const { onSelection, notifyFallback } = workSelection({ selected: workClient, onProblem });
   const listenList = (): { key: string; addresses: string[] } => {
     const read = typeof options.address === "function" ? options.address() : options.address;
     const every = Array.isArray(read)
@@ -1732,10 +1717,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         });
       });
     },
-    onWorkSelection: (listener) => {
-      workSelectionListeners.add(listener);
-      return () => workSelectionListeners.delete(listener);
-    },
+    onWorkSelection: onSelection,
     onWorkDevice: (listener) => {
       workListeners.add(listener);
       return () => workListeners.delete(listener);

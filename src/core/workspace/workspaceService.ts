@@ -25,7 +25,7 @@ import {
   resolveCommit,
   reviewDiffBase,
 } from "./changeReading";
-import { type CommitName, resolveCommitName } from "./commitName";
+import { mergeCommitEnv, resolveCommitName } from "./commitName";
 import { forgeAuthRequired } from "./forgeAuth";
 import {
   APP_GIT_EMAIL,
@@ -46,6 +46,7 @@ import {
   headLandedIn,
   landBesideFolder,
   landingBranch,
+  mergeFailure,
   requireFolderTakesMerge,
 } from "./localLand";
 import { PNPM_NOT_FOUND, type PnpmCommand, pnpmCommand } from "./pnpmCommand";
@@ -1760,43 +1761,4 @@ function installError(caught: unknown): string {
     .filter(Boolean);
   const reason = lines.find((line) => /ERR_|error/i.test(line)) ?? lines.at(-1) ?? "unknown error";
   return reason.length > 200 ? `${cutText(reason, 200)}...` : reason;
-}
-
-/**
- * The words for a failed in-folder merge. It is a conflict only when git
- * left paths unmerged, read from the index rather than git's words, which
- * follow the computer's language; the words match the merge beside the
- * folder (`landBesideFolder`), which the feed's plain line reads. Any other
- * failure, such as a commit name git cannot find, keeps git's own first
- * line.
- */
-function mergeFailure(branch: string, into: string, conflicted: string[], caught: unknown): string {
-  // i18n-exempt: a refusal served to the first mate; a person reads plainProblem's line
-  if (conflicted.length)
-    return `Merging ${branch} into ${into} hit a conflict; resolve it manually. CONFLICT in ${conflicted.join(", ")}`;
-  const failure = caught as { stderr?: unknown; message?: unknown };
-  const lines = (text: unknown) =>
-    (typeof text === "string" ? text : "")
-      .split("\n")
-      .map((entry) => entry.trim())
-      .filter((entry) => entry && !entry.startsWith("hint:"));
-  // i18n-exempt: a refusal served to the first mate; a person reads plainProblem's line
-  const said = lines(failure.stderr)[0] ?? lines(failure.message).at(-1) ?? "git gave no reason";
-  // i18n-exempt: a refusal served to the first mate; a person reads plainProblem's line
-  return `Merging ${branch} into ${into} failed: ${said}`;
-}
-
-/**
- * The name a local merge commit carries: the person's whose click approved
- * it, from the project folder's own git settings, or the app's where none is
- * set. Without it git refuses a merge commit on a computer with no saved
- * name, which a fast-forward never needs.
- */
-function mergeCommitEnv({ name, email }: CommitName): NodeJS.ProcessEnv {
-  return {
-    GIT_AUTHOR_NAME: name,
-    GIT_AUTHOR_EMAIL: email,
-    GIT_COMMITTER_NAME: name,
-    GIT_COMMITTER_EMAIL: email,
-  };
 }
