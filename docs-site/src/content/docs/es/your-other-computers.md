@@ -7,7 +7,7 @@ source:
   "#add-a-computer":
     "4c6a82734bedff90"
   "#control-your-first-mate-from-another-computer":
-    "ad2a81c593365b72"
+    "c2534d300cf2cdb3"
   "#keep-several-first-mates":
     "c68466f31df2f3f3"
   "#rename-a-computer":
@@ -25,7 +25,7 @@ source:
   "#files-on-another-computer":
     "d6e1536f63b7c2d1"
   "#move-your-first-mate":
-    "1135aea5a1ce72de"
+    "9784686e5f63c0e8"
   "#keep-a-copy-on-another-computer":
     "99f32f246ccf2f87"
   "#take-over":
@@ -102,7 +102,7 @@ También puedes unirte desde la otra computadora: en su primer inicio, elige **U
 ## Controlar a tu primer oficial desde otra computadora {#control-your-first-mate-from-another-computer}
 
 Cuando una computadora se ha unido, abrir Infinitary ahí muestra a tu primer oficial.
-La parte superior de la ventana dice «Controlando tu primer oficial en» y el nombre de esa computadora.
+La parte superior de la ventana muestra el nombre de esa computadora después de un punto; deja el puntero sobre el punto, o llega a él con Tab, para leer «Controlando» y ese nombre.
 Tus tarjetas, tareas y conversación se quedan en la computadora donde vive tu primer oficial.
 
 Cada computadora conserva su propia Apariencia, Teclado y Paneles.
@@ -235,9 +235,14 @@ Si sabes de otra dirección para esa computadora, como un puerto redirigido, eli
 Si la nueva computadora responde en esa dirección, tus dispositivos la prueban primero después de la mudanza.
 En un Mac donde macOS no ha dejado que Infinitary use tu red local, la lista lo dice y nombra dónde permitirlo: Configuración del Sistema › Privacidad y seguridad › Red local.
 Tus otras computadoras, ventanas y teléfonos conectados también la llaman, cada uno a través de su propio Tailscale integrado cuando está activado, y la lista nombra los que llegaron; uno que no pudo aparece como aviso con cada dirección que probó, y **Mudar ahora** sigue disponible, ya que quizá llegues a tu primer oficial de otra forma después de la mudanza.
+La lista también ofrece **Iniciar el primer oficial al iniciar sesión en Mac mini**, con el nombre de esa computadora, y está activado a menos que lo desmarques.
+Cuando tu primer oficial llega, Actividad dice si se inicia ahí al iniciar sesión; puedes cambiarlo después con **Abrir al iniciar sesión** en Configuración → **General** en esa computadora.
 Una vez que se ejecuta ahí, esa computadora puede controlar y ejecutar a tu primer oficial.
 La computadora que dejó sigue aceptando trabajo, y mantiene **Puede controlar a tu primer oficial** y **Puede ejecutar a tu primer oficial** activados, a menos que hayas desactivado uno de ellos para empezar la mudanza.
-Tus [Secretos](/es/secrets/#when-your-first-mate-moves) se van con él una vez que confirmas en la computadora que deja, y vuelves a iniciar sesión ahí en tus suscripciones.
+Conserva las suscripciones y los demás inicios de sesión que tu primer oficial tenía allí, así que acepta trabajo sin pedirte que vuelvas a iniciar sesión.
+Tus [Secretos](/es/secrets/#when-your-first-mate-moves) se van con él una vez que confirmas en la computadora que deja, y ahí vuelves a iniciar sesión solo en las suscripciones que le faltan.
+Lo que esa computadora ya ejecutaba para ti pasa a ser de tu primer oficial: sus suscripciones, sus otros inicios de sesión y sus tareas, así que sigue siendo una sola computadora en tu lista.
+Si tu primer oficial se mudó ahí con una versión anterior, hace lo mismo la primera vez que se inicia después de una actualización, y Actividad lo dice una vez; si no puede, la fila de esa computadora en Configuración → **Dispositivos** lo dice, su trabajo sigue funcionando como antes y tu primer oficial lo vuelve a intentar después de su próxima actualización.
 Cuando a una computadora le falta el espacio en disco que necesita la mudanza, **Buscar espacio para liberar** bajo esa línea le pide a tu primer oficial que revise ahí; su tarjeta lista lo que se puede quitar, y no se borra nada que no elijas.
 
 ## Guardar una copia en otra computadora {#keep-a-copy-on-another-computer}

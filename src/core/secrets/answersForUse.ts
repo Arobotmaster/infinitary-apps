@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { SECRET_APPROVAL_CARD_WORDS, SECRETS_WORDS, type SecretUseAnswer } from "@shared/secrets";
-import { runWords, type SecretAllowsWhere, type SecretAsk, secretApprovers } from "./approvalCard";
+import {
+  runWords,
+  type SecretAllowsWhere,
+  type SecretAsk,
+  secretStillWaiting,
+} from "./approvalCard";
 import type { Rule } from "./authority";
 import type { ProtectedSecrets } from "./protected";
 import { SECRET_REQUEST_LIFETIME_MS, type SecretRequests } from "./requests";
@@ -21,7 +26,7 @@ export function answersForUse(context: {
   ask: SecretAsk & { operation: string; operations?: readonly string[] };
   now: () => number;
   say: (message: string) => void;
-  reoffer: (message: string) => Promise<void>;
+  reoffer: (message: string | undefined) => Promise<void>;
   offers: { where: SecretAllowsWhere; short: boolean; forTask: boolean };
 }): { label: string; run: () => Promise<void>; kind: SecretUseAnswer }[] {
   const { owner, request, refs, ask } = context;
@@ -51,10 +56,8 @@ export function answersForUse(context: {
   };
   const stillWaiting = async () => {
     if (owner.requests.status(request)?.state === "waiting") {
-      const message = (await owner.protected.canConfirm())
-        ? words.unconfirmed
-        : words.confirmElsewhere(secretApprovers(owner.protected));
-      context.say(message);
+      const message = await secretStillWaiting(owner.protected);
+      if (message) context.say(message);
       await context.reoffer(message);
     }
   };

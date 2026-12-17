@@ -418,6 +418,8 @@ export type TaskRuntime = {
   servedAssignment?: string;
   /** `lastTurnError` is the model refusing the conversation, as the backend typed it. */
   lastTurnRefused?: { category?: string };
+  /** The server's reason beside `lastTurnError`, consumed with it (`turn_failed`'s `serverReason`). */
+  lastTurnServerReason?: string;
   /** `lastTurnError` is a Claude Code policy that left the client in neither permission bypass nor auto mode, as the backend typed it. */
   lastTurnBypassWithheld?: true;
   /**

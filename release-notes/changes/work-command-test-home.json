@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "work-command-test-home",
+      "reason": "The work command takes this user's home folder from its caller, so a unit test that runs it against a stand-in service manager writes its background agent into a scratch folder instead of the developer's own LaunchAgents; the installed app passes the same home folder it read before, so nothing a person sees changes."
+    }
+  ]
+}

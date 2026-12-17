@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-phase-2-gate-doze",
+      "reason": "Adds the Android Phase 2 gate's journey, which sends a card through the live relay to an idle emulator, and a debug-only record of the raw messages FCM delivers; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

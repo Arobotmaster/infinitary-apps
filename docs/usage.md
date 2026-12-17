@@ -181,6 +181,8 @@ The summary, the recent tasks, the cost per task and the Wrapped numbers run in 
 While the tab is open each re-runs after every model response and task change, and on a long record each one took 15 to 200 ms (INF-6716).
 The core folds the daily totals first, as their one writer, and then hands the read to the process, which cannot write.
 The process answers the summary's and Wrapped's models by their recorded ids, and the core names them as Settings does (`nameUsageSummary`, `nameUsageWrapped`).
+Settings → Intelligence's cost limit row counts its recent task families there too (`appCostLimitView`, `src/core/storage/homeUsage.ts`; "The cost limit"): the count reads every ledger record of the last 30 days, so on the main thread a long record held the window with each read (issue #1144).
+It reads the ledger itself, not the daily totals, since its 30 days are a rolling window rather than whole local days, so it needs no fold first; the core passes the limit and the window's first moment, and a read the process fails counts on the main thread, so a saved limit still answers with its count.
 A host with no record process runs these reads on the main thread.
 
 ## The summary
@@ -189,6 +191,7 @@ A host with no record process runs these reads on the main thread.
 The summary reads the task contract and routing fields it needs for work kind without assembling the full saved task shape.
 
 - **Work.**
+  A call's live voice tokens are booked with the task id `live-voice-call`, and a pick's test call's with `live-voice-check`, as the provider reports them for each response, so both count as other work (`docs/live-voice.md`, "The record and usage").
   `firstmate` is the first mate's own task id; `task` is any record whose task is on the record, its supporting model calls (classifiers, decisions made for it) included; `other` is everything else, a call made for no task or for a task the record no longer has.
   Usage is never dropped for want of a task.
 - **Days.**
@@ -351,7 +354,7 @@ A task, and everything under it, that passes its cost limit stops at a safe poin
 The limit is an amount in the same estimated dollars the ledger keeps, or no limit, and it is a ceiling, never a forecast.
 The first explicit answer wins, read live: the task itself, the nearest task above it, its project, then the app (`CostLimitStore.taskLimit` and `effectiveCostLimit`).
 A raised amount or No limit on a task covers its parts unless a part has its own answer.
-The app's own limit starts at $50, the captain's choice drawn from their own ledger, and lives in Settings → Intelligence (`CostLimitRow.tsx`), whose row also says how many of the task families that spent anything in the last 30 days would have asked under it.
+The app's own limit starts at $50, the captain's choice drawn from their own ledger, and lives in Settings → Intelligence (`CostLimitRow.tsx`), whose row also says how many of the task families that spent anything in the last 30 days would have asked under it (`CostLimitStore.recent`, counted in the record process: "Off the main thread").
 Settings → Projects adds Cost limit to the Tasks group of each repository's settings on its project's page: Follow app, Own amount or No limit, saved through `project-settings` as `costLimit` (`null`, `{ usd }`, or `{ none: true }`).
 The first mate changes the app's value through the asked `cost-limit` action and a project's value through the existing asked `project-settings` action, with the same authority and trail as the controls.
 Task Info shows Spend as "$12 of $50", or "$12 · No limit", in its compact fact strip.
@@ -377,6 +380,9 @@ An open record refreshes after model responses (including a part's), project con
   The first two resume each stopped turn with a `turn-resumed` row.
 - The captain's words move it too: `update_task`'s `cost_limit` sets the task's own limit, `none` lifts it and `follow` returns it to the nearest answer above it, then its project's or the app's, and the `override` passes the hold for the task's current version.
 - Responses the ledger could not price add nothing to the spend, and the card counts them.
+- The card comes down with its task's close, as every card of a closed task does (`CardService.retireTaskCards`), a program's own close included (`CrewPrograms.finishProgram`): once its task is closed, none of its choices can be taken (`CardActions.act`).
+  At launch, `CostLimits.clearClosed` takes down a cost card whose task is closed and clears that task's hold, for a card an older version left up; it reads only its own cards (`recoverAtBoot`).
+- The first mate cannot close the card: `close_card`'s refusal names `update_task`'s `cost_limit` and `override` as the way to answer it from the captain's words.
 
 ## Keys
 
@@ -409,7 +415,8 @@ Tab reaches See more under the recent tasks, past their keys; Enter or Space add
 - `src/core/storage/settingsMigrations.test.ts` ("migration 66").
 - `src/renderer/src/settings/usageWords.test.ts`: every printed word and number.
 - `src/renderer/src/settings/UsageTab.test.tsx`: the recent tasks while a read is out, after one fails, with nothing to list, and with more to show; cost per task's line breaking where a week has too few tasks, and no line at zero.
-- `src/core/storage/costLimitStore.test.ts` and `src/core/orchestrator/costLimits.test.ts`: the cost limit's spend, its 30-day count, the crossing, the card and each of its answers.
+- `src/core/storage/costLimitStore.test.ts` and `src/core/orchestrator/costLimits.test.ts`: the cost limit's spend, its 30-day count, the crossing, the card and each of its answers, the launch's clearing of a closed task's card, and the first mate's refused close.
+- `src/core/program/programRunner.crew.test.ts`: a program whose last part passes the limit as its script finishes or stops takes its card down.
 - `src/core/core.settings.test.ts`: the first mate changes app and project limits through their catalog actions, task/project/app precedence, and invalid amounts leave the saved limit unchanged.
 - `tests/e2e/cost-limit.spec.ts`: the app default, project choices and persistence by keys, plus family spend and a live limit update in task Info.
 - `tests/e2e/usage.spec.ts`: a real first mate turn lands in the ledger, and the captain opens Usage in dollars, switches units, filters, opens and closes a model's details and finds the unit kept after a reload, all by keys; over a seeded ledger, Where it went lists the first mate, each project and other work, and See more adds ten tasks at a time by keys, kept across a unit switch and started over by a new period.

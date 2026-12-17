@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-change-records-test",
+      "reason": "The change records test file is split into the migration's tests and the carried change's tests, sharing one fixtures helper; no test or behavior changes."
+    }
+  ]
+}

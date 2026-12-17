@@ -184,6 +184,8 @@ These keys are not commands and keep their own owners:
 
 A side panel adds its own commands to the window's (`commands` in its `manifest.json`; `docs/ui-plugins.md`, "A panel's cards"), whoever made it.
 Each is a window command the shell page runs, `panel:<panel>/<command>`, that never repeats on a held key and only shows or brings forward: it puts up one of the panel's named cards at the front of the stack, from anywhere, the panel collapsed or not, with the keyboard's focus in the card once it is drawn, or it presses one of the panel's header buttons, or asks the panel by a name of its own with no button (`asks`), either of which opens the panel and asks it.
+An ask brings its panel into sight: a shown card that folds the docks gives up what folds them, as its Show panels edge tabs would, its thread collapsed into its foot and then its width returned to regular, each only where the docks need it (`askPanelRoom`; `panelsBack` in `app/stage/entryView.ts`), so what the ask opens, such as the Tasks search, keeps its caret.
+A maximized card, or one that would still fold the docks after both moves, as any card does in the smallest window with a dock open, gives up nothing, and the panel stays folded with it.
 A focus move still waiting for the card to draw is forgotten once command search opens or the stage has shown that card and then shows another entry, even if the first card returns before it draws.
 The id is how a key a person gives it is kept: a saved key whose panel is not here now is listed under the commands this window does not know, runs nothing, survives Reset all keys, and works again when the panel comes back.
 
@@ -207,7 +209,7 @@ The app's own Tasks panel is an ordinary panel folder (`docs/ui-plugins.md`, "Th
 
 | Command | Does | Suggested key |
 | --- | --- | --- |
-| `panel:now/find`, Find a task | presses the header's Search tasks: the panel comes out of its collapse and opens its search with the caret in it, or puts the caret back; with nothing to list it refuses, "There are no tasks yet" | ⇧⌘F |
+| `panel:now/find`, Find a task | presses the header's Search tasks: the panel comes out of its collapse, and out from behind a card that folds it ("A panel's commands"), and opens its search with the caret in it, or puts the caret back; with nothing to list it refuses, "There are no tasks yet" | ⇧⌘F |
 | `panel:now/board`, Open task board | puts the task board up at the front with focus on its tiles' stop (`docs/task-board.md`); the header's Open task board does the same without moving focus | ⌘B (kanban and columns find it too) |
 | `panel:now/board-find`, Find on task board | the board, with the caret in its Find | none: chosen by name |
 | `panel:now/board-backlog`, Show the backlog | the board, its Backlog list shown with focus on its rows | none: chosen by name |
@@ -424,6 +426,7 @@ The main process's own commands, the size keys, are never refused by the page.
 - `first-mates.open`, Switch first mate, opens the top line's menu of the first mates this computer keeps with focus on the shown one, where the arrows move, Return or Space shows the one picked and Escape closes (`docs/view.md`, "Several first mates"); it refuses in Settings and while only one first mate is kept.
   Command search also lists Show your first mate on each kept one by its computer's name.
 - On the iPhone and iPad, ⇧⌘P opens the Filter sheet with focus on the checked row, where the arrows move, Return or Space picks and Escape closes, and Show all projects is a View menu command with no key; holding ⌘ on an iPad lists both, and ⌘I still opens Settings at Your computer (`docs/ios.md`, "The project filter").
+  Android has no menu bar, so its app gives Show all projects Ctrl+Alt+Shift+P and lists it with the other commands in Android's own shortcut list (`docs/android.md`, "Keyboard").
 - While Keyboard settings records a key every shell command refuses ("Settings is recording a key"), after the dictation key's pick.
 
 ## Parts of the window
@@ -676,6 +679,7 @@ A preview's unnamed controls, hidden fields and staged settings are not steps; a
 
 The shell asks the shown body through `askQuestionStep` (`questionEvent.ts`), and the card takes the step through its frame's `question` message, which the bridge answers with `questioned`: the box of the question it landed on, or the end (`bridge.ts`).
 A frame's own script cannot take focus, so a step by a key gives the frame focus first and its bridge then moves focus to the question (`useQuestions` in `PrototypeBody.tsx`).
+The body's own Enter or Shift+Enter on a question answers no request, so its `questioned` carries no number; past the last question it puts focus on the default button only while its frame holds the window's focus (`whenFrameHoldsFocus`), since a card's script can post the same message and the person's next Enter would then press that button.
 Only the person's own press sends.
 The bridge hears the send key at capture, before the body's script, and offers it back after every handler (`send` in `bridge.ts`, `frameQuestionScript.ts`), saying whether it asks to send: from a named question still open, a key nothing used, not composed and not repeated.
 It offers every trusted press, asking or not, so the main process takes each native press back once and none waits for an offer the body makes up.
@@ -686,6 +690,7 @@ The window then sends what Chat would send (`sendFromQuestion` in `src/renderer/
 The phone apps leave the send key out: their cards take no ⌘Enter from a question.
 
 On the iPhone and iPad the footer's count is the same stepper, drawn by the phone's own card (`PhoneCards.swift`, `docs/ios.md` "Cards on the phone"): every step goes round past either end, since the phone's choices hold no keyboard focus to rest on, and ⌘J and ⇧⌘J from a keyboard give the body focus so its bridge's keys answer the question.
+The Android app draws the same stepper (`CardAnswers.kt`, `docs/android.md` "Home"), with Ctrl+J and Ctrl+Shift+J, or the Meta key in their place, from a hardware keyboard.
 The phone asks through its card page's `question` (`ios/Infinitary/CardRuntime/cardHost.ts`), and the card's one scroller brings the question's box into view, as it does a body's own Enter or Shift+Enter.
 A question's radio and checkbox options are not typing ("Keys used when not typing"), so a digit there would reach a person's own bare digit key; the bridge takes the digit first when it names one of the question's options, and the body's key is then its own, while a digit past the last option still reaches the person's key.
 
@@ -999,6 +1004,7 @@ It is the only key the app registers with the system; what it does, which keys i
   `tests/e2e/create-panel-slot.spec.ts`: F6 from the main message to the create-your-own-panel slot and Enter on it, which starts the ask in the main message with focus there and the words typed before kept.
   `tests/e2e/card-keyboard.spec.ts`: a card read with the reading keys, its body and buttons by name, a default pressed with a question unanswered going to the question, the answer sent by Enter and recorded against the offer shown, a held Enter sending no message after it; ⌘1 on the recommended choice, with the keys counting leftward from it; command search and the picture viewer giving focus back to the field and the picture inside the frame, caret and all, pictures opened by Enter and Space, a task key's summary on the keyboard's rest, Escape out of the body, and the edge's Enter; and a card script's gestures refused while focus is elsewhere, against the captain's own press on the same picture, with F6 and ⌘L leaving a script that keeps every key.
   `tests/e2e/card-questions.spec.ts` ("a card's questions are stepped through and answered by keys alone"): the footer's arrow bringing a question into view with the main message's focus kept, ⇧⌘J and ⌘J from there, Enter, a number key and Shift+Enter on the questions, the count following, Enter past the last question on the default button, and ⌘1 sending the three answers.
+  `tests/browser/card-question-end-focus.test.tsx`: Enter past a card's last question in its body puts focus on the default button, and the same `questioned` end posted by the body's script leaves focus in the main message, the card's reply field or the card at rest.
   `tests/browser/risk-chart.test.tsx`: a merge card's risk chart, each dot's note by Tab in the radar's order, Esc letting it go with the card still up, and a dot reached after scrolling to After bringing the chart back.
   `tests/e2e/card-local-links.spec.ts`: a card script's clicks on its own link and its own `link` messages open nothing while focus is elsewhere, against the captain's own press and Enter on the same link.
   `tests/e2e/frame-focus.spec.ts`: a card's and an added panel's script that calls `focus()` while the captain types leaves the words, the caret and the next keys in the main message; F6 and Tab, a click, and the waiting default's move to an unanswered question still put focus in a card, and a default pressed with nothing left to answer puts none there.

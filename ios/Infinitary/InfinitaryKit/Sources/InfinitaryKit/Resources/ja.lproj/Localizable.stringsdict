@@ -171,6 +171,34 @@
       <string>%1$ld件のイベント、%2$@</string>
     </dict>
   </dict>
+  <key>automationWhenEveryHours</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld時間ごと</string>
+    </dict>
+  </dict>
+  <key>automationWhenEveryMinutes</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld分ごと</string>
+    </dict>
+  </dict>
   <key>batchesPanelBatchTitle</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -857,6 +885,20 @@
       <string>%1$@ には今すぐ使える保存済みのリセットが %2$ld 回分あり、利用枠を回復できます。</string>
     </dict>
   </dict>
+  <key>cardSkipStripExempt</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%3$@ によると、あなたのサインインはルールセット %2$@ の適用を免除されているため、そのルールはこのマージに一切適用されません。</string>
+    </dict>
+  </dict>
   <key>cardThreadJumpNew</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -1009,6 +1051,48 @@
       <string>ld</string>
       <key>other</key>
       <string>残り %2$ld ステップは未開始 · 一等航海士は %1$@ で動き続けます</string>
+    </dict>
+  </dict>
+  <key>devicesMoveStepAboutFiles</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>約 %1$ld 件のファイル</string>
+    </dict>
+  </dict>
+  <key>devicesMoveStepFiles</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld 件のファイル</string>
+    </dict>
+  </dict>
+  <key>devicesMoveStepProjectCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld 件のプロジェクト</string>
     </dict>
   </dict>
   <key>feedBatchFormedMany</key>
@@ -2159,6 +2243,20 @@
       <string>未完了のタスク%1$ld件が %2$@ に加わります。キーはそのままです：</string>
     </dict>
   </dict>
+  <key>projectsPickerCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%2$@ 件中 %1$ld 件を選択</string>
+    </dict>
+  </dict>
   <key>projectsSetupBatchTitle</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -2171,6 +2269,20 @@
       <string>ld</string>
       <key>other</key>
       <string>%1$ld件のプロジェクトを追加しますか？</string>
+    </dict>
+  </dict>
+  <key>projectsTagCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld 件のプロジェクト</string>
     </dict>
   </dict>
   <key>recordAgeDays</key>
@@ -2663,6 +2775,20 @@
       <string>新しいイベントが届くたびに実行します。Infinitary は%1$ld分ごとに確認します。</string>
     </dict>
   </dict>
+  <key>settingsDecisionsAnswerTagsFit</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld個のタグが当てはまる</string>
+    </dict>
+  </dict>
   <key>settingsDevicesCarryAsk</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -2873,6 +2999,48 @@
       <string>%1$ld件の操作</string>
     </dict>
   </dict>
+  <key>settingsIntegrationsHomeLine</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>一等航海士のコンピュータです。どのコンピュータの一等航海士と乗組員も、このサインインで %2$@ に届きます。</string>
+    </dict>
+  </dict>
+  <key>settingsPhoneAutomationActive</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld件が有効</string>
+    </dict>
+  </dict>
+  <key>settingsPhoneAutomationPaused</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%2$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$@ · %2$ld件が一時停止中</string>
+    </dict>
+  </dict>
   <key>settingsPhonePauseAllAsk</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -2885,6 +3053,34 @@
       <string>ld</string>
       <key>other</key>
       <string>稼働中の自動化（%1$ld件）をすべて一時停止しますか？</string>
+    </dict>
+  </dict>
+  <key>settingsPhoneRunbooksOff</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%2$@ · %1$ld件がオフ</string>
+    </dict>
+  </dict>
+  <key>settingsPhoneRunbooksOn</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld件がオン</string>
     </dict>
   </dict>
   <key>settingsProjectsBatchGapHours</key>
@@ -3417,6 +3613,20 @@
       <string>ld</string>
       <key>other</key>
       <string>次に実行 · 空き %2$ld プロセッサ・%1$@ GB</string>
+    </dict>
+  </dict>
+  <key>uiTaskResourceRunProgramEnded</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%2$#@processes@</string>
+    <key>processes</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$@ でプログラム終了 · 残りのプロセス %2$ld 個</string>
     </dict>
   </dict>
   <key>uiTaskResourceRunWaited</key>

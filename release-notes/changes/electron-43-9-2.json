@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "electron-43-9-2",
+      "reason": "Library upgrade: the app's Electron engine moves from 43.8.13 to the 43.9.2 patch release, which carries upstream Chromium, V8, ANGLE, Skia, leveldb and zstd security fixes and moves Node to 24.23.0; nothing a person sees changes."
+    }
+  ]
+}

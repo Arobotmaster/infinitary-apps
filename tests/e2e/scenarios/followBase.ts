@@ -184,11 +184,15 @@ function report(text: string): ScriptedCall {
   return { name: "report", args: { text: `${FOLLOW_BASE_MARKER}: ${text}` } };
 }
 
+/** Sends the part's branch up; a replayed one replaces the version it left there. */
+const PUSH = "git push --quiet --force-with-lease origin HEAD";
+
 function buildSteps(body: string, part: ChainPart, results: string[]): ScriptedCall[] {
   const earlier = CHAIN.slice(0, CHAIN.indexOf(part));
   const command = [
     ...earlier.map((name) => `test -f ${name}.txt`),
     `printf '${part}\\n' > ${part}.txt && git add ${part}.txt && git commit -m "${chainTitle(part)}"`,
+    PUSH,
     part === "first" ? "git rev-parse main HEAD" : "git rev-parse HEAD~1 HEAD",
   ].join(" && ");
   return [
@@ -215,6 +219,7 @@ function upToDateSteps(body: string, user: string, results: string[]): ScriptedC
         ...(user.includes(CHANGE_FIRST_WORK)
           ? ["printf 'first, updated\\n' > first.txt", "git commit -a --amend --no-edit"]
           : []),
+        PUSH,
         "git rev-parse $old HEAD main",
       ].join(" && "),
     ),
@@ -255,7 +260,7 @@ function followSteps(
   to: string,
   from: string,
 ): ScriptedCall[] {
-  const replay = `old=$(git rev-parse HEAD) && git reset -q --hard ${to} && git cherry-pick ${from}..$old`;
+  const replay = `old=$(git rev-parse HEAD) && git reset -q --hard ${to} && git cherry-pick ${from}..$old && ${PUSH}`;
   if (part === "second") {
     // Under the captain's kept approval: declare the replay as a repair onto that version.
     const [old, replayed] = versions(results[0]);

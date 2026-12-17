@@ -43,6 +43,7 @@ import {
   openWithBrowserPolicy,
   PERSONAL_HOOKS,
   POLICY_SKILL_SWITCHES,
+  providerSpeedThere,
   type ReopenProgress,
   readyPlacedPrompt,
   reopenedSpec,
@@ -127,15 +128,21 @@ export class PlacedOpens {
       );
     const resume = crewmateResumeToken(spec.shape.record.resume);
     const supportsSpeed = takesSpeed(this.options.devices.version(deviceId)?.contract);
-    if (spec.speed && !supportsSpeed) {
+    // A computer from before crew speed, or before the model's provider's
+    // own speed, sends its requests at Standard; the home says why.
+    const speedThere =
+      supportsSpeed &&
+      providerSpeedThere(spec.model?.provider, (change) =>
+        this.reach.listsChange(deviceId, change),
+      );
+    if (spec.speed && !speedThere) {
       const model = spec.model ?? { provider: "openai-codex", id: "This model" };
       const requested = await spec.speed.requested(model);
       if (requested !== "standard")
         spec.speed.record(model, {
           requested,
           sent: "standard",
-          reason:
-            "the computer running this task has not confirmed support for crew speed settings",
+          reason: `${this.reach.nameOf(deviceId)} must be updated before it can use this speed for ${catalogEntry(model.provider)?.name ?? model.provider}`,
         });
     }
     const placedSpec = askedSpec(backend, spec, {

@@ -416,6 +416,76 @@ describe("a conversation held on a computer that runs work", () => {
     },
   );
 
+  // INF-13003, finding 3: a step marked now goes only to a home that files it
+  // at once; an older home drops the mark and would keep the step for an
+  // approval that may never come (docs/required-actions.md, "A step the
+  // captain needs now").
+  it.each([
+    { homeChanges: ["card-steps-now"], sent: true },
+    { homeChanges: [], sent: false },
+  ])(
+    "sends a card with a step marked now only to a home that files it at once ($homeChanges)",
+    async ({ homeChanges, sent }) => {
+      const at = await placed({ homeChanges });
+      await at.open();
+      model([
+        {
+          tools: [
+            {
+              name: "emit_card",
+              args: {
+                title: "Run the disk report to find the rest",
+                body: "<p>A read-only report sizes every large folder.</p>",
+                actions: [
+                  { id: "ran", label: "I ran it", default: true },
+                  { id: "stop", label: "Stop here" },
+                ],
+                required_actions: [
+                  {
+                    id: "run-deep-disk-report",
+                    target: "this Mac",
+                    title: "Run the read-only disk report in Terminal",
+                    consequence: "Without it I cannot see the folders that hold most of the space.",
+                    whyOnlyYou: "Reading the whole disk needs your administrator password",
+                    instructions: ["Press Run in Terminal, then enter your password."],
+                    criterion: "The command prints Done",
+                    prerequisites: [],
+                    completion: { kind: "terminal" },
+                    terminal: {
+                      command: "sudo du -xak / | sort -rn | head -400",
+                      on: ["this-mac"],
+                    },
+                    now: true,
+                  },
+                ],
+              },
+            },
+          ],
+        },
+        { text: "Shown." },
+      ]);
+      await at.order("inf:session:prompt", [
+        {
+          orderId: `rows:steps-now-${homeChanges.length}`,
+          task: TASK,
+          text: "Show the report step.",
+        },
+      ]);
+      await at.ended(1);
+
+      if (!sent) {
+        expect(at.home.effects.map((effect) => effect.channel)).toEqual([]);
+        expect(JSON.stringify(api.requests.at(-1)?.body?.messages)).toContain(
+          "cannot file a step now, so step run-deep-disk-report would wait for an approval instead",
+        );
+        return;
+      }
+      expect(at.home.effects.map((effect) => effect.channel)).toEqual(["inf:work:card"]);
+      const card = at.home.effects[0]?.request.card as { stepsNow?: string[] };
+      expect(card.stepsNow).toEqual(["run-deep-disk-report"]);
+    },
+  );
+
   // The captain, on the map grown too large for a card: "the actual data
   // should live in a file, and the renderer loads from the file". A card's
   // data file goes home before the card, so the home holds it when the

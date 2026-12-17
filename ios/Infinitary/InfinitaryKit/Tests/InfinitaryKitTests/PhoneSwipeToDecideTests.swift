@@ -241,6 +241,15 @@ import Testing
         #expect(PhoneSwipeDecision.resolve(card, side: .towardOther, state: PhoneSwipeCardState()) == .putAside)
     }
 
+    /// INF-14163: a live note's Done or Got it takes no press until the card's body is revealed at its drawn height, so a
+    /// throw toward it resists until then; the minus reads nothing from the body, so a throw away still puts it aside.
+    @Test func undrawnNoteResistsItsButtonAndStillPutsAside() throws {
+        let card = try makeCard(actions: [], noteDoneLabel: "Got it")
+        let undrawn = PhoneSwipeCardState(revealed: false)
+        #expect(PhoneSwipeDecision.resolve(card, side: .towardMain, state: undrawn) == .resist(.unavailable))
+        #expect(PhoneSwipeDecision.resolve(card, side: .towardOther, state: undrawn) == .putAside)
+    }
+
     /// Real appDeclineOf shape from cardDecline.ts: `{ id: "app-decline", label: "Decline", variant: "ghost", declines: true }`.
     @Test func consentCardWithAppDeclinePressesDeclineDirectlyAndGuardsRequiredQuestion() throws {
         let decline = action("app-decline", label: "Decline", declines: true, variant: "ghost")
@@ -431,7 +440,7 @@ import Testing
 
                     case .pressNote:
                         let tapAllowed = !fixture.isPast && fixture.specsByID.isEmpty
-                            && fixture.hasNoteDone && state.canChange && !state.changing && !state.carryHolds
+                            && fixture.hasNoteDone && state.canChange && !state.changing && state.revealed && !state.carryHolds
                         #expect(tapAllowed, "Throw pressed note when tap could not: \(fixture.card.id)")
 
                     case .putAside:

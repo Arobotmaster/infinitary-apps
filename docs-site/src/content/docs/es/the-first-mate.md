@@ -11,11 +11,11 @@ source:
   "#take-back-a-message":
     "582900af3a0f234f"
   "#add-pictures-and-files":
-    "db34374a8b8bda8c"
+    "87bff9dba19626ee"
   "#talk-instead-of-typing":
-    "78d2c6a8f9f154f6"
+    "3adc744187b46873"
   "#answer-it-on-a-card":
-    "82d07dfd17f22414"
+    "677d2fa50dbf1d37"
   "#the-whole-conversation":
     "4b139bdd46dd4da0"
   "#choosing-its-model":
@@ -84,15 +84,25 @@ Las imágenes van con tu mensaje hasta 25 MB en total, 5 MB cada una, y los arch
 El primer oficial ve las primeras cuatro imágenes; un tripulante que inicie o dirija desde tu mensaje las recibe todas.
 Para otros tipos de archivo, como un PDF o un archivo de texto de más de 5 MB, el cuadro agrega una ficha de archivo (hasta 25 MB en total) y guarda una copia con tu mensaje; un tripulante iniciado o dirigido desde el mensaje recibe esa copia en la computadora donde trabaja. En la computadora de tu primer oficial o en otra computadora que ejecuta trabajo, un archivo de más de 25 MB y hasta 1 GB (o uno que no cabe en el límite de 25 MB) se convierte en una ficha que se queda en su computadora sin copiarse al enviar, y el tripulante lo copia bajo demanda desde donde está; en una computadora que solo controla a tu primer oficial, se rechaza con un aviso de 25 MB.
 
+Antes de enviar, cada imagen espera en el cuadro con una vista previa, su nombre y su tamaño.
+Deja el puntero sobre la vista previa, o pulsa Tab para llegar a ella, y verás la imagen más grande justo encima del cuadro.
+Haz clic en ella o pulsa Enter para abrirla en grande: las flechas recorren las demás imágenes que esperan, **Quitar del mensaje** saca la que se muestra de tu mensaje, y Esc la cierra.
+
+Un texto largo pegado o un archivo de texto que espera en el cuadro también se abre: haz clic en su nombre, o llega a él con Tab y pulsa Enter, para leerlo completo antes de enviar.
+Arriba se ven sus líneas y su tamaño, junto a **Quitar del mensaje**, y Esc lo cierra; otros archivos, como un PDF, no se abren desde el cuadro.
+
 ### Hablar en lugar de escribir {#talk-instead-of-typing}
 
 Presiona o mantén presionada la tecla de dictado para hablar.
 La indicación del cuadro de mensaje la nombra: «escribe, o presiona o mantén ⌥ derecha para hablar».
 En Linux y Windows la tecla es Ctrl derecha.
 Lo que dices se convierte en texto en tu computadora, y puedes editarlo antes de enviarlo.
+Puedes hablar todo lo que necesites: cada dos minutos más o menos, las palabras hasta ese momento entran en el mensaje mientras Infinitary sigue escuchando. A los 20 minutos deja de escuchar, conserva cada palabra y lo indica bajo el cuadro del mensaje; la pulsación con la que querías parar no empieza nada nuevo.
 Para cambiar la tecla, o desactivar el dictado, usa **Dictado** en [Configuración → General](/es/settings/#general).
 
 ### Responder en una tarjeta {#answer-it-on-a-card}
+
+El encabezado de una tarjeta de tu primer oficial muestra qué modelo escribió esa versión y, si se conoce, su nivel de razonamiento.
 
 Cuando tu primer oficial o un tripulante trae una tarjeta, responde en la propia tarjeta.
 Lo que escribes debajo de una tarjeta le llega a quien la escribió.

@@ -1,17 +1,17 @@
 ---
 source:
   start:
-    "2a45f040d3491b41"
+    "81e781a2166fb061"
   "#where-integrations-live":
-    "9267803a718b9a80"
+    "d14ffdb898f6a1da"
   "#github-gitlab-github-enterprise-and-bitbucket":
-    "aaf85f26d19f3420"
+    "b04272ea2607adcb"
   "#google-gmail-calendar-drive-docs-and-sheets":
     "c18e5e1e9d926033"
   "#mcp-servers":
     "c0484ebbf4f55513"
   "#on-a-computer-your-organization-manages":
-    "f9ae5a5fa215678d"
+    "ce24689b954296dc"
   "#a-server-that-asks-you-to-sign-in":
     "1a7eba7bde140bc3"
   "#slack":
@@ -23,7 +23,7 @@ source:
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
-    "f9bc5aa28ccae671"
+    "6291c4b87bb99d59"
   "#the-infinitary-command":
     "00ddff5c32438108"
   "#private-sites":
@@ -38,16 +38,21 @@ Eine Integration ist eine Verbindung zu etwas außerhalb deiner Projekte, etwa G
 Jede ist als du angemeldet.
 Dein erster Offizier, deine Crew, deine Automatisierungen und deine Panels erreichen sie auf dieselbe Weise, über dieselbe Anmeldung und mit denselben Regeln.
 
-<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="Einstellungen, Bereich Integrationen: ein verbundener Notes-Server, bei dem jede Leseaktion und die Änderungsaktion auf „Fragt dich“ stehen, jeweils neben einem eingeschalteten Schalter, darunter Schaltflächen zum Hinzufügen von GitHub, Google, einem MCP-Server, Notion, Linear, Bitbucket, GitLab oder GitHub Enterprise, der ausgeschaltete Infinitary-Befehl und eine leere Liste privater Seiten." width="1180" height="709" />
-<img class="picture-light" src="/pictures/integrations-light.webp" alt="Einstellungen, Bereich Integrationen: ein verbundener Notes-Server, bei dem jede Leseaktion und die Änderungsaktion auf „Fragt dich“ stehen, jeweils neben einem eingeschalteten Schalter, darunter Schaltflächen zum Hinzufügen von GitHub, Google, einem MCP-Server, Notion, Linear, Bitbucket, GitLab oder GitHub Enterprise, der ausgeschaltete Infinitary-Befehl und eine leere Liste privater Seiten." width="1180" height="709" />
+<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="Einstellungen, Bereich Integrationen: „Wo deine Projekte liegen“ mit der Gruppe dieses Computers, die eine GitHub-Anmeldung, ihre Zeile „Commits als“ und Schaltflächen zum Hinzufügen von GitHub Enterprise, GitLab oder Bitbucket enthält, dann die Gruppe eines anderen Computers mit seiner eigenen GitHub-Anmeldung, dann „Verbindungen“ mit einem Notes-Server, der auf diesem Computer läuft, und Schaltflächen zum Hinzufügen von Google, einem MCP-Server, Notion, Linear, Atlassian oder Slack." width="1100" height="665" />
+<img class="picture-light" src="/pictures/integrations-light.webp" alt="Einstellungen, Bereich Integrationen: „Wo deine Projekte liegen“ mit der Gruppe dieses Computers, die eine GitHub-Anmeldung, ihre Zeile „Commits als“ und Schaltflächen zum Hinzufügen von GitHub Enterprise, GitLab oder Bitbucket enthält, dann die Gruppe eines anderen Computers mit seiner eigenen GitHub-Anmeldung, dann „Verbindungen“ mit einem Notes-Server, der auf diesem Computer läuft, und Schaltflächen zum Hinzufügen von Google, einem MCP-Server, Notion, Linear, Atlassian oder Slack." width="1100" height="665" />
 
 ## Wo Integrationen liegen {#where-integrations-live}
 
 Öffne die **Einstellungen**, dann **Integrationen**.
 Du kannst in der Befehlssuche auch nach **Integrationen öffnen** suchen.
 
+Der Tab hat zwei Listen.
+**Wo deine Projekte liegen** hat eine Gruppe für jeden deiner Computer, den Computer deines ersten Offiziers zuerst.
+Jede Gruppe zeigt die Anmeldungen dieses Computers bei GitHub, GitLab, GitHub Enterprise oder Bitbucket und unter jeder Anmeldung **Commits als**: den Namen und die E-Mail-Adresse, die neue Aufgaben-Commits dort tragen.
+**Verbindungen** enthält alles andere, was dein erster Offizier und deine Crew erreichen, von jedem Computer aus.
+
 Jede Zeile ist eine Verbindung.
-Sie zeigt den Namen der Verbindung, als wer sie angemeldet ist oder was sie ausführt und wie viele ihrer Aktionen eingeschaltet sind.
+Sie zeigt den Namen der Verbindung, als wer sie angemeldet ist oder wo sie läuft und wie viele ihrer Aktionen eingeschaltet sind.
 Öffne eine Zeile, um ihre Aktionen zu sehen und was sie deinen Automatisierungen mitteilen kann.
 
 Das Menü am Ende einer Zeile enthält:
@@ -57,7 +62,7 @@ Das Menü am Ende einer Zeile enthält:
 - **Befehl bearbeiten**, verfügbar für einen lokalen MCP-Server.
 - **Abmelden und entfernen**, bei einem MCP-Server **Entfernen**.
 
-Die Schaltflächen unter der Liste verbinden etwas Neues, zum Beispiel **GitHub**, **Google** oder **MCP-Server**.
+Die Schaltflächen unter jeder Gruppe und unter **Verbindungen** verbinden etwas Neues, zum Beispiel **GitHub**, **Google** oder **MCP-Server**.
 Du kannst auch deinen ersten Offizier bitten, etwas zu verbinden.
 Eine Anmeldung machst immer du selbst, deshalb bringt dir dein erster Offizier eine Karte, die diesen Tab öffnet.
 
@@ -78,7 +83,7 @@ Jede Zeile hat zwei Aktionen: eine, die liest, und eine, die etwas ändert, etwa
 Damit schlagen dein erster Offizier und deine Crew etwas nach oder handeln dort über die eigene Arbeit einer Aufgabe hinaus.
 Der Branch einer Aufgabe, ihr Pull Request, ihre Überprüfungen und ihr Zusammenführen folgen stattdessen den Einstellungen deines Projekts.
 
-Wenn ein anderer Computer Arbeit für dich ausführt, hat auch seine eigene GitHub-Anmeldung, zum Klonen und Pushen dort, hier eine Zeile.
+Wenn ein anderer Computer Arbeit für dich ausführt, hat er hier seine eigene Gruppe, mit seiner eigenen GitHub-Anmeldung zum Klonen und Pushen dort.
 Siehe [Deine anderen Computer](/de/your-other-computers/).
 
 Wenn du dich bei GitHub abmeldest, funktionieren private Klone und Pull Requests erst wieder, wenn du dich erneut anmeldest.
@@ -199,6 +204,12 @@ Deine Organisation kann MCP-Server auf diesem Computer auf `localhost` oder `127
 Eine andere Adresse auf diesem Computer, etwa `http://[::1]:3000/mcp`, `http://127.0.0.2:3000/mcp` oder `http://localhost/mcp`, wird abgelehnt, und das Formular sagt, warum.
 Ein Server, den du früher unter einer solchen Adresse hinzugefügt hast, bleibt angehalten in der Liste, bis du ihn entfernst oder deine Organisation die Beschränkung aufhebt.
 Dieselbe Beschränkung gilt für eine Anmeldeseite auf diesem Computer.
+
+Deine Organisation kann außerdem nur bestimmte MCP-Server erlauben und einzelne ihrer Werkzeuge blockieren.
+Das gilt auch für Notion, Linear, Atlassian, Slack und Google, die sich über MCP-Server verbinden.
+Einen Server, den sie nicht erlaubt, kannst du nicht hinzufügen, und einer, den du früher hinzugefügt hast, zeigt **Von deiner Organisation blockiert** und startet nicht; seine Schlüssel und seine Anmeldung bleiben erhalten, bis du ihn entfernst oder deine Organisation ihn erlaubt.
+Ein blockiertes Werkzeug bleibt unter den Aktionen seines Servers aufgeführt, markiert mit **Von deiner Organisation blockiert**, und die Crew kann es nicht aufrufen.
+**Einstellungen**, **Allgemein** führt dann **Erlaubte MCP-Server** und **Blockierte MCP-Werkzeuge** unter **Von deiner Organisation festgelegt** auf.
 
 ### Ein Server, der eine Anmeldung verlangt {#a-server-that-asks-you-to-sign-in}
 
@@ -325,7 +336,7 @@ Jede andere Adresse wartet als Zeile auf der Karte „Webseiten öffnen?“, mit
 Manche Verbindungen melden, wenn etwas passiert, und eine Automatisierung kann darauf warten.
 Eine geöffnete Zeile listet diese mit der Markierung **meldet**.
 
-- GitHub: **Ein Workflow-Lauf schlägt fehl** und **Ein Workflow-Lauf endet**, in einem Repository, das du nennst, und dort **Ein Release wird veröffentlicht**, ab einer Version, die du nennst, oder jedes neue.
+- GitHub: **Ein Workflow-Lauf schlägt fehl**, **Ein Workflow-Lauf endet** und **Ein Workflow-Lauf ist erfolgreich**, in einem Repository, das du nennst, und dort **Ein Release wird veröffentlicht**, ab einer Version, die du nennst, oder jedes neue.
 - Gmail: **Eine Nachricht kommt an**.
 - Kalender: **Ein Kalendertermin ändert sich**.
 - Ein MCP-Server, der es anbietet: **Eine Ressource hat sich geändert**.

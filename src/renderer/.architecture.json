@@ -1,6 +1,6 @@
 {
   "name": "renderer",
-  "about": "What the window draws, with main.tsx starting it.",
+  "about": "What the window draws, with main.tsx starting it. A link stands for a value import or a use its why names, so a part that imports only another part's types may have no link to it, even when it calls an object of those types handed in at start.",
   "parts": [
     {
       "name": "app",
@@ -10,7 +10,7 @@
     {
       "name": "cards",
       "path": "src/renderer/src/cards",
-      "about": "Cards, their threads and the task record"
+      "about": "Card bodies, choices, replies, revision history and the task record"
     },
     {
       "name": "character",
@@ -30,7 +30,7 @@
     {
       "name": "settings",
       "path": "src/renderer/src/settings",
-      "about": "The settings screen and its tabs, and the pages the phone's Settings shows"
+      "about": "Desktop and phone settings, including automation rules, project configuration and Secrets"
     },
     {
       "name": "voice",
@@ -61,6 +61,16 @@
       "name": "attachments",
       "path": "src/renderer/src/attachments",
       "about": "Files dropped or pasted into the composer and threads"
+    },
+    {
+      "name": "overlay",
+      "path": "src/renderer/src/overlay",
+      "about": "The shortcut opens the same card stack over other apps on macOS and Windows"
+    },
+    {
+      "name": "ambient",
+      "path": "src/renderer/src/ambient",
+      "about": "Window presence, background music and its controls"
     }
   ],
   "outside": [
@@ -382,6 +392,11 @@
       "why": "reads the bridge and panel contracts"
     },
     {
+      "from": "frameRealm",
+      "to": "app",
+      "why": "marks controls with their key command"
+    },
+    {
       "from": "personal",
       "to": "shared",
       "why": "reads panel manifests and contracts"
@@ -407,6 +422,11 @@
       "why": "signs in and adds custom providers"
     },
     {
+      "from": "accounts",
+      "to": "settings",
+      "why": "shares the budget and allowance reader sheets, account rows and device sign-ins"
+    },
+    {
       "from": "app",
       "to": "preload",
       "why": "reads cards, allowances and devices"
@@ -419,7 +439,7 @@
     {
       "from": "cards",
       "to": "preload",
-      "why": "acts on cards, tasks and frames"
+      "why": "sends replies and choices, and acts on tasks and frames"
     },
     {
       "from": "design",
@@ -437,6 +457,11 @@
       "why": "reads personal panels and integrations"
     },
     {
+      "from": "personal",
+      "to": "cards",
+      "why": "shows a panel's files in the card file viewer"
+    },
+    {
       "from": "plugins",
       "to": "preload",
       "why": "mounts frames and reads tasks and devices"
@@ -444,7 +469,12 @@
     {
       "from": "settings",
       "to": "preload",
-      "why": "reads and saves settings, devices and sign-ins"
+      "why": "reads and saves settings, automation rules, devices and sign-ins"
+    },
+    {
+      "from": "settings",
+      "to": "character",
+      "why": "reads the crew board's open rows"
     },
     {
       "from": "voice",
@@ -457,6 +487,11 @@
       "why": "draws the app's own panels in frames"
     },
     {
+      "from": "plugins",
+      "to": "cards",
+      "why": "links task keys in the remove question"
+    },
+    {
       "from": "panels",
       "to": "design",
       "why": "draw with the design library"
@@ -465,6 +500,116 @@
       "from": "shared",
       "to": "panels",
       "why": "lists their manifests"
+    },
+    {
+      "from": "overlay",
+      "to": "app",
+      "why": "reuses the card layer, drafts and focus rules"
+    },
+    {
+      "from": "overlay",
+      "to": "cards",
+      "why": "closes card search"
+    },
+    {
+      "from": "overlay",
+      "to": "design",
+      "why": "draws voice input and focus rings"
+    },
+    {
+      "from": "overlay",
+      "to": "plugins",
+      "why": "guards frame activation and focus"
+    },
+    {
+      "from": "overlay",
+      "to": "attachments",
+      "why": "takes dropped files for the message"
+    },
+    {
+      "from": "overlay",
+      "to": "preload",
+      "why": "follows cards and threads and controls the overlay window"
+    },
+    {
+      "from": "overlay",
+      "to": "shared",
+      "why": "reads overlay and draft contracts and words"
+    },
+    {
+      "from": "app",
+      "to": "overlay",
+      "why": "keeps actions that open windows in the main window"
+    },
+    {
+      "from": "cards",
+      "to": "overlay",
+      "why": "routes thread keys on the overlay"
+    },
+    {
+      "from": "attachments",
+      "to": "overlay",
+      "why": "keeps the file picker in the main window"
+    },
+    {
+      "from": "settings",
+      "to": "overlay",
+      "why": "keeps folder selection in the main window"
+    },
+    {
+      "from": "overlay",
+      "to": "ambient",
+      "why": "tracks presence over other apps"
+    },
+    {
+      "from": "cards",
+      "to": "ambient",
+      "why": "checks presence before reporting a card seen"
+    },
+    {
+      "from": "app",
+      "to": "ambient",
+      "why": "offers sound controls and style search"
+    },
+    {
+      "from": "character",
+      "to": "ambient",
+      "why": "follows presence for motion"
+    },
+    {
+      "from": "settings",
+      "to": "ambient",
+      "why": "lists sound styles and follows presence"
+    },
+    {
+      "from": "ambient",
+      "to": "cards",
+      "why": "listens for sound playing on a card"
+    },
+    {
+      "from": "ambient",
+      "to": "character",
+      "why": "follows crew activity, cues and motion preferences"
+    },
+    {
+      "from": "ambient",
+      "to": "app",
+      "why": "reads the store and command keys"
+    },
+    {
+      "from": "ambient",
+      "to": "design",
+      "why": "draws sound controls"
+    },
+    {
+      "from": "ambient",
+      "to": "shared",
+      "why": "reads style preferences and words"
+    },
+    {
+      "from": "ambient",
+      "to": "preload",
+      "why": "reads and follows window presence"
     }
   ],
   "machines": [

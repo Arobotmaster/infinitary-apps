@@ -36,7 +36,7 @@ const OLDER = "0.0.1";
  * it cannot follow. Its stand-in installer writes each version that reached
  * it into `installs`.
  */
-function viewEnv(installs: string | null): Record<string, string> {
+function viewEnv(installs: string | null, failedDownloads = 0): Record<string, string> {
   return {
     INFINITARY_DEVICE_NAME: VIEW,
     INFINITARY_UPDATE_CURRENT_VERSION: OLDER,
@@ -44,17 +44,22 @@ function viewEnv(installs: string | null): Record<string, string> {
       ? {
           INFINITARY_MAC_UPDATE_STAND_IN: OLDER,
           INFINITARY_MAC_UPDATE_STAND_IN_INSTALLS: installs,
+          INFINITARY_MAC_UPDATE_STAND_IN_FAILS: String(failedDownloads),
         }
       : {}),
   };
 }
 
 /** The app on the other computer, joined as a view of the computer whose window makes the link. */
-async function viewJoining(home: LaunchedApp, installs: string | null): Promise<LaunchedApp> {
+async function viewJoining(
+  home: LaunchedApp,
+  installs: string | null,
+  failedDownloads = 0,
+): Promise<LaunchedApp> {
   const invite = await home.page.evaluate(() => window.infinitary.devices.invite({ kind: "mac" }));
   const view = await launchApp({
     userDataDir: scratchDir("infinitary-app-follows-view-"),
-    env: viewEnv(installs),
+    env: viewEnv(installs, failedDownloads),
   });
   // Joining starts the window over, so its answer may never return to this page.
   await view.page.evaluate((link) => {
@@ -212,6 +217,51 @@ test("an app on another computer gets the first mate's computer's version by its
   } finally {
     for (const app of opened.reverse()) await app.close().catch(() => {});
     await provider.close();
+  }
+});
+
+// The captain's "why would it not go through by itself? ... we need to do a durable fix so all
+// users and future updates will go smoothly": one download that stopped partway raised the card.
+test("an app on another computer whose download stopped tries again by itself and starts on the version with no card", async () => {
+  test.setTimeout(180_000);
+  const opened: LaunchedApp[] = [];
+  try {
+    const home = await launchApp({
+      userDataDir: scratchDir("infinitary-app-follows-again-"),
+      env: { INFINITARY_DEVICE_NAME: HOME },
+    });
+    opened.push(home);
+    const version = await home.page.evaluate(
+      async () => (await window.infinitary.update.status()).currentVersion,
+    );
+    const installs = join(scratchDir("infinitary-app-follows-again-installs-"), "installs");
+    const view = await viewJoining(home, installs, 1);
+    opened.push(view);
+
+    const card = m.devicesAppCardTitle({ device: VIEW });
+    const titles = () =>
+      home.page.evaluate(async () =>
+        (await window.infinitary.cards.list()).map((shown) => shown.title),
+      );
+    const row = await viewRow(home);
+    // Its first download stops partway: the app's own updater says so, while its row still
+    // says it gets the version by itself and no card asks for it.
+    await expect
+      .poll(async () => (await view.page.evaluate(() => window.infinitary.update.status())).phase, {
+        timeout: 60_000,
+      })
+      .toBe("error");
+    await step(row, "getting", m.devicesAppGetting({ version, percent: "0" }));
+    expect(await titles()).not.toContain(card);
+    const kept = evidence();
+    if (kept) await regionShot(row, join(kept, "app-tries-again-row.png"));
+    // The next try gets it, and nobody uses the app there: it starts again on it.
+    await step(row, "restarting", m.devicesAppRestarting({ version }));
+    await installing(installs, version, 1);
+    expect(await titles()).not.toContain(card);
+    if (kept) await regionShot(row, join(kept, "app-tries-again-restarting-row.png"));
+  } finally {
+    for (const app of opened.reverse()) await app.close().catch(() => {});
   }
 });
 

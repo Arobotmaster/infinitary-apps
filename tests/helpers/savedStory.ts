@@ -26,6 +26,7 @@ export function storyFixture(): ChangePresentation {
     taskId: "ab12cd34",
     revision: 1,
     title: "One saved story",
+    squash: { subject: "fix: ship it", body: "The publication recovers." },
     base: original,
     head: original,
     destination: {
@@ -83,7 +84,7 @@ export async function saved(
   });
   await insertDirectPrTask(at.tasks, at.repos, { deviceId: "sleeping-work-computer" });
   const story = storyFixture();
-  const published = publishedStory(story, 23);
+  const published = { ...publishedStory(story, 23), title: at.forge.change?.title };
   const region = published.region;
   at.tasks.delivery.updateChangePresentation("ab12cd34", () => ({
     revisions: [story],

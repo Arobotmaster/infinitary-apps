@@ -209,6 +209,13 @@ export const turnFailedSchema = z.object({
    */
   refused: z.object({ category: z.string().optional() }).optional(),
   /**
+   * The server's own reason for a request it refused, as a custom
+   * connection's guarded transport kept it: one cleaned line, cut, never a
+   * secret (docs/custom-api.md, "P1: guarded transport"). It rides beside
+   * `error`, never in it. Absent from every other backend, and on an older side.
+   */
+  serverReason: z.string().optional(),
+  /**
    * A Claude Code policy left the client in neither permission bypass nor
    * auto mode, so a crewmate's commands and edits would each wait for a yes
    * nobody can give: the turn stopped before its work (docs/claude-client.md, "A
@@ -651,6 +658,8 @@ export const fmEventSchema = z.discriminatedUnion("type", [
     text: z.string(),
     /** Sent from the captain's own command, `infinitary-axi`, not the window. */
     through: throughSchema.optional(),
+    /** Spoken on a call with the first mate (docs/live-voice.md), not typed. */
+    spoken: z.literal(true).optional(),
     /** The message's id, which a take back names (src/shared/lastTurn.ts). Absent from an older core. */
     askId: z.string().optional(),
     /** When the core accepted the message, in ms since the epoch. Absent from an older core. */

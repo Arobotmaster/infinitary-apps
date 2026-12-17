@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { type ProcessResources, RESOURCE_READ_TIMEOUT_MS } from "@shared/resources";
+import { RESOURCE_READ_TIMEOUT_MS } from "@shared/resourceReadTimeout";
+import type { ProcessResources } from "@shared/resources";
 import { hostEnv } from "../hostEnv";
 import { hostPlatform } from "../platform";
 import { readProcTable } from "./linuxProcesses";

@@ -80,8 +80,8 @@
         "message": "<Button> size must be one of 'sm' | 'md' | 'lg'."
       },
       {
-        "selector": "JSXOpeningElement[name.name='CardStack'] > JSXAttribute > JSXIdentifier[name!=/^(?:index|count|pendingPage|unreadBefore|unreadAfter|unreadCurrent|onPrev|onNext|onNew|newLeft|turn|prevKeys|nextKeys|newKeys|viewSwitch|listing|width|children|peekStyle|envelopeHeight|style|key|ref|className|style|children)$/]",
-        "message": "<CardStack> doesn't accept that prop. Declared props: index, count, pendingPage, unreadBefore, unreadAfter, unreadCurrent, onPrev, onNext, onNew, newLeft, turn, prevKeys, nextKeys, newKeys, viewSwitch, listing, width, children, peekStyle, envelopeHeight, style."
+        "selector": "JSXOpeningElement[name.name='CardStack'] > JSXAttribute > JSXIdentifier[name!=/^(?:index|count|pendingPage|unreadBefore|unreadAfter|unreadCurrent|onPrev|onNext|onNew|onSeeShown|newLeft|turn|prevKeys|nextKeys|newKeys|viewSwitch|listing|width|children|peekStyle|envelopeHeight|style|key|ref|className|style|children)$/]",
+        "message": "<CardStack> doesn't accept that prop. Declared props: index, count, pendingPage, unreadBefore, unreadAfter, unreadCurrent, onPrev, onNext, onNew, onSeeShown, newLeft, turn, prevKeys, nextKeys, newKeys, viewSwitch, listing, width, children, peekStyle, envelopeHeight, style."
       },
       {
         "selector": "JSXOpeningElement[name.name='Crewmate'] > JSXAttribute > JSXIdentifier[name!=/^(?:status|size|style|key|ref|className|style|children)$/]",
@@ -164,8 +164,8 @@
         "message": "<Switch> doesn't accept that prop. Declared props: checked, onChange, label, disabled, aria-label, tabIndex, off, note."
       },
       {
-        "selector": "JSXOpeningElement[name.name='VoiceInput'] > JSXAttribute > JSXIdentifier[name!=/^(?:mode|keybindHint|disabled|value|onChange|level|onActivate|onAbandon|onAccept|onSubmit|onFocusChange|onKeystroke|width|style|inputRef|shellRef|maxHeight|attachments|onAttach|onPictureTooBig|onRemoveAttachment|onPaste|pastes|onPasteText|onInlinePaste|onRemovePaste|onCaretChange|onRecall|replacing|key|ref|className|style|children)$/]",
-        "message": "<VoiceInput> doesn't accept that prop. Declared props: mode, keybindHint, disabled, value, onChange, level, onActivate, onAbandon, onAccept, onSubmit, onFocusChange, onKeystroke, width, style, inputRef, shellRef, maxHeight, attachments, onAttach, onPictureTooBig, onRemoveAttachment, onPaste, pastes, onPasteText, onInlinePaste, onRemovePaste, onCaretChange, onRecall, replacing."
+        "selector": "JSXOpeningElement[name.name='VoiceInput'] > JSXAttribute > JSXIdentifier[name!=/^(?:mode|keybindHint|disabled|value|onChange|level|onActivate|onAbandon|onAccept|onSubmit|onFocusChange|onKeystroke|width|style|inputRef|shellRef|maxHeight|attachments|onAttach|onPictureTooBig|onRemoveAttachment|onPaste|pastes|onPasteText|onRemovePaste|onCaretChange|onRecall|replacing|key|ref|className|style|children)$/]",
+        "message": "<VoiceInput> doesn't accept that prop. Declared props: mode, keybindHint, disabled, value, onChange, level, onActivate, onAbandon, onAccept, onSubmit, onFocusChange, onKeystroke, width, style, inputRef, shellRef, maxHeight, attachments, onAttach, onPictureTooBig, onRemoveAttachment, onPaste, pastes, onPasteText, onRemovePaste, onCaretChange, onRecall, replacing."
       },
       {
         "selector": "JSXOpeningElement[name.name='VoiceInput'] > JSXAttribute[name.name='mode'] > Literal[value!=/^(?:idle|recording)$/]",

@@ -250,7 +250,7 @@ const CASES: WordsCases<FirstmateIdleWakeKind> = {
         },
       },
       words:
-        "[fm-op] task INF-12 \"Restructure the wakes file\" was stopped by its review INF-14 15m ago and waits in the backlog: CONTRIBUTING.md says a release workflow change waits for a maintainer. It waits until a maintainer replies on the change. While it waits nothing returns to review and no review handoff reaches it. Start it with update_task start_now only on the captain's words to start it (from naming where they are, or this turn's) or once what it waits for has cleared (reason naming what cleared); otherwise put the stop to the captain on a card naming it in task_id, or drop it with update_task drop and a reason if it is no longer needed. You are told this once: if it still stands after this turn, the app shows the captain one card about it.",
+        "[fm-op] task INF-12 \"Restructure the wakes file\" was stopped by its review INF-14 15m ago and waits in the backlog: CONTRIBUTING.md says a release workflow change waits for a maintainer. It waits until a maintainer replies on the change. While it waits nothing returns to review and no review handoff reaches it. Start it with update_task start_now only on the captain's words to start it (from naming where they are, or this turn's) or once what it waits for has cleared (reason naming what cleared); otherwise put the stop to the captain on a card naming it in task_id, and when they say to keep it waiting, record that with update_task captain_stop true; or drop it with update_task drop and a reason if it is no longer needed. You are told this once: if it still stands after this turn, the app shows the captain one card about it.",
     },
   ],
   "idle-owed": [

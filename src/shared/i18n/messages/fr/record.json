@@ -196,6 +196,9 @@
     "other": "En attente de {open} sur ses {total} parties"
   },
   "recordPartsOpenGuidance": "{counts}. Cette tâche se ferme d’elle-même une fois ses parties closes.",
+  "recordPartsOpenUnderFinishedGuidance": "{counts}. Sous ses parties terminées : {under}. Cette tâche se ferme d’elle-même une fois ses parties closes.",
+  "recordPartsUnderFinished": "En attente du travail sous ses parties terminées",
+  "recordPartsUnderFinishedGuidance": "Sous ses parties terminées : {under}.",
   "recordPersonalNone": "Aucune, sur {computer}",
   "recordPersonalVersion": "Version {version} du {when}, sur {computer}",
   "recordPolicyParentTask": "Tâche parente",

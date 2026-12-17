@@ -33,7 +33,7 @@ source:
   "#computer-where-your-first-mate-lives":
     "83a7f690d4e71aa8"
   "#controlling":
-    "99168d68de8647f8"
+    "25ff0e7c86001454"
   "#copy-of-your-first-mate":
     "be61dea015d1c5e3"
   "#crews-browser":
@@ -92,6 +92,8 @@ source:
     "d242df58a8ef70b9"
   "#project":
     "7b6ff2df7e14b465"
+  "#project-files":
+    "fbd3d089994fe8b8"
   "#pull-request":
     "72007872944e1c2d"
   "#put-aside":
@@ -224,7 +226,7 @@ Veja [Seus outros computadores](/pt-br/your-other-computers/#the-computer-where-
 ### Controlando {#controlling}
 
 O que outro computador que você adicionou faz enquanto o Infinitary está aberto nele: mostra o seu imediato a partir do computador onde ele vive.
-O topo da janela dele diz “Controlando seu imediato em” e o nome desse computador.
+O topo da janela dele mostra o nome desse computador depois de um ponto; deixe o ponteiro sobre o ponto, ou chegue até ele com Tab, para ler “Controlando” e esse nome.
 Veja [Seus outros computadores](/pt-br/your-other-computers/#control-your-first-mate-from-another-computer).
 
 ### Cópia do seu imediato {#copy-of-your-first-mate}
@@ -359,6 +361,12 @@ Veja [O navegador da tripulação](/pt-br/the-crews-browser/#private-sites).
 Aquilo em que a sua tripulação trabalha: um repositório, ou vários que andam juntos.
 Toda tarefa pertence a um projeto.
 Veja [Projetos](/pt-br/projects/).
+
+### Arquivos do projeto {#project-files}
+
+A pasta `.infinitary` na raiz de um repositório, com ajustes e automações que todos que trabalham nele compartilham.
+O Infinitary a lê do branch padrão, e uma automação nova vinda dela espera você ativá-la.
+Veja [Arquivos do projeto](/pt-br/project-files/).
 
 ### Solicitação de pull {#pull-request}
 

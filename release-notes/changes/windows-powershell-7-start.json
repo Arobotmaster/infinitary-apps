@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "windows-powershell-7-start",
+      "kind": "fix",
+      "area": "other",
+      "title": "Infinitary opens on Windows when you start it from PowerShell 7",
+      "body": "When you started Infinitary from a PowerShell 7 window, it stopped at \"Infinitary could not check this folder\" every time. It now checks your saved work's folder and opens, as it does from the Start menu, and can check the Git for Windows installer it downloads.",
+      "noPicture": "No view changes: the app opens its usual window instead of the refusal window it showed before.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

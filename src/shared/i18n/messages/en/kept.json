@@ -1,5 +1,4 @@
 {
-  "keptCap": "Cannot merge yet: it is waiting for your answer about its repair attempts. Your merge is kept for after that.",
   "keptChecks": "Your merge waits: the checks have not all passed. Your approval is kept. If a fix changes the work, its crewmate asks you again, unless the task merges on its own; otherwise the merge runs when its checks pass.",
   "keptChecksFailed": "Your merge waits for a fix: its checks failed. A fix brings a new version with fresh checks: when it changed the work, its crewmate asks you again on a new card, unless the task merges on its own; otherwise your merge runs once they pass.",
   "keptConflict": "Cannot merge yet: it conflicts with newer work in the project. Your merge is kept and runs once its crewmate has brought it up to date and its checks pass.",

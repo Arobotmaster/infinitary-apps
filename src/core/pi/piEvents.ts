@@ -12,6 +12,7 @@ import { isMessageTooBig } from "@shared/plainProblem";
 import { BEDROCK_PROVIDER_ID } from "@shared/providers";
 import type { SessionEvent } from "../session/session";
 import { bedrockCode } from "./bedrock";
+import { customRefusalReason } from "./customApiStream";
 import { reportedCountsOf } from "./usagePresence";
 
 const [COMPACTION_TOOL, RETRY_TOOL] = PROGRESS_TOOL_NAMES;
@@ -90,6 +91,7 @@ export function fmEventsFromPiEvent(event: unknown, taskId: string, provider?: s
           ...(provider === BEDROCK_PROVIDER_ID
             ? classifyBedrockCode(bedrockCode(typed.message as AssistantMessage))
             : { error }),
+          ...serverReasonOf(typed.message),
           ...(isOutOfCreditsRefusal(provider, error)
             ? { cutOff: { class: "no_headroom" as const } }
             : {}),
@@ -124,7 +126,24 @@ export function fmEventsFromPiEvent(event: unknown, taskId: string, provider?: s
     }
     case "auto_retry_start": {
       const attempt = Number(typed.attempt);
+      // Pi numbers a run of retries from 1 and sends one auto_retry_end for
+      // the whole run, naming its last attempt. A later attempt starting is
+      // the earlier one's failure, so it ends that attempt's call here, or the
+      // call would stay open for the rest of the turn.
+      const earlier: FmEvent[] =
+        attempt > 1
+          ? [
+              {
+                type: "tool_end",
+                taskId,
+                callId: `${taskId}:retry:${attempt - 1}`,
+                toolName: RETRY_TOOL,
+                isError: true,
+              },
+            ]
+          : [];
       return [
+        ...earlier,
         { type: "tool_start", taskId, callId: `${taskId}:retry:${attempt}`, toolName: RETRY_TOOL },
       ];
     }
@@ -204,6 +223,12 @@ function closingText(message: unknown): string | undefined {
     .join("\n")
     .trim();
   return text || undefined;
+}
+
+function serverReasonOf(message: unknown): { serverReason?: string } {
+  if (!message || typeof message !== "object") return {};
+  const reason = customRefusalReason(message as AssistantMessage);
+  return reason ? { serverReason: reason } : {};
 }
 
 function errorFromMessage(message: unknown): string | undefined {

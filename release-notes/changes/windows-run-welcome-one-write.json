@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-run-welcome-one-write",
+      "reason": "Windows is not a supported platform yet: a Windows PC's work run now saves each welcome's address, home name and where it runs in one write, so a program holding the record open cannot refuse a second write. On a Mac or Linux computer the record is the same; a record the run cannot save now says why and is saved at the next welcome."
+    }
+  ]
+}

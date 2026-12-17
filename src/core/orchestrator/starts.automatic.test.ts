@@ -8,6 +8,8 @@
  */
 import { execFileSync } from "node:child_process";
 import type { FmEvent } from "@shared/events";
+import { inLanguage } from "@shared/i18n/current";
+import { wordSaid } from "@shared/i18n/said";
 import {
   AUTOMATIC_COMPUTER,
   type PlacementWait,
@@ -296,6 +298,84 @@ describe("an Automatic wait in Activity", () => {
     expect(ops.some((line) => line.includes("has not started yet"))).toBe(false);
   });
 
+  // INF-7765: a room wait read in English on the tile, in Activity, on the
+  // timeline and in Details, whatever language the person chose; so did
+  // the line for a task that waits for the computer Automatic chose.
+  it("reads a wait in the person's chosen language on the tile, in Activity, on the timeline and in Details", async () => {
+    const dir = scratchDir("infinitary-automatic-language-");
+    execFileSync("git", ["-C", dir, "init", "--initial-branch=main"]);
+    execFileSync("git", ["-C", dir, "remote", "add", "origin", "https://github.com/o/ledger.git"]);
+    const room = compared({
+      rejections: ["cpu-busy", "memory-busy"],
+      capacity: { cpu: 0.2, memoryBytes: 1024 ** 3 },
+    });
+    const stale = compared({ rejections: ["resources-stale"] });
+    let wait = room;
+    const { supervisor, repos, tasks, events } = setup(fakeCrewmate(), {
+      automatic: { choose: async () => ({ wait }) },
+    });
+    const { repo } = await repos.setup({ kind: "adopt", path: dir, name: "ledger" });
+    repos.setRunsOn(repo.id, AUTOMATIC_COMPUTER);
+    // Started with Start now, so the note that it waits for a computer is written.
+    const task = seedTask(tasks, {
+      id: "footer",
+      title: "Fix the ledger footer",
+      repoId: repo.id,
+      status: "queued",
+    });
+    const notes = () =>
+      events.flatMap((event) =>
+        event.type === "firstmate_note" && event.taskId === task.id ? [event] : [],
+      );
+    const fact = { m: "placeSpareCpuMemoryWait" };
+    const german =
+      "Wartet auf einen passenden Computer mit freier Rechenleistung und freiem Arbeitsspeicher zum Starten. Bestehende Arbeit bleibt, wo sie begonnen hat.";
+
+    await supervisor.starts.startQueuedNow(task.id);
+    await tick();
+    const waiting = tasks.get(task.id) as TaskRecord;
+    expect(waiting.shape?.placement_wait?.said).toEqual(fact);
+    const tile = inLanguage("de", () => queueWaitOf(waiting, [], []))?.line;
+    expect(tile?.startsWith(`${german} · seit `)).toBe(true);
+    expect(notes().map((note) => note.said)).toEqual([
+      { m: "placeTaskWait", a: { title: task.title, wait: fact } },
+    ]);
+    expect(inLanguage("de", () => notes().map((note) => note.said && wordSaid(note.said)))).toEqual(
+      [`„Fix the ledger footer“: ${german}`],
+    );
+    expect(
+      tasks.timeline(task.id).findLast((event) => event.text === room.words)?.data,
+    ).toMatchObject({ said: fact });
+    expect(inLanguage("de", () => supervisor.placement.runsOnFact(waiting)?.reason)).toBe(german);
+
+    // Automatic chose this computer, and its next comparison waits on another reason.
+    tasks.placement.commitPlacement(task.id, () =>
+      placementSnapshotSchema.parse({
+        version: 1,
+        at: Date.parse("2026-12-14T10:40:00Z"),
+        computerId: null,
+        computerName: "This computer",
+        physicalComputerId: "a".repeat(64),
+        orderId: "order-1",
+        demand: STANDARD,
+        model: { provider: "fm-mock", id: "mock-1" },
+        acceptedFallback: false,
+        requirements: { tools: [] },
+        candidateCount: 1,
+        candidates: [],
+      }),
+    );
+    wait = stale;
+    await supervisor.starts.dispatchQueuedTask(task.id);
+    expect(notes()[1]?.said).toEqual({
+      m: "placeTaskChosenComputerWait",
+      a: { title: task.title },
+    });
+    expect(inLanguage("de", () => wordSaid(notes()[1]?.said ?? { m: "" }))).toBe(
+      "„Fix the ledger footer“ wartet, bis der gewählte Computer die Vorbereitung bestätigt. Sie startet nirgendwo anders.",
+    );
+  });
+
   // INF-67's R1: under load the quarter-second processor reading flickers,
   // so one sweep reads processing capacity short and the next only memory.
   it("says a wait for room once while memory stays short and the processor reading flickers", async () => {
@@ -530,7 +610,7 @@ describe("an Automatic wait in Activity", () => {
     execFileSync("git", ["-C", dir, "init", "--initial-branch=main"]);
     execFileSync("git", ["-C", dir, "remote", "add", "origin", "https://github.com/o/ledger.git"]);
     const fable = "claude-fable-5-2";
-    const wait = { kind: "model" as const, words: placementNamedModelWait(fable) };
+    const wait = placementNamedModelWait(fable);
     // The commitment Automatic saved when this computer still served the model.
     const committed = placementSnapshotSchema.parse({
       version: 1,

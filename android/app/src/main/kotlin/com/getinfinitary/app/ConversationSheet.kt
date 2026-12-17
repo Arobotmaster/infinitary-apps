@@ -31,12 +31,14 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +61,7 @@ import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneRequest
 import com.getinfinitary.kit.PhoneSession
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -73,22 +76,94 @@ import java.time.format.FormatStyle
 private const val PAGE = 30
 
 /**
+ * What the Conversation keeps while it is away, as the iPhone's `PhoneConversationModel` does: the view it shows, and the
+ * card a tile opened on Home, which brings the Conversation back on that view once Home showed the card and it left.
+ */
+@Stable
+class ConversationKept(cards: Boolean = false, opened: String? = null, shown: Boolean = false) {
+    /** Cards shows rather than Everything. */
+    var cards by mutableStateOf(cards)
+    /** The card a tile opened on Home, until the Conversation comes back or lets it go. */
+    var opened by mutableStateOf(opened)
+        private set
+    private var shown by mutableStateOf(shown)
+
+    /** A press on the message box's rounds opens the Conversation afresh, on Everything. */
+    fun afresh() { cards = false; opened = null; shown = false }
+
+    /** A tile opened `card` on Home, which may already show it. */
+    fun tileOpened(card: String) { opened = card; shown = false }
+
+    /**
+     * Home shows `card`, the computer's card in view or null, and `onHome` says whether Home is on screen at all. True once
+     * the card a tile opened has shown and Home no longer shows it, when the Conversation comes back; leaving Home for
+     * another tab lets the card go without it, as the iPhone's does.
+     */
+    fun homeShows(card: String?, onHome: Boolean): Boolean {
+        val tile = opened ?: return false
+        when {
+            !onHome -> opened = null
+            card == tile -> shown = true
+            shown -> { opened = null; return true }
+        }
+        return false
+    }
+
+    companion object {
+        val Saver: Saver<ConversationKept, Any> = listSaver(
+            save = { listOf(it.cards, it.opened, it.shown) },
+            restore = { ConversationKept(it[0] as Boolean, it[1] as String?, it[2] as Boolean) },
+        )
+    }
+}
+
+/**
+ * A tile's card on Home, as the iPhone's tile shows it (`PhoneMessageContext.openCard`): one on the stage comes forward and
+ * one put aside comes back first, while one no longer live, answered or ended, is read again before the show, so Home
+ * stands it alone as a past card. A card the computer no longer keeps opens nothing, and the Conversation stays.
+ * `close` puts the Conversation away just before Home shows the card. The reads run on `scope`, which outlives the sheet.
+ */
+fun ConversationKept.openOnHome(id: String, session: PhoneSession, focus: ProjectFocus, scope: CoroutineScope, close: () -> Unit) =
+    openCardOnHome(id, session, focus, scope) { tileOpened(id); close() }
+
+/**
+ * A card on Home by its id, as the iPhone's `PhoneMessageContext.openCard`: one on the stage comes forward, one put aside
+ * comes back first, and one no longer live is read again and stands alone as a past card. `before` runs just before Home
+ * shows it; a card the computer no longer keeps opens nothing.
+ */
+fun openCardOnHome(id: String, session: PhoneSession, focus: ProjectFocus, scope: CoroutineScope, before: () -> Unit = {}) {
+    fun show() { before(); session.show(id) }
+    // The stage's own rule (`onStage`): a card awaiting its author is off the stage unless it was sent back.
+    val live = session.cards.value.firstOrNull { it.id == id && !it.isPast && (it.awaiting == null || it.sentBackAt != null) }
+    if (live != null) {
+        if (live.minimized) scope.launch { attempt { session.bringBack(id) } }
+        focus.letThrough(id)
+        show()
+        return
+    }
+    scope.launch {
+        attempt { session.readPast(id) }
+        if (session.pastCards.value.any { it.id == id }) show()
+    }
+}
+
+/**
  * The phone's Conversation, opened from the message box's rounds: Everything draws each round oldest first with day and
  * time marks, reading earlier pages as the reader scrolls up; Cards lists the cards waiting on the captain, then those
- * they answered. A card's tile brings it forward on Home. A computer from before the Conversation answers no read: the
- * last turn stands in, said so.
+ * they answered. A card's tile opens it on Home (`openCard`). The view shown is `kept`'s, so the Conversation comes back
+ * on it. A computer from before the Conversation answers no read: the last turn stands in, said so.
  */
 @Composable
-fun ConversationSheet(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, onClose: () -> Unit) {
+fun ConversationSheet(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, kept: ConversationKept, openCard: (String) -> Unit, onClose: () -> Unit) {
     val palette = LocalPalette.current
     val scope = rememberCoroutineScope()
     val lastTurnJson by session.lastTurn.collectAsState()
     val busy by session.firstmateBusy.collectAsState()
     val reach by session.reach.collectAsState()
     val cards by session.cards.collectAsState()
+    val revision by session.conversationRevision.collectAsState()
     val turn = remember(lastTurnJson) { lastTurnJson?.let { runCatching { PhoneLastTurn.read(it) }.getOrNull() } }
 
-    var cardsShown by rememberSaveable { mutableStateOf(false) }
     var rounds by remember { mutableStateOf<List<PhoneConversationRound>>(emptyList()) }
     var more by remember { mutableStateOf(false) }
     var read by remember { mutableStateOf(false) }
@@ -106,8 +181,9 @@ fun ConversationSheet(session: PhoneSession, focus: ProjectFocus, frosted: Boole
         return PhoneConversationPage.read(session.read(PhoneRequest.`conversation`.raw, listOf(JsonObject(query))))
     }
 
-    // Read on opening, again whenever the last turn moved or the focus did, and once the computer is back in reach.
-    LaunchedEffect(lastTurnJson, focus.focus, reach) {
+    // Read on opening, again whenever the last turn moved, the strip read a newest page unlike the one it held (a card
+    // answered or a line under a card) or the focus moved, and once the computer is back in reach.
+    LaunchedEffect(lastTurnJson, revision, focus.focus, reach) {
         if (reach != PhoneReach.InReach) return@LaunchedEffect
         val project = focus.focus
         val asked = turn
@@ -142,8 +218,6 @@ fun ConversationSheet(session: PhoneSession, focus: ProjectFocus, frosted: Boole
     }
 
     val shown = PhoneConversation.strip(turn, if (read && !partial) rounds else null, readAt, count = Int.MAX_VALUE)
-    val openCard: (String) -> Unit = { id -> focus.letThrough(id); session.show(id); onClose() }
-
     PhoneSheet(frosted, onClose, tall = true) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).testTag("conversation-sheet")) {
             Text(
@@ -156,7 +230,7 @@ fun ConversationSheet(session: PhoneSession, focus: ProjectFocus, frosted: Boole
                 val choices = listOf(false to PhoneMessages.`shellConversationEverything`(), true to PhoneMessages.`shellConversationCards`())
                 choices.forEachIndexed { index, (cardsChoice, label) ->
                     SegmentedButton(
-                        selected = cardsShown == cardsChoice, onClick = { cardsShown = cardsChoice },
+                        selected = kept.cards == cardsChoice, onClick = { kept.cards = cardsChoice },
                         shape = SegmentedButtonDefaults.itemShape(index, choices.size),
                         colors = SegmentedButtonDefaults.colors(
                             activeContainerColor = palette.accentDim, activeContentColor = palette.text,
@@ -168,7 +242,7 @@ fun ConversationSheet(session: PhoneSession, focus: ProjectFocus, frosted: Boole
                     ) { Text(label, style = PhoneFonts.subheadline) }
                 }
             }
-            if (cardsShown) {
+            if (kept.cards) {
                 CardsView(cards, focus, shown, openCard)
             } else {
                 Everything(session, shown, partial, more, read || turn == null, busy, ::readEarlier, openCard)

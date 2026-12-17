@@ -16,7 +16,7 @@ import { mateBubble } from "./lastTurn";
 import { type LaunchedApp, launchApp } from "./launch";
 import { type MockProviderServer, startMockProvider } from "./mockProvider";
 import { promptInput } from "./prompt";
-import { latestContext, requestToolNames } from "./providerRequest";
+import { firstmateToolNames, latestContext, requestToolNames } from "./providerRequest";
 import { framedKeyPart, linkedTaskKeys, recordCard, recordFrame } from "./rails";
 import { KNOWLEDGE_FACT_PROMPT_MARKER, knowledgeFact } from "./scenarios/knowledgeFact";
 import { clickInBody, showCard, shownCardFrame } from "./stack";
@@ -168,7 +168,8 @@ test("stable and alpha share Knowledge reads, tools, citations and purge", async
     const alpha = await launch(userDataDir, ALPHA, mockProvider);
     try {
       const requests = await say(alpha, KNOWLEDGE_FACT_PROMPT_MARKER);
-      expect(requestToolNames(requests[0] ?? "")).toEqual(
+      // An alpha's first mate holds its tools as commands (docs/axi-commands.md, "The switch").
+      expect(firstmateToolNames(requests[0] ?? "")).toEqual(
         expect.arrayContaining(["knowledge", "record_knowledge"]),
       );
       expect(await purgeScope(alpha.page)).toEqual(PURGE_SCOPE);

@@ -4,6 +4,7 @@ import type { OwnList } from "./ownList";
 import {
   type Appearance,
   ambientStyleIn,
+  crewLabelsOf,
   DEFAULT_AMBIENT_VOLUME,
   DEFAULT_APPEARANCE,
   type ShellPreferences,
@@ -46,9 +47,11 @@ export const ownColorThemesValue = (c: unknown) => ({
 export const fontsValue = (c: unknown) => ({ fonts: look(c).fonts ?? {} });
 export const washValue = (c: unknown) => ({ strength: look(c).washStrength ?? DEFAULT_WASH });
 export const sizeValue = (c: unknown) => ({ size: look(c).size ?? DEFAULT_SIZE });
+/** Whether crew labels show at all, whatever they show: the older switch's value, kept for panels. */
 export const crewModelNamesValue = (c: unknown) => ({
-  visible: look(c).showCrewModelNames ?? true,
+  visible: crewLabelsOf(look(c)) !== "off",
 });
+export const crewLabelsValue = (c: unknown) => ({ label: crewLabelsOf(look(c)) });
 export const crewGroupingValue = (c: unknown) => ({
   grouping: look(c).crewGrouping ?? ("computer" as const),
 });

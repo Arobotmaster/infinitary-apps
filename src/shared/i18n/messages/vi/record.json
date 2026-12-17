@@ -164,6 +164,9 @@
     "other": "Đang chờ {open} trên tổng số {total} phần"
   },
   "recordPartsOpenGuidance": "{counts}. Tác vụ này sẽ tự đóng khi các phần của nó đóng hết.",
+  "recordPartsOpenUnderFinishedGuidance": "{counts}. Dưới các phần đã xong của nó: {under}. Tác vụ này sẽ tự đóng khi các phần của nó đóng hết.",
+  "recordPartsUnderFinished": "Đang chờ công việc dưới các phần đã xong của nó",
+  "recordPartsUnderFinishedGuidance": "Dưới các phần đã xong của nó: {under}.",
   "recordPersonalNone": "Không có, trên {computer}",
   "recordPersonalVersion": "Phiên bản {version} từ {when}, trên {computer}",
   "recordPolicyParentTask": "Tác vụ cha",

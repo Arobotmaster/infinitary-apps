@@ -89,7 +89,7 @@ function fixture(seat: string = CLAUDE_PROVIDER_ID) {
   const usage = new UsageStore(db);
   const notes: string[] = [];
   /** The projects the standing list reads batch lines from. */
-  const projects: { name: string; batch?: BatchRecord }[] = [];
+  const projects: { id: string; name: string; batch?: BatchRecord }[] = [];
   const scheduler = new Scheduler({
     store: schedules,
     notify: (wake, origin) => inbox.enqueue(FIRSTMATE_RECIPIENT, wake, undefined, origin),
@@ -356,7 +356,7 @@ describe("when a beat goes out", () => {
       at: f.clock.now,
     };
     const batch: BatchRecord = { line: [change], receipts: [], leftOut: [] };
-    f.projects.push({ name: "infinitary", batch });
+    f.projects.push({ id: "infinitary", name: "infinitary", batch });
     // In line, before any batch formed after it: no beat.
     expect(f.run(first - MINUTE)).toEqual([]);
     batch.formed = first;

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "phone-settings-counts-in-your-language",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Settings on your iPhone and iPad counts runbooks and automations in your language",
+      "body": "In Settings on your iPhone or iPad, the Runbooks row says how many runbooks are on and off, and the Automation row how many automations are active and paused. Both lines now read in the language the phone speaks, as the other rows already did. Before, they were always in English, and in Arabic they read out of order.",
+      "noPicture": "Only the words of two existing lines change; the list's layout stays the same.",
+      "noDocsSite": "No docs site page shows the words of these two lines.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

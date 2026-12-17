@@ -9,6 +9,7 @@
 import { frameServedInput } from "@shared/servedFrame";
 import { encode } from "@toon-format/toon";
 import { describe, expect, it } from "vitest";
+import { SEAT_COMMAND_TOOL_NAME, seatCommandsNote } from "../src/core/axi/seatCommands";
 import { BROWSER_COMMAND } from "../src/core/browser/commandWords";
 import { DELIVERY_CHANGES, DELIVERY_COMPLETE } from "../src/core/orchestrator/contextDelivery";
 import { IN_TURN } from "../src/core/orchestrator/openWork";
@@ -36,6 +37,7 @@ import {
 import { newestOpenAsk } from "./e2e/mockProvider";
 import {
   calledTool,
+  firstmateToolNames,
   indexTaskId,
   lookUpTask,
   providerMessages,
@@ -44,6 +46,7 @@ import {
   spawnedTaskOf,
   toolCallCount,
 } from "./e2e/providerRequest";
+import { firstmateTools } from "./helpers/firstmateTools";
 
 /** A chat-completions tool loop's two legs, as Pi sends them. */
 const chatCall = (name: string, args: unknown, id = "call_1") => ({
@@ -146,6 +149,135 @@ describe("calledTool reads a call of a tool, never its definition", () => {
       ],
     });
     expect(calledTool(body, "report")).toBe(true);
+  });
+});
+
+// Intent: INF-10069's approved plan, part `firstmate-commands`, "nobody should notice": a first
+// mate served commands calls a tool by running its command, and a scenario that waits for that
+// tool's call has to see it. A stand-in that reads no `record_knowledge` call in the command it
+// has just sent repeats it until the turn's request cap, as the knowledge gate's does on an alpha
+// build.
+describe("calledTool reads a first mate's command as a call of the tool it runs", () => {
+  /** The knowledge gate scenario's call, as the stand-in sends it to a first mate served commands. */
+  const record =
+    'infinitary-knowledge-axi record --input \'{"action":"publish","request_id":"deploy-day","kind":"concept","title":"Deploy day","text":"Deploys happen on Tuesdays."}\'';
+  const ask = { role: "user", content: "remember that deploys happen on tuesdays" };
+
+  it("on Pi's completions wire", () => {
+    const body = JSON.stringify({
+      messages: [ask, chatCall(SEAT_COMMAND_TOOL_NAME, { command: record }), chatResult("ok")],
+    });
+    expect(toolCallCount(body, "record_knowledge")).toBe(1);
+    expect(calledTool(body, "knowledge")).toBe(false);
+    expect(calledTool(body, SEAT_COMMAND_TOOL_NAME)).toBe(true);
+  });
+
+  it("on the Responses wire, as Pi 1.8.0 sends a finished call", () => {
+    const body = JSON.stringify({
+      input: [
+        { role: "user", content: [{ type: "input_text", text: ask.content }] },
+        {
+          type: "function_call",
+          id: "fc_1_1",
+          call_id: "call_1_1",
+          name: SEAT_COMMAND_TOOL_NAME,
+          status: "completed",
+          arguments: JSON.stringify({ command: record }),
+        },
+        { type: "function_call_output", call_id: "call_1_1", output: "ok" },
+      ],
+    });
+    expect(toolCallCount(body, "record_knowledge")).toBe(1);
+    expect(calledTool(body, "knowledge")).toBe(false);
+  });
+
+  it("on Anthropic's wire, under the name Claude's client serves the command tool by", () => {
+    const body = JSON.stringify({
+      messages: [
+        { role: "user", content: [{ type: "text", text: ask.content }] },
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool_use",
+              id: "toolu_1",
+              name: `${CLAUDE_SEAT_TOOL_PREFIX}${SEAT_COMMAND_TOOL_NAME}`,
+              input: { command: record },
+            },
+          ],
+        },
+        { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: "ok" }] },
+      ],
+    });
+    expect(toolCallCount(body, "record_knowledge")).toBe(1);
+    expect(calledTool(body, "knowledge")).toBe(false);
+  });
+
+  it("counts each command of a joined line, and neither a help read nor a line that runs nothing", () => {
+    const line = (command: string, id: string) => [
+      chatCall(SEAT_COMMAND_TOOL_NAME, { command }, id),
+      chatResult("ok", id),
+    ];
+    const body = JSON.stringify({
+      messages: [
+        ask,
+        ...line("infinitary-task-axi create --help --full", "call_1"),
+        ...line(
+          "infinitary-task-axi create --title 'Repair the gauge' --goal 'The gauge reads true again.' && infinitary-card-axi emit --title 'Gauge repair filed' --body '<p>It waits in the backlog.</p>'; infinitary-card-axi emit --title 'Second note' --body '<p>Filed.</p>'",
+          "call_2",
+        ),
+        ...line("infinitary-card-axi close --card-id 'card-1' | tee card.txt", "call_3"),
+      ],
+    });
+    expect(toolCallCount(body, "create_task")).toBe(1);
+    expect(toolCallCount(body, "emit_card")).toBe(2);
+    expect(toolCallCount(body, "close_card")).toBe(0);
+  });
+});
+
+// Intent: the knowledge gate's "stable and alpha share Knowledge reads, tools, citations and
+// purge" (docs/knowledge.md, "Who has it"): the journey reads which tools an alpha's first mate
+// holds, and it holds them as commands its instructions list. The reader reads that list only
+// where the request offers the command tool, so it never reports a tool a typed request lacks.
+describe("firstmateToolNames reads the tools a first mate holds, typed or as commands", () => {
+  it("reads the typed tools a request offers", () => {
+    const body = JSON.stringify({
+      tools: [
+        { type: "function", function: { name: "knowledge", parameters: {} } },
+        { type: "function", function: { name: "record_knowledge", parameters: {} } },
+      ],
+      messages: [{ role: "system", content: "Be brief." }],
+    });
+    expect(firstmateToolNames(body)).toEqual(["knowledge", "record_knowledge"]);
+  });
+
+  it.each([
+    ["Pi's completions", "", (text: string) => ({ messages: [{ role: "system", content: text }] })],
+    [
+      "Anthropic's, under the names Claude's client serves",
+      CLAUDE_SEAT_TOOL_PREFIX,
+      (text: string) => ({ system: [{ type: "text", text }], messages: [] }),
+    ],
+  ])("reads the listed tools behind the command tool on %s", async (_, prefix, instructions) => {
+    const held = await firstmateTools();
+    const offered = [`${prefix}${SEAT_COMMAND_TOOL_NAME}`, `${prefix}read_more`];
+    const body = JSON.stringify({
+      tools: offered.map((name) => ({ name, input_schema: { type: "object" } })),
+      ...instructions(`You are the first mate.\n\n${seatCommandsNote(held)}\n\n- Stay brief.`),
+    });
+    const names = firstmateToolNames(body);
+    expect(names).toEqual(expect.arrayContaining(["knowledge", "record_knowledge"]));
+    expect([...names].sort()).toEqual(
+      [...offered, ...held.map((tool) => tool.name).filter((name) => name !== "read_more")].sort(),
+    );
+  });
+
+  it("reads no tool off a list while the request offers the typed tools", async () => {
+    const body = JSON.stringify({
+      tools: [{ type: "function", function: { name: "tasks", parameters: {} } }],
+      messages: [{ role: "system", content: seatCommandsNote(await firstmateTools()) }],
+    });
+    expect(firstmateToolNames(body)).toEqual(["tasks"]);
   });
 });
 

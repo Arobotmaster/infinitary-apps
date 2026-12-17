@@ -36,14 +36,14 @@ export function createInstallPluginTool(delegate: InstallPluginDelegate) {
       "The host fetches, pins and checks it; only the captain's consent card adds it.",
       "Runbooks carry guidance, HTML parts and pictures, not scripts. A declared replacement turns the named built-in off.",
       "A panel inside stays inert: add its folder separately for consent. Runbook updates always ask.",
-      "Remove an added runbook with action remove and its id as spec. Acts only on the captain's own turn.",
+      "Acts only on the captain's own turn.",
     ].join(" "),
     parameters: Type.Object({
       from: Type.Optional(stringEnum(["npm", "git", "path"])),
       action: Type.Optional(stringEnum(["add", "remove"])),
       spec: Type.String({
         description:
-          "The package, git address or full folder path to add; the added runbook id to remove",
+          "The package, git address or full folder path to add; with action remove, the added runbook id",
       }),
       evidence: Type.String({ description: "The captain's words that asked for this" }),
     }),

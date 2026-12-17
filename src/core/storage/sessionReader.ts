@@ -467,6 +467,19 @@ class ClaudeSessionMapper {
 let lastGeneration = 0;
 
 /**
+ * What a follower's `read` answers: the entries, their generation, and the
+ * file as that read found it on disk (null when it could not be read). The
+ * follower takes in new lines only when the size grows and starts over only
+ * on another inode or a shorter file, so a file whose inode and size still
+ * match would read as the same entries.
+ */
+export type FollowerRead = {
+  entries: readonly JsonRecord[];
+  generation: number;
+  file: { ino: number; size: number } | null;
+};
+
+/**
  * A session followed as it grows, whichever backend writes it: each `read`
  * parses only the whole lines appended since the last, and answers the
  * session's entries in the Pi dialect as `readSession` maps them (a Claude
@@ -502,19 +515,19 @@ export class SessionFollower {
    * The session's entries so far, and a number that moves each time they
    * change, which no other follower's entries ever carry.
    */
-  read(): { entries: readonly JsonRecord[]; generation: number } {
+  read(): FollowerRead {
     let size: number;
     let ino: number;
     try {
       ({ size, ino } = statSync(this.path));
     } catch {
-      return { entries: this.entries(), generation: this.generation };
+      return { entries: this.entries(), generation: this.generation, file: null };
     }
     if (size < this.offset || ino !== this.ino || this.dialect === null) this.reset();
     this.ino = ino;
     if (this.dialect === null) {
       this.dialect = sessionDialectAt(this.path);
-      if (this.dialect === null) return { entries: [], generation: this.generation };
+      if (this.dialect === null) return { entries: [], generation: this.generation, file: null };
       if (this.dialect === "claude") this.claude = new ClaudeSessionMapper([]);
     }
     if (size > this.offset) {
@@ -528,7 +541,7 @@ export class SessionFollower {
         }
       }
     }
-    return { entries: this.entries(), generation: this.generation };
+    return { entries: this.entries(), generation: this.generation, file: { ino, size } };
   }
 
   private entries(): readonly JsonRecord[] {

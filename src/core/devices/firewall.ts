@@ -4,7 +4,7 @@ import { CONNECTION_PORT } from "@shared/connection";
 import type { DeviceFirewall, HomeFirewall, WindowsFirewall } from "@shared/devices";
 import { hostEnv } from "../hostEnv";
 import { hostPlatform } from "../platform";
-import { encodedCommand, windowsPowerShell } from "../storage/ownerOnly";
+import { encodedCommand, windowsPowerShell, windowsPowerShellEnv } from "../storage/ownerOnly";
 import { findOnPath } from "../userBin";
 
 /**
@@ -259,7 +259,11 @@ function runProgramWith(env: NodeJS.ProcessEnv): FirewallRun {
       execFile(
         program,
         [...args],
-        { env: { ...hostEnv(), ...env }, timeout: 20_000, windowsHide: true },
+        {
+          env: { ...windowsPowerShellEnv(hostEnv(), program), ...env },
+          timeout: 20_000,
+          windowsHide: true,
+        },
         (error, stdout) => resolve({ ok: !error, output: String(stdout).trim() }),
       );
     });

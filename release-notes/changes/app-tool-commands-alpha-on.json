@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-tool-commands-alpha-on",
+      "reason": "Changes only how a crewmate reaches the app's own tools in alpha builds: as shell commands instead of tools. Cards, tasks and every view stay the same, and release builds are unchanged."
+    }
+  ]
+}

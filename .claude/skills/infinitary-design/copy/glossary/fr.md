@@ -42,6 +42,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | builder (the crewmate whose change a review reads) | constructeur | The crewmate whose change a review reads; "le fournisseur du constructeur". |
 | built in place | construit sur place | |
 | Calendar, Drive, Docs, Sheets (Google's products) | Agenda, Drive, Docs, Sheets | Google's own French names; Gmail stays Gmail. |
+| call (a voice call with the first mate) | appel | Masculine; "raccrocher" to end it; the same word as an integration's call, told apart by context. |
 | call (one request an integration action sends) | appel | Masculine; "{place} a arrêté l’appel". |
 | Can run your first mate, Runs your first mate (a computer's switches) | Peut faire tourner votre second ; Fait tourner votre second | Same verb as the runner's fixed reason. |
 | captain | capitaine | The word a ship's crew uses; masculine default form, lowercase mid-sentence ("Bienvenue à bord d’Infinitary, capitaine"). |
@@ -82,6 +83,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | error (never said) | what happened | "Fusion impossible", "n’a pas pu", never "erreur". |
 | evidence | éléments | "Éléments divergents", "Ouvrez ses éléments"; plain and countable. |
 | exclusive full screen (a game's display mode) | plein écran exclusif | As games name it in their display settings. |
+| exempt (from a host's rule set) | exemptée | GitHub's French docs; the rule set applies none of its rules to that sign-in. |
 | extra usage (Claude's credits past the allowance) | utilisation supplémentaire | |
 | feed / activity | Activité | |
 | feedback (/feedback, to Infinitary's maker) | avis | "Envoyer un avis"; the card's button is "Envoyer l’avis". |
@@ -92,6 +94,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | fold (where an iPhone Duo folds) | le pli | |
 | folder picker | sélecteur de dossier | The system window for choosing a folder, as the app's own message names it. |
 | font (Settings → Appearance) | police | |
+| frame (a frame inside a web page) | cadre | Masculine; in the administrator guide's section on the crew's browser. |
 | Full access | Accès complet | a Crew actions mode |
 | gate (the checks work passes before it merges) | point de contrôle | "Ici, rien ne passe par un point de contrôle"; kept apart from "les vérifications". |
 | Group Policy (Windows) | stratégie de groupe | Windows’s own French name. |
@@ -119,6 +122,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | Leave (a device) | Quitter | |
 | level (a model's slot) | niveau | "slot" is never said: "Niveaux des modèles", "en {level}". |
 | live validation | validation en direct | Trying the change for real; kept apart from the checks. |
+| live voice / live voice model | voix en direct / modèle de voix en direct | Settings → Intelligence's section for speech-to-speech models such as Grok Voice and Gemini Live. |
 | log (a check's kept output) | le journal | Distinct from the task's record, "la fiche". |
 | loopback (a computer's own network address) | boucle locale | The computer's own network address. |
 | machine (never said) | ordinateur | "Il fonctionne sur cet ordinateur" in the voice consent line. |
@@ -135,6 +139,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | message box | zone de message | |
 | middle half (Usage, Cost per task) | moitié centrale | The band between the quarter and three-quarter marks of a week's tasks. |
 | model | modèle | |
+| mount (a FUSE file system's, on Linux) | montage | "limite de montages" for FUSE's limit. |
 | Not now | Pas maintenant | |
 | note (a comment pointed at part of a card) | note | The queued comment, feminine: "Non envoyée", "Envoyer 2 notes". |
 | offline, disconnected (never said) | hors de portée | |
@@ -155,6 +160,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | Premium / Hard / Normal / Simple (a task's level), Difficulty | Premium / Difficile / Normale / Simple, Difficulté | How hard the task is, never a reasoning word. |
 | priority: urgent / high / normal / low (a task's) | Urgente / Haute / Normale / Basse | The record's Priority cell, the priority mark's label and Tasks' By priority headers; normal shows only as a header. |
 | project | projet | |
+| project files (a repository's `.infinitary` folder) | fichiers du projet | The docs page and glossary entry for the folder. |
 | prompt (an automation's) | consigne | What the second is told on a schedule, as in "Consigne de la tâche". |
 | provider | fournisseur | |
 | pull request | demande de tirage | GitHub's own French docs say "demande de tirage"; feminine, so a merged one is "fusionnée". |
@@ -187,6 +193,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | reviewer (the one Automatic review uses) | relecteur | As Settings' Crew actions description says it. |
 | revision (of a knowledge record) | révision | Kept apart from "revue", which is review. |
 | rigor levels: Quick, Default, Careful | Rapide, Par défaut, Minutieux | The rigor label reads "Soin : {care}". |
+| rule set (the host's own) | ensemble de règles | GitHub's French docs. |
 | run (of an automation) | exécution | "Prochaine exécution", "Dernière exécution"; the verb is "s’exécuter". |
 | runbooks | procédures | The Settings section "Procédures". |
 | Save secret / Don't save (an ask for a secret) | Enregistrer le secret / Ne pas enregistrer | The ask card's buttons; never the word for keep. |
@@ -206,16 +213,18 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | stop | arrêter | |
 | story (a change's) | récit | |
 | subscription | abonnement | "Connectez un abonnement pour commencer". |
+| tablet | tablette | An iPad or an Android tablet. |
 | tag (a name a project gives one commit, such as v1.2.0) | tag | Kept as Git says it, masculine ("un tag"), so it never reads as a task's "étiquette". |
 | tag (a project's name for a kind of task) | étiquette | The catalog's own word ("Étiquettes", "Ajouter une étiquette"), plain French for a label put on a thing; feminine, so "une étiquette renommée"; a task "porte" one and the verb is "étiqueter". |
 | task | tâche | Feminine, so feed lines about a task agree ("Terminée", "Écartée"). |
 | task board / its lanes | tableau des tâches / En attente de vous, Réserve, En attente, En cours, Terminées · 7 j | |
+| tenant (a Microsoft Entra tenant) | locataire | Microsoft's own French word ("restrictions de locataire"); in the administrator guide's section on the crew's browser. |
 | Text size; Text Size, Control Center (iOS's own names) | Taille du texte; Taille du texte, centre de contrôle | iOS's own French names for the control. |
 | the checks | les vérifications | "Les vérifications ont réussi", "ont échoué", "sont en cours". |
 | the project's host | l’hébergeur du projet | |
 | the record (a task's record) | la fiche (de la tâche) | "Fiche de la tâche" as a label; "dossier" would collide with a folder. |
 | Theme: Device / Dark / Light | Thème : Appareil / Sombre / Clair |  |
-| this computer | cet ordinateur | |
+| this computer | cet ordinateur | Use only on that computer’s own screen in copy specific to that screen. Use its name on other screens, in shared copy and on the docs site. If the name is unknown, use a fallback from the [Vocabulary](../Vocabulary.prompt.md). |
 | thread (a card's) | fil | |
 | token (a custom API's sign-in token) | jeton | "Commande de jeton"; the same word as billable model tokens. |
 | token, OAuth, credential (never said) | connexion, clé | "jetons" appears only for billable model tokens, as English "tokens" does. |
@@ -231,6 +240,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | web search (Settings > Intelligence list) | recherche web | Exa Free keeps its own name. |
 | where the project lives | là où le projet est hébergé | |
 | window wash | voile de la fenêtre | The theme color laid over the blurred background. |
+| workflow run (GitHub Actions) | exécution de workflow | "Une exécution de workflow échoue"; the workflow itself stays "workflow" (masculine). |
 | working copy | copie de travail | |
 | workspace (the personal one) | espace de travail | It "construit sur place", with no "copie de travail". |
 | worktree (never said) | copie de travail | |

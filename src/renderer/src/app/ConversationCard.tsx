@@ -56,6 +56,12 @@ import "./conversation.css";
 
 /** How close to the oldest end a scroll comes before the next page is read. */
 const EDGE_PX = 80;
+/**
+ * How far short of the foot a scroll that did not move up may leave a
+ * reader who stood there and still count as the foot: the rounds can grow
+ * between the follow's own scroll and its scroll event.
+ */
+const FOOT_SLACK_PX = 80;
 
 type Loaded = ConversationLoaded;
 
@@ -568,6 +574,17 @@ export function ConversationCard({
   const [heights] = useState(
     () => (visit && visit.loaded.focus === focus && visit.heights) || new Map<string, number>(),
   );
+  // The reader's own scroll up leaves the foot however short it is, so the
+  // follow never puts them back (docs/renderer.md, "Long lists"); only the
+  // foot itself rejoins it.
+  const readFoot = (movedUp: boolean) => {
+    const element = body.current;
+    if (!element) return;
+    const gap = element.scrollHeight - element.scrollTop - element.clientHeight;
+    atFoot.current = gap <= 1 || (!movedUp && atFoot.current && gap < FOOT_SLACK_PX);
+    const now = loadedRef.current;
+    if (shown && now) keepConversationVisit({ loaded: now, atFoot: atFoot.current, heights });
+  };
   const windowed = useWindowedRows({
     scroller: body,
     list,
@@ -577,6 +594,7 @@ export function ConversationCard({
     follow: follows,
     all: finding,
     measured: heights,
+    onScroll: readFoot,
   });
   const { sync: syncRows, reveal: revealRows } = windowed;
 
@@ -735,9 +753,6 @@ export function ConversationCard({
     const element = body.current;
     if (!element) return;
     const onScroll = () => {
-      atFoot.current = element.scrollHeight - element.scrollTop - element.clientHeight < EDGE_PX;
-      const now = loadedRef.current;
-      if (shown && now) keepConversationVisit({ loaded: now, atFoot: atFoot.current, heights });
       const atOldest =
         view === "everything"
           ? element.scrollTop < EDGE_PX
@@ -746,7 +761,7 @@ export function ConversationCard({
     };
     element.addEventListener("scroll", onScroll, { passive: true });
     return () => element.removeEventListener("scroll", onScroll);
-  }, [view, readEarlier, shown, heights]);
+  }, [view, readEarlier]);
 
   // Cards waiting on the captain: every live card the stack shows, those put
   // aside included, newest first. A card its author ended, or one still

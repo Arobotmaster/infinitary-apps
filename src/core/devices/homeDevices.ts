@@ -38,7 +38,7 @@ import type { CoreEventSink } from "../events";
 import type { StepRunner } from "../freeze/passSteps";
 import { appLauncher } from "../helper/launcher";
 import { bootedAt } from "../helper/lock";
-import { homeWorkId } from "../helper/movedHomeWork";
+import { joinFailedBeside } from "../homeMove/joinHere";
 import type { HostCapabilities } from "../host";
 import { hostEnv } from "../hostEnv";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
@@ -414,8 +414,10 @@ export async function startHomeDevices(options: {
     // whole task history to learn whether one task is active.
     working: () => loadLine.active || tasks.hasStatus("active"),
     load: (computerId) => computerLoads.read(computerId),
+    connectionRtt: (computerId) => workDevices.connectionRtt(computerId),
     refreshLoad: (computerId) => computerLoads.refresh(computerId),
     onContact: (listener) => workDevices.onWorkDevice(listener),
+    onSelection: (listener) => workDevices.onWorkSelection(listener),
     emit: (view) => {
       emit("inf:computers:resources", view);
       observePressure(view);
@@ -467,6 +469,12 @@ export async function startHomeDevices(options: {
     chip: thisDeviceSystem().chip ?? null,
   });
   const farBuild: HomeDevices["farBuild"] = async (system, chip, kind) => {
+    // A Windows PC whose work keeps its own copy asks for the Windows zip.
+    if (system === "windows") {
+      if (kind || (chip && chip !== "x64")) return null;
+      const build = await farBuilds.windowsZip();
+      return "refusal" in build ? null : build;
+    }
     const far = farSystemNamed(system);
     const on = far ? (chip ?? Object.values(far.chips)[0]) : undefined;
     if (!far || !on || !Object.values(far.chips).includes(on)) return null;
@@ -809,10 +817,12 @@ export async function startHomeDevices(options: {
       if (accountSignInEnded) onAccountSignInEnded = accountSignInEnded;
     },
     attachCrew: ({ supervisor, placed, repos, ticker }) => {
+      // Written only at the start, before the record opens (`joinWorkHere`), so read once.
+      const joinFailedId = joinFailedBeside(paths.userData, (id) => devices.keyPinOf(id)) ?? null;
       // Your devices, and Remove for a computer that runs work (docs/devices.md).
       const list = new Computers({
         pairing: devices,
-        homeWorkId: homeWorkId(paths.userData, (id) => devices.keyPinOf(id)),
+        joinFailedId: () => joinFailedId,
         work: workDevices,
         tasks,
         repos,
@@ -844,11 +854,16 @@ export async function startHomeDevices(options: {
         // Whether this computer has a Firstmate for that computer's system, and
         // that one got and checked before it is asked to update.
         canSend: (device) => {
+          if (device.system === "windows") return farBuilds.readsPublished();
           const far = farSystemNamed(device.system);
           const chip = far ? (device.chip ?? Object.values(far.chips)[0]) : undefined;
           return far !== null && chip !== undefined && farBuilds.canSend(far, chip);
         },
         prepare: async (device) => {
+          if (device.system === "windows") {
+            const build = await farBuilds.windowsZip();
+            return "refusal" in build ? build.refusal : null;
+          }
           const far = farSystemNamed(device.system);
           const chip = far ? (device.chip ?? Object.values(far.chips)[0]) : undefined;
           if (!far || !chip || !farBuilds.fetches(far, chip)) return null;
@@ -872,10 +887,13 @@ export async function startHomeDevices(options: {
         },
         // The line that updates a system package there by hand.
         packageLine,
-        // Where a Mac updated over the connection downloads this computer's
-        // version itself, looked up without downloading it here
-        // (docs/devices.md, "Downloading over the connection").
+        // Where a Mac, or a Windows PC whose work keeps its own copy, updated
+        // over the connection downloads this computer's version itself,
+        // looked up without downloading it here (docs/devices.md,
+        // "Downloading over the connection"). A Windows lookup that cannot
+        // reach the release downloads rejects.
         download: async (device) => {
+          if (device.system === "windows") return farBuilds.windowsDownload();
           const far = farSystemNamed(device.system);
           const chip = far ? (device.chip ?? Object.values(far.chips)[0]) : undefined;
           return far && chip ? farBuilds.downloadFor(far, chip) : null;

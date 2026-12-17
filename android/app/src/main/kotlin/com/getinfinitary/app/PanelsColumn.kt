@@ -394,6 +394,7 @@ fun PanelCardPage(model: PanelsModel, entryId: String, shown: Boolean) {
                     Text(entry.title, style = PhoneFonts.headline, color = palette.text, maxLines = 2, modifier = Modifier.testTag("panel-card-title"))
                     model.panelOf(entryId)?.owner?.let { Text(it, style = PhoneFonts.micro, color = palette.muted, maxLines = 1) }
                 }
+                CardAsideKeys.Register(active = true, inPanel = true) { model.hide(entryId) }
                 IconButton(
                     onClick = { model.hide(entryId) },
                     modifier = Modifier.size(48.dp).testTag("panel-card-hide").semantics { contentDescription = PhoneCardWords.panelLeave },

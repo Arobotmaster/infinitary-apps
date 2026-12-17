@@ -5,7 +5,7 @@ source:
   "#add-a-project":
     "090669ea089c0625"
   "#your-github-gitlab-or-bitbucket-sign-in":
-    "6c6452e7d2e1708f"
+    "aa29f8ec21026628"
   "#several-repositories-in-one-project":
     "32a59e372a5d527f"
   "#move-a-repository-to-another-project":
@@ -17,9 +17,9 @@ source:
   "#focus-on-one-project":
     "063e21dd28f4633a"
   "#how-changes-reach-your-project":
-    "5d43118fa2735990"
+    "0c6be2c8b5eaf323"
   "#settings-from-a-projects-files":
-    "0a8db2ad1713381e"
+    "4ec23274f83c72d3"
   "#the-accounts-a-project-uses":
     "a5e960276b4c3c6e"
   "#remove-a-project":
@@ -92,7 +92,7 @@ Seu login fica neste computador.
 Se um login parar de funcionar, um cartão pede que você faça login de novo.
 O trabalho que precisa dele espera até você fazer isso.
 
-Em **Configurações → Integrações**, abra **Identidade dos commits** em uma conexão do GitHub ou GitLab para definir o nome e o e-mail dos novos commits de tarefas.
+Em **Configurações → Integrações**, pressione **Alterar** em **Commits como**, abaixo de um login no grupo de um computador, para definir o nome e o e-mail dos novos commits de tarefas nesse computador.
 Escolha **Usar as configurações do Git** para manter o padrão.
 Isso não altera seu login nem os commits anteriores.
 
@@ -230,7 +230,12 @@ Quando as verificações do seu projeto reescrevem os arquivos gerados dele em u
 Esses arquivos mantêm a cópia do lote, o lote os reescreve, e a descrição da solicitação de pull em lote cita esses arquivos.
 
 **Perguntar antes de mesclar** decide quem mescla.
-Ele vem ligado em um projeto novo, então o trabalho terminado espera a sua palavra.
+Essa opção vem ativada em novos projetos.
+Ao receber uma proposta de mesclagem, o modelo compara o cartão e a lista de arquivos alterados com suas diretrizes permanentes, sem ler o diff.
+Se uma diretriz permitir a mudança, o aplicativo mescla a versão proposta e informa qual diretriz seguiu.
+Se você pediu para decidir, o cartão espera seu clique.
+Se nenhuma diretriz decidir, vale a configuração do projeto.
+Se você adicionar ou mudar uma diretriz enquanto uma mesclagem aprovada por uma delas ainda espera, o modelo lê de novo essa mesma versão: a mesclagem segue se uma diretriz ainda a permitir e, se não, espera por você, e a tarefa diz qual diretriz mudou.
 Desligue-o, e o trabalho que passa nas verificações pode ser mesclado sem perguntar a você.
 
 **Mesclagens precisam de revisão** liga sozinho quando as regras do projeto, ou a primeira solicitação de pull dele, mostram que uma mesclagem espera a revisão de uma pessoa, e você também pode ligar ou desligar.
@@ -254,28 +259,10 @@ Mude a linha e pressione **Salvar**, ou desligue a chave para deixá-la de fora.
 
 ## Ajustes a partir dos arquivos de um projeto {#settings-from-a-projects-files}
 
-Um repositório pode definir seu próprio **Escopo**, **Cuidado**, **Exigir verificações nas solicitações de pull** e **Branch de trabalho** em `.infinitary/settings.json` no seu branch padrão.
-
-```json
-{
-  "$schema": "https://docs.getinfinitary.com/schemas/project-settings.schema.json",
-  "scope": "The website and its blog.",
-  "rigor": "reviewed",
-  "requireChecks": true,
-  "workingBranch": "staging"
-}
-```
-
-`rigor` é `quick`, `standard` ou `reviewed`, para **Rápido**, **Padrão** ou **Cuidadoso**.
-`workingBranch` nomeia o branch em que o trabalho novo entra, como **Branch de trabalho** faz, enquanto o próprio arquivo continua sendo lido do branch padrão.
-
-- Um ajuste que o arquivo nomeia aparece na página do projeto em **Ajustes → Projetos** com o arquivo e a versão de onde veio, e só muda no arquivo.
-- Um ajuste que o arquivo deixa de fora continua sendo seu para mudar em Ajustes, e remover um ajuste do arquivo traz de volta o valor que Ajustes guardou.
-- Num projeto de vários repositórios, cada arquivo define só o próprio repositório.
-- Uma alteração que você mesmo mesclou vale assim que está no branch padrão.
-  Se ela chega lá a partir do branch de trabalho em um único commit combinado, espera por **Aplicar**.
-  Qualquer outra alteração espera na página do repositório com **Antes**, **Depois** e **Aplicar**.
-- Etiquetas, **Para onde vão as alterações**, **Perguntar antes de mesclar**, **Cartões de decisão** e o limite de custo ficam em Ajustes.
+Um repositório pode definir seu próprio **Escopo**, **Cuidado**, **Exigir verificações nas solicitações de pull** e **Branch de trabalho** em `.infinitary/settings.json` no seu branch padrão, para que todos que trabalham nele os compartilhem.
+Um ajuste que o arquivo nomeia aparece na página do projeto com o arquivo e a versão de onde veio, e só muda no arquivo.
+Uma alteração que você não mesclou espera por **Aplicar** na página do projeto.
+Veja [Arquivos do projeto](/pt-br/project-files/) para cada ajuste, um exemplo e o que fica em Ajustes.
 
 ## As contas de um projeto {#the-accounts-a-project-uses}
 

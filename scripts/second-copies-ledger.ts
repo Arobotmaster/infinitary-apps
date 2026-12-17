@@ -27,10 +27,14 @@ const OWN_WIRING = "the home's own wiring hands its own store to the part that s
 const FOLDER_RECORD = "the task record keeps the folder of its working copy, which the home reads to reach it or to tell its task apart";
 const OWN_POLICY = "this computer's own surface applies its own administrator's policy where the surface is built";
 const DEVICES = "Settings, Devices acts on one named computer: its setup, update or move";
+const HAND_OVER = "a first mate arriving on a computer takes over the work its work service ran there, so it names that service and the folders of its working copies";
+
+const JOIN_HERE = "a first mate started beside its own computer's work service takes that work over before its record opens, so it names that service by the device list's pin of its grant";
 
 export const LEDGER: Ledger = {
   branches: {
     "src/core/antigravity/session.ts": [stands("owns", OWN_SESSION, 1)],
+    "src/core/homeMove/joinHere.ts": [stands("link", JOIN_HERE, 1)],
     "src/core/claude/session.ts": [stands("owns", OWN_SESSION, 1)],
     "src/core/pi/session.ts": [stands("owns", OWN_SESSION, 1)],
     "src/core/codex/autoSavedResets.ts": [stands("owns", SIGN_IN_THERE, 2)],
@@ -39,6 +43,7 @@ export const LEDGER: Ledger = {
       stands("one record", "a project's Runs on names the computer its work runs on, null for the home", 1),
     ],
     "src/core/files/fileRouter.ts": [stands("owns", FILES_THERE, 4)],
+    "src/core/homeMove/arriving.ts": [stands("link", HAND_OVER, 1)],
     "src/core/homeMove/wiring.ts": [stands("link", "moving the home finds the tasks that run on the home itself", 1)],
     "src/core/integrations/savedOutsideData.ts": [
       stands("owns", "a conversation on a computer that runs work is replaced there, by the computer that holds it", 1),
@@ -415,7 +420,7 @@ export const LEDGER: Ledger = {
     "src/core/orchestrator/doneClose.ts": "`elsewhere` is whether a change merged or was carried in another task, not a computer",
     "src/core/orchestrator/holdRules.ts": "`placed` is whether a hold rule was put in place",
     "src/core/orchestrator/settleCardFacts.ts": "`elsewhere` is the name of another project's repository, not a computer",
-    "src/core/tasks/taskDeliveries.ts": "`elsewhere` lists delivery fields kept in another record and `placed` is a step's repository, not a computer",
+    "src/core/tasks/taskDeliveries.ts": "`elsewhere` lists delivery fields kept in another record, not another computer",
     "src/panels/now/rows.ts": "`placed` is the set of rows already drawn",
     "src/renderer/src/character/crew/CrewOrbit.tsx": "`data-placed` marks a drawn layer",
     "src/renderer/src/settings/DeviceTopology.tsx": "`placed` is where a tile is drawn on the topology canvas",
@@ -487,8 +492,10 @@ export const LEDGER: Ledger = {
         "src/core/orchestrator/doneClose.ts": [merges("copy-shape", 1)],
         "src/core/orchestrator/githubGateway.ts": [stands("one record", FOLDER_RECORD, 3)],
         "src/core/orchestrator/homeChangeDelivery.ts": [stands("one record", FOLDER_RECORD, 1)],
+        "src/core/homeMove/handOver.ts": [stands("link", HAND_OVER, 1)],
         "src/core/orchestrator/hostOps.ts": [stands("one record", FOLDER_RECORD, 1)],
         "src/core/orchestrator/intake.ts": [stands("one record", FOLDER_RECORD, 2)],
+        "src/core/orchestrator/intakeReviews.ts": [stands("one record", FOLDER_RECORD, 1)],
         "src/core/orchestrator/reportIntake.ts": [stands("one record", FOLDER_RECORD, 3)],
         "src/core/orchestrator/repositoryMoves.ts": [stands("one record", FOLDER_RECORD, 4)],
         "src/core/orchestrator/settleService.ts": [merges("copy-shape", 1)],
@@ -509,7 +516,7 @@ export const LEDGER: Ledger = {
         "src/core/tasks/repositoryMove.ts": [stands("one record", FOLDER_RECORD, 3)],
         "src/core/tasks/seedTask.ts": [stands("one record", FOLDER_RECORD, 4)],
         "src/core/tasks/taskExport.ts": [stands("one record", FOLDER_RECORD, 1)],
-        "src/core/tasks/taskPlacement.ts": [stands("one record", FOLDER_RECORD, 2)],
+        "src/core/tasks/taskPlacement.ts": [stands("one record", FOLDER_RECORD, 2), stands("link", HAND_OVER, 3)],
         "src/core/tasks/taskService.ts": [stands("one record", FOLDER_RECORD, 1)],
         "src/core/tasks/taskStarts.ts": [stands("one record", FOLDER_RECORD, 7)],
         "src/core/workspace/projectContributions.ts": [stands("one record", FOLDER_RECORD, 8)],
@@ -531,7 +538,7 @@ export const LEDGER: Ledger = {
         "src/core/policy/localYesWiring.ts": [
           stands("owns", "the yes a computer's own policy asks for is that computer's alone, kept by its own process for the devices that would drive it", 1),
         ],
-        "src/core/runbooks/homeRunbooks.ts": [stands("owns", OWN_POLICY, 2)],
+        "src/core/runbooks/homeRunbooks.ts": [stands("owns", OWN_POLICY, 3)],
         "src/core/services.ts": [stands("owns", OWN_POLICY, 1)],
         "src/core/settingsChannels.ts": [merges("policy-shape", 2)],
         "src/core/sharing/homeSharing.ts": [stands("owns", OWN_POLICY, 1)],

@@ -1,4 +1,6 @@
-import { relative, resolve } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CONTRACTS_PATH } from "../scripts/generate-personal-env.ts";
 import { directUnitReach, TWO_HOP_IMPORTER_CAP, unitFiles } from "../scripts/unit-reach.ts";
@@ -103,10 +105,10 @@ describe("local direct unit reach", () => {
     expect(
       directUnitReach(
         ["resources/runbooks/naming/runbook.json"],
-        ["src/core/workspace/naming.test.ts", ...readers],
+        ["tests/naming-replacement.test.ts", "src/core/workspace/naming.test.ts", ...readers],
         root,
       ),
-    ).toEqual(["src/core/workspace/naming.test.ts"]);
+    ).toEqual(["tests/naming-replacement.test.ts"]);
   });
 
   // INF-2925's audit, the captain's fix-1: "Widen the pull request's unit
@@ -283,11 +285,8 @@ describe("local direct unit reach", () => {
       expect(directUnitReach([owner], readers, root)).toEqual(readers);
       expect(selectLinuxReach([owner], root).run).toEqual(expect.arrayContaining(contracts));
     }
-    // PR 1589 gave the provider catalog an import that plain Node could not
-    // load; both integration tests reach providers.ts in two hops. The classifier's narrowest
-    // middle module has 20 test importers, the widest catch two-hop reach owns, which INF-9787's
-    // replay set the cap above; the contract test's, tests/e2e/mockClaudeClient.ts, has more,
-    // so it keeps a contract row.
+    // PR 1589 gave the provider catalog an import that plain Node could not load.
+    // Both integration tests must run even when their middle modules outgrow the two-hop cap.
     expect(directUnitReach(["src/shared/providers.ts"], readers, root)).toEqual([
       classifier,
       "src/core/claude/claudeSession.contract.integration.test.ts",
@@ -386,6 +385,22 @@ describe("local direct unit reach", () => {
     expect(directUnitReach([owner, ...broke], broke, root)).toEqual([]);
   });
 
+  // The workspace split keeps revision reads in reach through the service, home and helper.
+  it("selects workspace review revision readers without selecting unrelated tests", () => {
+    const readers = [
+      "src/core/helper/workingCopies.test.ts",
+      "src/core/orchestrator/reviews.version.test.ts",
+      "src/core/workspace/workspaceService.test.ts",
+    ];
+    expect(
+      directUnitReach(
+        ["src/core/workspace/reviewRevision.ts"],
+        [...readers, "src/core/workspace/worktreePool.test.ts"],
+        root,
+      ),
+    ).toEqual(readers);
+  });
+
   // The card actions split keeps the automatic decisions that the crew harness drives in reach.
   it("selects the automatic decision tests for changes to their owner", () => {
     const readers = ["src/core/orchestrator/cardActions.automatic.test.ts"];
@@ -425,6 +440,95 @@ describe("local direct unit reach", () => {
     }
   });
 
+  // docs/testing.md, "What a task branch requests": the owners split out of TaskDeliveries
+  // keep the tests their code selected while it lived there, and select its after-merge tests.
+  it("keeps the delivery records' readers selected for the owners split out of them", () => {
+    const read = [
+      "src/core/batches/line.test.ts",
+      "src/core/core.capture.test.ts",
+      "src/core/forge/providers/bitbucket/workflows.test.ts",
+      "src/core/forge/providers/github/runChecks.test.ts",
+      "src/core/forge/providers/github/runDiagnosis.test.ts",
+      "src/core/orchestrator/changeCutover.test.ts",
+      "src/core/orchestrator/changePresentations.files.test.ts",
+      "src/core/orchestrator/changePresentations.part.test.ts",
+      "src/core/orchestrator/changePresentations.sections.test.ts",
+      "src/core/orchestrator/changePresentations.test.ts",
+      "src/core/orchestrator/changePublication.test.ts",
+      "src/core/orchestrator/firstmateAgent.turns.test.ts",
+      "src/core/orchestrator/hostOps.test.ts",
+      "src/core/orchestrator/ownBatchAfterMerge.test.ts",
+      "src/core/orchestrator/reviewHandoff.test.ts",
+      "src/core/orchestrator/runWatch.test.ts",
+      "src/core/orchestrator/settleCardFacts.test.ts",
+      "src/core/orchestrator/settleFeed.test.ts",
+      "src/core/orchestrator/starts.classify.test.ts",
+      "src/core/orchestrator/taskMoves.test.ts",
+      "src/core/orchestrator/taskTitles.test.ts",
+      "src/core/session/refusalSites.test.ts",
+      "src/core/tasks/afterMergeSteps.test.ts",
+      "tests/githubStub.test.ts",
+      "tests/gitlabStub.test.ts",
+      "tests/replay-captain-session.test.ts",
+    ];
+    for (const owner of ["src/core/tasks/afterMergeSteps.ts", "src/core/tasks/mergeClick.ts"]) {
+      expect(directUnitReach([owner], read, root)).toEqual(read);
+      const linux = selectLinuxReach([owner], root);
+      expect([...linux.run, ...linux.elsewhere]).toEqual(expect.arrayContaining(read));
+    }
+    expect(directUnitReach(["src/shared/voice.ts"], read, root)).toEqual([]);
+  });
+
+  // docs/testing.md, "What a task branch requests": the owners split out of ChangePresentations
+  // keep the tests their code selected while it lived there.
+  it("keeps the saved story's readers selected for the owners split out of it", () => {
+    const read = [
+      "src/core/core.capture.test.ts",
+      "src/core/orchestrator/changeCutover.test.ts",
+      "src/core/orchestrator/changePresentations.contributor.test.ts",
+      "src/core/orchestrator/changePresentations.deliveryMove.test.ts",
+      "src/core/orchestrator/changePresentations.files.test.ts",
+      "src/core/orchestrator/changePresentations.issue.test.ts",
+      "src/core/orchestrator/changePresentations.part.test.ts",
+      "src/core/orchestrator/changePresentations.sections.test.ts",
+      "src/core/orchestrator/changePresentations.test.ts",
+      "src/core/orchestrator/changePresentations.words.test.ts",
+      "src/core/orchestrator/changePublication.test.ts",
+      "src/core/orchestrator/changeRebuild.local.git.test.ts",
+      "src/core/orchestrator/changeRebuild.test.ts",
+      "src/core/orchestrator/ownBatchBranch.bounded.test.ts",
+      "src/core/orchestrator/ownBatchChange.held.test.ts",
+      "src/core/orchestrator/ownBatchChange.ownPull.test.ts",
+      "src/core/orchestrator/ownBatchChange.test.ts",
+      "src/core/orchestrator/ownBatches.test.ts",
+      "src/core/orchestrator/ownBatchesWords.test.ts",
+      "src/core/orchestrator/reviewHandoff.test.ts",
+      "src/core/orchestrator/sinceSeen.test.ts",
+      "src/core/orchestrator/stackApproval.test.ts",
+      "src/core/orchestrator/taskOwnBranch.resolver.test.ts",
+      "src/core/orchestrator/taskOwnBranch.test.ts",
+      "src/core/orchestrator/workingBranchMerge.test.ts",
+      "src/core/placed/placedAccounts.test.ts",
+      "src/core/placed/placedCutOff.test.ts",
+      "src/core/placed/placedRebuild.test.ts",
+      "src/core/placed/placedRestartRecovery.test.ts",
+      "src/core/placed/placedRunsOn.test.ts",
+      "src/core/placed/placedSignIns.test.ts",
+      "src/core/session/refusalSites.test.ts",
+      "src/core/workspace/projectContributions.test.ts",
+      "tests/affected-journeys.test.ts",
+      "tests/githubStub.test.ts",
+      "tests/gitlabStub.test.ts",
+    ];
+    for (const owner of ["storyAttachments", "storyHostWords", "storyRetainedMedia"]) {
+      const path = `src/core/orchestrator/${owner}.ts`;
+      expect(directUnitReach([path], read, root)).toEqual(read);
+      const linux = selectLinuxReach([path], root);
+      expect([...linux.run, ...linux.elsewhere]).toEqual(expect.arrayContaining(read));
+    }
+    expect(directUnitReach(["src/shared/voice.ts"], read, root)).toEqual([]);
+  });
+
   // docs/testing.md, "What a task branch requests": the answers at /pair and /firstmate, split
   // out of the connection, select the tests that post to them through startConnection.
   it("keeps the connection's readers selected for the answers behind its listener", () => {
@@ -437,7 +541,9 @@ describe("local direct unit reach", () => {
       ],
       "src/core/connection/homeApp.ts": [
         "src/core/devices/computerUpdate.test.ts",
+        "src/core/devices/computerUpdateDownload.test.ts",
         "src/core/devices/computerUpdateLimit.test.ts",
+        "src/core/devices/computerUpdateTrial.test.ts",
         "src/core/devices/joinCommand.test.ts",
         "src/core/devices/packageConnectionUpdate.test.ts",
         "src/core/devices/packageKeptCopy.test.ts",
@@ -480,14 +586,18 @@ describe("local direct unit reach", () => {
       "src/core/devices/pairingSshRecords.ts": [
         "src/core/devices/computerRestart.test.ts",
         "src/core/devices/pairing.test.ts",
+        "src/core/devices/pairingRecords.test.ts",
+        "src/core/helper/helperSsh.test.ts",
         "src/core/placed/placedUpdateSave.test.ts",
       ],
       "src/core/devices/pairingSystems.ts": [
         "src/core/devices/pairing.test.ts",
         "src/core/devices/pairingAndroid.test.ts",
+        "src/core/devices/pairingRecords.test.ts",
       ],
       "src/core/devices/pairingFarewells.ts": [
         "src/core/devices/pairing.test.ts",
+        "src/core/devices/pairingRecords.test.ts",
         "src/core/helper/helper.test.ts",
       ],
       "src/core/devices/pairingWayBack.ts": [
@@ -612,6 +722,8 @@ describe("local direct unit reach", () => {
   it("keeps the task-move readers selected when eligibility moves to its owner", () => {
     const readers = [
       "src/core/orchestrator/taskMoves.computer.test.ts",
+      "src/core/orchestrator/taskMoves.computerRecovery.test.ts",
+      "src/core/orchestrator/taskMoves.computerUnavailable.test.ts",
       "src/core/orchestrator/taskMoves.test.ts",
     ];
     for (const owner of [
@@ -661,7 +773,9 @@ describe("local direct unit reach", () => {
     const readers = [
       "src/core/devices/computerRestart.test.ts",
       "src/core/devices/computerUpdate.test.ts",
+      "src/core/devices/computerUpdateDownload.test.ts",
       "src/core/devices/computerUpdateLimit.test.ts",
+      "src/core/devices/computerUpdateTrial.test.ts",
       "src/core/devices/packageConnectionUpdate.test.ts",
       "src/core/devices/packageKeptCopy.test.ts",
       "src/core/devices/packageWorkerUpdate.test.ts",
@@ -688,6 +802,23 @@ describe("local direct unit reach", () => {
     expect(directUnitReach(["src/shared/voice.ts"], readers, root)).toEqual([]);
   });
 
+  // docs/testing.md, "What a task branch requests": the completion card's checks gate was one
+  // method of CrewmateCards, a hub, so every test that reached the hub reaches the gate's file.
+  it("selects the tests that reach CrewmateCards when the completion card's checks gate changes", () => {
+    const owner = "src/core/orchestrator/crewmateCardChecks.ts";
+    const hub = directUnitReach(["src/core/orchestrator/crewmateCards.ts"], unitFiles(root), root);
+    const reach = directUnitReach([owner], unitFiles(root), root);
+    const readers = [
+      "src/core/orchestrator/cardActions.merge.test.ts",
+      "src/core/orchestrator/externalMerge.test.ts",
+      "src/core/orchestrator/holdRules.test.ts",
+      "src/core/placed/placedAccounts.test.ts",
+    ];
+    expect(reach).toEqual(expect.arrayContaining(readers));
+    expect(reach).toEqual(expect.arrayContaining(hub));
+    expect(directUnitReach(["src/shared/voice.ts"], readers, root)).toEqual([]);
+  });
+
   // The split of mcpIntegration.test.ts keeps its key and sign-in cases
   // selected for every change that selected them in the one file: they reach
   // the binding through tests/helpers/mcpIntegrationHome.ts.
@@ -700,6 +831,24 @@ describe("local direct unit reach", () => {
       "src/core/integrations/providers/mcp/mcpIntegration.ts",
       "src/core/integrations/providers/mcp/signIn.ts",
       "src/core/secrets/programBroker.ts",
+    ]) {
+      expect(directUnitReach([owner], readers, root)).toEqual(readers);
+      expect(selectLinuxReach([owner], root).run).toEqual(expect.arrayContaining(readers));
+    }
+    expect(directUnitReach(["src/shared/voice.ts"], readers, root)).toEqual([]);
+  });
+
+  // The split of core.projects.test.ts keeps its project, panel and theme cases
+  // selected for every action module that selected them in the one file: they
+  // change settings through the started core's dispatcher, and only the
+  // Intelligence catalog case, now in core.intelligence.test.ts, imports the
+  // app action catalog itself.
+  it("keeps the projects test selected for the action modules the app action catalog gathers", () => {
+    const readers = ["src/core/core.projects.test.ts"];
+    for (const owner of [
+      "src/shared/panelActions.ts",
+      "src/shared/themeActions.ts",
+      "src/shared/appearanceActions.ts",
     ]) {
       expect(directUnitReach([owner], readers, root)).toEqual(readers);
       expect(selectLinuxReach([owner], root).run).toEqual(expect.arrayContaining(readers));
@@ -861,5 +1010,31 @@ describe("local direct unit reach", () => {
   it("leaves edited tests to their three rounds rather than adding a fourth", () => {
     const reader = "tests/phone-order.test.ts";
     expect(directUnitReach(["src/shared/ipc.ts", reader], [reader], root)).toEqual([]);
+  });
+});
+
+describe("every Vitest file", () => {
+  // A failed browser test leaves its picture in a git-ignored folder named
+  // like its test file; tests/mac-unit-gates.test.ts reads every file listed
+  // here, so listing that folder fails it with EISDIR.
+  it("lists a failed browser test's screenshot folder as no test file", () => {
+    const fixture = mkdtempSync(join(tmpdir(), "unit-files-"));
+    try {
+      const pictures = join(fixture, "tests/browser/__screenshots__/account-arrival.test.tsx");
+      mkdirSync(join(fixture, "src"));
+      mkdirSync(pictures, { recursive: true });
+      writeFileSync(join(fixture, "tests/browser/account-arrival.test.tsx"), "");
+      // Vitest names a failure picture by its test, each character but a letter or digit a dash, and a count.
+      writeFileSync(
+        join(
+          pictures,
+          "a-card-s-Sign-in-for-a-new-account-lands-on-the-Add-account-foot-and-starts-it-there-1.png",
+        ),
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      );
+      expect(unitFiles(fixture)).toEqual(["tests/browser/account-arrival.test.tsx"]);
+    } finally {
+      rmSync(fixture, { recursive: true, force: true });
+    }
   });
 });

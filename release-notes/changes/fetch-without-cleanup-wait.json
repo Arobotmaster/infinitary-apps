@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "fetch-without-cleanup-wait",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Reading a large project's newest version no longer waits for a cleanup",
+      "body": "Infinitary reads a project's newest version before a task starts. In a project with many branches, that read could also wait several seconds while the project's folder was cleaned up. A read stopped partway could start the task from an older version and leave a file behind that made every later cleanup fail. Infinitary now runs the cleanup on its own after the read. When a cleanup fails, it waits longer before each new try.",
+      "noPicture": "Nothing on screen changes: the project's folder is read and cleaned up behind the window.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

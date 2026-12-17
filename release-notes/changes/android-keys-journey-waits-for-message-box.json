@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-keys-journey-waits-for-message-box",
+      "reason": "The Android tablet's keyboard commands journey reads the message box's draft after Ctrl+Shift+K only once the box is back in the screen's tree, since the keyboard's hide animation can leave it out for a moment and the journey then read an empty draft; it changes only how the Android app is checked."
+    }
+  ]
+}

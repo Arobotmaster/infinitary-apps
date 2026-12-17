@@ -953,8 +953,9 @@ describe("the task graph (task-system P2)", () => {
 
     // A plan rides the note as declared (FI3-734); one no surface could draw is refused in words, writing nothing.
     const plan = [{ label: "Fix the meter", short: "Fix", state: "current" }];
+    // A list with a current item hears its count and the next note it owes (INF-13427).
     expect(spec.onProgress?.("briefed", plan)).toBe(
-      "Noted on your task's timeline, with your plan.",
+      "Noted on your task's timeline, with your plan: 0 of 1 · Fix the meter. When Fix the meter finishes, send the whole list again in the same message as your next call.",
     );
     expect(tasks.timeline(taskId).at(-1)).toMatchObject({ kind: "progress", data: { plan } });
     const before = tasks.timeline(taskId).length;
@@ -968,7 +969,9 @@ describe("the task graph (task-system P2)", () => {
       'Noted on your task\'s timeline; your saved plan, sent just now, reads 0 of 1 · Fix the meter: [{"label":"Fix the meter","short":"Fix","state":"current"}]. If an item has moved, send the whole list with your next note.',
     );
     expect(tasks.timeline(taskId)).toHaveLength(before + 1);
-    expect(spec.onProgress?.("tests pass; opening the PR", plan)).toBe(
+    // A list with no current item keeps the plain answer: no next note is owed.
+    const finished = [{ label: "Fix the meter", short: "Fix", state: "done" }];
+    expect(spec.onProgress?.("tests pass; opening the PR", finished)).toBe(
       "Noted on your task's timeline, with your plan.",
     );
     expect(tasks.timeline(taskId).at(-1)).toMatchObject({

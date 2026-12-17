@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { type PlanEvent, planEventSchema } from "./planEvent";
 import { isAnswerKind, KINDS_BY_DELIVERABLE } from "./routingPolicy";
-import { TASK_TITLE_MAX } from "./taskTitle";
+import { shortTitleRefusal, TASK_TITLE_MAX } from "./taskTitle";
 
 /**
  * A plan's parts and what each needs (docs/task-graph.md, "An approved
@@ -72,9 +72,23 @@ export function isAnswerPart(part: { kind?: PlanPartKind | undefined }): boolean
   return isAnswerKind(part.kind);
 }
 
+/**
+ * A part's short title, refused past its room as an author's title is, with
+ * the room and its length named (docs/task-record.md, "A task's short title").
+ */
+const shortTitleSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .superRefine((shortTitle, context) => {
+    const refused = shortTitleRefusal(shortTitle);
+    if (refused) context.addIssue({ code: "custom", message: refused });
+  });
+
 export const planPartSchema = z.object({
   id: partIdSchema,
   title: z.string().trim().min(1).max(TASK_TITLE_MAX),
+  short_title: shortTitleSchema.optional(),
   goal: z.string().trim().min(1).max(PLAN_PART_GOAL_MAX),
   /** The project's name or id; the plan's own when absent. */
   repo: z.string().trim().min(1).max(200).optional(),
@@ -134,6 +148,7 @@ export const planChangeSchema = z.object({
   /** Files a part or step whose `when` the captain's answers did not meet. */
   include: z.literal(true).optional(),
   title: z.string().trim().min(1).max(TASK_TITLE_MAX).optional(),
+  short_title: shortTitleSchema.optional(),
   goal: z.string().trim().min(1).max(PLAN_PART_GOAL_MAX).optional(),
   repo: z.string().trim().min(1).max(200).optional(),
   kind: planPartKindSchema.optional(),

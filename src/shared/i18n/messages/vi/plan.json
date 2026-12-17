@@ -30,5 +30,11 @@
   "planStepAsksAfter": "Hỏi bạn sau khi {need}",
   "planStepAsksAfterAll": "Hỏi bạn sau tất cả các mục sau:",
   "planStepAsksAtApproval": "Hỏi bạn khi bạn phê duyệt kế hoạch này",
+  "planStepAtApproval": "Hỏi bạn sau khi bạn phê duyệt",
+  "planStepAtApprovalAfterWork": "Hỏi bạn sau khi bạn phê duyệt và việc nó chờ đã xong",
+  "planStepCardUpAfterWork": "Thẻ riêng của nó hiện ra khi việc nó chờ đã xong",
+  "planStepCardUpNow": "Thẻ riêng của nó đang hiển thị",
+  "planStepClosed": "Đã đóng rồi, nên sẽ không hỏi bạn lần nữa",
+  "planStepCommand": "Lệnh mà nó chạy",
   "planStepYou": "Bạn"
 }

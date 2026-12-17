@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-screen-lock-pin-waits-for-field",
+      "reason": "The Android take over and Secrets approvals tests no longer tap the system's screen lock field, whose tap could land on the keyboard as it rose and add a digit to the PIN; they type the PIN once the field holds input focus with the keyboard up and check it holds four digits before Enter. Tests only, nothing in the app changes."
+    }
+  ]
+}

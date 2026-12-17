@@ -21,6 +21,18 @@ export class UpdateInstallProblem extends Error {
   override name = "UpdateInstallProblem";
 }
 
+/** A download whose bytes did not match the published SHA-256: nothing of it is kept. */
+export class UpdateChecksumProblem extends UpdateInstallProblem {
+  override name = "UpdateChecksumProblem";
+}
+
+export type DownloadCheckedOptions = {
+  /** Each count of bytes as they arrive, with the size the server said, if any. */
+  onProgress?: (received: number, total?: number) => void;
+  /** Stops the download, which then throws, leaving nothing of it. */
+  signal?: AbortSignal;
+};
+
 /**
  * Downloads an offered build to `file` and keeps it only when its bytes
  * match the builds file's published SHA-256 (docs/alpha.md "Builds by
@@ -31,12 +43,14 @@ export async function downloadChecked(
   fetchImpl: typeof fetch,
   download: BuildDownload,
   file: string,
+  options: DownloadCheckedOptions = {},
 ): Promise<void> {
   let response: Response;
   try {
     response = await fetchImpl(download.url, {
       headers: { "User-Agent": "infinitary" },
       redirect: "follow",
+      ...(options.signal ? { signal: options.signal } : {}),
     });
   } catch {
     throw new UpdateInstallProblem(m.updateDownloadUnreachable());
@@ -45,9 +59,14 @@ export async function downloadChecked(
     throw new UpdateInstallProblem(m.updateDownloadRefused({ status: String(response.status) }));
   }
   const hash = createHash("sha256");
+  const length = Number(response.headers.get("content-length"));
+  const total = Number.isSafeInteger(length) && length > 0 ? length : undefined;
+  let received = 0;
   const hashing = new Transform({
     transform(chunk: Buffer, _encoding, done) {
       hash.update(chunk);
+      received += chunk.length;
+      options.onProgress?.(received, total);
       done(null, chunk);
     },
   });
@@ -56,6 +75,7 @@ export async function downloadChecked(
       Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]),
       hashing,
       createWriteStream(file, { mode: 0o600 }),
+      { signal: options.signal ?? new AbortController().signal },
     );
   } catch (caught) {
     await rm(file, { force: true });
@@ -68,7 +88,7 @@ export async function downloadChecked(
   }
   if (hash.digest("hex") !== download.sha256) {
     await rm(file, { force: true });
-    throw new UpdateInstallProblem(m.updateDownloadChecksum());
+    throw new UpdateChecksumProblem(m.updateDownloadChecksum());
   }
 }
 

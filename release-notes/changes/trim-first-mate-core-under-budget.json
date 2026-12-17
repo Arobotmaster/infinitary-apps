@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "trim-first-mate-core-under-budget",
+      "reason": "Moves two situational first mate rules into the delivery guide and trims two tool parameter texts to bring the served prompt back under its budget; nothing a person sees changes."
+    }
+  ]
+}

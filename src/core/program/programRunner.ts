@@ -704,6 +704,11 @@ export type CrewProgramsHost = {
   sweepGates(now: number): Promise<void>;
   /** Steer a task's crewmate: the one that started a program hears it first. */
   steer(taskId: string, wake: TypedWake): Promise<unknown>;
+  /**
+   * Take a closed task's open cards down, as every close through `TaskClose`
+   * does (`CardService.retireTaskCards`); a done close keeps its notes.
+   */
+  retireCards(taskId: string, reason: string, options: { keepNotes: boolean }): void;
 };
 
 /**
@@ -993,6 +998,7 @@ export class CrewPrograms {
         text: `its script stopped: ${error}`,
         error,
       });
+      this.host.retireCards(program.id, "failed", { keepNotes: false });
     } else {
       const result =
         value && typeof value === "object" && !Array.isArray(value)
@@ -1011,6 +1017,7 @@ export class CrewPrograms {
         actor: "host",
         text: "its script finished",
       });
+      this.host.retireCards(program.id, "finished", { keepNotes: true });
     }
     this.boundTold.delete(program.id);
     this.host.broadcastCrewCounts();

@@ -65,6 +65,8 @@ export const decisionQuestionSchema = z.object({
   /** option id -> what that option means. Insertion order is serving order. */
   criteria: z.record(z.string().min(1), z.string().min(1)),
   abstain: z.string().min(1).optional(),
+  /** Include the abstention in native choices when inconsistent evidence is itself a confident finding. */
+  explicitAbstention: z.literal(true).optional(),
   /** The consumer's contract number for this question, e.g. `kc1`. */
   version: z.string().min(1),
   /**
@@ -499,9 +501,24 @@ export function providerDecisionLine(
   });
 }
 
+/**
+ * What a decision model last answered, for the row's mono line. The row
+ * names the use and words each answer from the catalog
+ * (`decisionAnswerWords.ts`), never an option id.
+ */
 const lastAnswerSchema = z
-  .strictObject({ value: z.string(), tokens: z.number().int(), at: z.number() })
+  .strictObject({
+    /** The call's first option id, the only answer a view before `decision-last-use` reads. */
+    value: z.string(),
+    tokens: z.number().int(),
+    at: z.number(),
+    /** The use that asked (`DecisionUseId`); absent from a home before `decision-last-use`. */
+    use: z.string().optional(),
+    /** Every answer of that call, by the question's id in it, in the order asked. */
+    answers: z.array(z.strictObject({ question: z.string(), value: z.string() })).optional(),
+  })
   .nullable();
+export type DecisionLastAnswer = NonNullable<z.infer<typeof lastAnswerSchema>>;
 
 /** One enabled, signed-in provider whose catalog lists decision models. */
 export const decisionProviderViewSchema = z.strictObject({
@@ -561,13 +578,36 @@ export const decisionsViewSchema = z.strictObject({
       /** Whether the person has approved it on any approval screen. */
       consented: z.boolean(),
       /** The last answer this model gave, for the row's mono line. */
-      last: z
-        .strictObject({ value: z.string(), tokens: z.number().int(), at: z.number() })
-        .nullable(),
+      last: lastAnswerSchema,
     }),
   ),
 });
 export type DecisionsView = z.infer<typeof decisionsViewSchema>;
+
+/**
+ * The view as a home before `decision-last-use` drew it, for a view that
+ * reads each last answer strictly: its first option id alone. The same view
+ * when no last answer names its use.
+ */
+export function decisionsViewBeforeLastUse(view: DecisionsView): DecisionsView {
+  const rows = [
+    ...view.natives,
+    ...(view.providers ?? []),
+    ...(view.openrouter ? [view.openrouter] : []),
+  ];
+  if (rows.every((row) => !row.last || (row.last.use === undefined && !row.last.answers)))
+    return view;
+  const bare = <Row extends { last: DecisionLastAnswer | null }>(row: Row): Row =>
+    row.last
+      ? { ...row, last: { value: row.last.value, tokens: row.last.tokens, at: row.last.at } }
+      : row;
+  return {
+    ...view,
+    natives: view.natives.map(bare),
+    ...(view.providers ? { providers: view.providers.map(bare) } : {}),
+    ...(view.openrouter ? { openrouter: bare(view.openrouter) } : {}),
+  };
+}
 
 /**
  * The view as a home before `decision-checks` drew it, for a view that reads

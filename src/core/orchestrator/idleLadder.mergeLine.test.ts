@@ -169,7 +169,15 @@ describe("a kept merge waiting in a line is not a stall (INF-4497 finding 2)", (
     );
     const idleSince = harness.tasks.get(taskId)?.idleSince ?? Date.now();
     supervisor.watch.reconcileIdle(idleSince + minutes(10));
-    await vi.waitFor(() => expect(crewmate.promptCalls.at(-1)).toBe(IDLE_NUDGE_TEXT));
+    // INF-12323: the kept merge stopped on its failed check, so the nudge names that stop and
+    // the red check from the host's reading, and asks for no merge card.
+    await vi.waitFor(() =>
+      expect(crewmate.promptCalls.at(-1)).toContain(
+        `it stopped at ${APPROVED} because its checks have not all passed`,
+      ),
+    );
+    expect(crewmate.promptCalls.at(-1)).toContain('these checks red: "linux-checks"');
+    expect(crewmate.promptCalls.at(-1)).not.toContain("emit your merge card");
     await endTurn(crewmate, taskId);
     supervisor.watch.reconcileIdle(idleSince + minutes(20));
     await vi.waitFor(() => expect(idleWakes(ops)).toHaveLength(1));

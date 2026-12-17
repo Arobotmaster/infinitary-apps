@@ -1,0 +1,28 @@
+{
+  "composerContinueWriting": "Pisz dalej",
+  "composerFileOver1gb": "Ten plik ma ponad 1 GB, a tyle najwyżej może skopiować członek załogi.",
+  "composerFilesBudget": "Wiadomość mieści łącznie do {max} MB plików.",
+  "composerFolderNotProject": "Tego folderu nie udało się dodać jako projektu.",
+  "composerFolderProject": "Ten folder jest już jednym z twoich projektów.",
+  "composerHintFeedback": "{command}: powiedz twórcy Infinitary o problemie lub pomyśle",
+  "composerHintReplaces": "zastępuje ·",
+  "composerHintSendsAsNew": "wysyła jako nową",
+  "composerLines": {
+    "plural": "count",
+    "one": "{count} wiersz",
+    "few": "{count} wiersze",
+    "many": "{count} wierszy",
+    "other": "{count} wiersza"
+  },
+  "composerPictureOpen": "Otwórz {name}",
+  "composerPicturePeekHint": "Kliknij lub naciśnij Enter, aby otworzyć",
+  "composerPictureTooBig": "Ten obraz jest za duży, więc nie został dodany. Każdy obraz może mieć do {max} MB.",
+  "composerPicturesBudget": "Wiadomość mieści łącznie do {max} MB obrazów.",
+  "composerPicturesNotSent": "Obrazy jeszcze niewysłane",
+  "composerReplacesLast": "Zastępuje twoją ostatnią wiadomość",
+  "composerTextNotSent": "Tekst jeszcze niewysłany",
+  "composerTextTooBig": "Ten tekst jest za duży, więc nie został dodany. Wklejony tekst może mieć do {max} MB.",
+  "composerTooLargeForHome": "Ta wiadomość jest za długa, aby wysłać ją na drugi komputer w całości. Wyślij z nią mniej obrazów lub krótsze pliki albo zaktualizuj tam Infinitary.",
+  "composerTooLongShorten": "Za długa, aby ją wysłać. Najpierw ją skróć.",
+  "composerWordsOnly": "Do czasu aktualizacji Infinitary można wysyłać tylko słowa. Usuń obrazy i pliki, aby to wysłać."
+}

@@ -50,7 +50,6 @@ import {
 } from "../panels/panelRuntimes";
 import type { PanelStop } from "../panels/panelStops";
 import { APP_GIT_IDENTITY, git, isGitRepo } from "../workspace/git";
-import { composedName } from "../workspace/naming";
 import {
   type CompiledModule,
   compilePersonalModule,
@@ -66,7 +65,12 @@ import {
   runbookRefusal,
 } from "./framedPanels";
 import { committedTrees, isPanelFolder } from "./liveWorkspace";
-import { findOffPanel, hasOwnPanelFolder, listOffPanels } from "./offPanelInventory";
+import {
+  findOffPanel,
+  hasOwnPanelFolder,
+  listBlockedPanels,
+  listOffPanels,
+} from "./offPanelInventory";
 import {
   PanelBuildTools,
   type PanelCaptureImage,
@@ -358,7 +362,6 @@ export class PersonalExtensions {
           ...(this.options.skillsSourceDir !== undefined
             ? { skillsSourceDir: this.options.skillsSourceDir }
             : {}),
-          ...(this.options.namingRule ? { namingRule: this.options.namingRule } : {}),
           log: this.log,
           commitLater: (commit) => void this.serialWrite(commit),
         }),
@@ -407,16 +410,26 @@ export class PersonalExtensions {
     await this.activate();
   }
 
+  /**
+   * The panels Settings lists for removal while none is mounted: every one
+   * while the switch has your panels off, and, whatever the switch says,
+   * the added panels the policy keeps from serving (`listBlockedPanels`).
+   */
   async offPanels(): Promise<OffPanel[]> {
-    if (this.enabled || this.disposed) return [];
-    const panels = await listOffPanels(this.options.workspaceDir, this.options.installed);
-    return this.enabled || this.disposed ? [] : panels;
+    if (this.disposed) return [];
+    const off = !this.enabled;
+    const panels = off
+      ? await listOffPanels(this.options.workspaceDir, this.options.installed)
+      : await listBlockedPanels(this.options.workspaceDir, this.options.installed);
+    if (this.disposed) return [];
+    return off === !this.enabled ? panels : panels.filter((panel) => panel.blocked);
   }
 
   async offPanel(id: string, source: RemovablePanelSource): Promise<OffPanel | null> {
-    if (this.enabled || this.disposed) return null;
+    if (this.disposed) return null;
     const panel = await findOffPanel(this.options.workspaceDir, this.options.installed, id, source);
-    return this.enabled || this.disposed ? null : panel;
+    if (this.disposed) return null;
+    return !this.enabled || panel?.blocked ? panel : null;
   }
 
   hasOwnFolder(id: string): Promise<boolean> {
@@ -463,6 +476,7 @@ export class PersonalExtensions {
    * ("Built apart"): one more pass says so.
    */
   endLiveTask(taskId: string): void {
+    this.liveBuilds.forget(taskId);
     const unplaced = this.liveBuilds.unplace(taskId);
     if (!this.liveTasks.delete(taskId) && !unplaced) return;
     void this.refresh();
@@ -474,6 +488,15 @@ export class PersonalExtensions {
 
   commitTurn(taskId: string, message: string): Promise<LiveTurnCommit> {
     return this.liveBuilds.commitTurn(taskId, message);
+  }
+
+  /**
+   * A live task's own write or edit tool is writing `path`, relative to the
+   * workspace: the folder it names is that task's to commit
+   * (docs/personal-panels.md, "Build, live").
+   */
+  wrote(taskId: string, path: string): void {
+    this.liveBuilds.wrote(taskId, path);
   }
 
   lint(id?: string): Promise<string> {
@@ -817,7 +840,7 @@ export class PersonalExtensions {
         "commit",
         "-q",
         "-m",
-        composedName(`remove ${id} on the captain's word`, this.options.namingRule?.() ?? null),
+        `remove ${id} on the captain's word`,
         "--only",
         "--",
         id,

@@ -249,6 +249,7 @@ export class Computers {
     const projects = working ? repos.list() : [];
     const resuming = working ? this.readResumingTasks() : new Map<string, string[]>();
     const booted = this.options.bootedAt();
+    const joinFailedId = this.options.joinFailedId?.() ?? null;
     const listening = work.listening();
     // What each app open now said of its version, read once for the whole list.
     const apps = appVersions(devices, this.options, this.appFollows);
@@ -306,7 +307,7 @@ export class Computers {
       return {
         ...device,
         inReach,
-        ...(device.id === this.options.homeWorkId ? { homeWork: true as const } : {}),
+        ...(joinFailedId && device.id === joinFailedId ? { joinFailed: true as const } : {}),
         ...(otherVersion ? { otherVersion } : {}),
         // On this computer's version, its work's version is said as it is.
         ...(version?.app && !otherVersion ? { workVersion: version.app } : {}),
@@ -404,8 +405,16 @@ export class Computers {
     if (!deviceRunsWork(device.kind))
       throw new Error(`${device.name} controls your first mate, and runs no work to update.`);
     if (this.removing.has(deviceId)) throw new Error(`${deviceLabel(device)} is being removed.`);
-    // No home sends a Windows PC a build: a newer Infinitary is installed there.
-    if (installedThere(device)) throw new Error(installItThereWords(deviceLabel(device)));
+    // A Windows PC whose work keeps no copy of its own is updated by a newer
+    // Infinitary installed there.
+    const running = this.options.work.version(deviceId);
+    if (
+      installedThere(
+        device,
+        running ? compareOtherVersion(device, running, this.options) : undefined,
+      )
+    )
+      throw new Error(installItThereWords(deviceLabel(device)));
     const homeApp = this.options.home?.app;
     if (homeApp && !isStableVersion(homeApp) && this.options.keepsStable?.(deviceId))
       throw new Error(remoteLoginWords.policyStable(deviceLabel(device), homeApp).join(" "));
@@ -1041,7 +1050,10 @@ export class Computers {
    * What a Mac's row says of its work half while its window is connected and
    * its work is not in reach: what the window found, and once a run it found
    * or asked for has had its moment, the home's own reading of why that run has not
-   * reached it, from the work's own contact.
+   * reached it, from the work's own contact. While this computer updates or
+   * restarts that work (`updatingOf`), the work is out of reach on purpose and
+   * the row says updating, so the home reads nothing of its reach, and the
+   * window that reads this row shows no notice.
    */
   private workSetupOf(
     deviceId: string,
@@ -1053,6 +1065,7 @@ export class Computers {
     const { report, at } = heard;
     if (report.state === "blocked")
       return { workSetup: { state: "blocked", reason: report.reason ?? "not-reached" } };
+    if (this.updatingOf(deviceId)) return {};
     if (this.options.now() - at < WORK_REACH_GRACE_MS) return { workSetup: { state: "starting" } };
     const held = mayBeHeld && this.options.pairing.heldOnLocalNetwork(deviceId);
     return { workSetup: { state: "blocked", reason: held ? "local-network" : "not-reached" } };

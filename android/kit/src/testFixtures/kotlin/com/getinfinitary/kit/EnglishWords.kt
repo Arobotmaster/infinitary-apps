@@ -6,7 +6,7 @@ import java.io.File
 /**
  * The kit's words in its tests: the English catalog itself, each `{fill}` put in place. A plural message picks its
  * `one` form for a count of 1 and its `other` form for any other, as English's plural rule does, and a list reads
- * `a, b and c`, as English's own list form on the iPhone and the Mac (`PhoneFormats.list`, `formatList`).
+ * `a, b and c` (`a, b or c` for choices), as English's own list form on the iPhone and the Mac (`PhoneFormats.list`, `formatList`).
  */
 object EnglishWords : PhoneWords.Source {
     private class Message(val other: String, val one: String?)
@@ -32,9 +32,9 @@ object EnglishWords : PhoneWords.Source {
         return words
     }
 
-    override fun list(items: List<String>): String {
+    override fun list(items: List<String>, or: Boolean): String {
         if (items.size < 2) return items.joinToString("")
-        return "${items.dropLast(1).joinToString(", ")} and ${items.last()}"
+        return "${items.dropLast(1).joinToString(", ")} ${if (or) "or" else "and"} ${items.last()}"
     }
 
     fun use() { PhoneWords.source = this }

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "polish-language",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Infinitary speaks Polish",
+      "body": "Choose Polski under Language in Settings → Appearance, and the window, its cards and Settings show Polish, and your first mate and crew write to you in Polish. The iPhone, iPad and Android apps speak Polish when the phone is set to it. The help at docs.getinfinitary.com stays in English for now. Some parts of Infinitary still show English, as in every other language.",
+      "picture": {
+        "dark": "polish-language-dark.webp",
+        "light": "polish-language-light.webp",
+        "alt": "Settings → Appearance in Polish, with the Language row set to Polski"
+      },
+      "docsSite": ["settings"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

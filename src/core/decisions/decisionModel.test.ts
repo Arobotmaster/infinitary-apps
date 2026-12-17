@@ -314,6 +314,53 @@ describe("DecisionModels", () => {
     expect(JSON.stringify(service.view())).not.toContain(STORED_KEY);
   });
 
+  // Intent: #683 - the row's last answer says which use asked and what each of
+  // its questions came to, so the reader check's second reading is never
+  // hidden behind its first.
+  it("keeps the use and every answer of the call with the last native answer", async () => {
+    const readings: Record<string, string> = {
+      "clear-sentences": "fails",
+      "effect-stated": "passes",
+    };
+    const service = new DecisionModels({
+      settings: settingsPort(NATIVE_SETTINGS, { "card-reader": { on: true, agreed: 1 } }),
+      adapted: answering("adapted", false, "unclear"),
+      createNative: () =>
+        model("jev", true, (questions) => ({
+          answers: Object.fromEntries(
+            Object.keys(questions).map((id) => [
+              id,
+              {
+                value: readings[id] ?? "unclear",
+                outcome: "answered" as const,
+                source: "jev/jev-1.13.0",
+                version: "cr1-abc",
+              },
+            ]),
+          ),
+          usage: [
+            { model: { provider: "jev", id: "jev-1.13.0" }, usage: { input: 600, output: 12 } },
+          ],
+        })),
+      ...KEY_PORT,
+    });
+    await service.decide(
+      { purpose: "card-reader", taskId: "task-9", use: "card-reader" },
+      { facts: {} },
+      CARD_READINGS,
+      new AbortController().signal,
+    );
+    expect(service.view().natives.find((native) => native.id === "jev")?.last).toMatchObject({
+      value: "fails",
+      tokens: 612,
+      use: "card-reader",
+      answers: [
+        { question: "clear-sentences", value: "fails" },
+        { question: "effect-stated", value: "passes" },
+      ],
+    });
+  });
+
   it("says key rejected once, on the vendor's own 401 and nothing else", async () => {
     const notes: string[] = [];
     const service = new DecisionModels({

@@ -1,4 +1,6 @@
+import type { McpPolicy } from "@shared/mcpPolicy";
 import type { SignInReturnTo } from "../../../signInReturns";
+import type { IntegrationCaller } from "../../binding";
 import type { IntegrationKeys } from "../../secrets";
 import type { McpResolver } from "./guardedFetch";
 
@@ -18,6 +20,8 @@ export type McpIntegrationOptions = {
   resolve?: McpResolver;
   /** How long a program may sit unused before it is stopped. */
   idleMs?: number;
+  /** How long an address's version probe waits before it connects the older way. */
+  probeWaitMs?: number;
   /** Where a server's keys are kept; a run without Secrets keeps a line's values as written. */
   keys?: IntegrationKeys;
   /**
@@ -41,4 +45,12 @@ export type McpIntegrationOptions = {
    * localhost or 127.0.0.1 with a port from 1024 to 65535. Absent is off.
    */
   restrictLoopback?: () => boolean;
+  /**
+   * The administrator's `allowedMcpServers` and `deniedMcpTools`, read at
+   * each check (docs/managed-policy.md, "MCP servers"): with no caller the
+   * home's own, which every start, look and sign-in follows; with a call's
+   * caller that caller's, a task's being its effective policy. Absent limits
+   * nothing.
+   */
+  mcpPolicy?: (caller?: IntegrationCaller) => McpPolicy;
 };

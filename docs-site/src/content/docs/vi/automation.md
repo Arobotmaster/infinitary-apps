@@ -13,7 +13,7 @@ source:
   "#pause-change-or-delete":
     "efd7220e4a5e77e2"
   "#automations-from-a-projects-files":
-    "6d32cdeb12e0cfbb"
+    "ae4b4e5a2b0796f5"
   "#when-infinitary-is-closed":
     "75c517d6a88b9a2d"
   "#history":
@@ -113,14 +113,9 @@ Một tự động hóa lặp lại do thuyền phó tự tạo sẽ chờ dư�
 
 Một dự án có thể giữ các tự động hóa bên cạnh mã của nó, trong thư mục `.infinitary` ở cấp trên cùng của kho lưu trữ.
 Mỗi tự động hóa là hai tệp trong `.infinitary/rules`: một tệp `.json` chứa tên và thời điểm chạy, và một tệp `.md` chứa yêu cầu của nó.
-Infinitary đọc chúng từ nhánh mặc định của dự án và liệt kê chúng trong **Cài đặt → Tự động hóa**, kèm tệp và phiên bản chúng đến từ đó.
-
-- Một tự động hóa mới từ các tệp của dự án bắt đầu dưới dạng bản nháp và chỉ chạy khi bạn bật nó.
-- Để thay đổi tên, thời điểm hoặc yêu cầu của nó, hãy thay đổi các tệp của nó trên nhánh mặc định.
-  **Thiết lập** hiện chúng nhưng không chỉnh sửa chúng.
-- Một thay đổi do chính bạn gộp có hiệu lực ngay.
-  Mọi thay đổi khác đều phải chờ: tự động hóa hiện **Trước**, **Sau** và **Áp dụng**, và tiếp tục chạy những gì bạn đã duyệt cho đến khi bạn chọn **Áp dụng**.
-- Một tệp Infinitary không dùng được sẽ được nêu tên trên trang của dự án trong **Cài đặt → Dự án**, và tự động hóa mà tệp đó khai báo giữ phiên bản đã áp dụng gần nhất.
+Infinitary đọc chúng từ nhánh mặc định của dự án và liệt kê chúng ở đây dưới dạng bản nháp, chỉ chạy khi bạn bật chúng.
+Để thay đổi một tự động hóa, hãy thay đổi các tệp của nó: một thay đổi không do chính bạn gộp sẽ chờ **Áp dụng** trên trang của tự động hóa.
+Xem [Tệp của dự án](/vi/project-files/#automations) để có một ví dụ, mọi loại lịch và các giới hạn của chúng.
 
 ## Khi Infinitary đang đóng {#when-infinitary-is-closed}
 

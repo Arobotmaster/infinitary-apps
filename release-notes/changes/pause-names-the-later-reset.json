@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "pause-names-the-later-reset",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "The first mate's allowance card names the reset that brings it back",
+      "body": "When both the session and the weekly limit were used up, the card that pauses your first mate named the session's reset, hours away, though the weekly limit kept the account paused until its own reset days later. It now names the later reset, when your first mate can answer again.",
+      "noPicture": "The card keeps its layout and only the reset in its first sentence changes, which the note's words already say.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

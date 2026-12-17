@@ -1,7 +1,7 @@
 ---
 source:
   start:
-    "bbf3e56dc9f5cee8"
+    "996347c04e756ac3"
   "#what-you-can-turn-off":
     "76b616b8e61f2914"
   "#allow-only-some-kinds-of-remote-connection":
@@ -14,8 +14,22 @@ source:
     "e5a1fb566fedc593"
   "#run-your-organizations-hooks":
     "b8d462f8e5666041"
+  "#allow-only-some-mcp-servers":
+    "43eda37d3572713d"
+  "#the-addresses-of-infinitarys-own-mcp-connections":
+    "4c5abda72eb12768"
+  "#mcp-servers-on-this-computer":
+    "b192c7f15c4bcc97"
+  "#turn-off-skills-and-the-persons-own-resources":
+    "5fe18e9916fc6466"
+  "#limit-what-the-crews-browser-opens":
+    "4f28b2714f8f4613"
+  "#keep-sign-ins-to-your-organizations-accounts":
+    "e0c30b9396bd948f"
+  "#allow-runbooks-and-panels-only-from-places-you-choose":
+    "b9786bafc9b58378"
   "#download-the-samples":
-    "056a924464d3f6ae"
+    "08f91a2323145966"
   "#where-the-policy-lives":
     "02e77818291fbab3"
   "#on-a-mac":
@@ -33,9 +47,9 @@ source:
   "#how-each-computer-reads-it":
     "191d5d4a4676b70b"
   "#what-people-see-on-a-managed-computer":
-    "98a4862b3e42bdd3"
-  "#what-the-switches-leave-out":
-    "526cad75fc76f61d"
+    "d2f56843eb094f5c"
+  "#what-the-keys-leave-out":
+    "cd605f70e0780c4b"
   "#send-usage-errors-and-an-audit-log-to-your-collector":
     "f8a79c67f5187092"
   "#the-managed-settings-file":
@@ -57,9 +71,9 @@ source:
   "#carry-over-a-claude-code-or-codex-policy":
     "574e2da20251fd52"
   "#what-claude-code-and-antigravity-still-enforce":
-    "b094e23cbe728d2f"
+    "906c4068edf75cdb"
 title: 조직에서 Infinitary 관리하기
-description: 관리자용. 관리하는 컴퓨터에서 선원들의 브라우저, 원격 접근, 진단, 각 사람의 사용량 보고를 Mac 프로파일, Windows 그룹 정책 또는 정책 파일로 끄고, 다른 기기가 컴퓨터를 조작하기 전에 허용을 받도록 하고, 선원들이 스스로 하는 범위를 제한하고, 선원들의 각 동작 전에 자체 훅을 실행하고, 사용량, 오류, 감사 로그를 자체 컬렉터로 보내요.
+description: 관리자용. 관리하는 컴퓨터에서 선원들의 브라우저, 원격 접근, 진단, 각 사람의 사용량 보고를 Mac 프로파일, Windows 그룹 정책 또는 정책 파일로 끄고, 선원들의 브라우저가 여는 사이트와 로그인하는 계정을 제한하고, 다른 기기가 컴퓨터를 조작하기 전에 허용을 받도록 하고, 선원들이 스스로 하는 범위를 제한하고, 선원들의 각 동작 전에 자체 훅을 실행하고, 선원들이 닿는 MCP 서버, 읽는 스킬, 런북과 패널을 가져오는 곳을 제한하고, 사용량, 오류, 감사 로그를 자체 컬렉터로 보내요.
 ---
 
 이 페이지는 Infinitary가 실행되는 컴퓨터의 관리자를 위한 거예요.
@@ -206,15 +220,187 @@ Claude에서는 Claude Code 자체의 관리형 설정에도 있는 훅을 Claud
 각 샘플에 두 키가 모두 들어 있어요. Mac 프로파일에서는 두 키를 감싼 주석 두 줄을 삭제하고, Windows에서는 **Run your organization's hooks**(조직의 훅 실행)를 사용으로 설정해 훅을 한 줄의 JSON 텍스트로 넣고 **Run only your organization's hooks**(조직의 훅만 실행)도 사용으로 설정하고, 파일을 쓸 때는 `hooks.json`을 `managed-policy.d`에 추가하세요.
 샘플의 명령은 설치한 프로그램의 경로로 바꾸세요. 그곳에 프로그램이 있기 전까지 샘플 훅은 모든 셸 명령을 멈춰요.
 
+## 일부 MCP 서버만 허용하기 {#allow-only-some-mcp-servers}
+
+`allowedMcpServers`는 실행해도 되는 MCP 서버를, `deniedMcpTools`는 그 서버에서 선원들이 호출할 수 없는 도구를 Claude Code 관리 설정과 같은 항목 형태로 나열합니다.
+항목은 서버를 `serverUrl`(`*`가 임의의 문자열을 뜻하는 주소)이나 `serverCommand`(실행되는 그대로의 프로그램과 인수)로 지정합니다.
+`serverUrl`은 스킴, 호스트, 포트, 경로를 따로 맞춰 보므로 호스트의 `*`가 경로까지 닿지 않고, 호스트의 대소문자나 `:443`처럼 적은 기본 포트는 결과를 바꾸지 않습니다.
+경로가 없는 패턴은 그 서버의 모든 경로에, 포트가 없는 패턴은 스킴의 기본 포트에만 해당하므로 아무 포트에나 맞추려면 `:*`를 적으세요. `*`처럼 `://`가 없는 패턴은 주소 전체와 맞춰 보므로 그 `*`가 경로까지 닿습니다.
+
+```json
+{
+  "allowedMcpServers": [
+    { "serverUrl": "https://mcp.notion.com/*" },
+    { "serverUrl": "https://*.googleapis.com/*" },
+    { "serverCommand": ["npx", "-y", "@modelcontextprotocol/server-memory"] }
+  ],
+  "deniedMcpTools": [
+    { "serverUrl": "https://mcp.example.com/*", "tools": ["delete_page"] }
+  ]
+}
+```
+
+여러 곳에서 `allowedMcpServers`를 설정하면 모든 목록에 있는 서버만 실행됩니다. 빈 목록은 어떤 서버도 허용하지 않으며, 읽을 수 없는 곳도 마찬가지입니다.
+어느 한 곳이라도 거부한 도구는 거부됩니다.
+도구 이름에도 `*`를 쓸 수 있으므로, `delete_*`는 이름이 `delete_`로 시작하는 모든 도구를 거부합니다.
+Notion, Linear, Atlassian, Slack, Google 서비스도 MCP 서버로 연결되며, `https://mcp.slack.com/mcp`, `https://gmailmcp.googleapis.com/mcp/v1` 같은 주소로 대조됩니다.
+`allowedMcpServers`가 설정되어 있는 동안에는 `PATH`나 다른 코드를 불러오는 변수(예: `NODE_OPTIONS`, `LD_PRELOAD`, `DYLD_INSERT_LIBRARIES`)를 설정하는 명령이 거부되므로, 목록에 있는 명령은 자기 프로그램만 실행합니다.
+목록에 없는 서버는 추가할 수 없고, 이전에 추가한 서버는 멈추고 **조직이 차단함**으로 표시됩니다. 키와 로그인은 그 사람이 제거하거나 관리자가 허용할 때까지 유지됩니다.
+목록이 Google의 서비스를 하나도 허용하지 않으면 Google 행은 **조직이 차단함**으로 표시되고 로그인은 유지됩니다. 목록이 일부를 허용하는 동안에는 나머지 서비스에 대한 크루의 작업이 거부됩니다.
+Windows에서는 각 항목을 JSON 텍스트로 한 줄에 하나씩 씁니다(예: `{"serverUrl":"https://mcp.notion.com/*"}`).
+Infinitary는 이 키만 읽습니다. Claude Code 관리 설정의 `allowedMcpServers`와 `deniedMcpServers`는 Claude Code를 제한할 뿐 Infinitary는 제한하지 않습니다.
+각 샘플에 두 목록이 모두 들어 있습니다. Mac 프로파일에서는 두 목록을 감싼 주석 두 줄을 삭제하고(각 항목은 `<array>` 안의 `<dict>`입니다), Windows에서는 **Allow only some MCP servers**(일부 MCP 서버만 허용)와 **Block some MCP tools**(일부 MCP 도구 차단)를 사용으로 설정하고, 파일을 쓸 때는 `mcp-servers.json`을 `managed-policy.d`에 추가하세요.
+샘플의 항목은 내 항목으로 바꾸세요. 바꾸기 전까지 목록은 샘플에 적힌 서버만 허용합니다.
+
+### Infinitary 자체 MCP 연결의 주소 {#the-addresses-of-infinitarys-own-mcp-connections}
+
+Slack, Google 서비스, 그리고 설정에서 고르는 Notion, Linear, Atlassian은 다음 주소로 연결되므로, 목록은 항목이 그 주소와 일치할 때만 각 연결을 허용해요.
+
+| 연결 | 주소 |
+| --- | --- |
+| Slack | `https://mcp.slack.com/mcp` |
+| Gmail | `https://gmailmcp.googleapis.com/mcp/v1` |
+| Google Calendar | `https://calendarmcp.googleapis.com/mcp/v1` |
+| Google Drive | `https://drivemcp.googleapis.com/mcp/v1` |
+| Google Docs | `https://docsmcp.googleapis.com/mcp/v1` |
+| Google Sheets | `https://sheetsmcp.googleapis.com/mcp/v1` |
+| Notion | `https://mcp.notion.com/mcp` |
+| Linear | `https://mcp.linear.app/mcp` |
+| Atlassian | `https://mcp.atlassian.com/v2/mcp` |
+
+`https://*mcp.googleapis.com/*`는 Google의 다섯 서비스를 모두 포함하고, 다른 Google 주소는 포함하지 않아요.
+Drive 없이 로그인한 Google 계정은 Gmail과 Calendar에만 닿고, 목록이 둘 중 하나라도 허용하면 그 행은 계속 쓸 수 있어요.
+
+### 이 컴퓨터의 MCP 서버 {#mcp-servers-on-this-computer}
+
+`restrictLoopbackMcp`를 `true`로 설정하면 이 컴퓨터의 MCP 서버는 `localhost`나 `127.0.0.1`과 1024부터 65535까지의 포트로 적은 주소(예: `http://localhost:3000/mcp`)로만 제한돼요.
+이 컴퓨터를 가리키는 다른 모든 주소 표기는 연결하기 전에 거부돼요. `[::1]`, 다른 `127.` 주소, `0.0.0.0`, 이 컴퓨터의 다른 이름, 포트가 없는 주소, 1024보다 낮은 포트가 그래요.
+그 사람이 서버를 제거하거나 키가 없어질 때까지, 이전에 그런 주소로 추가한 서버는 **제거**와 함께 목록에 남지만 시작되지 않고, 이미 실행 중인 서버는 멈춰요.
+서버가 지정한 이 컴퓨터의 로그인 페이지에도 같은 규칙이 적용돼요.
+Infinitary가 프로그램으로 시작하는 서버는 주소로 연결하지 않으므로 이 키와 상관없고, 그런 서버는 `allowedMcpServers`가 제한해요.
+로그인이 돌아오는 곳처럼 이 컴퓨터에서 Infinitary 자체가 연결을 받는 곳은 MCP 서버가 아니므로 그대로 유지돼요.
+
+## 스킬과 그 사람의 리소스 끄기 {#turn-off-skills-and-the-persons-own-resources}
+
+스위치 세 개가 더 있어서, 선원이 작업과 프로젝트 코드 외에 무엇을 읽을지 정해요.
+
+| 키 | `true`가 끄는 것 |
+| --- | --- |
+| `disablePersonalResources` | 그 사람의 전역 지침과 스킬, 그리고 내장 런북의 사본을 포함한 그 사람의 런북. 사본이 대신하던 내장 런북이 다시 그 자리에서 제공되고, 내장 런북은 복사할 수 없어요. |
+| `disableClaudePluginSkills` | 그 사람이 켠 Claude Code 플러그인의 스킬. |
+| `disableRepositorySkills` | 모든 모델에서, 프로젝트 자체 폴더에 있는 스킬. 프로젝트의 `AGENTS.md`, 그것이 없으면 `CLAUDE.md`는 계속 불러오고, Infinitary가 제공하는 런북도 마찬가지예요. |
+
+선원들의 대화는 열릴 때 이 키를 읽으므로, 바뀐 내용은 작업이 다음에 시작할 때부터 적용되고 이미 열린 대화는 읽은 내용을 유지해요.
+작업은 실행되는 모든 컴퓨터에서 이 키를 따르고, `disablePersonalResources` 아래에서 작업을 실행하는 컴퓨터는 일등항해사의 컴퓨터에서 보낸 사본이든 자기 것이든 그 사람의 리소스를 전혀 읽지 않아요.
+Antigravity는 프로젝트 자체의 스킬을 스스로 불러오므로, `disableRepositorySkills` 아래에서는 Antigravity 모델로 시작하는 선원이 없어요. Claude 모델과 다른 제공자의 모델은 계속 실행돼요.
+프로젝트 스킬을 빼지 못하는 오래된 버전으로 작업을 실행하는 컴퓨터는 `disableRepositorySkills` 아래에서 차례를 맡지 않고, 그 작업은 그 컴퓨터가 업데이트될 때까지 기다려요. 플러그인 스킬을 빼지 못하는 오래된 버전의 컴퓨터는 그 사람의 리소스를 하나도 받지 않아요.
+
+## 선원들의 브라우저가 여는 것 제한하기 {#limit-what-the-crews-browser-opens}
+
+키 다섯 개를 더 쓰면 선원들의 브라우저를 끄지 않고, 브라우저가 실행되는 컴퓨터에서 제한할 수 있어요.
+그 사람의 다른 컴퓨터에서 실행되는 작업은 다른 모든 키처럼 이 키들에 대해서도 그 컴퓨터의 정책과 일등항해사가 있는 컴퓨터의 정책 중 더 엄격한 쪽을 따라요.
+
+| 키 | 하는 일 |
+| --- | --- |
+| `browserBlockedUrls` | 선원들의 브라우저에서 어떤 페이지나 프레임도 열지 않는 주소 목록. |
+| `browserAllowedUrls` | 페이지나 프레임이 열 수 있는 유일한 주소 목록. 두 목록에 모두 있는 주소는 계속 차단돼요. |
+| `browserRequestHeaders` | 각 규칙이 지정한 주소로 가는 모든 요청에 브라우저가 추가하는 헤더. |
+| `disableBrowserDownloads` | `true`는 웹사이트가 제공하는 어떤 파일도 브라우저가 저장하지 못하게 해요. |
+| `disableBrowserHttpOverride` | `true`는 **http로 열기**를 없애서, 브라우저가 공개 웹사이트를 일반 http로 절대 열지 않아요. |
+
+Chrome용으로 관리하는 목록을 그대로 붙여 넣을 수 있도록, 각 주소는 Chrome의 `URLBlocklist` 정책과 같은 방식으로 적어요.
+
+- `example.com`은 그 사이트와 그 아래의 모든 이름을 어떤 스킴과 경로로든 포함해요.
+- 앞에 점을 붙인 `.example.com`은 `example.com` 자체만 포함해요.
+- `https://*`는 모든 https 주소를, `*`는 모든 주소를 포함해요.
+- `example.com:8443`은 그 포트만, `example.com/admin`은 그 경로와 그 아래의 모든 경로를 포함해요.
+
+`*.example.com`은 Chrome에서처럼 아무것에도 일치하지 않으니, 대신 `example.com`이라고 적으세요.
+쿼리가 있는 주소나 `file:` 주소는 이 버전이 읽지 않는 주소로 설정에 표시되고, 아무것에도 일치하지 않아요.
+
+```json
+{
+  "browserBlockedUrls": ["example.com/admin", "files.example.net"],
+  "browserAllowedUrls": ["example.com", "github.com"],
+  "disableBrowserDownloads": true
+}
+```
+
+목록은 Chrome의 목록처럼 브라우저가 여는 페이지와 프레임을 판단해요. 페이지가 차단된 주소에서 불러오는 이미지나 스크립트는 그대로 불러와져요.
+여러 위치에서 차단 목록을 설정하면, 어느 위치든 나열한 주소는 모두 차단돼요.
+여러 위치에서 허용 목록을 설정하면, 모든 위치가 나열한 주소만 계속 허용되므로 각 위치에 같은 항목을 적으세요.
+허용 목록은 개발 서버나 작업이 제공하는 미리 보기처럼 이 컴퓨터 자체의 페이지도 브라우저가 열지 못하게 해요. 그런 페이지를 열려면 `localhost`와 `127.0.0.1`을 나열하세요.
+Chrome은 흔히 `*`로 된 `URLBlocklist`와 `URLAllowlist` 예외로 설정해요. 여기서는 차단 목록이 나열한 주소는 계속 차단되므로, 그 예외는 `browserAllowedUrls`에만 적고 `browserBlockedUrls`에는 `*`를 넣지 마세요.
+읽을 수 없는 위치가 있으면 선원들의 브라우저가 꺼져요.
+
+### 로그인을 조직의 계정으로 제한하기 {#keep-sign-ins-to-your-organizations-accounts}
+
+여러 로그인 서비스는 자기에게 가는 모든 요청에 조직의 계정을 지정하는 헤더가 있으면 브라우저를 그 조직 자체의 계정으로 제한해요.
+`browserRequestHeaders`의 각 규칙은 보낼 주소(`urls`, 위와 같은 방식으로 적음), 헤더의 `name`, 그 `value`를 가진 객체예요.
+
+```json
+{
+  "browserRequestHeaders": [
+    {
+      "urls": ["google.com"],
+      "name": "X-GoogApps-Allowed-Domains",
+      "value": "example.com,example.org"
+    }
+  ]
+}
+```
+
+| 서비스 | 헤더와 값 | 주소 | 공급업체 페이지 |
+| --- | --- | --- | --- |
+| Microsoft Entra 테넌트 제한 v2 | `sec-Restrict-Tenant-Access-Policy`: `<tenant ID>:<policy ID>` | `.login.microsoftonline.com`, `.login.microsoft.com`, `.login.windows.net`, `.login.live.com` 및 Microsoft가 나열한 다른 로그인 호스트 | [테넌트 제한 v2 설정하기](https://learn.microsoft.com/entra/external-id/tenant-restrictions-v2) |
+| Microsoft Entra 테넌트 제한 v1 | `Restrict-Access-To-Tenants`: 쉼표로 구분한 테넌트 도메인 또는 ID, 그리고 `Restrict-Access-Context`: 디렉터리 ID | `.login.microsoftonline.com`, `.login.microsoft.com`, `.login.windows.net` | [테넌트에 대한 접근 제한하기](https://learn.microsoft.com/entra/identity/enterprise-apps/tenant-restrictions) |
+| Google Workspace | `X-GoogApps-Allowed-Domains`: 쉼표로 구분한 도메인 | `google.com` | [개인 계정 접근 차단하기](https://knowledge.workspace.google.com/admin/security/block-access-to-consumer-accounts) |
+| Slack | `X-Slack-Allowed-Workspaces-Requester`: 워크스페이스 또는 조직 ID, 그리고 `X-Slack-Allowed-Workspaces`: 쉼표로 구분한 허용 워크스페이스 또는 조직 ID | `slack.com` | [네트워크에서 쓸 Slack 워크스페이스 승인하기](https://slack.com/help/articles/360024821873) |
+| Dropbox | Dropbox가 네트워크 제어를 위해 팀에 주는 헤더와 값 | Dropbox가 지정한 주소 | [네트워크 제어](https://help.dropbox.com/security/network-control) |
+
+Dropbox의 네트워크 제어는 비즈니스 요금제에 포함되고, Dropbox는 헤더를 페이지에 밝히지 않고 팀마다 따로 주므로, 규칙을 적기 전에 Dropbox에 둘 다 문의하세요.
+헤더가 두 개 필요한 서비스는 같은 주소로 규칙 두 개를 써요.
+
+모든 위치의 규칙이 합쳐져요.
+두 규칙이 같은 주소에서 한 헤더에 서로 다른 값을 주면, 어느 값을 보내도 다른 값을 느슨하게 만들기 때문에 브라우저는 그 주소에서 아무것도 열지 않고, 설정에 그 헤더와 주소가 표시돼요.
+`Host`와 `Cookie`처럼 브라우저가 직접 설정하는 헤더가 있어서, 그중 하나를 지정한 규칙은 그 위치를 읽을 수 없게 만들어요.
+
+Mac에서는 각 규칙을 `<array>` 안의 `<dict>`로, 파일에서는 위의 객체로, Windows에서는 Chrome의 목록 정책처럼 `browserRequestHeaders` 하위 키의 번호 매긴 값마다 규칙 하나의 JSON 텍스트로 적거나 JSON 배열 전체를 담은 `REG_SZ` 하나로 적어요.
+차단 목록과 허용 목록은 다른 목록처럼 Mac에서는 `<string>` 항목으로 된 `<array>`로, Windows에서는 `REG_MULTI_SZ` 또는 번호 매긴 값으로 된 하위 키로 적어요.
+
+## 정한 곳에서만 런북과 패널 허용하기 {#allow-runbooks-and-panels-only-from-places-you-choose}
+
+`allowedInstallSources`에는 일등항해사가 런북이나 패널을 추가할 수 있는 곳만 나열해요.
+각 항목은 한 줄의 텍스트예요.
+
+| 항목 | 허용하는 것 |
+| --- | --- |
+| `folder:/Library/Company/Runbooks` | 그 폴더와 그 안의 모든 것. 링크는 모두 따라가서 비교해요. |
+| `git:github.com/your-company` | 그 호스트의 그 경로 아래 있는 Git 주소(https 또는 ssh). |
+| `npm:@your-company` | 그 범위의 npm 패키지, 또는 이름이 정확히 같은 패키지 하나. npm 자체 레지스트리에서 가져와요. |
+| `npm:@your-company https://npm.example.com/` | 같은 것을 회사 레지스트리에서 가져와요. 사용자의 npm 설정과는 상관없어요. |
+
+```json
+{ "allowedInstallSources": ["git:github.com/your-company", "npm:@your-company"] }
+```
+
+빈 목록은 어떤 곳도 허용하지 않고, 읽을 수 없는 곳도 아무것도 허용하지 않아요.
+여러 곳이 목록을 정하면, 출처가 각 목록의 항목과 맞아야 해요.
+Infinitary는 무엇이든 가져오기 전에 출처를 확인하고, 사용자가 **추가**를 누를 때 한 번 더 확인해요.
+목록에 없는 곳에서 이전에 추가한 런북이나 패널은 작동하지 않고, 설정에 **조직이 차단함**과 **제거**가 표시돼요.
+기본 제공 런북은 계속 작동하고, 사용자가 직접 만든 런북과 패널도 마찬가지예요.
+각 샘플에 이 목록이 들어 있어요. Mac 프로파일에서는 목록을 감싼 주석 두 줄을 삭제하고, Windows에서는 **Allow runbooks and panels only from some places**(일부 곳에서만 런북과 패널 허용)를 사용으로 설정한 뒤 한 줄에 항목을 하나씩 넣고, 파일을 쓸 때는 `install-sources.json`을 `managed-policy.d`에 추가하세요.
+
 ## 샘플 내려받기 {#download-the-samples}
 
-각 샘플은 다섯 스위치를 모두 `true`로 설정하고, **자동 검토**와 **먼저 묻기**만 허용하며, 검토 목록마다 예시 규칙을 하나씩 넣어 둬요.
+각 샘플은 스위치 아홉 개를 `true`로 설정해요. [끌 수 있는 것](#what-you-can-turn-off)의 네 개, `requireLocalApproval`, `restrictLoopbackMcp`, 그리고 [스킬과 그 사람의 리소스 끄기](#turn-off-skills-and-the-persons-own-resources)의 세 개예요.
+또 **자동 검토**와 **먼저 묻기**만 허용하고, 검토 목록마다 예시 규칙을 하나씩 넣어 둬요.
 해당 부분을 켜 두려면 키를 삭제하거나 스위치를 `false`로 설정하고, 예시 규칙은 내 규칙으로 바꾸세요.
-각 샘플에는 조직의 훅 예시도 들어 있는데, 그 훅이 실행하는 프로그램을 설치할 때까지 나머지와 따로 떼어 두었어요([조직의 훅 실행하기](#run-your-organizations-hooks)).
+각 샘플에는 조직의 훅, MCP 서버 목록, 런북과 패널을 추가할 곳의 목록 예시도 들어 있는데, 내 것을 적을 때까지 나머지와 따로 떼어 두었어요([조직의 훅 실행하기](#run-your-organizations-hooks), [일부 MCP 서버만 허용하기](#allow-only-some-mcp-servers), [정한 곳에서만 런북과 패널 허용하기](#allow-runbooks-and-panels-only-from-places-you-choose)).
 
 - [Mac 구성 프로파일](/policy/infinitary.mobileconfig) (`infinitary.mobileconfig`)
 - [Windows 관리 템플릿](/policy/Infinitary.admx) (`Infinitary.admx`)과 [영어 언어 파일](/policy/en-US/Infinitary.adml) (`en-US/Infinitary.adml`)
-- [정책 파일](/policy/managed-policy.json) (`managed-policy.json`)과, 그 `managed-policy.d` 폴더에 넣을 [훅 파일](/policy/managed-policy.d/hooks.json), [정책 주소 파일](/policy/managed-policy.d/policy-address.json) 및 휴대폰과 다른 컴퓨터에서의 작업을 허용하는 [원격 접근 목록 파일](/policy/managed-policy.d/remote-access.json)
+- [정책 파일](/policy/managed-policy.json) (`managed-policy.json`)과, 그 `managed-policy.d` 폴더에 넣을 [훅 파일](/policy/managed-policy.d/hooks.json), [정책 주소 파일](/policy/managed-policy.d/policy-address.json), 휴대폰과 다른 컴퓨터에서의 작업을 허용하는 [원격 접근 목록 파일](/policy/managed-policy.d/remote-access.json), [MCP 서버 목록 파일](/policy/managed-policy.d/mcp-servers.json), 그리고 [설치 출처 파일](/policy/managed-policy.d/install-sources.json)
 
 ## 정책이 있는 곳 {#where-the-policy-lives}
 
@@ -338,16 +524,24 @@ printf '{"policy":"%s","signature":"%s"}' "$(base64 < policy.json | tr -d '\n')"
   **조직에서 설정함**에는 허용된 모드와 각 검토 목록에 든 규칙 수가 나와요.
 - 훅이 설정되어 있으면 설정 → **일반**의 **훅**에서 **조직에서 설정함** 아래에 조직의 훅이 읽기 전용으로 나오고, 각각 명령, 제한 시간, 설정된 곳, 실행 여부가 함께 표시돼요.
   조직의 훅만 허용되면 **훅**은 그것을 설정한 곳과 함께 **꺼짐**으로 표시되고, 그 사람의 훅은 켜거나 바꿀 수 없어요.
+- 추가하는 런북과 패널이 제한되면 **런북과 패널을 가져오는 곳** 줄에 항목이 나열되고, 차단된 것은 설정 → **런북** 또는 설정 → **일반**의 **내 패널** 아래에 **조직이 차단함**으로 표시돼요.
+- MCP 서버가 제한되어 있으면 목록에 없는 서버는 설정 → **연동**에 **조직이 차단함**으로 표시되고, 차단된 도구도 그 서버의 동작 사이에서 같은 방식으로 표시돼요.
+  `restrictLoopbackMcp`가 설정되어 있으면 **이 컴퓨터의 MCP 서버**가 **제한됨**으로 표시되고, MCP 양식은 주소를 거부하는 이유를 알려 줘요.
+- 스킬이나 그 사람의 리소스가 꺼져 있으면 **조직에서 설정함** 아래의 **전역 지침과 스킬**, **Claude Code 플러그인 스킬** 또는 **프로젝트 스킬**이 **꺼짐**으로 표시되고, 설정 → **런북**에 있는 그 사람의 런북에는 조직이 이를 껐다고 표시돼요.
 
 일반의 나머지 항목은 [설정](/ko/settings/#general)을, 각 부분이 보내는 내용은 [컴퓨터 밖으로 나가는 것](/ko/what-leaves-your-computer/)을 보세요.
 
-## 스위치가 다루지 않는 것 {#what-the-switches-leave-out}
+## 키가 다루지 않는 것 {#what-the-keys-leave-out}
 
 - 선원의 셸은 Mac의 `open`이나 Linux의 `xdg-open`처럼 그 사람의 기본 브라우저를 여는 명령을 여전히 실행할 수 있어요.
 - Claude 자체의 웹 가져오기·웹 검색 도구, 그리고 선원의 셸이 실행하는 네트워크 명령은 선원들의 브라우저가 꺼져 있어도 계속 작동해요.
 - 그 사람이 여는 링크와 로그인은 계속 기본 브라우저에서 열려요.
 - iPhone과 iPad 앱은 자체 정책을 읽지 않아요. 원격 접근이 꺼진 컴퓨터를 정책은 언급하지 않고 연락 닿지 않음으로 표시해요.
 - 원격 접근이 꺼져 있어도 컴퓨터는 사용하는 AI 제공업체와 프로젝트가 있는 호스트에 계속 연결하고, 업데이트도 계속 확인해요.
+- `disableRepositorySkills`가 켜져 있어도 프로젝트의 `AGENTS.md`나 `CLAUDE.md`는 모든 선원에게 빠짐없이 전달되고, 선원의 셸은 스킬 파일을 포함해 프로젝트의 어떤 파일이든 여전히 읽을 수 있어요.
+- `allowedMcpServers`와 `deniedMcpTools`는 MCP 연결만 제한해요. GitHub, GitLab, GitHub Enterprise, Bitbucket, Infinitary 명령은 MCP 연결이 아니므로 그대로 유지돼요.
+- 선원의 셸은 MCP 클라이언트나 서버 자체의 프로그램을 포함해 승인 모드가 허락하는 어떤 프로그램이든 실행할 수 있고, 어떤 MCP 키도 이를 보지 못해요. 셸이 실행하는 것은 `allowedApprovalModes`, `autoReview`, `hooks`가 제한해요.
+- Claude 선원은 정책과 상관없이 프로젝트의 `.mcp.json`, 그 사람의 claude.ai 커넥터, Claude Code 플러그인의 MCP 서버를 절대 불러오지 않아요.
 
 ## 사용량, 오류, 감사 로그를 컬렉터로 보내기 {#send-usage-errors-and-an-audit-log-to-your-collector}
 
@@ -573,6 +767,7 @@ Infinitary가 모델을 실행할 때 거치는 프로그램 중 두 개는 자�
 
 - **Claude Code**는 모든 대화에서 관리형 설정을 읽어요. `deny`와 `ask` 규칙, 훅, 샌드박스, MCP 서버 목록, 자동 모드의 `autoMode` 규칙, 받아들이는 권한 모드예요.
   Infinitary는 그 설정이 허용하는 모드만 요청해요. 허용되면 권한 우회, 아니면 자동 모드, 그것도 아니면 먼저 묻기 모드이고, 이 모드에서는 읽기와 선원 자신의 사본 안에서의 편집을 뺀 모든 동작이 카드에서 그 사람의 허락을 기다려요.
+  서버 관리형 설정은 Claude Code가 시작된 뒤에야 도착할 수 있어요. 그 설정이 권한 우회를 끄면 선원의 Claude Code는 그 설정이 허용하는 모드로 바뀌고, 선원은 계속 일해요.
   Claude Code가 사람에게 맡기려고 멈춰 둔 동작은 카드에서 그 사람이 허락한 뒤에만 실행돼요.
   Claude Code 정책이 자동 모드를 강제하면 Claude 자체의 검토자가 각 동작을 판단하고, 내 `autoReview` 규칙은 그 검토자에게 `autoMode` 설정으로 전달되며, Infinitary의 검토자에게는 따로 묻지 않으므로 검토가 두 번 겹치지 않아요.
   설정 → **일반**에는 권한 우회를 끄는 Claude Code 정책이 표시되고, Claude 선원이 어떤 모드로 일하는지 알려 줘요.

@@ -158,6 +158,18 @@ function timeOf(at: number): string {
   return formatTime(at, { hour: "2-digit", minute: "2-digit" });
 }
 
+/**
+ * A line's time trails its words inside their span, so it wraps with them; it takes no
+ * selection, so words copied from the line never end glued to its time (#494).
+ */
+const TIME_STYLE = {
+  fontFamily: "var(--font-mono)",
+  fontSize: "var(--text-xs)",
+  marginInlineStart: 6,
+  whiteSpace: "nowrap",
+  userSelect: "none",
+} as const;
+
 /** Chat's speech bubble (Lucide's message-square). */
 const chatIcon = (
   <svg
@@ -392,6 +404,7 @@ export function ReplyRow({
   // An empty reply shows its own key instead, as the main message shows its placeholder.
   const showMark = typingMark !== undefined && draft !== "" && !sending;
   const field = useRef<HTMLTextAreaElement | null>(null);
+  const replyBox = useRef<HTMLDivElement | null>(null);
   // The dictation key writes here while the field has focus (docs/composer.md, "Voice").
   const dictation = useDictationField(
     field,
@@ -433,6 +446,7 @@ export function ReplyRow({
       notes.length > 0);
   return (
     <div
+      ref={replyBox}
       data-card-reply={cardId}
       data-file-drop={drop.over ? "over" : undefined}
       {...drop.handlers}
@@ -452,6 +466,8 @@ export function ReplyRow({
             <PastedTextChip
               key={paste.id}
               paste={paste}
+              field={field}
+              sending={sending}
               onRemove={() => removePaste(cardId, paste.id)}
             />
           ))}
@@ -469,6 +485,8 @@ export function ReplyRow({
         images={images}
         sending={sending}
         onRemove={(id) => removeReplyImage(cardId, id)}
+        box={replyBox}
+        field={field}
       />
       <div style={{ display: "flex" }}>
         <div
@@ -870,16 +888,7 @@ function EndedLine({ card }: { card: Pick<Card, "id" | "ended" | "lifecycleId" |
       >
         <span style={{ alignSelf: "stretch", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
           {card.ended.line}
-          <span
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: "var(--text-xs)",
-              marginInlineStart: 6,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {timeOf(card.ended.at)}
-          </span>
+          <span style={TIME_STYLE}>{timeOf(card.ended.at)}</span>
         </span>
         <Button
           size="sm"
@@ -1290,17 +1299,7 @@ function Message({ message }: { message: CardMessage }) {
         {/* Line breaks kept: a multi-line reply reads the way it was typed. */}
         <span style={{ alignSelf: "stretch", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
           <LinkedText text={shownText(message)} />
-          <span
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: "var(--text-xs)",
-              color: "var(--fg-3)",
-              marginInlineStart: 6,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {timeOf(message.at)}
-          </span>
+          <span style={{ ...TIME_STYLE, color: "var(--fg-3)" }}>{timeOf(message.at)}</span>
         </span>
         {message.contributor || message.clarification ? (
           <span

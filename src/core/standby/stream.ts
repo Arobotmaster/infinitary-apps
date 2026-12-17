@@ -42,15 +42,17 @@ import {
   CLAUDE_PREFIX,
   DATABASE_SIDECARS,
   hashFile,
-  listRecord,
   listRecordInTurns,
   RECORD_ROOTS,
+  type WalkOptions,
 } from "../homeMove/record";
 import type { AppDatabase } from "../storage/db";
 import { type CopyFile, CopySender } from "./copyPacks";
 import { packPages } from "./keeper";
 import { Endings, type Known, knownFile } from "./known";
+import { LookThread, recordPlaces, type SeenFile } from "./lookThread";
 import { STANDBYS_FILE, type Standbys, standbysSchema } from "./named";
+import { copyPinned, pinRead } from "./pinnedCopy";
 import { readWal, type WalPlace } from "./wal";
 
 /** A database of the record whose changes cross as pages: its place in the record and its writer here. */
@@ -94,8 +96,10 @@ export type StandbyStreamHost = {
   addressesChanged?: () => void;
   log: (line: string) => void;
   now?: () => number;
-  /** Times the minute's look over the record, turn by turn, for the freeze recorder (`PassSteps.run`). */
+  /** Times the rescan and what the main thread does with each part of a look's findings, for the freeze recorder (`PassSteps.run`). */
   step?: StepRunner;
+  /** How long each turn of a walk over the record works: `WALK_SLICE_MS` unless a test stands in a shorter one. */
+  walkSliceMs?: number;
 };
 
 /**
@@ -146,9 +150,9 @@ type Follower = {
 const PIECE = PLACED_COPY_CHUNK_BYTES;
 
 /**
- * How often the whole record is looked over beside the watch: a system may
- * drop watch events under load, and this reads only each file's size and
- * time.
+ * How long after one look over the whole record ends the next begins,
+ * beside the watch: a system may drop watch events under load, and a look
+ * reads only each file's size and time, on the record's own thread.
  */
 const RESCAN_MS = 60_000;
 /**
@@ -225,11 +229,18 @@ export class StandbyStream {
   /** The ends of the file contents read or grown most recently, which every copy shares. */
   private readonly endings = new Endings();
   private flushing = false;
-  private rescanTimer: ReturnType<typeof setInterval> | null = null;
+  private rescanTimer: ReturnType<typeof setTimeout> | null = null;
   /** The look over now running, and the one asked for since, which starts once it ends. */
   private lookingOver: Promise<void> = Promise.resolve();
   private nextLook: Promise<void> | null = null;
-  private snapshot = new Map<string, { size: number; mtimeMs: number }>();
+  /**
+   * The thread that walks the record and holds each file as last known,
+   * while the stream is active; one from an earlier start, or one that
+   * ended, has nothing more heard from it.
+   */
+  private looks: LookThread | null = null;
+  /** The record's first listing since the stream last began, which a full copy and every look wait for. */
+  private snapshotted: Promise<void> = Promise.resolve();
   private stopReach: (() => void) | null = null;
   private disposed = false;
   private active = false;
@@ -605,13 +616,39 @@ export class StandbyStream {
     for (const db of this.host.pagesDatabases()) this.bind(db);
     // The stream starts at each log's end: a copy starts from a full copy taken then.
     for (const db of this.host.pagesDatabases()) this.readLog(db, false);
-    this.snapshot = this.listSnapshot();
+    this.beginLooks();
     this.watch();
-    this.rescanTimer = setInterval(
-      () => void (this.host.step ?? unstepped)("standby-rescan", () => this.rescan()),
-      RESCAN_MS,
-    );
-    this.rescanTimer.unref?.();
+    this.lookLater();
+  }
+
+  /** A new thread for the record, and its first listing. */
+  private beginLooks(): void {
+    const looks = new LookThread(recordPlaces(this.host.userData, this.host.claudeDir), (why) => {
+      if (this.looks !== looks) return;
+      this.looks = null;
+      // i18n-exempt: a developer log line.
+      this.host.log(`${why}; every copy takes a full copy`);
+      if (!this.active || this.disposed) return;
+      // What the thread knew went with it: a listing now would miss a change
+      // the watch did not name since the last look, so every copy is taken
+      // whole again, after the new listing.
+      this.beginLooks();
+      this.restartStream();
+    });
+    this.looks = looks;
+    this.snapshotted = this.listSnapshot(looks);
+  }
+
+  /** The next look, a while after the last one ended, so looks never run back to back. */
+  private lookLater(): void {
+    if (!this.active || this.disposed) return;
+    const timer = setTimeout(() => {
+      void (this.host.step ?? unstepped)("standby-rescan", () => this.rescan()).finally(() => {
+        if (this.rescanTimer === timer) this.lookLater();
+      });
+    }, RESCAN_MS);
+    timer.unref?.();
+    this.rescanTimer = timer;
   }
 
   private deactivate(): void {
@@ -619,8 +656,10 @@ export class StandbyStream {
     this.active = false;
     for (const watcher of this.watchers.splice(0)) watcher.close();
     for (const path of [...this.logWatchers.keys()]) this.unwatchLog(path);
-    if (this.rescanTimer) clearInterval(this.rescanTimer);
+    if (this.rescanTimer) clearTimeout(this.rescanTimer);
     this.rescanTimer = null;
+    this.looks?.close();
+    this.looks = null;
     // SQLite folds its log back by itself again.
     for (const [path, connection] of this.connections) {
       try {
@@ -800,9 +839,9 @@ export class StandbyStream {
     }
   }
 
-  /** Whether a place in the record crosses as a whole file when it changes. */
-  private isPagesPath(path: string): boolean {
-    return this.host.pagesDatabases().some((db) => db.path === path);
+  /** The places in the record whose changes cross as pages, never as a whole file. */
+  private pagesPaths(): string[] {
+    return this.host.pagesDatabases().map((db) => db.path);
   }
 
   private recordPathOf(abs: string): string | null {
@@ -942,39 +981,56 @@ export class StandbyStream {
     for (const db of this.host.pagesDatabases()) this.readLog(db, true);
     const paths = [...this.dirty];
     this.dirty.clear();
+    const pages = new Set(this.pagesPaths());
+    // Read after each change is kept, and before it is sent: the copy gets the file as it is then or later.
+    const seen: SeenFile[] = [];
     for (const path of paths) {
-      if (this.isPagesPath(path)) continue;
+      if (pages.has(path)) continue;
       // A folder the watch named is followed through the files in it; one removed is a change.
       if (isFolder(this.abs(path))) continue;
       this.push({ kind: "touch", seq: ++this.seq, at: this.now(), path, bytes: path.length });
       const abs = this.abs(path);
       try {
         const facts = statSync(abs);
-        if (facts.isFile()) this.snapshot.set(path, { size: facts.size, mtimeMs: facts.mtimeMs });
-        else this.snapshot.delete(path);
+        seen.push([path, facts.isFile() ? { size: facts.size, mtimeMs: facts.mtimeMs } : null]);
       } catch {
-        this.snapshot.delete(path);
+        seen.push([path, null]);
       }
     }
+    this.looks?.seen(seen);
     if (this.seq !== before) {
       for (const follower of this.followers.values()) follower.wake?.();
       this.emit();
     }
   }
 
-  private listSnapshot(): Map<string, { size: number; mtimeMs: number }> {
-    const found = new Map<string, { size: number; mtimeMs: number }>();
-    for (const entry of listRecord(this.host.userData, this.host.claudeDir, { kinds: false })) {
-      if (this.isPagesPath(entry.path)) continue;
-      found.set(entry.path, { size: entry.size, mtimeMs: entry.mtimeMs });
+  /**
+   * Lists the record for the looks over it to compare against, on the
+   * record's thread: a large record held the home for tens of seconds in one
+   * turn, and a computer that misses a ping meanwhile drops its connection.
+   * A change made while it lists is still a change: the watch names it, or
+   * the next look finds it against the size and time read before it.
+   */
+  private async listSnapshot(looks: LookThread): Promise<void> {
+    try {
+      await looks.list(this.pagesPaths());
+    } catch (error) {
+      // A thread that ended starts again with its own listing (`beginLooks`).
+      // i18n-exempt: a developer log line.
+      if (this.looks === looks) this.host.log(`could not list the record: ${String(error)}`);
     }
-    return found;
+  }
+
+  private walkOptions(): WalkOptions {
+    return this.host.walkSliceMs !== undefined
+      ? { kinds: false, sliceMs: this.host.walkSliceMs }
+      : { kinds: false };
   }
 
   /**
-   * Looks the whole record over for what the watch did not name, a few
-   * hundred files a turn so a large record never holds up the home's turn;
-   * asked again while one runs, it looks again once that one ends.
+   * Looks the whole record over for what the watch did not name, on the
+   * record's thread, which tells the main thread only what changed; asked
+   * again while one runs, it looks again once that one ends.
    */
   rescan(): Promise<void> {
     if (!this.active || this.disposed) return Promise.resolve();
@@ -993,34 +1049,37 @@ export class StandbyStream {
 
   private async lookOver(): Promise<void> {
     if (!this.active || this.disposed) return;
-    const step = this.host.step;
-    const found = await listRecordInTurns(this.host.userData, this.host.claudeDir, {
-      kinds: false,
-      ...(step ? { step: { run: step, name: "standby-look-over" } } : {}),
-    });
-    (step ?? unstepped)("standby-look-over", () => this.lookedOver(found), { tally: true });
-  }
-
-  /** What the look found against the last one: files to send, and each copy's time. */
-  private lookedOver(found: readonly { path: string; size: number; mtimeMs: number }[]): void {
-    const now = new Map<string, { size: number; mtimeMs: number }>();
-    for (const entry of found) {
-      if (this.isPagesPath(entry.path)) continue;
-      now.set(entry.path, { size: entry.size, mtimeMs: entry.mtimeMs });
+    // Against a listing still under way, every file not yet listed would read as new.
+    await this.snapshotted;
+    const looks = this.looks;
+    if (!this.active || this.disposed || !looks) return;
+    const current = () => this.looks === looks && this.active && !this.disposed;
+    try {
+      await looks.look(this.pagesPaths(), (paths) =>
+        (this.host.step ?? unstepped)(
+          "standby-look-over",
+          () => {
+            if (current()) this.changed(paths);
+          },
+          { tally: true },
+        ),
+      );
+    } catch (error) {
+      // A thread closed or lost meanwhile: its stream is gone or starts again.
+      if (!current()) return;
+      throw error;
     }
-    if (!this.active || this.disposed) return;
-    for (const [path, facts] of now) {
-      const before = this.snapshot.get(path);
-      if (!before || before.size !== facts.size || before.mtimeMs !== facts.mtimeMs)
-        this.dirty.add(path);
-    }
-    for (const path of this.snapshot.keys()) if (!now.has(path)) this.dirty.add(path);
-    this.snapshot = now;
-    if (this.dirty.size) this.schedule();
+    if (!current()) return;
     // A home that stops without closing knows when each copy was last whole, at most a look old.
     for (const follower of this.followers.values())
       if (follower.phase === "idle") this.keepTime(follower.deviceId, follower.copyAt);
     this.tellEveryHome();
+  }
+
+  /** Files a look found appeared, changed or gone: each is the next change. */
+  private changed(paths: readonly string[]): void {
+    for (const path of paths) this.dirty.add(path);
+    if (this.dirty.size) this.schedule();
   }
 
   private follow(deviceId: string, copyAt: number | null): void {
@@ -1409,40 +1468,47 @@ export class StandbyStream {
   }
 
   /**
-   * One full copy: in one turn, every log read to its end and each database
-   * taken whole as of that change; then every file of the record. Only what
-   * the copy lacks crosses, in packs (`CopySender`); it is put in place at
-   * once, as of that change.
+   * One full copy: in one turn, every log read to its end and each database's
+   * read pinned as of that change, each copied from that read in the turns
+   * after; then every file of the record. Only what the copy lacks crosses,
+   * in packs (`CopySender`); it is put in place at once, as of that change.
    */
   private async fullCopy(follower: Follower): Promise<void> {
     this.setPhase(follower, "copying");
+    // The first listing reads each file before this copy does: listed after a
+    // change the watch missed, a file would match the listing at every look,
+    // and this copy would never get the change.
+    await this.snapshotted;
+    if (follower.stopped || this.disposed) return;
     const dir = join(this.host.stagingDir, "full", follower.deviceId);
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     try {
-      // One turn: nothing writes between the logs' end and each database taken whole.
+      // One turn: nothing writes between the logs' end and each database's read pinned.
       this.flush();
       const seq = this.seq;
       const stream = this.stream;
       const at = this.now();
       const taken: { path: string; abs: string }[] = [];
-      for (const db of this.host.pagesDatabases()) {
-        const abs = this.abs(db.path);
-        if (!existsSync(abs)) continue;
-        const reader = new Database(abs, { readonly: true, fileMustExist: true });
-        let whole: Buffer;
-        try {
-          whole = reader.serialize();
-        } finally {
-          reader.close();
+      const pinned: { path: string; reader: Database.Database }[] = [];
+      try {
+        for (const db of this.host.pagesDatabases()) {
+          const abs = this.abs(db.path);
+          if (!existsSync(abs)) continue;
+          pinned.push({ path: db.path, reader: pinRead(abs) });
         }
-        const to = join(dir, `${taken.length}.db`);
-        writeFileSync(to, whole, { mode: 0o600 });
-        taken.push({ path: db.path, abs: to });
+        for (const each of pinned) {
+          const to = join(dir, `${taken.length}.db`);
+          await copyPinned(each.reader, to);
+          taken.push({ path: each.path, abs: to });
+        }
+      } finally {
+        for (const each of pinned) each.reader.close();
       }
+      const pages = new Set(this.pagesPaths());
       const listed = (
-        await listRecordInTurns(this.host.userData, this.host.claudeDir, { kinds: false })
-      ).filter((entry) => !this.isPagesPath(entry.path));
+        await listRecordInTurns(this.host.userData, this.host.claudeDir, this.walkOptions())
+      ).filter((entry) => !pages.has(entry.path));
       this.recordBytes =
         listed.reduce((sum, entry) => sum + entry.size, 0) +
         taken.reduce((sum, each) => sum + statSync(each.abs).size, 0);
@@ -1566,13 +1632,20 @@ export class StandbyStream {
     }
   }
 
-  /** The size of a full copy, as last measured: what a computer needs room for twice. */
-  fullCopyBytes(): number {
+  /**
+   * The size of a full copy, as last measured: what a computer needs room
+   * for twice. Before the first full copy the record's thread walks it; with
+   * no copy kept, a thread starts for this one read and ends after it.
+   */
+  async fullCopyBytes(): Promise<number> {
     if (this.recordBytes > 0) return this.recordBytes;
-    return listRecord(this.host.userData, this.host.claudeDir, { kinds: false }).reduce(
-      (sum, entry) => sum + entry.size,
-      0,
-    );
+    if (this.looks) return this.looks.bytes();
+    const once = new LookThread(recordPlaces(this.host.userData, this.host.claudeDir), () => {});
+    try {
+      return await once.bytes();
+    } finally {
+      once.close();
+    }
   }
 
   /** Stops following copies without forgetting their last acknowledged positions. */

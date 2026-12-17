@@ -7,7 +7,7 @@ source:
   "#add-a-computer":
     "4c6a82734bedff90"
   "#control-your-first-mate-from-another-computer":
-    "ad2a81c593365b72"
+    "c2534d300cf2cdb3"
   "#keep-several-first-mates":
     "c68466f31df2f3f3"
   "#rename-a-computer":
@@ -25,7 +25,7 @@ source:
   "#files-on-another-computer":
     "d6e1536f63b7c2d1"
   "#move-your-first-mate":
-    "1135aea5a1ce72de"
+    "9784686e5f63c0e8"
   "#keep-a-copy-on-another-computer":
     "99f32f246ccf2f87"
   "#take-over":
@@ -102,7 +102,7 @@ Bạn cũng có thể tham gia từ máy tính kia: ở lần mở đầu tiên,
 ## Điều khiển thuyền phó từ một máy tính khác {#control-your-first-mate-from-another-computer}
 
 Khi một máy tính đã tham gia, mở Infinitary ở đó sẽ hiển thị thuyền phó của bạn.
-Phía trên cửa sổ ghi “Đang điều khiển thuyền phó của bạn trên” và tên của máy tính đó.
+Phía trên cửa sổ hiện tên của máy tính đó sau một chấm; đặt con trỏ lên chấm, hoặc di chuyển tới nó bằng Tab, để đọc “Đang điều khiển” kèm tên đó.
 Các thẻ, tác vụ và cuộc trò chuyện của bạn vẫn ở trên máy tính nơi thuyền phó của bạn sống.
 
 Mỗi máy tính giữ Giao diện, Bàn phím và Bảng riêng của mình.
@@ -235,9 +235,14 @@ Nếu bạn biết một địa chỉ khác của máy tính đó, chẳng hạn
 Nếu máy tính mới phản hồi tại địa chỉ đó, các thiết bị của bạn sẽ thử địa chỉ này trước sau khi chuyển.
 Trên máy Mac mà macOS chưa cho phép Infinitary dùng mạng cục bộ của bạn, danh sách nói điều đó và chỉ nơi cho phép: Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Mạng cục bộ.
 Các máy tính, cửa sổ và điện thoại khác đang kết nối của bạn cũng gọi tới đó, mỗi thiết bị qua Tailscale tích hợp của chính nó khi đang bật, và danh sách nêu tên những thiết bị đã tới được; thiết bị không tới được hiện dưới dạng cảnh báo kèm từng địa chỉ nó đã thử, và **Chuyển ngay** vẫn dùng được, vì sau khi chuyển bạn có thể tới thuyền phó bằng đường khác.
+Danh sách cũng có **Khởi chạy thuyền phó khi đăng nhập vào Mac mini**, với tên của máy tính đó, và mục này bật sẵn trừ khi bạn bỏ chọn.
+Khi thuyền phó đến nơi, Hoạt động cho biết nó có khởi chạy khi đăng nhập ở đó hay không; bạn có thể đổi sau bằng **Khởi chạy khi đăng nhập** trong Cài đặt → **Chung** trên máy tính đó.
 Khi thuyền phó đã chạy ở đó, máy tính đó có thể điều khiển và chạy thuyền phó của bạn.
 Máy tính mà thuyền phó rời đi vẫn tiếp tục nhận công việc, và vẫn bật **Có thể điều khiển thuyền phó của bạn** và **Có thể chạy thuyền phó của bạn**, trừ khi bạn đã tắt một trong hai để bắt đầu việc chuyển.
-[Bí mật](/vi/secrets/#when-your-first-mate-moves) của bạn đi theo khi bạn xác nhận trên máy tính mà thuyền phó rời đi, và bạn đăng nhập lại vào các gói đăng ký của mình ở đó.
+Máy đó giữ các gói đăng ký và các lần đăng nhập khác mà thuyền phó đã có ở đó, nên nó nhận công việc mà không cần bạn đăng nhập lại.
+[Bí mật](/vi/secrets/#when-your-first-mate-moves) của bạn đi theo khi bạn xác nhận trên máy tính mà thuyền phó rời đi, và ở đó bạn chỉ đăng nhập lại vào các gói đăng ký máy còn thiếu.
+Những gì máy tính đó đã chạy cho bạn trở thành của thuyền phó: các gói đăng ký, các lần đăng nhập khác và các nhiệm vụ của nó, nên nó vẫn là một máy tính trong danh sách của bạn.
+Nếu thuyền phó đã chuyển sang đó ở một phiên bản trước, nó làm điều tương tự ở lần khởi động đầu tiên sau khi cập nhật, và Hoạt động báo một lần; nếu không làm được, hàng của máy tính đó trong Cài đặt → **Thiết bị** sẽ báo, công việc của nó vẫn chạy như trước, và thuyền phó thử lại sau lần cập nhật tiếp theo.
 Khi danh sách cho biết một máy tính thiếu dung lượng đĩa mà việc chuyển cần, **Tìm dung lượng để giải phóng** dưới dòng đó sẽ nhờ thuyền phó tìm ở đó; thẻ của thuyền phó liệt kê những gì có thể xóa, và không có gì bị xóa trừ khi bạn chọn.
 
 ## Giữ một bản sao trên máy tính khác {#keep-a-copy-on-another-computer}

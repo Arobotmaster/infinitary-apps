@@ -180,6 +180,9 @@
     "other": "Wartet auf {open} von ihren {total} Teilen"
   },
   "recordPartsOpenGuidance": "{counts}. Diese Aufgabe schließt sich von selbst, sobald ihre Teile geschlossen sind.",
+  "recordPartsOpenUnderFinishedGuidance": "{counts}. Unter ihren fertigen Teilen: {under}. Diese Aufgabe schließt sich von selbst, sobald ihre Teile geschlossen sind.",
+  "recordPartsUnderFinished": "Wartet auf die Arbeit unter ihren fertigen Teilen",
+  "recordPartsUnderFinishedGuidance": "Unter ihren fertigen Teilen: {under}.",
   "recordPersonalNone": "Keine, auf {computer}",
   "recordPersonalVersion": "Version {version} vom {when}, auf {computer}",
   "recordPolicyParentTask": "Übergeordnete Aufgabe",

@@ -611,17 +611,23 @@ export type PhonePassEnd = { outcome: "passed" | "stopped" | "failed"; ms: numbe
  * ones it never started.
  * INF-7175: every gate, full or not, also keeps the minutes of each ordinary pass that ran to its end, failed ones
  * included as a full gate counts them, as `PHONE_PASS_TIMES` in part-times.json's shape, so the jobs a check of every
- * part was dealt into together give the record none of them holds alone (`joinPhonePassTimes`). */
+ * part was dealt into together give the record none of them holds alone (`joinPhonePassTimes`). INF-7181: and the
+ * same passes' work as `PHONE_PASS_WORK`, null for a pass that read none, which part-work.json leaves out
+ * (`joinPhonePassWork`). */
 export function endPhoneGate(jobs: readonly PhoneJob[], ends: readonly (PhonePassEnd | undefined)[], evidence: string): void {
   const ended = (outcome: PhonePassEnd["outcome"]) => jobs.filter((_, index) => ends[index]?.outcome === outcome).map(phonePassName);
   const [failed, stopped] = [ended("failed"), ended("stopped")];
   const unstarted = jobs.filter((_, index) => !ends[index]).map(phonePassName);
   const passTimes: PhonePassTimes = {};
+  const passWork: PhonePassWork = {};
   for (const [index, job] of jobs.entries()) {
     const end = ends[index];
-    if (job.round === 1 && end && end.outcome !== "stopped") (passTimes[job.part] ??= {})[job.device] = end.ms;
+    if (job.round !== 1 || !end || end.outcome === "stopped") continue;
+    (passTimes[job.part] ??= {})[job.device] = end.ms;
+    (passWork[job.part] ??= {})[job.device] = end.work ?? null;
   }
   writeFileSync(join(evidence, PHONE_PASS_TIMES), `${JSON.stringify(passTimes, null, 2)}\n`);
+  writeFileSync(join(evidence, PHONE_PASS_WORK), `${JSON.stringify(passWork, null, 2)}\n`);
   const devices = [...new Set(jobs.map((job) => job.device))];
   const everyPart = devices.length > 0 && devices.every((device) => devicePartNames(device).every((name) =>
     jobs.some((job) => job.device === device && job.part === name && job.round === 1)));
@@ -630,7 +636,7 @@ export function endPhoneGate(jobs: readonly PhoneJob[], ends: readonly (PhonePas
     for (const [index, job] of jobs.entries()) if (job.round === 1) (times[job.part] ??= {})[job.device] = ends[index]!.ms;
     writeFileSync(join(evidence, "part-times.json"), `${JSON.stringify(times, null, 2)}\n`);
     // INF-4326: and the work each part made, in scripts/phone-work.json's shape, from which a new record is taken.
-    const work: Record<string, Partial<Record<PhoneDevice, PhoneWork>>> = {};
+    const work: PhonePartWork = {};
     for (const [index, job] of jobs.entries()) {
       const made = ends[index]!.work;
       if (job.round === 1 && made) (work[job.part] ??= {})[job.device] = made;
@@ -645,20 +651,47 @@ export function endPhoneGate(jobs: readonly PhoneJob[], ends: readonly (PhonePas
 /** The file each gate keeps its ordinary passes' minutes in, beside a full gate's part-times.json (`endPhoneGate`). */
 export const PHONE_PASS_TIMES = "pass-times.json";
 
-/** INF-7175: the part-times.json one full gate of `devices` writes (`endPhoneGate`), joined from the pass times its
- * dealt jobs kept: every part each device's row of PHONE_PARTS names, in the order that gate lists them, with its
- * ordinary pass's milliseconds. The devices come from the dealing, not from what was kept, so a job whose times never
- * arrived still counts. `missing` names each of those passes no job kept a time for; the record is whole when it
- * names none. */
-export function joinPhonePassTimes(devices: readonly PhoneDevice[], kept: readonly PhonePassTimes[]): { times: PhonePassTimes; missing: string[] } {
-  const times: PhonePassTimes = {};
+/** The file each gate keeps the same passes' work in (`endPhoneGate`, INF-7181). */
+export const PHONE_PASS_WORK = "pass-work.json";
+
+/** A full gate's part-work.json as it reads, scripts/phone-work.json's shape: each part's work on each device it ran
+ * on, a pass that read no work left out. */
+export type PhonePartWork = Record<string, Partial<Record<PhoneDevice, PhoneWork>>>;
+
+/** A gate's pass-work.json: each ordinary pass that ran to its end, with its work, or null when it read none, so a
+ * pass that ran stays apart from one that did not. */
+export type PhonePassWork = Record<string, Partial<Record<PhoneDevice, PhoneWork | null>>>;
+
+/** INF-7175: one record a full gate of `devices` writes (`endPhoneGate`), joined from what its dealt jobs' gates kept
+ * of their ordinary passes: every part each device's row of PHONE_PARTS names, in the order that gate lists them, each
+ * kept value that `joins` lets into the record. The devices come from the dealing, not from what was kept, so a job
+ * whose record never arrived still counts. `missing` names each of those passes no job kept; the record is whole when
+ * it names none. The record takes its values in pass order, as that gate adds them, never part by part: a part whose
+ * first pass stays out of it comes where its first joined pass does. */
+function joinPhonePassRecords<Value, Joined extends Value>(devices: readonly PhoneDevice[],
+  kept: readonly Record<string, Partial<Record<PhoneDevice, Value>>>[], joins: (value: Value) => value is Joined,
+): { joined: Record<string, Partial<Record<PhoneDevice, Joined>>>; missing: string[] } {
+  const joined: Record<string, Partial<Record<PhoneDevice, Joined>>> = {};
   const missing: string[] = [];
   for (const pass of phonePasses([...devices], { parts: PHONE_PARTS.map(({ name }) => name) })) {
-    const ms = kept.map((each) => each[pass.part]?.[pass.device]).find((each) => typeof each === "number");
-    if (ms === undefined) missing.push(phonePassName(pass));
-    else (times[pass.part] ??= {})[pass.device] = ms;
+    const value = kept.map((each) => each[pass.part]?.[pass.device]).find((each) => each !== undefined);
+    if (value === undefined) missing.push(phonePassName(pass));
+    else if (joins(value)) (joined[pass.part] ??= {})[pass.device] = value;
   }
-  return { times, missing };
+  return { joined, missing };
+}
+
+/** The part-times.json one full gate of `devices` writes, joined from the pass times its dealt jobs kept. */
+export function joinPhonePassTimes(devices: readonly PhoneDevice[], kept: readonly PhonePassTimes[]): { times: PhonePassTimes; missing: string[] } {
+  const { joined, missing } = joinPhonePassRecords(devices, kept, (ms): ms is number => typeof ms === "number");
+  return { times: joined, missing };
+}
+
+/** INF-7181: the part-work.json one full gate of `devices` writes, joined from the pass work its dealt jobs kept; a
+ * pass that ran and read no work counts as kept and stays out of it, as that gate leaves it out. */
+export function joinPhonePassWork(devices: readonly PhoneDevice[], kept: readonly PhonePassWork[]): { work: PhonePartWork; missing: string[] } {
+  const { joined, missing } = joinPhonePassRecords(devices, kept, (made): made is PhoneWork => made !== null);
+  return { work: joined, missing };
 }
 
 /** INF-4496's fix 2: a rerun of a failed phone job runs only the passes that did not pass in an earlier attempt of

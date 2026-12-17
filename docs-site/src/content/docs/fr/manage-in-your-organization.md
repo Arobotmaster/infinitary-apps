@@ -1,7 +1,7 @@
 ---
 source:
   start:
-    "bbf3e56dc9f5cee8"
+    "996347c04e756ac3"
   "#what-you-can-turn-off":
     "76b616b8e61f2914"
   "#allow-only-some-kinds-of-remote-connection":
@@ -14,8 +14,22 @@ source:
     "e5a1fb566fedc593"
   "#run-your-organizations-hooks":
     "b8d462f8e5666041"
+  "#allow-only-some-mcp-servers":
+    "43eda37d3572713d"
+  "#the-addresses-of-infinitarys-own-mcp-connections":
+    "4c5abda72eb12768"
+  "#mcp-servers-on-this-computer":
+    "b192c7f15c4bcc97"
+  "#turn-off-skills-and-the-persons-own-resources":
+    "5fe18e9916fc6466"
+  "#limit-what-the-crews-browser-opens":
+    "4f28b2714f8f4613"
+  "#keep-sign-ins-to-your-organizations-accounts":
+    "e0c30b9396bd948f"
+  "#allow-runbooks-and-panels-only-from-places-you-choose":
+    "b9786bafc9b58378"
   "#download-the-samples":
-    "056a924464d3f6ae"
+    "08f91a2323145966"
   "#where-the-policy-lives":
     "02e77818291fbab3"
   "#on-a-mac":
@@ -33,9 +47,9 @@ source:
   "#how-each-computer-reads-it":
     "191d5d4a4676b70b"
   "#what-people-see-on-a-managed-computer":
-    "98a4862b3e42bdd3"
-  "#what-the-switches-leave-out":
-    "526cad75fc76f61d"
+    "d2f56843eb094f5c"
+  "#what-the-keys-leave-out":
+    "cd605f70e0780c4b"
   "#send-usage-errors-and-an-audit-log-to-your-collector":
     "f8a79c67f5187092"
   "#the-managed-settings-file":
@@ -57,9 +71,9 @@ source:
   "#carry-over-a-claude-code-or-codex-policy":
     "574e2da20251fd52"
   "#what-claude-code-and-antigravity-still-enforce":
-    "b094e23cbe728d2f"
+    "906c4068edf75cdb"
 title: Gérer Infinitary dans votre organisation
-description: Pour les administrateurs. Désactivez le navigateur de l’équipage, l’accès à distance, les Diagnostics et les rapports d’utilisation propres à une personne, demandez un accord avant qu’un autre appareil pilote un ordinateur, limitez ce que l’équipage fait de lui-même et exécutez vos propres hooks avant chaque action de l’équipage, sur les ordinateurs que vous gérez, avec un profil Mac, une stratégie de groupe Windows ou un fichier de stratégie, et envoyez l’utilisation, les erreurs et un journal d’audit à votre propre collecteur.
+description: Pour les administrateurs. Désactivez le navigateur de l’équipage, l’accès à distance, les Diagnostics et les rapports d’utilisation propres à une personne, limitez les sites qu’ouvre le navigateur de l’équipage et les comptes auxquels il se connecte, demandez un accord avant qu’un autre appareil pilote un ordinateur, limitez ce que l’équipage fait de lui-même et exécutez vos propres hooks avant chaque action de l’équipage, limitez les serveurs MCP qu’il joint, les compétences qu’il lit et la provenance de ses procédures et panneaux, sur les ordinateurs que vous gérez, avec un profil Mac, une stratégie de groupe Windows ou un fichier de stratégie, et envoyez l’utilisation, les erreurs et un journal d’audit à votre propre collecteur.
 ---
 
 Cette page s’adresse à l’administrateur des ordinateurs sur lesquels tourne Infinitary.
@@ -206,15 +220,187 @@ Sur Claude, un hook que les réglages gérés de Claude Code contiennent aussi e
 Chaque exemple contient les deux clés : dans le profil Mac, supprimez les deux lignes du commentaire qui les entoure ; sous Windows, activez **Run your organization's hooks** (exécuter les hooks de votre organisation), avec les hooks en texte JSON sur une seule ligne, et **Run only your organization's hooks** (n’exécuter que les hooks de votre organisation) ; avec les fichiers, ajoutez `hooks.json` à `managed-policy.d`.
 Remplacez la commande de l’exemple par le chemin du programme que vous avez installé, car tant qu’aucun programme ne s’y trouve, le hook d’exemple arrête chaque commande shell.
 
+## N’autoriser que certains serveurs MCP {#allow-only-some-mcp-servers}
+
+`allowedMcpServers` liste les serveurs MCP qui peuvent tourner, et `deniedMcpTools` liste les outils que l’équipage ne peut pas y appeler, dans les formes d’entrée des réglages gérés de Claude Code.
+Une entrée désigne un serveur par `serverUrl`, une adresse où `*` remplace n’importe quelle suite de caractères, ou par `serverCommand`, le programme et ses arguments exactement tels qu’ils s’exécutent.
+Un `serverUrl` est comparé par schéma, hôte, port et chemin séparément : un `*` dans l’hôte n’atteint jamais le chemin, et ni la casse de l’hôte ni un port par défaut écrit comme `:443` ne changent rien.
+Un motif sans chemin couvre tous les chemins de son serveur, et un motif sans port seulement le port par défaut du schéma, écrivez donc `:*` pour n’importe quel port ; un motif sans `://`, comme `*`, est comparé à l’adresse entière, donc son `*` atteint le chemin.
+
+```json
+{
+  "allowedMcpServers": [
+    { "serverUrl": "https://mcp.notion.com/*" },
+    { "serverUrl": "https://*.googleapis.com/*" },
+    { "serverCommand": ["npx", "-y", "@modelcontextprotocol/server-memory"] }
+  ],
+  "deniedMcpTools": [
+    { "serverUrl": "https://mcp.example.com/*", "tools": ["delete_page"] }
+  ]
+}
+```
+
+Quand plusieurs emplacements définissent `allowedMcpServers`, un serveur ne tourne que si chaque liste le nomme ; une liste vide n’en autorise aucun, pas plus qu’un emplacement illisible.
+Un outil qu’un emplacement refuse est refusé.
+Un nom d’outil peut aussi contenir `*` : `delete_*` refuse tout outil dont le nom commence par `delete_`.
+Notion, Linear, Atlassian, Slack et les services de Google se connectent aussi par des serveurs MCP, reconnus par des adresses comme `https://mcp.slack.com/mcp` et `https://gmailmcp.googleapis.com/mcp/v1`.
+Tant que `allowedMcpServers` est défini, une commande qui définit `PATH` ou une variable qui charge un autre code, comme `NODE_OPTIONS`, `LD_PRELOAD` ou `DYLD_INSERT_LIBRARIES`, est refusée, pour qu’une commande listée n’exécute que son propre programme.
+Un serveur que la liste omet ne peut pas être ajouté, et un serveur ajouté plus tôt s’arrête et affiche **Bloqué par votre organisation**, en gardant ses clés et sa connexion, jusqu’à ce que la personne le retire ou que vous l’autorisiez.
+La ligne de Google affiche **Bloqué par votre organisation** quand la liste n’autorise aucun des services de Google, et sa connexion est conservée ; tant que la liste en autorise certains, les actions de l’équipage sur les autres sont refusées.
+Sous Windows, écrivez chaque entrée sous forme de texte JSON sur une ligne à part, comme `{"serverUrl":"https://mcp.notion.com/*"}`.
+Infinitary ne lit que ces clés : `allowedMcpServers` et `deniedMcpServers` dans les réglages gérés de Claude Code limitent Claude Code, pas Infinitary.
+Chaque exemple contient les deux listes : dans le profil Mac, supprimez les deux lignes du commentaire qui les entoure, où chaque entrée est un `<dict>` dans un `<array>` ; sous Windows, activez **Allow only some MCP servers** et **Block some MCP tools** ; avec des fichiers, ajoutez `mcp-servers.json` à `managed-policy.d`.
+Remplacez les entrées de l’exemple par les vôtres, car tant que vous ne l’avez pas fait, la liste n’autorise que les serveurs qu’elle nomme.
+
+### Les adresses des connexions MCP propres à Infinitary {#the-addresses-of-infinitarys-own-mcp-connections}
+
+Slack, les services de Google et les choix Notion, Linear et Atlassian des Réglages se connectent à ces adresses, si bien qu’une liste n’autorise chacun d’eux que si une entrée correspond à son adresse :
+
+| Connexion | Adresse |
+| --- | --- |
+| Slack | `https://mcp.slack.com/mcp` |
+| Gmail | `https://gmailmcp.googleapis.com/mcp/v1` |
+| Google Calendar | `https://calendarmcp.googleapis.com/mcp/v1` |
+| Google Drive | `https://drivemcp.googleapis.com/mcp/v1` |
+| Google Docs | `https://docsmcp.googleapis.com/mcp/v1` |
+| Google Sheets | `https://sheetsmcp.googleapis.com/mcp/v1` |
+| Notion | `https://mcp.notion.com/mcp` |
+| Linear | `https://mcp.linear.app/mcp` |
+| Atlassian | `https://mcp.atlassian.com/v2/mcp` |
+
+`https://*mcp.googleapis.com/*` couvre les cinq services de Google et aucune autre adresse de Google.
+Une connexion Google sans Drive ne joint que Gmail et Calendar, et sa ligne reste utilisable tant que la liste autorise l’un des deux.
+
+### Serveurs MCP sur cet ordinateur {#mcp-servers-on-this-computer}
+
+`restrictLoopbackMcp` à `true` limite un serveur MCP sur cet ordinateur à une adresse écrite avec `localhost` ou `127.0.0.1` et un port de 1024 à 65535, comme `http://localhost:3000/mcp`.
+Toute autre façon d’écrire une adresse sur cet ordinateur est refusée avant toute connexion : `[::1]`, une autre adresse `127.`, `0.0.0.0`, un autre nom pour cet ordinateur, une adresse sans port et un port inférieur à 1024.
+Un serveur ajouté plus tôt à une telle adresse reste listé avec **Retirer** mais ne démarre pas, et un serveur déjà en cours s’arrête, jusqu’à ce que la personne le retire ou que la clé disparaisse.
+Une page de connexion sur cet ordinateur qu’un serveur indique est soumise à la même règle.
+Un serveur qu’Infinitary démarre comme programme n’est pas joint à une adresse, donc cette clé ne le touche pas ; `allowedMcpServers` le limite.
+Les écouteurs propres à Infinitary sur cet ordinateur, comme celui auquel revient une connexion, ne sont pas des serveurs MCP et restent tels quels.
+
+## Désactiver les compétences et les ressources propres à la personne {#turn-off-skills-and-the-persons-own-resources}
+
+Trois autres interrupteurs décident de ce qu’un équipier lit en plus de sa tâche et du code de son projet.
+
+| Clé | Ce que `true` désactive |
+| --- | --- |
+| `disablePersonalResources` | Les instructions et compétences globales propres à la personne, et ses propres procédures, copies de procédures intégrées comprises. Une procédure intégrée qu’une copie remplaçait est de nouveau servie à sa place, et la copie d’une procédure intégrée est refusée. |
+| `disableClaudePluginSkills` | Les compétences des plugins Claude Code que la personne a activés. |
+| `disableRepositorySkills` | Les compétences des dossiers propres à un projet, sur chaque modèle. Le `AGENTS.md` du projet, ou son `CLAUDE.md` s’il n’en a pas, se charge toujours, tout comme les procédures que sert Infinitary. |
+
+Une conversation de l’équipage lit ces clés à son ouverture, donc un changement s’applique au prochain démarrage d’une tâche, et une conversation déjà ouverte garde ce qu’elle a lu.
+Une tâche les suit sur chaque ordinateur où elle tourne, et un ordinateur qui exécute du travail sous `disablePersonalResources` ne lit aucune des ressources de la personne, ni la copie envoyée depuis l’ordinateur du second ni les siennes.
+Antigravity charge de lui-même les compétences propres à un projet, donc sous `disableRepositorySkills` aucun équipier ne démarre sur un modèle Antigravity ; les modèles Claude et ceux des autres fournisseurs tournent toujours.
+Un ordinateur qui exécute du travail avec une version trop ancienne pour laisser de côté les compétences du projet ne prend aucun tour sous `disableRepositorySkills`, et sa tâche attend que cet ordinateur soit mis à jour ; un ordinateur trop ancien pour laisser de côté les compétences des plugins ne reçoit aucune des ressources de la personne.
+
+## Limiter ce qu’ouvre le navigateur de l’équipage {#limit-what-the-crews-browser-opens}
+
+Cinq clés de plus limitent le navigateur de l’équipage sur l’ordinateur où il tourne, sans le désactiver.
+Une tâche sur un autre ordinateur de la personne suit aussi pour ces clés la plus stricte entre la stratégie de cet ordinateur et celle de l’ordinateur où vit le second, comme pour toute autre clé.
+
+| Clé | Ce qu’elle fait |
+| --- | --- |
+| `browserBlockedUrls` | Une liste d’adresses qu’aucune page ni aucun cadre du navigateur de l’équipage n’ouvre. |
+| `browserAllowedUrls` | Une liste des seules adresses qu’une page ou un cadre ouvre. Une adresse que les deux listes nomment reste bloquée. |
+| `browserRequestHeaders` | Des en-têtes que le navigateur ajoute à chaque requête vers les adresses que nomme chaque règle. |
+| `disableBrowserDownloads` | `true` empêche le navigateur d’enregistrer tout fichier qu’un site web propose. |
+| `disableBrowserHttpOverride` | `true` retire **Ouvrir en http**, si bien que le navigateur n’ouvre jamais un site web public en http simple. |
+
+Écrivez chaque adresse comme le fait la stratégie `URLBlocklist` de Chrome, pour qu’une liste que vous tenez pour Chrome puisse être collée telle quelle :
+
+- `example.com` couvre ce site et chaque nom sous lui, avec n’importe quel schéma et chemin ;
+- `.example.com`, avec un point au début, ne couvre que `example.com` lui-même ;
+- `https://*` couvre chaque adresse https, et `*` chaque adresse ;
+- `example.com:8443` ne couvre que ce port, et `example.com/admin` ce chemin et chaque chemin sous lui.
+
+`*.example.com` ne correspond à rien, comme dans Chrome ; écrivez plutôt `example.com`.
+Une adresse avec une requête, ou une adresse `file:`, est listée dans les Réglages comme une adresse que cette version ne lit pas, et ne correspond à rien.
+
+```json
+{
+  "browserBlockedUrls": ["example.com/admin", "files.example.net"],
+  "browserAllowedUrls": ["example.com", "github.com"],
+  "disableBrowserDownloads": true
+}
+```
+
+Les listes jugent les pages et les cadres que le navigateur ouvre, comme le fait la liste de Chrome : une image ou un script qu’une page charge depuis une adresse bloquée se charge quand même.
+Quand plusieurs endroits fixent une liste bloquée, chaque adresse que l’un d’eux liste est bloquée.
+Quand plusieurs endroits fixent une liste autorisée, seules les adresses que chacun liste restent autorisées, donc écrivez les mêmes entrées dans chacun.
+Une liste autorisée tient aussi le navigateur à l’écart des pages propres à cet ordinateur, comme un serveur de développement ou un aperçu qu’une tâche sert ; listez `localhost` et `127.0.0.1` pour les garder.
+Chrome est souvent configuré avec une `URLBlocklist` de `*` et des exceptions dans `URLAllowlist` ; ici, une adresse qu’une liste bloquée nomme reste bloquée, donc mettez ces exceptions dans `browserAllowedUrls` seule et laissez `*` hors de `browserBlockedUrls`.
+Un endroit illisible désactive le navigateur de l’équipage.
+
+### Limiter les connexions aux comptes de votre organisation {#keep-sign-ins-to-your-organizations-accounts}
+
+Plusieurs services de connexion limitent un navigateur aux propres comptes de votre organisation quand chaque requête qui leur est adressée porte un en-tête qui nomme ces comptes.
+Chaque règle de `browserRequestHeaders` est un objet avec les adresses où elle va (`urls`, écrites comme ci-dessus), le `name` de l’en-tête et sa `value` :
+
+```json
+{
+  "browserRequestHeaders": [
+    {
+      "urls": ["google.com"],
+      "name": "X-GoogApps-Allowed-Domains",
+      "value": "example.com,example.org"
+    }
+  ]
+}
+```
+
+| Service | En-tête et valeur | Adresses | Page de l’éditeur |
+| --- | --- | --- | --- |
+| Restrictions de locataire v2 de Microsoft Entra | `sec-Restrict-Tenant-Access-Policy` : `<tenant ID>:<policy ID>` | `.login.microsoftonline.com`, `.login.microsoft.com`, `.login.windows.net`, `.login.live.com` et les autres hôtes de connexion que Microsoft liste | [Configurer les restrictions de locataire v2](https://learn.microsoft.com/entra/external-id/tenant-restrictions-v2) |
+| Restrictions de locataire v1 de Microsoft Entra | `Restrict-Access-To-Tenants` : les domaines ou identifiants de vos locataires, séparés par des virgules ; et `Restrict-Access-Context` : l’identifiant de votre annuaire | `.login.microsoftonline.com`, `.login.microsoft.com`, `.login.windows.net` | [Restreindre l’accès à un locataire](https://learn.microsoft.com/entra/identity/enterprise-apps/tenant-restrictions) |
+| Google Workspace | `X-GoogApps-Allowed-Domains` : vos domaines, séparés par des virgules | `google.com` | [Bloquer l’accès aux comptes personnels](https://knowledge.workspace.google.com/admin/security/block-access-to-consumer-accounts) |
+| Slack | `X-Slack-Allowed-Workspaces-Requester` : l’identifiant de votre espace de travail ou de votre organisation ; et `X-Slack-Allowed-Workspaces` : les identifiants des espaces de travail ou organisations autorisés, séparés par des virgules | `slack.com` | [Approuver des espaces de travail Slack pour votre réseau](https://slack.com/help/articles/360024821873) |
+| Dropbox | L’en-tête et la valeur que Dropbox donne à votre équipe pour le contrôle réseau | Les adresses que Dropbox nomme | [Contrôle réseau](https://help.dropbox.com/security/network-control) |
+
+Le contrôle réseau de Dropbox fait partie de ses offres professionnelles, et Dropbox donne l’en-tête à chaque équipe plutôt que de le nommer sur sa page, donc demandez les deux à Dropbox avant d’écrire la règle.
+Un service qui a besoin de deux en-têtes prend deux règles avec les mêmes adresses.
+
+Les règles de tous les endroits s’additionnent.
+Quand deux règles donnent à un en-tête des valeurs différentes pour la même adresse, le navigateur n’ouvre rien à cette adresse, puisque envoyer l’une ou l’autre valeur assouplirait l’autre, et les Réglages nomment l’en-tête et ses adresses.
+Le navigateur fixe lui-même certains en-têtes, comme `Host` et `Cookie`, et une règle qui en nomme un rend son endroit illisible.
+
+Sur un Mac, écrivez chaque règle comme un `<dict>` dans un `<array>` ; dans un fichier, comme les objets ci-dessus ; sous Windows, comme le texte JSON d’une règle dans chaque valeur numérotée d’une sous-clé `browserRequestHeaders`, comme s’écrivent les stratégies de liste de Chrome, ou comme un seul `REG_SZ` contenant tout le tableau JSON.
+Les listes bloquée et autorisée s’écrivent comme toute autre liste : un `<array>` d’éléments `<string>` sur un Mac, et un `REG_MULTI_SZ` ou une sous-clé de valeurs numérotées sous Windows.
+
+## N’autoriser les procédures et les panneaux que depuis les endroits choisis {#allow-runbooks-and-panels-only-from-places-you-choose}
+
+`allowedInstallSources` liste les seuls endroits depuis lesquels le second peut ajouter une procédure ou un panneau.
+Chaque entrée est une ligne de texte :
+
+| Entrée | Ce qu’elle autorise |
+| --- | --- |
+| `folder:/Library/Company/Runbooks` | Ce dossier et tout ce qu’il contient, chaque lien étant suivi. |
+| `git:github.com/your-company` | Les adresses Git de cet hôte sous ce chemin, en https ou en ssh. |
+| `npm:@your-company` | Les paquets npm de cette portée, ou un paquet par son nom exact, depuis le registre de npm. |
+| `npm:@your-company https://npm.example.com/` | La même chose, depuis votre propre registre, quels que soient les réglages npm de la personne. |
+
+```json
+{ "allowedInstallSources": ["git:github.com/your-company", "npm:@your-company"] }
+```
+
+Une liste vide n’autorise aucun endroit, et un endroit illisible n’en autorise aucun non plus.
+Quand plusieurs endroits fixent la liste, une source doit correspondre à une entrée dans chacun.
+Infinitary vérifie la source avant de récupérer quoi que ce soit, puis de nouveau quand la personne appuie sur **L’ajouter**.
+Une procédure ou un panneau ajouté plus tôt depuis un endroit que la liste exclut cesse de fonctionner, et les Réglages l’affichent comme **Bloqué par votre organisation** avec **Retirer**.
+Les procédures intégrées continuent de fonctionner, tout comme les procédures et panneaux que la personne crée.
+Chaque exemple contient la liste : dans le profil Mac, supprimez les deux lignes du commentaire qui l’entoure ; sous Windows, activez **Allow runbooks and panels only from some places** (n’autoriser les procédures et les panneaux que depuis certains endroits) et mettez une entrée par ligne ; avec les fichiers, ajoutez `install-sources.json` à `managed-policy.d`.
+
 ## Télécharger les exemples {#download-the-samples}
 
-Chaque exemple met les cinq interrupteurs à `true`, n’autorise que **Revue automatique** et **Demander d’abord**, et donne une règle d’exemple dans chaque liste de revue.
+Chaque exemple met neuf interrupteurs à `true` : les quatre de [Ce que vous pouvez désactiver](#what-you-can-turn-off), `requireLocalApproval`, `restrictLoopbackMcp` et les trois de [Désactiver les compétences et les ressources propres à la personne](#turn-off-skills-and-the-persons-own-resources).
+Il n’autorise que **Revue automatique** et **Demander d’abord**, et donne une règle d’exemple dans chaque liste de revue.
 Supprimez une clé, ou mettez un interrupteur à `false`, pour laisser cette partie active, et remplacez les règles d’exemple par les vôtres.
-Chacun contient aussi un exemple des hooks de votre organisation, mis à part du reste jusqu’à ce que vous installiez le programme qu’il exécute ([Exécuter les hooks de votre organisation](#run-your-organizations-hooks)).
+Chacun contient aussi des exemples des hooks de votre organisation, d’une liste de serveurs MCP et d’une liste d’endroits depuis lesquels ajouter des procédures et des panneaux, mis à part du reste jusqu’à ce que vous écriviez les vôtres ([Exécuter les hooks de votre organisation](#run-your-organizations-hooks), [N’autoriser que certains serveurs MCP](#allow-only-some-mcp-servers), [N’autoriser les procédures et les panneaux que depuis les endroits choisis](#allow-runbooks-and-panels-only-from-places-you-choose)).
 
 - [Profil de configuration Mac](/policy/infinitary.mobileconfig) (`infinitary.mobileconfig`)
 - [Modèle d’administration Windows](/policy/Infinitary.admx) (`Infinitary.admx`) et [son fichier de langue anglaise](/policy/en-US/Infinitary.adml) (`en-US/Infinitary.adml`)
-- [Fichier de stratégie](/policy/managed-policy.json) (`managed-policy.json`), et pour son dossier `managed-policy.d` un [fichier de hooks](/policy/managed-policy.d/hooks.json), un [fichier d’adresse de stratégie](/policy/managed-policy.d/policy-address.json) et un [fichier de liste d’accès à distance](/policy/managed-policy.d/remote-access.json) qui autorise les téléphones et le travail sur d’autres ordinateurs
+- [Fichier de stratégie](/policy/managed-policy.json) (`managed-policy.json`), et pour son dossier `managed-policy.d` un [fichier de hooks](/policy/managed-policy.d/hooks.json), un [fichier d’adresse de stratégie](/policy/managed-policy.d/policy-address.json), un [fichier de liste d’accès à distance](/policy/managed-policy.d/remote-access.json) qui autorise les téléphones et le travail sur d’autres ordinateurs, un [fichier de liste de serveurs MCP](/policy/managed-policy.d/mcp-servers.json) et un [fichier de sources d’installation](/policy/managed-policy.d/install-sources.json)
 
 ## Où se trouve la stratégie {#where-the-policy-lives}
 
@@ -338,16 +524,24 @@ Un endroit illisible, ainsi que les clés ou valeurs que cette version ne conna�
   **Défini par votre organisation** liste les modes autorisés et le nombre de règles de chaque liste de revue.
 - Avec des hooks fixés, **Hooks** dans Réglages → **Général** liste les hooks de votre organisation sous **Défini par votre organisation**, en lecture seule, chacun avec sa commande, son délai, l’endroit d’où il vient et s’il s’exécute.
   Quand seuls les hooks de votre organisation sont autorisés, **Hooks** affiche **Désactivé** avec l’endroit qui le fixe, et les hooks propres à la personne ne peuvent être ni activés ni modifiés.
+- Avec les procédures et panneaux ajoutés limités, la ligne **Provenance des procédures et des panneaux** liste vos entrées, et chacun de ceux qui sont bloqués affiche **Bloqué par votre organisation**, dans Réglages → **Procédures** ou sous **Vos panneaux** dans Réglages → **Général**.
+- Avec les serveurs MCP limités, un serveur que la liste omet affiche **Bloqué par votre organisation** dans Réglages → **Intégrations**, et un outil bloqué est marqué de la même façon parmi les actions de son serveur.
+  Avec `restrictLoopbackMcp` fixé, **Serveurs MCP sur cet ordinateur** affiche **Limité**, et le formulaire MCP indique pourquoi il refuse une adresse.
+- Avec les compétences ou les ressources propres à la personne désactivées, **Instructions et compétences globales**, **Compétences des plugins Claude Code** ou **Compétences du projet** affiche **Désactivé** sous **Défini par votre organisation**, et les procédures propres à la personne dans Réglages → **Procédures** indiquent que votre organisation les a désactivées.
 
 Voir [Réglages](/fr/settings/#general) pour le reste de Général, et [Ce qui quitte votre ordinateur](/fr/what-leaves-your-computer/) pour ce que chaque partie envoie.
 
-## Ce que les interrupteurs laissent de côté {#what-the-switches-leave-out}
+## Ce que les clés laissent de côté {#what-the-keys-leave-out}
 
 - Le shell d’un équipier peut toujours lancer une commande qui ouvre le navigateur par défaut de la personne, comme `open` sur un Mac ou `xdg-open` sous Linux.
 - Les outils de récupération web et de recherche web de Claude lui-même, et toute commande réseau que lance le shell d’un équipier, continuent de fonctionner avec le navigateur de l’équipage désactivé.
 - Les liens et les connexions que la personne ouvre continuent de s’ouvrir dans son navigateur par défaut.
 - L’app iPhone et iPad ne lit aucune stratégie qui lui soit propre : elle affiche un ordinateur dont l’accès à distance est désactivé comme hors de portée, sans nommer la stratégie.
 - Avec l’accès à distance désactivé, l’ordinateur joint toujours les fournisseurs d’IA que vous utilisez et les hébergeurs des projets, et recherche toujours les mises à jour.
+- Avec `disableRepositorySkills` activé, le `AGENTS.md` ou le `CLAUDE.md` d’un projet parvient toujours en entier à chaque équipier, et le shell d’un équipier peut toujours lire n’importe quel fichier du projet, y compris le fichier d’une compétence.
+- `allowedMcpServers` et `deniedMcpTools` ne limitent que les connexions MCP : GitHub, GitLab, GitHub Enterprise, Bitbucket et la commande Infinitary ne sont pas des connexions MCP et restent tels quels.
+- Le shell d’un équipier peut lancer tout programme que son mode d’approbation lui permet, y compris un client MCP ou le programme propre d’un serveur, et aucune clé MCP ne le voit ; `allowedApprovalModes`, `autoReview` et `hooks` limitent ce que lance le shell.
+- Les équipiers Claude ne chargent jamais le `.mcp.json` d’un projet, les connecteurs claude.ai de la personne ni les serveurs MCP de ses plugins Claude Code, quoi que dise la stratégie.
 
 ## Envoyer l’utilisation, les erreurs et un journal d’audit à votre collecteur {#send-usage-errors-and-an-audit-log-to-your-collector}
 
@@ -573,6 +767,7 @@ Un modèle sur l’un d’eux répond à deux stratégies, celle de cette page e
 
 - **Claude Code** lit ses réglages gérés dans chaque session : ses règles `deny` et `ask`, ses hooks, son bac à sable, ses listes de serveurs MCP, les règles `autoMode` de son mode auto et les modes de permission qu’il accepte.
   Infinitary ne lui demande qu’un mode que ces réglages autorisent : le contournement des permissions quand il est autorisé, sinon le mode auto, sinon le mode qui demande d’abord, où chaque action autre qu’une lecture ou une modification dans la copie du projet propre à l’équipier attend le oui de la personne sur une carte.
+  Les réglages gérés par serveur peuvent n’atteindre Claude Code qu’après son démarrage : quand ils désactivent le contournement des permissions, le Claude Code d’un équipier passe au mode qu’ils autorisent et l’équipier continue de travailler.
   Une action que Claude Code retient pour une personne ne s’exécute qu’après le oui de la personne sur une carte.
   Quand votre stratégie Claude Code impose le mode auto, le propre relecteur de Claude décide de chaque action, avec vos règles `autoReview` qui lui sont passées comme son réglage `autoMode`, et le relecteur d’Infinitary n’est pas sollicité en plus, si bien que deux revues ne s’empilent jamais.
   Réglages → **Général** nomme une stratégie Claude Code qui désactive le contournement des permissions, et indique dans quel mode travaillent les équipiers Claude.

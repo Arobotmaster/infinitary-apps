@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, normalize, sep } from "node:path";
 import { preparedPublicationRemote } from "@shared/contributions";
 import { HERE } from "@shared/deviceNames";
-import { englishOf, type Said, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
+import { englishOf, type SaidPart, said, saidPart } from "@shared/i18n/said";
 import { namesOffering, offeringKey, parseOfferingKey, type Slot } from "@shared/modelSlots";
 import type { ModelSwitch, ModelSwitchView, SwitchOptions } from "@shared/modelSwitch";
 import { AUTOMATIC_COMPUTER, type ComputerMove } from "@shared/placement";
@@ -12,6 +12,7 @@ import { agoWords, leftBehindLine, moveOutOfReach } from "@shared/recordBar";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { levelDefaultReasoning, type WorkShape } from "@shared/routingPolicy";
 import type { MoveDestination, MoveOptions, TaskView } from "@shared/tasks";
+import { seatTool } from "../axi/appToolWords";
 import { computerBehind } from "../connection/contractChanges";
 import {
   crewmateCardBodiesDir,
@@ -38,9 +39,20 @@ import type { CrewmateSpec } from "./crewSession";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { ModelReroutes, type ModelWaitCause } from "./modelReroutes";
 import { moveAccount } from "./moveAccount";
+import { ModelWaitError, NotAcceptedError, OpenedNothingError } from "./moveErrors";
 import { repairShape } from "./repairLane";
 import { describeStatus } from "./settleService";
 import { SourceConfirmations } from "./sourceConfirmations";
+import {
+  askOf,
+  modelSwitchedLine,
+  noSwitchWaiting,
+  switchAskedLine,
+  switchChoice,
+  switchedShape,
+  switchKeptLine,
+  whoAsked,
+} from "./switchLines";
 import {
   choiceKeptLine,
   keepsChoice,
@@ -49,6 +61,15 @@ import {
   switchOptionsOf,
 } from "./switchOptions";
 import type { TaskPlacement } from "./taskPlacement";
+
+export {
+  ModelWaitError,
+  modelSwitchedLine,
+  NotAcceptedError,
+  OpenedNothingError,
+  switchAskedLine,
+  switchKeptLine,
+};
 
 const AUTO_OFF = "Automatic model choice is off, so the app cannot pick another model.";
 
@@ -67,37 +88,6 @@ export type ReadMoveOptions =
   | (Omit<Extract<MoveOptions, { ok: true }>, "destinations"> & {
       destinations: ReadDestination[];
     });
-
-/**
- * A new conversation does not open: the model the task routed to left
- * every level and no other model where it opens can take it (`routeAgainIfLeft`).
- * The task says why once and its lane holds (`waitsForModel`); a reopen that
- * meets this is no failure and is tried again when that changes.
- */
-export class ModelWaitError extends Error {
-  constructor(
-    message?: string,
-    /** The wait's saved fact, when it has one, for a line that shows it later (docs/i18n.md, "Saved facts"). */
-    readonly said?: SaidPart,
-  ) {
-    super(message);
-  }
-}
-
-/**
- * A conversation opened but was not accepted - it opened on another model
- * than it asked, or its check could not finish - so it took no words and
- * was let go: no delivery happened, and the next open tries again.
- */
-export class NotAcceptedError extends Error {}
-
-/**
- * An open that surely opened nothing - it failed here, or its computer
- * answered that nothing opened - on a model it keeps: no words went, so
- * the work goes back unspent as for `NotAcceptedError`, and the failure is
- * still said where an open's failure is said.
- */
-export class OpenedNothingError extends NotAcceptedError {}
 
 export type TaskMovesHost = {
   now(): number;
@@ -1091,7 +1081,7 @@ export class TaskMoves {
     const held = home
       ? `${HERE.This} holds its commit ${home.sha.slice(0, 7)}, brought here ${agoWords(home.at, this.host.now())}.`
       : `${HERE.This} has no record of which of its commits it holds.`;
-    return `${moveOutOfReach(name)} ${held} On the captain's yes, move_task with leave_behind continues it on another computer from what ${HERE.this} holds, leaving behind what only ${name} holds; without leave_behind, move_task says what that is and moves nothing.${waiting ? " Its move asked earlier waits for that computer meanwhile." : ""}`;
+    return `${moveOutOfReach(name)} ${held} On the captain's yes, ${seatTool("move_task")} with leave_behind continues it on another computer from what ${HERE.this} holds, leaving behind what only ${name} holds; without leave_behind, ${seatTool("move_task")} says what that is and moves nothing.${waiting ? " Its move asked earlier waits for that computer meanwhile." : ""}`;
   }
 
   /** A move waits on the computer it leaves, which is out of reach now, and leaves nothing behind yet. */
@@ -1223,6 +1213,22 @@ export class TaskMoves {
       record.id,
       copies.map((copy) => (copy.kept ? { ...copy, told: true as const } : copy)),
     );
+  }
+
+  /**
+   * A task whose conversation the work service on this computer ran
+   * reopened here from its own file (docs/devices.md, "The work already
+   * there"): its crewmate is told once that its task folders moved, and,
+   * when a turn was under way, that it stopped there and to carry on.
+   */
+  private tellHandedOver(taskId: string, running: boolean): void {
+    const record = this.options.tasks.get(taskId);
+    const move = record?.shape?.computer_move;
+    if (!record) return;
+    this.options.inbox.enqueueSteerOnce(record.id, {
+      facts: { kind: "work-handed-over", running },
+      once: `work-handed-over:${move?.at ?? record.id}`,
+    });
   }
 
   /**
@@ -1526,11 +1532,15 @@ export class TaskMoves {
       if (this.computerMoving.has(taskId) || this.host.disposed()) return;
       this.computerMoving.add(taskId);
     }
+    const before = this.options.tasks.get(taskId);
+    // A copy a work service handed over is the one its dependencies were installed in.
+    const joined = before?.shape?.computer_move?.joined === true;
     try {
       const resumed = this.host.runtime(taskId) ?? (await this.host.resumeTask(taskId));
       const machine = this.host.machineOf(taskId);
-      const installing =
-        machine !== LOCAL_MACHINE_ID
+      const installing = joined
+        ? undefined
+        : machine !== LOCAL_MACHINE_ID
           ? this.options.machines?.install(machine, taskId)
           : resumed.workspace?.cwd
             ? this.options.workspace.installDependencies(resumed.workspace.cwd)
@@ -1552,12 +1562,24 @@ export class TaskMoves {
         const { preparing: _done, ...rest } = prepared;
         this.options.tasks.placement.setComputerMove(taskId, rest);
       }
+      if (joined && before?.shape?.computer_move?.restartFrom === undefined)
+        this.tellHandedOver(taskId, before.activity === "running");
     } catch (caught) {
       // Its record names the destination: the next tick reopens it there,
       // and a wait for a model, or for that computer's update, already said
       // why once.
       if (caught instanceof ModelWaitError) return;
       if (computerBehind(caught) && this.host.waitsForUpdate(taskId)) return;
+      // A handed-over conversation that cannot reopen here opens a new one
+      // on the next tick, told what changed (`restartFrom`).
+      const handed = this.options.tasks.get(taskId)?.shape?.computer_move;
+      if (handed?.joined && handed.restartFrom === undefined && before?.sessionFile) {
+        this.options.tasks.placement.setComputerMove(taskId, {
+          ...handed,
+          restartFrom: basename(before.sessionFile).replace(/\.jsonl$/, ""),
+        });
+        return;
+      }
       const problem = `it moved, but could not reopen yet: ${errorText(caught)}`;
       const move = this.options.tasks.get(taskId)?.shape?.computer_move;
       if (move && move.problem !== problem) {
@@ -1655,7 +1677,9 @@ export class TaskMoves {
     if (move.restartFrom !== undefined || move.preparing) return;
     // A copy left on a computer out of reach stays there; its return keeps
     // it by the leftover rule (`away_copies`, `PlacedCopies.retireLeftover`).
-    if (move.away) {
+    // A work service that handed its work over left no copy: its copy is
+    // the one the task runs in now.
+    if (move.away || move.joined) {
       if (this.sameMove(taskId, move)) this.options.tasks.placement.setComputerMove(taskId, null);
       return;
     }
@@ -1688,109 +1712,6 @@ export class TaskMoves {
       this.host.broadcastCrewCounts();
     }
   }
-}
-
-/** The ask a saved switch carries out when its moment comes. */
-function askOf(waiting: ModelSwitch): MoveAsk {
-  return {
-    by: waiting.by,
-    ...(waiting.model ? { model: waiting.model } : {}),
-    ...(waiting.level ? { level: waiting.level } : {}),
-    ...(waiting.from ? { from: waiting.from } : {}),
-    ...(waiting.offered ? { offered: waiting.offered } : {}),
-    ...(waiting.keepCrashHold ? { keepCrashHold: true as const } : {}),
-  };
-}
-
-/**
- * The shape a switch routes by: a named model pins it as R0 does, and a
- * level takes the app's pick there - Premium as a premium ask, another level
- * as `level_ask` - each dropping the other two; neither leaves the shape as
- * it is.
- */
-function switchedShape(
-  shape: WorkShape,
-  asked: { model?: string | undefined; level?: Slot | undefined },
-): WorkShape {
-  if (!asked.model && !asked.level) return shape;
-  const { premium_ask: _premium, level_ask: _level, override_model_id: _named, ...rest } = shape;
-  if (asked.model) return { ...rest, override_model_id: asked.model };
-  return asked.level === "premium"
-    ? { ...rest, premium_ask: true }
-    : { ...rest, level_ask: asked.level };
-}
-
-/**
- * What a switch keeps on the task's shape, so a later repair or reopen
- * routes the same way: a named model as `override_model_id`, Premium as
- * `premium_ask`, another level as `level_ask`. A move with neither, such as
- * the sign-in card's Move, keeps the shape as it was.
- */
-function switchChoice(ask: MoveAsk): {
-  choice?: Partial<Pick<WorkShape, "override_model_id" | "premium_ask" | "level_ask">>;
-} {
-  if (ask.model)
-    return {
-      choice: { override_model_id: ask.model, premium_ask: undefined, level_ask: undefined },
-    };
-  if (!ask.level) return {};
-  return {
-    choice: {
-      override_model_id: undefined,
-      premium_ask: ask.level === "premium" ? true : undefined,
-      level_ask: ask.level === "premium" ? undefined : ask.level,
-    },
-  };
-}
-
-type By = "captain" | "firstmate";
-type Line = { text: string; said: Said };
-
-/** The Activity line of a switch asked while the crewmate's turn runs. */
-export function switchAskedLine(by: By, to: string | SaidPart): Line {
-  return saidLine(
-    by === "captain"
-      ? said("crewmateModelSwitchAskedCaptain", { to })
-      : said("crewmateModelSwitchAskedFirstmate", { to }),
-  );
-}
-
-/** The Activity line of Keep, which ended a waiting switch. */
-export function switchKeptLine(by: By, running: string, to: string | SaidPart): Line {
-  return saidLine(
-    by === "captain"
-      ? said("crewmateModelSwitchKeptCaptain", { running, to })
-      : said("crewmateModelSwitchKeptFirstmate", { running, to }),
-  );
-}
-
-/**
- * The Activity and feed line of a switch from one model to another, naming
- * the new model's provider only when the switch changes it.
- */
-export function modelSwitchedLine(
-  by: By,
-  from: string,
-  to: string,
-  { provider }: { provider?: string | undefined },
-): Line {
-  const fact = provider
-    ? by === "captain"
-      ? said("crewmateModelSwitchedProviderCaptain", { from, to, provider })
-      : said("crewmateModelSwitchedProviderFirstmate", { from, to, provider })
-    : by === "captain"
-      ? said("crewmateModelSwitchedCaptain", { from, to })
-      : said("crewmateModelSwitchedFirstmate", { from, to });
-  return saidLine(fact);
-}
-
-/** Who asked a move, as its lines name them. */
-function whoAsked(by: "captain" | "firstmate"): string {
-  return by === "captain" ? "the captain" : "the first mate";
-}
-
-function noSwitchWaiting(handle: string): string {
-  return `${handle} has no switch to another model still waiting.`;
 }
 
 /** A request's answer, which a refusal carries as its text. */

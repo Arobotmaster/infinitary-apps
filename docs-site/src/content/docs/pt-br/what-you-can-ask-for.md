@@ -7,7 +7,7 @@ source:
   "#a-question-answered":
     "874d102d02fd1a48"
   "#a-plan-before-building":
-    "cf8a5a58fd5cc4fc"
+    "5e49c9f051684600"
   "#research":
     "906ba319089d713f"
   "#a-schedule":
@@ -61,6 +61,8 @@ Veja [Cartões e decisões](/pt-br/cards-and-decisions/).
 Um tripulante lê seu projeto e traz o plano em um cartão.
 Ele só pergunta as decisões que cabem a você e diz o que ele mesmo decidiu.
 Antes de o cartão aparecer, ele compara o plano com o que seu projeto já faz, com o trabalho concluído ou em andamento e com suas escolhas anteriores, e recolhe o que encontrou em uma parte chamada “Como isto se encaixa”.
+Qualquer cartão que recomende começar, arquivar ou pular uma mudança faz o mesmo, e diz à vista quando a mudança não desfaz nenhuma das suas escolhas anteriores.
+Um cartão que recomenda a favor ou contra uma mudança diz ao lado da recomendação quão grave é o problema, e o que você e outras pessoas notariam, perderiam ou arriscariam se você a seguir.
 **Aprovar e construir** começa o trabalho, e **Salvar e adiar** guarda o plano para depois.
 
 Peça um protótipo ou um esboço, e o cartão traz uma prévia que você pode experimentar e ajustar antes de qualquer coisa ser construída.

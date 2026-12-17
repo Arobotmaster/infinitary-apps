@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "crew-task-read-step-and-tally-gc",
+      "reason": "Diagnostics only: the freeze recorder's pass record times crew task reads as a step of their own and its per-version tally sums garbage collection time per stall location; nothing a person sees changes."
+    }
+  ]
+}

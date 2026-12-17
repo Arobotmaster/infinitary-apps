@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "integration-outside-data-inventory",
+      "reason": "Internal file split with no change to integration behavior or data retention."
+    }
+  ]
+}

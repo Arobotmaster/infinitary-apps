@@ -3,6 +3,7 @@ import { access, rm } from "node:fs/promises";
 import { release } from "node:os";
 import { dirname, join } from "node:path";
 import { ACTIVE_MARK_HEADER } from "@core/update/activeMark";
+import { MacUpdateNotStaged } from "@core/update/macUpdateFailures";
 import {
   type MacUpdateDriver,
   type MacUpdateOffer,
@@ -100,7 +101,8 @@ export function createMacUpdateDriver(prepareRestart: () => Promise<void>): MacU
       // Every copy takes every release, so a feed naming a staged rollout never makes the
       // library mint its per-install ID (UPDATER_ID_FILE).
       updater.isUserWithinRollout = () => true;
-      // The UI reports bounded, readable errors, not URLs, headers or the loopback proxy's secret.
+      // The UI reports bounded, readable errors, not URLs, headers or the loopback proxy's secret;
+      // the core keeps each failure's own error, cleaned of those, in its local record.
       updater.logger = null;
       // The library forwards native errors through its own EventEmitter. An unhandled
       // error event would crash the app before our awaited operation can report it.
@@ -225,9 +227,10 @@ export function createMacUpdateDriver(prepareRestart: () => Promise<void>): MacU
             autoUpdater.removeListener("error", failed);
             autoUpdater.removeListener("update-downloaded", ready);
           };
+          // Squirrel's errors carry no code; their words go on, typed as a staging failure.
           const failed = (error: Error) => {
             cleanup();
-            reject(error);
+            reject(new MacUpdateNotStaged(error.message, { cause: error }));
           };
           const ready = () => {
             nativeReady = version;
@@ -239,8 +242,7 @@ export function createMacUpdateDriver(prepareRestart: () => Promise<void>): MacU
           try {
             autoUpdater.checkForUpdates();
           } catch (error) {
-            cleanup();
-            reject(error);
+            failed(error instanceof Error ? error : new Error(String(error)));
           }
         });
       // Asked again once staged, before shutdown: someone who came back while Squirrel staged

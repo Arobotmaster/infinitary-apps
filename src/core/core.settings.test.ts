@@ -183,6 +183,7 @@ describe("the core, driven with no Electron in the process", () => {
       "window-wash": { strength: 30 },
       "window-size": { size: 110 },
       "crew-model-names": { visible: false },
+      "crew-labels": { label: "off" },
       "ambient-music": { on: true, paused: false, style: "quiet-cove", volume: 25 },
       notifications: { enabled: false },
       "cost-limit": { limit: { usd: 75 } },
@@ -1566,6 +1567,46 @@ describe("the core, driven with no Electron in the process", () => {
       detach();
       rmSync(folder, { recursive: true, force: true });
       await core.dispatch("inf:settings:appearance:set", [before]);
+    }
+  });
+
+  // INF-13579: a Connect on a Windows welcome screen waited for hours behind
+  // a Settings change that never ended, with nothing shown.
+  it("starts a sign-in at once while an earlier Settings change still runs", async () => {
+    let finish: () => void = () => {};
+    const reading = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    let signalStarted: () => void = () => {};
+    const started = new Promise<void>((resolve) => {
+      signalStarted = resolve;
+    });
+    const held = vi
+      .spyOn(core.services.deviceSignIns, "readAllowance")
+      .mockImplementation(async () => {
+        signalStarted();
+        await reading;
+      });
+    const refresh = core.dispatch("inf:quota:refresh", []);
+    await started;
+    const add = vi.fn(async () => {
+      throw new Error("the stand-in sign-in ran");
+    });
+    const port = vi
+      .spyOn(core.services.computerPort, "at")
+      .mockReturnValue({ signIns: { add } } as unknown as ReturnType<
+        typeof core.services.computerPort.at
+      >);
+    try {
+      await expect(
+        core.dispatch("inf:accounts:add", ["anthropic-claude", "oauth"]),
+      ).rejects.toThrow("the stand-in sign-in ran");
+      expect(add).toHaveBeenCalledTimes(1);
+    } finally {
+      port.mockRestore();
+      finish();
+      await refresh;
+      held.mockRestore();
     }
   });
 

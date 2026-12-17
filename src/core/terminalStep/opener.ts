@@ -7,6 +7,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { outputTail, type TerminalStepResult, type TerminalStepRun } from "@shared/terminalStep";
 import { getWorkDisplay, type WorkDisplay } from "../helper/workDisplay";
 import { hostEnv } from "../hostEnv";
+import { withoutModulePath } from "../storage/ownerOnly";
 import { posixWrapper, powershellWrapper, readStatus, type WrapperWords } from "./wrapper";
 
 /** The words the wrapper prints, from this computer's catalog. */
@@ -128,7 +129,12 @@ export async function runInTerminal(
   run: TerminalStepRun,
   options: OpenerOptions,
 ): Promise<TerminalStepResult> {
-  const env = terminalEnv(hostEnv(), getWorkDisplay());
+  // A Windows terminal is Windows PowerShell, which builds its own module path when it is handed
+  // none: the person's own module folders, then Windows', as when they open it themselves. A path
+  // handed down from PowerShell 7 names PowerShell 7's copies of modules both ship first, and
+  // Windows PowerShell cannot load the Security one (`windowsPowerShellEnv`).
+  const own = options.platform === "win32" ? withoutModulePath(hostEnv()) : hostEnv();
+  const env = terminalEnv(own, getWorkDisplay());
   const dir = await mkdtemp(join(tmpdir(), "infinitary-step-"));
   try {
     await chmod(dir, 0o700);

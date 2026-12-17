@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "claude-eval-builder-scratch",
+      "reason": "The developer account evaluation keeps a Claude builder's client scratch in the case's own folder instead of the stand-in folder its served words name, so Claude builder cases run again; no app behavior changes."
+    }
+  ]
+}

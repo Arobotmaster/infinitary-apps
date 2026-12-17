@@ -20,6 +20,7 @@
   "projectFilesFaultsTitle": "Ошибки в файлах проекта на коммите {commit}",
   "projectFilesHeldRule": "Правило {rule} сохраняет последнюю применённую версию.",
   "projectFilesHeldSettings": "Настройки сохраняют последнюю применённую версию.",
+  "projectFilesLearnMore": "Подробнее",
   "projectFilesMergeAdd": "Слияние добавит правило {rule} в выключенном состоянии.",
   "projectFilesMergeBoth": "Слияние изменит сообщение правила {rule}, а также его название или время.",
   "projectFilesMergeChecksOff": "После слияния проверки пул-реквестов для этого репозитория перестанут быть обязательными.",

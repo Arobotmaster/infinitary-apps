@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-talk-journeys-wait-for-the-card-body",
+      "reason": "The Android tests that scroll to a part of a card now wait for the card's body to draw before they use the part, so a choice found under the short placeholder no longer moves off the screen before its words are read; tests only, nothing in the app changes."
+    }
+  ]
+}

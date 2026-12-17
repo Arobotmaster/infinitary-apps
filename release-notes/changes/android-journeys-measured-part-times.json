@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-journeys-measured-part-times",
+      "reason": "Records a measured emulator time for every Android journey, deals them into jobs that fit their time limit, and runs each journey offline after one build; it changes only how the Android app is checked."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-tablet-panels",
+      "reason": "Runs the panels and panel files emulator journeys on the Android check's tablet shape too, where the panels sit in the wide layout's sidebar; tests only, nothing a person notices."
+    }
+  ]
+}

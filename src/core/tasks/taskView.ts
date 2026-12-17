@@ -14,6 +14,7 @@ import {
 } from "@shared/tasks";
 import { goesIntoOwnBranch } from "@shared/workingBranch";
 import type { WorkPosture } from "@shared/workPosture";
+import { withoutReaderMarksIn } from "../orchestrator/readerData";
 import { reviewCoversHead, reviewSameFilesAt } from "../orchestrator/reviewCarry";
 import type { ProjectRecord } from "../storage/projectStore";
 import type { TaskLink } from "../storage/taskLinkStore";
@@ -321,7 +322,7 @@ export function viewOf(
     delivery.reviewCovers = reviewCoversHead(delivery, delivery.headSha);
     if (reviewSameFilesAt(delivery, delivery.headSha)) delivery.reviewSameFiles = true;
   }
-  return withMoves({
+  const view = withMoves({
     id: record.id,
     key: record.key,
     projectId: record.projectId,
@@ -339,6 +340,7 @@ export function viewOf(
     ...computerMove,
     kind: record.kind,
     title: record.title,
+    ...(record.shortTitle ? { shortTitle: record.shortTitle } : {}),
     goal: record.goal,
     priority: record.priority,
     status: record.status,
@@ -429,6 +431,8 @@ export function viewOf(
       ? { crewFiling: { state: filing, ...(record.verdict ? { verdict: record.verdict } : {}) } }
       : {}),
   });
+  // The record keeps a reader's words marked for the agents that read it; the person reads them bare.
+  return withoutReaderMarksIn(view);
 }
 
 /**

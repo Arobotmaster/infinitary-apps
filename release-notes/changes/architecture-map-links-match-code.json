@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "architecture-map-links-match-code",
+      "reason": "Internal: the project's own .architecture.json map files drop five links whose use the code no longer has, link each pair of mapped parts joined by a value import, say through what channel, file or process the links with no import work, and say a part importing only another part's types may have no link; nothing a person sees in the app changes."
+    }
+  ]
+}

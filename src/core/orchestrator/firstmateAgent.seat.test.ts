@@ -746,6 +746,33 @@ describe("the paused seat: each cut-off class through the ladder (W1 S9)", () =>
     ]);
   });
 
+  // INF-13003's finding 1: after a move, "A provider needs sign in" stayed up for hours though
+  // the first mate was answering again. A turn that ends clean takes it down.
+  it("takes the first mate's sign-in card down once a turn ends clean", async () => {
+    const t = setupWithFlagship({
+      accounts: [
+        { id: "acct_codex", providerId: "openai-codex", label: "Personal", enabled: true },
+      ],
+      availableModels: [CODEX_MODEL],
+    });
+    t.setHeadroom("acct_codex", 50);
+    t.settings.setFirstmateModel(CODEX_MODEL);
+    await t.agent.converse("first");
+    const seat = t.sessions[0] as FakeSession;
+    seat.emitTurnFailed("401 Unauthorized: invalid token");
+    seat.resolveNextPrompt();
+    await tick();
+    expect(t.cards().map((card) => card.id)).toEqual(["card-fm-auth"]);
+
+    await t.agent.converse("second");
+    await tick();
+    const served = t.sessions.at(-1) as FakeSession;
+    served.emitTurnEnd("Hi.");
+    served.resolveNextPrompt();
+    await tick();
+    expect(t.cards()).toEqual([]);
+  });
+
   it("a move brings the rows held for the account it left into the new seat's first turn (review N1)", async () => {
     const t = await claudeLoginSeat({ codex: 60 });
     await t.agent.converse("first");

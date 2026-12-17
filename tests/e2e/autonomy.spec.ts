@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { expect, test } from "@playwright/test";
+import { join } from "node:path";
+import { test as base, expect } from "@playwright/test";
 import { MERGE_LINE_MARK, mergedWords } from "../../src/core/orchestrator/settleWords";
 import { openDatabase } from "../../src/core/storage/db";
+import { KnowledgeStore } from "../../src/core/storage/knowledgeStore";
 import { MERGE_NOT_NOW_WORDS, MERGE_WORDS, RIGOR_WORDS } from "../../src/shared/vocabulary";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
@@ -11,11 +13,13 @@ import { AUTONOMY_ASK_MARKER, MERGE_PROMPT_MARKER, SPAWN_PROMPT_MARKER } from ".
 import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
 import { feedLine, putInLine, taskKey } from "./rails";
+import { readSavedData } from "./savedData";
 import {
   AUTONOMY_ASKS_FIRST_MARKER,
   AUTONOMY_PROMPT_MARKER,
   autonomy,
   MOCK_AUTONOMY_CARD_TITLE,
+  mergeQuestionScenario,
 } from "./scenarios/autonomy";
 import { factsStrip, shownCard } from "./stack";
 
@@ -41,6 +45,8 @@ import { factsStrip, shownCard } from "./stack";
  * Each test starts from its own fresh app, repository and stand-in.
  */
 
+const test = base.extend<{ directedMerge: boolean }>({ directedMerge: [false, { option: true }] });
+const DIRECTION = "Merge changes limited to meter.ts.";
 const REPO_NAME = "meterlab";
 const HELD_TITLE = `${REPO_NAME} ${AUTONOMY_PROMPT_MARKER}`;
 const ASKED_TITLE = `${REPO_NAME} ${AUTONOMY_PROMPT_MARKER}, ${AUTONOMY_ASK_MARKER}`;
@@ -59,8 +65,9 @@ let repoDir: string;
 const git = (...args: string[]) =>
   execFileSync("git", ["-C", repoDir, ...args], { encoding: "utf8" }).trim();
 
-test.beforeEach(async () => {
-  const userDataDir = scratchDir("infinitary-autonomy-");
+let userDataDir: string;
+test.beforeEach(async ({ directedMerge }) => {
+  userDataDir = scratchDir("infinitary-autonomy-");
   repoDir = seedRepo(userDataDir).repoDir;
   github = await startGitHubStub();
   github.servePull(CHANGE);
@@ -82,8 +89,28 @@ test.beforeEach(async () => {
   });
   seedHostedOrigins(db, userDataDir);
   db.close();
+  if (directedMerge) {
+    const now = Date.now();
+    const knowledge = KnowledgeStore.open(join(userDataDir, "knowledge"));
+    knowledge.saveDirection(
+      {
+        id: "d-meter",
+        scope: "repo-meterlab",
+        text: DIRECTION,
+        origin: "captain-turn",
+        revision: 1,
+        retired: false,
+        createdAt: now,
+        updatedAt: now,
+      },
+      "publish",
+      DIRECTION,
+      { from: "turn" },
+    );
+    knowledge.close();
+  }
   launched = await launchApp({
-    scenarios: [autonomy],
+    scenarios: directedMerge ? [mergeQuestionScenario] : [autonomy],
     withMockProvider: true,
     userDataDir,
     env: github.env,
@@ -263,4 +290,36 @@ test("a pull request the captain merged on GitHub himself closes its task as mer
   expect(github.merges()).toEqual([]);
   expect(github.mergeRequests()).toEqual([]);
   await page.screenshot({ path: test.info().outputPath("merged-by-hand-closed.png") });
+});
+
+// The merge-offer ruling: a heard direction can approve one version without changing the task's policy or receiving a captain click.
+test.describe("direction at the merge offer", () => {
+  test.use({ directedMerge: true });
+  test("keeps the project's ask-first setting and records the direction that merged this head", async () => {
+    await send(`${SPAWN_PROMPT_MARKER} ${HELD_TITLE}`);
+    await expect.poll(() => github.merges().length, { timeout: 30_000 }).toBe(1);
+    await expect
+      .poll(() => taskDetail(HELD_TITLE))
+      .toMatchObject({ status: "done", closedReason: "merged" });
+    const detail = await taskDetail(HELD_TITLE);
+    expect(detail?.policies?.autonomy).toMatchObject({ value: false, source: "project" });
+    expect(github.merges()).toEqual(squashAt(detail?.delivery?.headSha as string));
+    const row = readSavedData(
+      userDataDir,
+      (db) =>
+        db
+          .prepare(
+            "SELECT verdict,facts_json FROM decisions WHERE kind='merge' AND task_id=? ORDER BY id DESC LIMIT 1",
+          )
+          .get(detail?.id) as { verdict: string; facts_json: string },
+    );
+    expect(row.verdict).toBe("merge:d:d-meter");
+    expect(JSON.parse(row.facts_json)).toMatchObject({
+      head: detail?.delivery?.headSha,
+      direction: { id: "d-meter", revision: 1 },
+    });
+    const frame = cardBody(launched.page, MOCK_AUTONOMY_CARD_TITLE(HELD_TITLE));
+    await expect(frame.locator(`[${MERGE_LINE_MARK}]`)).toContainText(DIRECTION);
+    await launched.page.screenshot({ path: test.info().outputPath("merge-under-direction.png") });
+  });
 });

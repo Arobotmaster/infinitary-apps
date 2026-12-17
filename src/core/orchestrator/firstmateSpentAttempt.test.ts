@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CutOff } from "@shared/authFailure";
 import type { Card } from "@shared/cards";
+import { formatResetText } from "@shared/quota";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { fakeBinding, fakeSessionFactory } from "../../../tests/helpers/fakeSession";
@@ -63,6 +64,8 @@ const ACCOUNT = "acct_claude";
 const CLAUDE_MODEL = { provider: "anthropic-claude", id: "claude-opus" };
 const START = Date.parse("2026-11-20T09:00:00Z");
 const WEEKLY_RESET = START + 14 * 60 * 60_000;
+// Half an hour away, so its words differ from the week's in every whole-hour time zone.
+const SESSION_RESET = START + 30 * 60_000;
 const FIXTURE = JSON.parse(
   readFileSync(join(__dirname, "../../../tests/fixtures/quota-credits/claude-usage.json"), "utf8"),
 );
@@ -70,9 +73,14 @@ const FIXTURE = JSON.parse(
 /**
  * The vendor's usage answer for the store's login: some of the week used,
  * or all of it, and its extra usage off, or switched on with a share of its
- * monthly limit used.
+ * monthly limit used; with a share of the session used, its session limit
+ * too, in the live answer's shape.
  */
-const week = { used: 40, extraUsed: undefined as number | undefined };
+const week = {
+  used: 40,
+  extraUsed: undefined as number | undefined,
+  sessionUsed: undefined as number | undefined,
+};
 const usage: QuotaHttp = async () => {
   const json = structuredClone(FIXTURE);
   const resets = new Date(WEEKLY_RESET).toISOString();
@@ -81,6 +89,17 @@ const usage: QuotaHttp = async () => {
   for (const limit of json.limits) {
     limit.percent = week.used;
     limit.resets_at = resets;
+  }
+  if (week.sessionUsed !== undefined) {
+    const sessionResets = new Date(SESSION_RESET).toISOString();
+    json.five_hour = { utilization: week.sessionUsed, resets_at: sessionResets };
+    json.limits.unshift({
+      kind: "session",
+      group: "session",
+      percent: week.sessionUsed,
+      resets_at: sessionResets,
+      scope: null,
+    });
   }
   if (week.extraUsed !== undefined)
     json.extra_usage = {
@@ -302,6 +321,7 @@ describe("a spent allowance on a login Infinitary does not read", () => {
     writeStore(home);
     week.used = 40;
     week.extraUsed = undefined;
+    week.sessionUsed = undefined;
     vendor.http = usage as never;
   });
   afterEach(() => {
@@ -403,6 +423,40 @@ describe("a spent allowance on a login Infinitary does not read", () => {
     await tick();
     expect(run.vault.cutOff(ACCOUNT)).toBeUndefined();
     expect(refusals(run)).toHaveLength(1);
+    run.agent.dispose();
+  });
+
+  // Reported: with extra usage switched on and spent, the card said no reset
+  // times were known while the meter showed when the plan's window resets.
+  it("names the plan window's reset on the pause card while extra usage is switched on and spent", async () => {
+    week.extraUsed = 100;
+    const root = scratchDir("spent-attempt-app-");
+    const db = freshDatabase();
+    seedAccount(appPathsFor(root).accountsDir);
+    const run = await boot(root, db);
+    await run.agent.converse("hello");
+    await refusedTurn(run);
+    expect(run.settings.getFirstmatePaused()).toMatchObject({ class: "no_headroom" });
+    expect(pauseCard(run)?.body).toContain(
+      `No connected account has allowance left for your first mate right now (first@example.invalid ${formatResetText(WEEKLY_RESET, START)}).`,
+    );
+    run.agent.dispose();
+  });
+
+  // INF-13733: with the session and the week both spent, the card named the
+  // session's reset, while the spent week keeps the account refusing until its own.
+  it("names when the account serves again, the week's later reset, while the session and the week are both spent", async () => {
+    week.sessionUsed = 100;
+    const root = scratchDir("spent-attempt-app-");
+    const db = freshDatabase();
+    seedAccount(appPathsFor(root).accountsDir);
+    const run = await boot(root, db);
+    await run.agent.converse("hello");
+    await refusedTurn(run);
+    expect(run.settings.getFirstmatePaused()).toMatchObject({ class: "no_headroom" });
+    expect(pauseCard(run)?.body).toContain(
+      `No connected account has allowance left for your first mate right now (first@example.invalid ${formatResetText(WEEKLY_RESET, START)}).`,
+    );
     run.agent.dispose();
   });
 

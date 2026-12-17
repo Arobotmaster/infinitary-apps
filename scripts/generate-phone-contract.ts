@@ -444,11 +444,13 @@ try {
     ktConst("draftQuietMs", DRAFT_QUIET_MS),
     ...Object.entries({
       phonePush: phonePushChange, phonePushWithdraw: phonePushWithdrawChange, phonePushFcm: phonePushFcmChange,
+      phoneTailscale: PHONE_TAILSCALE_CHANGE, homeMoveReachPhone: homeMoveReachPhoneChange, homeAddedAddresses: homeAddedAddressesChange,
       pushRelay: PHONE_PUSH_RELAY,
       privacyPolicyPage: PRIVACY_POLICY_PAGE, downloadsPage: DOWNLOADS_PAGE, appStorePage: APP_STORE_PAGE,
       messagesWhileReading: MESSAGES_WHILE_READING, homeUpdate: HOME_UPDATE,
     }).map(([name, value]) => ktConst(name, value)),
     ktConst("homeUpdateFolded", HOME_UPDATE_FOLDED),
+    ktConst("connectionPort", CONNECTION_PORT),
     ...Object.entries({
       takeBackMessage: takeBackChange, ownThemesWorked: ownThemesChange, crewGrouping: crewGroupingChange,
       automationSeveralTimes: automationSeveralTimesChange, automationPreviewRule: automationPreviewRuleChange,
@@ -549,7 +551,7 @@ try {
   const ktDecisionTypes: Record<(typeof DECISION_BINDINGS)[number], string> = {
     home: "String", device: "String", generation: "Int", request: "String", digest: "String", nonce: "String", expires: "Long",
   };
-  const ktDecision = `\nobject PhoneDecision {\n${ktConst("format", DECISION_FORMAT)}\n${ktConst("allow", DECISION_ALLOW)}\n${ktWord("allowWords", ktWords(SECRETS_WORDS.once))}\n${ktWord("denyWords", ktWords(SECRETS_WORDS.deny))}\n\n    /** The exact bytes the home's verifier checks, one binding per line in its order. */\n    fun message(${DECISION_BINDINGS.map((binding) => `${binding}: ${ktDecisionTypes[binding]}`).join(", ")}): String =\n        listOf(format, ${DECISION_BINDINGS.map((binding) => `${kt(`${binding}:`).slice(0, -1)}\${${binding}}"`).join(", ")}, allow).joinToString("\\n")\n}\n`;
+  const ktDecision = `\nobject PhoneDecision {\n${ktConst("format", DECISION_FORMAT)}\n${ktConst("allow", DECISION_ALLOW)}\n${ktWord("allowWords", ktWords(SECRETS_WORDS.once))}\n${ktWord("denyWords", ktWords(SECRETS_WORDS.deny))}\n\n    /** The exact bytes the home's verifier checks, one binding per line in its order. */\n    fun message(${DECISION_BINDINGS.map((binding) => `${binding}: ${ktDecisionTypes[binding]}`).join(", ")}): String =\n        listOf(format, ${DECISION_BINDINGS.map((binding) => `${kt(`${binding}:`).slice(0, -1)}\${${binding}}"`).join(", ")}, allow).joinToString("\\n")\n\n    /** A shared Secrets card's row box: its answer name is this prefix and the use's request, ticked when it holds \`rowValue\`. */\n${ktConst("rowField", SECRET_ROW_FIELD)}\n${ktConst("rowValue", SECRET_ROW_VALUE)}\n    /** The first line of one signature over a shared card's ticked rows. */\n${ktConst("rowsFormat", ROWS_DECISION_FORMAT)}\n    /** What the computer lists beside \`rowsFormat\` when it reads the same list signed as Allow for this task. */\n${ktConst("taskFormat", ROWS_DECISION_TASK)}\n    /** The last line of a list signed as Allow for this task: each use runs and its task holds the allowance. */\n${ktConst("allowTask", DECISION_ALLOW_TASK)}\n\n    /** One use a rows signature covers, in the card's order. */\n    data class Use(${ROWS_DECISION_USE.map((binding) => `val ${binding}: ${ktDecisionTypes[binding]}`).join(", ")})\n\n    /** The exact bytes the home's verifier checks for several uses: the head's lines, their count, then each use's lines in order, then \`allow\`, or \`allowTask\` with \`task\`. */\n    fun rowsMessage(${ROWS_DECISION_HEAD.map((binding) => `${binding}: ${ktDecisionTypes[binding]}`).join(", ")}, uses: List<Use>, task: Boolean = false): String =\n        (listOf(rowsFormat, ${ROWS_DECISION_HEAD.map((binding) => `${kt(`${binding}:`).slice(0, -1)}\${${binding}}"`).join(", ")}, "uses:\${uses.size}") + uses.flatMap { listOf(${ROWS_DECISION_USE.map((binding) => `${kt(`${binding}:`).slice(0, -1)}\${it.${binding}}"`).join(", ")}) } + (if (task) allowTask else allow)).joinToString("\\n")\n}\n`;
   const ktNoticeGroups = notice.groups.map((group) => `            Group(${kt(group.heading)}, listOf(${group.items.map((item) => `Item(${item.name ? kt(item.name) : "null"}, ${kt(item.text)})`).join(", ")})),`).join("\n");
   const clientFileLimit = integrationWords.integrationClientFileSchema.maxLength;
   if (clientFileLimit === null) throw new Error("The client file schema has no size limit");
@@ -558,6 +560,8 @@ try {
     ktConst("clientFileBytes", clientFileLimit),
     "    /** Seconds between the computer's follow-up checks after a check that finds Google refusing (`GOOGLE_FOLLOW_UP_WAITS_MS`). */",
     `    val followUpWaits: List<Double> = listOf(${integrationWords.GOOGLE_FOLLOW_UP_WAITS_MS.map((ms) => ktDouble(ms / 1000)).join(", ")})`,
+    "    /** Milliseconds a sign-in waits for the browser before the computer ends it (`SIGN_IN_WAIT_MS`). */",
+    `    const val signInWaitMs = ${integrationWords.SIGN_IN_WAIT_MS}L`,
     ktConst("kind", "google"), ktConst("name", google),
     "    data class Item(val name: String?, val text: String)",
     "    data class Group(val heading: String, val items: List<Item>)",

@@ -18,7 +18,7 @@ import type { StandIns } from "../standIns";
 import type { DecisionStore } from "../storage/decisionStore";
 import type { SettingsStore } from "../storage/settingsStore";
 import type { AccountSelector, AccountSelectorOptions } from "./accountRouter";
-import { computerBoardModels } from "./computerPool";
+import { computerBoardModels, computerServedSpeed } from "./computerPool";
 import { ModelSlots } from "./modelSlots";
 import type { PlacedWorkScores } from "./placedWork";
 import { Router } from "./router";
@@ -143,6 +143,11 @@ export function startHomeRouting(options: {
           .flatMap((model) => model.speeds ?? []);
         return here || there.length ? [...new Set([...(here ?? []), ...there])] : undefined;
       };
+    },
+    servedSpeed: (accountId, ref) => {
+      const here = served.servedSpeed(accountId, ref.id);
+      const there = computerServedSpeed(computerSignIns.view?.() ?? [], ref);
+      return there && there.at > (here?.at ?? -1) ? there : here;
     },
     reasoningCapabilities: (ref) => {
       if (ref.provider === CLAUDE_PROVIDER_ID) return claudeReasoningCapabilities(ref.id);

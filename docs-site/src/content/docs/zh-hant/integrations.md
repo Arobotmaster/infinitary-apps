@@ -1,17 +1,17 @@
 ---
 source:
   start:
-    "2a45f040d3491b41"
+    "81e781a2166fb061"
   "#where-integrations-live":
-    "9267803a718b9a80"
+    "d14ffdb898f6a1da"
   "#github-gitlab-github-enterprise-and-bitbucket":
-    "aaf85f26d19f3420"
+    "b04272ea2607adcb"
   "#google-gmail-calendar-drive-docs-and-sheets":
     "c18e5e1e9d926033"
   "#mcp-servers":
     "c0484ebbf4f55513"
   "#on-a-computer-your-organization-manages":
-    "f9ae5a5fa215678d"
+    "ce24689b954296dc"
   "#a-server-that-asks-you-to-sign-in":
     "1a7eba7bde140bc3"
   "#slack":
@@ -23,7 +23,7 @@ source:
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
-    "f9bc5aa28ccae671"
+    "6291c4b87bb99d59"
   "#the-infinitary-command":
     "00ddff5c32438108"
   "#private-sites":
@@ -38,16 +38,21 @@ description: 連結 GitHub、GitLab、Bitbucket、Google 和 MCP 伺服器，讓
 每一個都以你的身分登入。
 你的大副、船員、自動化和面板都用同樣的方式使用它，透過同一個登入、遵守同樣的規則。
 
-<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="設定的整合區：一個已連結的 Notes 伺服器，它的每個讀取動作和變更動作都設為「詢問你」，旁邊的開關是開啟的；下方是加入 GitHub、Google、MCP 伺服器、Notion、Linear、Bitbucket、GitLab 或 GitHub Enterprise 的按鈕，已關閉的 Infinitary 指令，以及空白的私人網站清單。" width="1180" height="709" />
-<img class="picture-light" src="/pictures/integrations-light.webp" alt="設定的整合區：一個已連結的 Notes 伺服器，它的每個讀取動作和變更動作都設為「詢問你」，旁邊的開關是開啟的；下方是加入 GitHub、Google、MCP 伺服器、Notion、Linear、Bitbucket、GitLab 或 GitHub Enterprise 的按鈕，已關閉的 Infinitary 指令，以及空白的私人網站清單。" width="1180" height="709" />
+<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="設定的整合區：「專案所在處」裡有這台電腦的一組，包含一個 GitHub 登入、它的「提交身分」一列，以及加入 GitHub Enterprise、GitLab 或 Bitbucket 的按鈕；接著是另一台電腦的一組，帶有它自己的 GitHub 登入；然後是「連線」，其中有一個在這台電腦上執行的 Notes 伺服器，以及加入 Google、MCP 伺服器、Notion、Linear、Atlassian 或 Slack 的按鈕。" width="1100" height="665" />
+<img class="picture-light" src="/pictures/integrations-light.webp" alt="設定的整合區：「專案所在處」裡有這台電腦的一組，包含一個 GitHub 登入、它的「提交身分」一列，以及加入 GitHub Enterprise、GitLab 或 Bitbucket 的按鈕；接著是另一台電腦的一組，帶有它自己的 GitHub 登入；然後是「連線」，其中有一個在這台電腦上執行的 Notes 伺服器，以及加入 Google、MCP 伺服器、Notion、Linear、Atlassian 或 Slack 的按鈕。" width="1100" height="665" />
 
 ## 整合在哪裡 {#where-integrations-live}
 
 開啟 **設定**，再選 **整合**。
 你也可以在指令搜尋中搜尋 **開啟整合**。
 
+這個分頁有兩個清單。
+**專案所在處** 為你的每台電腦各列一組，大副的電腦排在最前面。
+每一組會顯示那台電腦在 GitHub、GitLab、GitHub Enterprise 或 Bitbucket 的登入，並在每個登入下方顯示 **提交身分**：新任務提交在那裡使用的姓名和電子郵件。
+**連線** 包含你的大副和船員會使用的其他所有東西，來自每一台電腦。
+
 每一列是一個連線。
-列上會顯示連線的名稱、它以誰的身分登入或執行什麼，以及有幾個動作是開啟的。
+列上會顯示連線的名稱、它以誰的身分登入或在哪裡執行，以及有幾個動作是開啟的。
 打開一列，就能看到它的動作，以及它能通知你的自動化哪些事。
 
 每一列最後的選單有：
@@ -57,7 +62,7 @@ description: 連結 GitHub、GitLab、Bitbucket、Google 和 MCP 伺服器，讓
 - **編輯命令**，適用於本機 MCP 伺服器。
 - **登出並移除**，MCP 伺服器則是 **移除**。
 
-清單下方的按鈕可以連結新的東西，例如 **GitHub**、**Google** 或 **MCP 伺服器**。
+每一組下方和 **連線** 下方的按鈕可以連結新的東西，例如 **GitHub**、**Google** 或 **MCP 伺服器**。
 你也可以請大副幫你連結。
 登入一定要由你自己完成，所以大副會給你一張卡片，用來開啟這個分頁。
 
@@ -78,7 +83,7 @@ Infinitary 如何用它來複製專案、提出變更，請看 [專案](/zh-hant
 大副和船員在任務本身的工作之外，要在那裡查資料或採取行動時，用的就是這兩個動作。
 任務的分支、pull request、檢查和合併，則依照你專案的設定進行。
 
-如果有另一台電腦替你執行工作，它自己用來在那裡複製和推送的 GitHub 登入，也會在這裡有一列。
+如果有另一台電腦替你執行工作，它在這裡有自己的一組，裡面有它自己用來在那裡複製和推送的 GitHub 登入。
 請看 [你的其他電腦](/zh-hant/your-other-computers/)。
 
 登出 GitHub 後，在你重新登入之前，私人存放庫的複製和 pull request 都會停止。
@@ -199,6 +204,12 @@ Infinitary 會保留已儲存的金鑰、檢查新程式的動作，並在新程
 這台電腦上的其他位址，例如 `http://[::1]:3000/mcp`、`http://127.0.0.2:3000/mcp` 或 `http://localhost/mcp`，會被拒絕，表單會說明原因。
 你之前用這類位址加入的伺服器會留在清單中並處於暫停狀態，直到你移除它或你的組織取消限制。
 同樣的限制也適用於這台電腦上的登入頁面。
+
+你的組織還可以只允許部分 MCP 伺服器，並封鎖它們的部分工具。
+這也適用於透過 MCP 伺服器連線的 Notion、Linear、Atlassian、Slack 和 Google。
+不被允許的伺服器無法加入，你之前加入的伺服器會顯示 **已被你的組織封鎖** 且不會啟動，它的金鑰和登入會保留，直到你移除它或你的組織允許它。
+被封鎖的工具仍列在其伺服器的動作中，標有 **已被你的組織封鎖**，船員無法呼叫它。
+這時 **設定**、**一般** 會在 **由你的組織設定** 下列出 **允許的 MCP 伺服器** 和 **已封鎖的 MCP 工具**。
 
 ### 要求你登入的伺服器 {#a-server-that-asks-you-to-sign-in}
 
@@ -325,7 +336,7 @@ Infinitary 會把 App 的用戶端密碼保存在 [機密](/zh-hant/secrets/) �
 有些連線會在某件事發生時發出通知，自動化可以等待這個通知。
 打開的一列會把這些列出來，並標示 **通知**。
 
-- GitHub：在你指定的存放庫中，**工作流程執行失敗** 和 **工作流程執行完成**，以及該存放庫中 **發布了新版本**（從你指定的版本起，或任何新版本）。
+- GitHub：在你指定的存放庫中，**工作流程執行失敗**、**工作流程執行完成** 和 **工作流程執行成功**，以及該存放庫中 **發布了新版本**（從你指定的版本起，或任何新版本）。
 - Gmail：**收到郵件**。
 - 日曆：**日曆活動有變更**。
 - 有提供這項功能的 MCP 伺服器：**資源有變更**。

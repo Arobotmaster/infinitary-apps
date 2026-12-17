@@ -1,6 +1,6 @@
-import { globSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MAC_UNIT_FILES } from "../scripts/mac-unit-tests.ts";
+import { unitFiles } from "../scripts/unit-reach.ts";
 import { macOnlyFiles, macOnlyGates } from "./lint/macUnitGates";
 
 /**
@@ -13,17 +13,15 @@ import { macOnlyFiles, macOnlyGates } from "./lint/macUnitGates";
  * `remoteLogin.test.ts`'s macOS-only download cases into a file of their own.
  */
 
-/** Every file Vitest's Node projects and browser project collect, as `vitest.config.ts` includes them. */
-function testFiles(): string[] {
-  return globSync(["src/**/*.test.{ts,tsx}", "tests/**/*.test.{ts,tsx}"], {
-    exclude: (path) => path.includes("node_modules"),
-  }).sort();
-}
-
 describe("Mac-only cases", () => {
   it("sit in files the Mac lane runs", () => {
     const listed = new Set<string>(MAC_UNIT_FILES);
-    const unlisted = [...macOnlyFiles(testFiles()).keys()].filter((file) => !listed.has(file));
+    // Every file Vitest collects, and only files: a failed browser test leaves
+    // its picture in a git-ignored folder named like its test file
+    // (tests/browser/__screenshots__/<file>/), which a match by name alone
+    // would hand to readFileSync, failing this check with EISDIR.
+    const files = unitFiles(process.cwd());
+    const unlisted = [...macOnlyFiles(files).keys()].filter((file) => !listed.has(file));
     expect(unlisted).toEqual([]);
   });
 

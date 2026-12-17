@@ -8,6 +8,7 @@
 
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { DEFAULT_COST_LIMIT } from "@shared/costLimit";
 import { describe, expect, it, vi } from "vitest";
 import {
   type FakeCrewmate,
@@ -17,15 +18,21 @@ import {
   setup,
 } from "../../../tests/helpers/crewHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { costCardId } from "../orchestrator/costLimits";
 import { forkChildProcess } from "../sql/forkChildProcess";
+import { CostLimitStore } from "../storage/costLimitStore";
+import { UsageStore } from "../storage/usageStore";
 
 const PROGRAM_WAIT = { timeout: 20_000, interval: 25 };
 const programProcess = forkChildProcess(
   fileURLToPath(new URL("../program/programProcess.ts", import.meta.url)),
 );
 
-async function running(script: string, extras: SetupExtras = {}) {
-  const crewmate: FakeCrewmate = fakeCrewmate();
+async function running(
+  script: string,
+  extras: SetupExtras = {},
+  crewmate: FakeCrewmate = fakeCrewmate(),
+) {
   const h = setup(crewmate, { ...extras, programProcess });
   const dir = scratchDir("infinitary-program-");
   execFileSync("git", ["-C", dir, "init", "--initial-branch=main"]);
@@ -107,4 +114,51 @@ describe("a program the crew runs", () => {
     // The script never finished: the first mate hears no program end.
     expect(h.ops.join("\n")).not.toContain(`the program on task ${h.program.key}`);
   });
+
+  // INF-13256 piece 1 (#526, #553): the last part's cost lands at its turn end,
+  // after its report, so the hold's card goes up as the program closes itself.
+  it.each([
+    ["finishes", `return await task("Cap the meter.");`, "done", "finished"],
+    ["stops", `await task("Cap the meter."); throw new Error("no memo");`, "dropped", "failed"],
+  ])(
+    "takes its cost-limit card down when its script %s past the limit",
+    async (_, script, status, reason) => {
+      let usage: UsageStore | undefined;
+      let store: CostLimitStore | undefined;
+      const h = await running(
+        script,
+        {
+          costLimits: (db) => {
+            usage = new UsageStore(db);
+            store = new CostLimitStore(db);
+            return { store, appLimit: () => DEFAULT_COST_LIMIT };
+          },
+          recordUsage: (input) => usage?.record({ ...input, at: Date.now() }),
+        },
+        fakeCrewmate({ model: { provider: "anthropic", id: "claude-opus-5-5" } }),
+      );
+      const spec = await vi.waitFor(() => {
+        const found = h.specs.find((each) => each.taskId !== h.program.id);
+        if (!found || !h.crewmate.promptCalls.length) throw new Error("the part has not started");
+        return found;
+      }, PROGRAM_WAIT);
+      await spec.onReport?.("Capped the meter at 200 rows.");
+      h.crewmate.emit({
+        type: "turn_end",
+        taskId: spec.taskId,
+        usage: { input: 90_000, output: 3_000, cost: 54 },
+      } as Parameters<typeof h.crewmate.emit>[0]);
+      h.crewmate.finishPrompt();
+
+      await vi.waitFor(() => expect(h.tasks.get(h.program.id)?.status).toBe(status), PROGRAM_WAIT);
+      expect(h.tasks.get(h.program.id)?.closedReason).toBe(reason);
+      // The hold was placed on the program, so its card went up before the close.
+      expect(store?.hold(h.program.id)).toMatchObject({ limitUsd: 50, spentUsd: 54 });
+      expect(h.cardStore.get(costCardId(h.program.id))).toBeDefined();
+      expect(h.supervisor.cards.shown(costCardId(h.program.id))).toBeUndefined();
+      expect(h.cardStore.listOpen().map((card) => card.id)).not.toContain(costCardId(h.program.id));
+      await h.supervisor.disposeAll();
+    },
+    60_000,
+  );
 });

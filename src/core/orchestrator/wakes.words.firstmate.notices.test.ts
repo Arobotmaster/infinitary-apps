@@ -584,7 +584,7 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
         },
       },
       words:
-        "[fm-op] the captain pressed Look for space to free on the sheet that moves the first mate, under its line for MacBook Pro (the computer you live on): it has 512 MB free and needs about 3.0 GB to prepare the move, so it is short about 2.5 GB. The press is the captain's yes to one read-only look for disk space to free on that computer, on their plan's allowance; it permits deleting nothing. Follow Computer cleanup's procedure for this press.",
+        "[fm-op] the captain pressed Look for space to free on the sheet that moves the first mate, under its line for MacBook Pro (this computer): it has 512 MB free and needs about 3.0 GB to prepare the move, so it is short about 2.5 GB. The press is the captain's yes to one read-only look for disk space to free on that computer, on their plan's allowance; it permits deleting nothing. Follow Computer cleanup's procedure for this press.",
     },
   ],
   // A read of the captain's panel failing for an hour (INF-6767's plan: "a card only when there is something to decide").

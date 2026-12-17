@@ -367,12 +367,12 @@
   },
   "task-files": {
     "iphone": {
-      "reads": 378,
-      "launches": 1
+      "reads": 536,
+      "launches": 2
     },
     "ipad": {
-      "reads": 367,
-      "launches": 1
+      "reads": 512,
+      "launches": 2
     }
   },
   "task-updates-bottom": {
@@ -431,11 +431,11 @@
   },
   "cards-swipe": {
     "iphone": {
-      "reads": 633,
+      "reads": 955,
       "launches": 2
     },
     "ipad": {
-      "reads": 600,
+      "reads": 855,
       "launches": 2
     }
   }

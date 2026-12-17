@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "project-files-docs-page",
+      "kind": "improvement",
+      "area": "projects",
+      "title": "A docs page explains a project's shared .infinitary files",
+      "body": "The new Project files page in the docs explains how a repository keeps its settings and automations in a .infinitary folder, with an example of each file, every schedule, the limits and what happens when a file has a problem. Settings → Projects and an automation's Setup now link to it with Learn more wherever a value comes from those files.",
+      "picture": {
+        "dark": "project-files-docs-page-dark.webp",
+        "light": "project-files-docs-page-light.webp",
+        "alt": "A project's page in Settings → Projects, its Scope and Rigor read from .infinitary/settings.json, each with a Learn more link"
+      },
+      "docsSite": ["project-files", "projects", "automation", "glossary"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

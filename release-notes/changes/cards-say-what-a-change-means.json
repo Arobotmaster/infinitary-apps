@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "cards-say-what-a-change-means",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "A card recommending a change says what it means for you",
+      "body": "A card that recommends for or against a change now says in the open how serious the problem is, which quality it touches, such as privacy, reliability or speed, and what you and others would notice, lose or risk if you follow it. Any card recommending that a change be started, filed or skipped now checks it against your earlier choices, and says when it undoes none.",
+      "docsSite": ["what-you-can-ask-for"],
+      "noPicture": "This changes what the first mate and crewmates write on cards, which no fixed view of the app shows.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

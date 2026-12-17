@@ -7,10 +7,12 @@ import type { GuardCopyCase, GuardCopyReading } from "./browserProvided";
 /**
  * The task browser's page guard (`pickerGuard`, src/main/host/pageProtocol.ts)
  * in a real Chromium page, installed as the host installs it: a binding and
- * a script every document runs before its own. Each case clicks a site's
- * copy button, which sets up a selection, runs the page's copy or cut command
- * and may remove what it selected, while the page's own copy handler does
- * what the case says. A reading gives what the guard told the host and the
+ * a script every document runs before its own, held as the host holds it
+ * while the captain holds the browser (`holdScript`,
+ * src/main/host/pageHold.ts). Each case clicks a site's copy button, which
+ * sets up a selection, runs the page's copy or cut command and may remove
+ * what it selected, while the page's own copy handler does what the case
+ * says. A reading gives what the guard told the host and the
  * words on Chromium's own clipboard after the click, which started from
  * `held`. The page runs in a browser of its own, so no other test page's copy
  * reaches its clipboard, and the headless browser's clipboard is its own, never
@@ -24,6 +26,9 @@ export async function pageGuardCopies(
   const { pickerGuard } = await context.project.import<
     typeof import("../../src/main/host/pageProtocol")
   >(join(context.project.config.root, "src/main/host/pageProtocol.ts"));
+  const { holdScript } = await context.project.import<
+    typeof import("../../src/main/host/pageHold")
+  >(join(context.project.config.root, "src/main/host/pageHold.ts"));
   const kind = context.page.context().browser()?.browserType();
   if (!kind) throw new Error("The test's page has no browser to launch another of its kind from");
   const browser = await kind.launch(chromiumLaunchOptions({ headless: true }));
@@ -49,8 +54,15 @@ export async function pageGuardCopies(
       source: KEEP_CLIPBOARD,
       runImmediately: true,
     });
+    const answer = `a${randomUUID().replaceAll("-", "")}`;
+    const key = randomUUID();
     await session.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: pickerGuard(binding, `a${randomUUID().replaceAll("-", "")}`),
+      source: pickerGuard(binding, answer, key),
+      runImmediately: true,
+    });
+    // Every copy here is the captain's: the host holds the page while the captain holds its browser.
+    await session.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: holdScript(answer, key, true),
       runImmediately: true,
     });
     const readings: GuardCopyReading[] = [];

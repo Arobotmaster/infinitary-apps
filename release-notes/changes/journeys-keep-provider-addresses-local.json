@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journeys-keep-provider-addresses-local",
+      "reason": "Keeps the turns and allowance reads of every made-up model provider sign-in in the end-to-end journeys on a local port, in a helper a journey runs and in a packaged launch too, with a development-only address setting an installed app never reads; it changes only how the app is tested."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "program-close-clears-cost-card",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A spending limit card goes away when its task finishes",
+      "body": "When a task with parts passed its spending limit just as its last part finished, its spending limit card could stay open after the task closed, and none of its buttons worked. The card now goes away when the task closes, and a card already stuck this way goes away the next time the app starts.",
+      "noPicture": "No view changes: a card that stayed open after its task closed now goes away.",
+      "noDocsSite": "The docs site does not describe the spending limit card's lifetime; it already expects a closed task's cards to go.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

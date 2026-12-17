@@ -1,0 +1,7 @@
+{
+  "displayXvfbFailed": "Xvfb jest zainstalowany na tym komputerze, ale nie chce się uruchomić, a Infinitary potrzebuje go do działania bez ekranu.",
+  "displayXvfbFix": "Usuń przyczynę, przez którą Xvfb się nie uruchamia, a potem uruchom to ponownie.",
+  "displayXvfbSaid": "Komunikat Xvfb: {said}",
+  "displayXvfbSilent": "Xvfb zatrzymał się bez podania przyczyny.",
+  "displayXvfbSlow": "Xvfb wciąż się uruchamiał, gdy minął czas oczekiwania Infinitary."
+}

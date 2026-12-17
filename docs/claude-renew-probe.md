@@ -30,7 +30,7 @@ Login, logout and catalog reads retain the same single store slot, and a live cl
 ## The record
 
 Each renewal past the reason gate appends one JSON line to `logs/claude-renewals.jsonl` in the app’s data folder on the computer that ran it (`AppPaths.claudeRenewalRecordPath`; a computer that runs work for another Mac keeps its own in its data folder).
-`ClaudeRenewalRecord` (`src/core/claude/claudeRenewalRecord.ts`) is the file’s one writer: appends are serialized, each write is whole, the newest 200 lines are kept, and a line that cannot be written is lost without changing the renewal’s outcome.
+`ClaudeRenewalRecord` (`src/core/claude/claudeRenewalRecord.ts`), a `KeptRecord` (`src/core/keptRecord.ts`), is the file’s one writer: appends are serialized, each write is whole, the newest 200 lines are kept, and a line that cannot be written is lost without changing the renewal’s outcome.
 Nothing sends it anywhere; a person or a crewmate looking into why a renewal did not renew reads it on that computer.
 
 The file is 0600 in a 0700 folder.

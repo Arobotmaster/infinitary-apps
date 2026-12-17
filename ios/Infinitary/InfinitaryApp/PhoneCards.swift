@@ -1,5 +1,4 @@
 import InfinitaryKit
-import PhotosUI
 import SwiftUI
 
 struct PhoneCards<Content: View>: View {
@@ -852,7 +851,7 @@ struct PhoneCardPane: View {
     @State var retry = 0
     /// INF-1524: the choice pressed and still on its way, which shows its pending mark.
     @State var pending: String?
-    @State var photoSelection: [PhotosPickerItem] = []
+    @State var photoSelection: [NSItemProvider] = []
     @State var libraryOpen = false
     @State var cameraOpen = false
     /// INF-3296's phone piece: Point at is on, so a tap on a part of the body picks it.
@@ -1085,12 +1084,16 @@ struct PhoneCardPane: View {
         .onChange(of: shown && (replyFocus != nil || noteFocus || host.typing), initial: shown) { was, focused in
             if shown || was { messageContext.replyFocused = focused }
         }
+        .onChange(of: shown && host.typing, initial: shown) { was, typing in
+            if shown || was { messageContext.bodyTyping = typing }
+        }
         // Another screen's words wait while this card's field is typed in, so they never move the caret.
         .onChange(of: replyFocus != nil) { _, typing in if !card.isPast { session.cardDrafts.typing(card.id, typing) } }
         .onChange(of: shown) { _, shown in connectHost(); if !shown { replyFocus = nil; pointAt = false; pick = nil } }
         .onDisappear {
             atRest.visible = false
             if shown && (replyFocus != nil || noteFocus || host.typing) { messageContext.replyFocused = false }
+            if shown && host.typing { messageContext.bodyTyping = false }
             if replyFocus != nil && !card.isPast { session.cardDrafts.typing(card.id, false) }
         }
         // INF-3460: a body the row kept loaded beside the shown card has drawn already, so a card opened from the count's
@@ -1132,9 +1135,10 @@ struct PhoneCardPane: View {
         .fullScreenCover(isPresented: Binding(get: { host.expansion != nil }, set: { if !$0 { host.expansion = nil } })) {
             if let request = host.expansion { CardDiagramCover(host: host, request: request, session: session) }
         }
-        .photosPicker(isPresented: $libraryOpen, selection: $photoSelection,
-                      maxSelectionCount: PhonePictureBudget.selectionLimit(held: photos.map(\.data.count), sets: session.homeTakesPictureSets),
-                      matching: .images)
+        .photoLibrary(isPresented: $libraryOpen,
+                      maxSelectionCount: PhonePictureBudget.selectionLimit(held: photos.map(\.data.count), sets: session.homeTakesPictureSets)) {
+            photoSelection = $0
+        }
         .task(id: photoSelection) { await loadPhotos() }
         .fullScreenCover(isPresented: $cameraOpen) {
             PhoneCamera { image in
@@ -1481,9 +1485,9 @@ struct PhoneCardPane: View {
     /// revised line and the asked lines.
     var headRest: some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
-            if card.value["model"].text != nil || card.value["risk"]["declared"] != .null {
-                PhoneFlowRow(spacing: PhoneTheme.space2) {
-                    if let model = card.value["model"].text {
+            if card.modelChip != nil || card.value["risk"]["declared"] != .null {
+                PhoneFlowRow(spacing: PhoneTheme.space2, wrapOversize: card.author == "firstmate" && card.modelChip != nil) {
+                    if let model = card.modelChip {
                         Text(model).font(PhoneFont.micro).foregroundStyle(PhoneTheme.secondary)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .overlay { Capsule().strokeBorder(PhoneTheme.line) }
@@ -1618,7 +1622,7 @@ struct PhoneCardPane: View {
                         } catch {}
                     }
                 }.buttonStyle(PhoneChoiceStyle(.primary)).accessibilityIdentifier("answer-done")
-                    .disabled(host.changing || !session.canChange)
+                    .disabled(host.changing || !session.canChange || !footReady)
             }
         }
     }

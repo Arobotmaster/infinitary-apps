@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { encode } from "@toon-format/toon";
 import { AxiError } from "axi-sdk-js";
 import { HERE } from "../../shared/deviceNames";
@@ -125,8 +126,21 @@ function pageOutput(answer: ChannelAnswer, rules: readonly string[]): string {
   const parts = [encode({ page, did: facts.did })];
   if (answer.body) parts.push(answer.body);
   if (answer.diagnostics) parts.push(diagnosticsOutput(answer.diagnostics));
-  // The words name the picture's path and size; the help says how to see it.
-  if (answer.picture) parts.push(encode({ picture: answer.picture.path }));
+  if (answer.picture)
+    parts.push(
+      encode({
+        picture: answer.picture.path,
+        ...(answer.capture
+          ? {
+              capture: {
+                ...answer.capture,
+                width: answer.picture.width,
+                height: answer.picture.height,
+              },
+            }
+          : {}),
+      }),
+    );
   const help = helpOf(answer, rules);
   if (help.length > 0) parts.push(encode({ help }));
   return parts.join("\n");
@@ -183,7 +197,9 @@ function diagnosticsOutput(list: NonNullable<ChannelAnswer["diagnostics"]>): str
 function refusal(answer: ChannelAnswer, lead = ""): never {
   throw new AxiError(
     `${lead}${answer.text}`,
-    answer.refused === "invalid" ? "VALIDATION_ERROR" : "REFUSED",
+    answer.startupError?.reason ??
+      answer.startupError?.name ??
+      (answer.refused === "invalid" ? "VALIDATION_ERROR" : "REFUSED"),
   );
 }
 
@@ -192,12 +208,22 @@ export function renderReply(
   reply: BrowserReply,
   rules: readonly string[],
   home = false,
+  strict = false,
 ): string {
   switch (reply.kind) {
     case "answer":
       if (reply.answer.refused) refusal(reply.answer);
       return pageOutput(reply.answer, rules);
     case "running":
+      if (strict || reply.strictBrowser)
+        // i18n-exempt: a command refusal read by the crewmate
+        throw new AxiError(
+          `The browser is still running ${command}; this is not a completed result.`,
+          "RUNNING",
+          [
+            `Run \`${BROWSER_COMMAND}\` to read its kept answer once it finishes; do not start it again.`,
+          ],
+        );
       return encode({
         running: command,
         note: `The browser is still doing it past this shell's time limit; its answer is kept for your next \`${BROWSER_COMMAND}\` command.`,
@@ -235,7 +261,8 @@ function command(
 
 const NO_RULES: readonly string[] = [];
 // i18n-exempt: a command's usage, read in the crewmate's shell
-const OPEN_SPEC = "open <url> [--start <command> --within <seconds>]";
+const OPEN_SPEC =
+  "open <url> [--engine chrome] [--fontconfig <path>] [--start <command> --within <seconds>]";
 const SCROLL_DIRECTIONS = ["up", "down", "top", "bottom"] as const;
 type ScrollDirection = (typeof SCROLL_DIRECTIONS)[number];
 
@@ -245,8 +272,9 @@ async function ask<Op extends BrowserOp>(
   op: Op,
   input: BrowserOpInput[Op],
   rules: readonly string[],
+  strict = false,
 ): Promise<string> {
-  return renderReply(name, await browser.call(name, op, input), rules);
+  return renderReply(name, await browser.call(name, op, input), rules, false, strict);
 }
 
 /** The table, command by command (docs/axi-commands.md has it as a list). */
@@ -258,15 +286,40 @@ export function browserCommands(
   return {
     open: command(
       OPEN_SPEC,
-      `Open a public website over https, a private site the captain allowed (over https or http, by its name), or a page a project serves on ${HERE.this} (localhost, 127.0.0.1, a name ending in .localhost), and show its outline. A fresh browser is signed in only where the captain let this task use a kept sign-in. A private-network address, an unlisted private site, other plain http, a certificate error and a site's sign-in box are refused. For a page a project serves on ${HERE.this}, --start saves the command that starts its server and --within how many seconds it may take to answer: when the captain opens the page and nothing answers there, Infinitary runs it in this folder, with the person's login environment rather than this shell's, and asks you only if it fails, and if nothing answers now it runs it at once. A program it starts stops with this browser, after your turn if you are working, and needs no registered stop.`,
+      `Open a public website over https, a private site the captain allowed (over https or http, by its name), or a page a project serves on ${HERE.this} (localhost, 127.0.0.1, a name ending in .localhost), and show its outline. A fresh ordinary browser is signed in only where the captain let this task use a kept sign-in. A Chrome-only browser uses an isolated profile and does not use shared sign-ins. A private-network address, an unlisted private site, other plain http, a certificate error and a site's sign-in box are refused. For a page a project serves on ${HERE.this}, --start saves the command that starts its server and --within how many seconds it may take to answer: when the captain opens the page and nothing answers there, Infinitary runs it in this folder, with the person's login environment rather than this shell's, and asks you only if it fails, and if nothing answers now it runs it at once. A program it starts stops with this browser, after your turn if you are working, and needs no registered stop.`,
       async (args, browser) => {
         const url = args.positional[0];
         if (!url || args.positional.length > 1)
           invalid("open needs one address", usage("open", OPEN_SPEC));
         const start = args.flags["--start"];
         const within = args.flags["--within"];
+        const engine = args.flags["--engine"];
+        const fontconfig = args.flags["--fontconfig"];
+        if (
+          fontconfig !== undefined &&
+          (engine !== "chrome" || typeof fontconfig !== "string" || !isAbsolute(fontconfig))
+        )
+          // i18n-exempt: command refusal served to the crewmate
+          invalid(
+            "--fontconfig needs --engine chrome and an absolute path",
+            usage("open", OPEN_SPEC),
+          );
+        if (engine !== undefined && engine !== "chrome")
+          // i18n-exempt: command refusal served to the crewmate's model
+          invalid("--engine accepts chrome", usage("open", OPEN_SPEC));
         if (start === undefined && within === undefined)
-          return ask(browser, "open", "navigate", { url }, openRules);
+          return ask(
+            browser,
+            "open",
+            "navigate",
+            {
+              url,
+              ...(engine ? { engine } : {}),
+              ...(typeof fontconfig === "string" ? { fontconfig } : {}),
+            },
+            openRules,
+            engine === "chrome",
+          );
         if (typeof start !== "string" || !start.trim())
           // i18n-exempt: a command refusal read in the crewmate's shell
           invalid(
@@ -284,11 +337,17 @@ export function browserCommands(
           browser,
           "open",
           "navigate",
-          { url, start: { command: start, withinSeconds: seconds } },
+          {
+            url,
+            ...(engine ? { engine } : {}),
+            ...(typeof fontconfig === "string" ? { fontconfig } : {}),
+            start: { command: start, withinSeconds: seconds },
+          },
           openRules,
+          engine === "chrome",
         );
       },
-      { "--start": "value", "--within": "value" },
+      { "--engine": "value", "--fontconfig": "value", "--start": "value", "--within": "value" },
     ),
     back: command("back", "Go back a page.", async (args, browser) => {
       none(args, "back", "back");
@@ -577,13 +636,14 @@ export const BROWSER_COMMANDS: Record<string, AxiCommand<BrowserConnection>> = b
 /**
  * The home view (AXI's content first): the page as it is now with how to
  * use it, or that no browser is open and how to open one. A kept answer
- * from a command past the shell's limit is read here. It never refuses.
+ * from a command past the shell's limit is read here. A strict Chrome startup
+ * failure keeps its original error; other kept refusals precede a fresh look.
  */
 async function home(browser: BrowserConnection): Promise<string> {
   const reply = await browser.call("snapshot", "inspect", {});
-  // A kept refusal is told above a fresh look, which this call takes now
-  // that the kept answer is read.
+  // Other kept refusals are told above a fresh look, taken after the answer is read.
   if (reply.kind === "earlier" && reply.answer.refused) {
+    if (reply.answer.startupError) refusal(reply.answer);
     // i18n-exempt: a kept refusal read in the crewmate's shell
     const earlier = `Your earlier ${reply.command} was refused: ${reply.answer.text}`;
     const fresh = await browser.call("snapshot", "inspect", {});

@@ -56,25 +56,6 @@ export type RunbookFacts = {
   /** Absent reads as false, as `sideEffect` does. */
   reader?: boolean;
 };
-/**
- * A naming runbook's data (docs/runbooks.md, "Built-ins"): the app holds no
- * naming convention of its own, so every name it checks or composes reads
- * the active runbook's.
- */
-export const namingRuleSchema = z.strictObject({
-  /** A commit subject or a pull request title must match it. */
-  pattern: z.string(),
-  /** What a refused name's author is told to do instead. */
-  message: z.string(),
-  /** The name of a commit the app writes itself; `{summary}` stands for its plain summary. */
-  compose: z
-    .string()
-    .regex(/\{summary\}/)
-    .optional(),
-  /** Each footer of a pull request's own text that its squash commit message carries. */
-  footer: z.string().optional(),
-});
-export type NamingRule = z.infer<typeof namingRuleSchema>;
 /** One crew section: a text file, served when the task's facts match its selector. */
 export const runbookSectionSchema = z.strictObject({
   file: z.string(),
@@ -110,7 +91,15 @@ export const runbookManifestSchema = z.strictObject({
   parts: z.string().optional(),
   projects: z.array(z.string()).optional(),
   replaces: z.string().optional(),
-  naming: namingRuleSchema.optional(),
+  /** Kept when reading or copying older manifests, never interpreted by the host. */
+  naming: z
+    .object({
+      pattern: z.string(),
+      message: z.string(),
+      compose: z.string().optional(),
+      footer: z.string().optional(),
+    })
+    .optional(),
   /** Off until its switch is turned on, for a runbook that ships as an experiment. */
   startsOff: z.literal(true).optional(),
   /**
@@ -143,6 +132,12 @@ export const runbookViewSchema = z.strictObject({
    * one shows why, quietly, with no switch.
    */
   policyOff: z.literal(true).optional(),
+  /**
+   * The organization's policy no longer allows the place this added runbook
+   * came from (`allowedInstallSources`, docs/managed-policy.md): it is not
+   * served, and its row says so with Remove in place of its switch.
+   */
+  policyBlocked: z.literal(true).optional(),
   /**
    * The organization's policy locks this runbook on or off (`runbooks`,
    * docs/managed-policy.md): it shows its state and who set it, with no switch.

@@ -270,10 +270,7 @@ describe("a change that clashes with the open batch", () => {
   // until the rebuilt version comes back, even once the batch it named merged; only a version no
   // approval covers any more is told to bring it up to date with the default branch.
   it("keeps the instruction of an approved change still at its version when the batch it was told to rebuild on merges, and carries the version rebuilt on that batch first", async () => {
-    const home = setup(EVERY_WAY, {
-      rebuilding: true,
-      moreBranchNames: ["infinitary-batch/c71d5e90"],
-    });
+    const home = setup(EVERY_WAY, { rebuilding: true });
     home.approve(PARSER);
     await home.pass();
     const open = home.open();
@@ -326,10 +323,7 @@ describe("a change that clashes with the open batch", () => {
   });
 
   it("tells a told left-out change to bring it up to date with the default branch once that batch merged and its approval ended, and only once", async () => {
-    const home = setup(EVERY_WAY, {
-      rebuilding: true,
-      moreBranchNames: ["infinitary-batch/c71d5e90"],
-    });
+    const home = setup(EVERY_WAY, { rebuilding: true });
     home.clashing.set("t-export", "t-parser");
     home.approve(PARSER);
     home.approve(EXPORT);
@@ -381,10 +375,7 @@ describe("a change that clashes with the open batch", () => {
     expect(home.place(EXPORT)).not.toHaveProperty("rebuild");
   });
   it("tells a new version that clashes with the batch formed after that tell to rebuild on it", async () => {
-    const home = setup(EVERY_WAY, {
-      rebuilding: true,
-      moreBranchNames: ["infinitary-batch/c71d5e90"],
-    });
+    const home = setup(EVERY_WAY, { rebuilding: true });
     home.clashing.set("t-export", "t-parser");
     home.approve(PARSER);
     home.approve(EXPORT);

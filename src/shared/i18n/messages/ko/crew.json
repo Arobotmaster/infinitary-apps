@@ -1,7 +1,7 @@
 {
   "crewAPart": "부분",
   "crewFirstmateLabel": "일등항해사 - {state}",
-  "crewModelNames": "선원 모델 이름",
+  "crewLabels": "선원 라벨",
   "crewNextComputers": "다음 컴퓨터",
   "crewNextProjects": "다음 프로젝트",
   "crewOrbitLabel": "선원들 - 작업 중 {working}, 대기 {idle}",

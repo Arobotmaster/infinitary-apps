@@ -1,0 +1,82 @@
+{
+  "automationDaysEveryDay": "Codziennie",
+  "automationDaysFridays": "W piątki",
+  "automationDaysMondays": "W poniedziałki",
+  "automationDaysSaturdays": "W soboty",
+  "automationDaysSundays": "W niedziele",
+  "automationDaysThursdays": "W czwartki",
+  "automationDaysTuesdays": "We wtorki",
+  "automationDaysWednesdays": "W środy",
+  "automationDaysWeekdays": "W dni robocze",
+  "automationDaysWeekends": "W weekendy",
+  "automationEventsSkipped": "Pominięte zdarzenia",
+  "automationKeptOffer": "Automatyzacja odpowiada teraz na „{offer}” wyborem „{choice}”, bez karty – {rule}",
+  "automationLooksFailing": "Od {since} nie udało się żadne sprawdzenie nowych zdarzeń, więc nic nowego nie dociera do twojego pierwszego oficera. Automatyzacja ruszy sama, gdy tylko sprawdzenie się powiedzie.",
+  "automationLooksFailingAnswer": "Najnowsza odpowiedź: {reason}",
+  "automationNotesCarried": "Notatki automatyzacji „{rule}” zmieniły się po przekazaniu ich temu zadaniu; dodane przez nie wiersze, których brakuje w nowszych notatkach, trafią do następnego zadania, które ją obsługuje",
+  "automationPanelActiveCount": {
+    "plural": "count",
+    "one": "{count} aktywna",
+    "few": "{count} aktywne",
+    "many": "{count} aktywnych",
+    "other": "{count} aktywnej"
+  },
+  "automationPanelEmpty": "Nie ma jeszcze automatyzacji",
+  "automationPanelKeptCount": {
+    "plural": "count",
+    "one": "{count} nadal działa",
+    "few": "{count} nadal działają",
+    "many": "{count} nadal działa",
+    "other": "{count} nadal działa"
+  },
+  "automationPanelKeptHeading": "Nadal działają",
+  "automationPanelKeptRow": "{label} · {computer} · Otwórz w Ustawieniach",
+  "automationPanelListLabel": "Automatyzacje",
+  "automationPanelPausedCount": {
+    "plural": "count",
+    "one": "{count} na pauzie",
+    "few": "{count} na pauzie",
+    "many": "{count} na pauzie",
+    "other": "{count} na pauzie"
+  },
+  "automationPanelUnreadable": "Nie można teraz odczytać twoich automatyzacji.",
+  "automationPanelUnreadableSummary": "nie można odczytać",
+  "automationRunAlsoSkipped": "pominięto: {count}",
+  "automationRunFound": "Znaleziono: {words}",
+  "automationRunSkipped": {
+    "plural": "count",
+    "one": "{count} zdarzenie, {date}",
+    "few": "{count} zdarzenia, {date}",
+    "many": "{count} zdarzeń, {date}",
+    "other": "{count} zdarzenia, {date}"
+  },
+  "automationRunSkippedState": "Pominięto",
+  "automationScreenedNote": "Nie wysłano do twojego pierwszego oficera: model decyzji uznał, że te zdarzenia wyraźnie nie spełniają warunku „Tylko jeśli” tej automatyzacji.",
+  "automationStateCompleted": "Zakończona",
+  "automationStateDraft": "Wersja robocza",
+  "automationStateEnabled": "Działa",
+  "automationStateFailing": "Nie działa",
+  "automationStatePaused": "Na pauzie",
+  "automationWaitsFor": "Tylko jeśli",
+  "automationWaitsForNote": "Twój pierwszy oficer reaguje tylko na zdarzenia, które spełniają ten warunek. Gdy w Ustawieniach włączony jest filtr zdarzeń, zdarzenie, które wyraźnie go nie spełnia, omija twojego pierwszego oficera, ale nadal trafia do historii tej automatyzacji.",
+  "automationWaitsForPlaceholder": "Każde zdarzenie",
+  "automationWhenDaily": "Codziennie o {times}",
+  "automationWhenEventUnknown": "Gdy coś się wydarzy w integracji, która nie jest teraz połączona",
+  "automationWhenEveryHour": "Co godzinę",
+  "automationWhenEveryHours": {
+    "plural": "count",
+    "one": "Co {count} godzinę",
+    "few": "Co {count} godziny",
+    "many": "Co {count} godzin",
+    "other": "Co {count} godziny"
+  },
+  "automationWhenEveryMinutes": {
+    "plural": "count",
+    "one": "Co minutę",
+    "few": "Co {count} minuty",
+    "many": "Co {count} minut",
+    "other": "Co {count} minuty"
+  },
+  "automationWhenOnce": "Jednorazowo, {date}",
+  "automationWhenWeekly": "{days} o {times}"
+}

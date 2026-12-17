@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "nix-recipe-builds-without-src",
+      "kind": "fix",
+      "area": "updates",
+      "title": "The NixOS package builds again",
+      "body": "On NixOS 26.05 and NixOS unstable, building the Infinitary package with the command in its recipe, or running the update command the app shows, stopped at once with an error that the \"src\" package had been renamed. Both commands now build and install the package.",
+      "noPicture": "The build runs in a terminal; no app screen or control changed.",
+      "noDocsSite": "The install page sends NixOS users to the Nix recipe, whose own build command now works as that page implies.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

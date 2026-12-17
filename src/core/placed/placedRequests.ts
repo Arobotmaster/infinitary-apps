@@ -1,5 +1,6 @@
 import { HERE } from "@shared/deviceNames";
 import type { InvokeRequest, InvokeResponse, WorkInvokeChannel } from "@shared/ipc";
+import { browserRuleValues, NO_POLICY } from "@shared/managedPolicy";
 import type { PlacedEventRecord } from "@shared/work";
 import { errorText } from "../personal/errorText";
 import type { SecretUsesElsewhere } from "../session/tools";
@@ -147,8 +148,10 @@ export class PlacedRequests {
       )) as InvokeResponse<C>;
     }
     if (channel === "inf:work:browser-policy") {
+      const browsers = this.options.browsers?.();
       return {
-        installedOnly: this.options.browsers?.()?.installedOnly?.() === true,
+        installedOnly: browsers?.installedOnly?.() === true,
+        rules: browsers?.browserRules?.() ?? browserRuleValues(NO_POLICY),
       } as InvokeResponse<C>;
     }
     if (channel === "inf:work:private-sites") {

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-reply-words-alone",
+      "reason": "On Android a line typed under a card and sent with its Send button now goes as the reply's words alone, as on the iPhone and the Mac, so the card's author and the Conversation no longer read a settings block repeating those words; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

@@ -13,6 +13,8 @@ import {
   workingLightOf,
   workingRestOf,
 } from "@shared/nowPanel";
+import type { QuotaProviderView, QuotaSnapshotView, QuotaWindowView } from "@shared/quota";
+import { classifyProviderWindows } from "@shared/quotaSignals";
 import { dropReviewKeys } from "@shared/recordDrop";
 import { foldForSearch } from "@shared/searchText";
 import { closedPastWeek, type DropEffects } from "@shared/tasks";
@@ -296,14 +298,39 @@ function keysOf(board: Board): Map<string, string> {
   return new Map(board.tasks.map((task) => [task.id, task.key]));
 }
 
-type Window = { label: string; percentRemaining?: number; pace?: string; resetText?: string };
-type Snapshot = {
-  providers: { label: string; status: string; measuredAt?: number; windows: Window[] }[];
-} | null;
+type Snapshot = Pick<QuotaSnapshotView, "providers"> | null;
+
+/**
+ * The window an allowance row reads: of the windows that bound the whole
+ * account, the one with the least left, and once the plan is spent, the spent
+ * one that resets last, when the account answers again (as `limitingResetOf`
+ * reads it). A window that bounds nothing, such as Claude's extra usage, never
+ * stands for the plan: Claude's windows arrive sorted by id, so extra usage
+ * would otherwise come first. A provider with no account-wide window reads its
+ * narrower ones the same way.
+ */
+function planWindowOf(provider: QuotaProviderView): QuotaWindowView | undefined {
+  const { bounding, scoped } = classifyProviderWindows(provider.provider, provider.windows);
+  const plan = bounding.length > 0 ? bounding : [...scoped.values()].flat();
+  let pick: QuotaWindowView | undefined;
+  for (const window of plan) {
+    const left = window.percentRemaining;
+    if (left === undefined) continue;
+    const least = pick?.percentRemaining;
+    if (
+      least === undefined ||
+      left < least ||
+      (left <= 0 && least <= 0 && (window.resetsAtMs ?? 0) > (pick?.resetsAtMs ?? 0))
+    ) {
+      pick = window;
+    }
+  }
+  return pick ?? plan[0];
+}
 
 function allowanceRows(snapshot: Snapshot): Record<string, unknown>[] {
   return (snapshot?.providers ?? []).map((provider) => {
-    const window = provider.windows[0];
+    const window = planWindowOf(provider);
     return {
       provider: provider.label,
       left:

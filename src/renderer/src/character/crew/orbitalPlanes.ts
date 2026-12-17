@@ -84,11 +84,12 @@ export function planeRadius(plane: number, counts: readonly number[]): number {
 }
 
 /**
- * Model names show while one orbit holds the crew and it has this many or
- * fewer (captain, INF-1179: "Show names only while the single orbit has
- * eight crew or fewer, as today"); one orbit seats up to 24.
+ * Crew labels show while one orbit holds the crew and it has this many or
+ * fewer; one orbit seats up to 24. The captain raised it from eight
+ * (INF-1179) when labels became a choice: "actually let's increase the
+ * threshold to 12".
  */
-export const CREW_NAMES_UP_TO = 8;
+export const CREW_NAMES_UP_TO = 12;
 
 /** The first orbit's radius for a roster of `count` crew, px, before the galaxy. */
 export function outerPlaneRadius(count: number): number {

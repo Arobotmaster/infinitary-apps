@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "sign-in-after-move-not-now",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Sign-in cards after moving your first mate have Not now",
+      "body": "After your first mate moves to another computer, each card asking you to sign in again there now has Not now, which closes it for good. You are no longer asked to sign in to GitHub, GitLab or Bitbucket there when none of your projects or automations uses it, and such a card already up goes away.",
+      "picture": {
+        "dark": "sign-in-after-move-not-now-dark.webp",
+        "light": "sign-in-after-move-not-now-light.webp",
+        "alt": "The card asking to sign in to GitLab on this computer, with Not now beside Sign in to GitLab"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

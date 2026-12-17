@@ -230,6 +230,8 @@ function makeServices(deviceSignIns: DeviceSignIns, homeAccounts = [MINI_ACCOUNT
             reads: () => false,
             speeds: () => undefined,
             speedExpiresAt: () => undefined,
+            servedSpeed: () => undefined,
+            noteServedSpeed: () => {},
           },
           settings: {
             getRoutingSettings: () => ({ pins: [] }) as never,
@@ -596,6 +598,54 @@ describe("unified sign-in channels", () => {
         offline.signIns.start("mini", "github-copilot", "oauth", undefined, "acme.ghe.com"),
       ).rejects.toThrow("Mac mini is out of reach, so no sign-in started.");
       expect(offline.asked).toHaveLength(0);
+    } finally {
+      offline.signIns.dispose();
+    }
+  });
+
+  // Outside report #508: a computer that was only briefly out of reach was told to update
+  // Infinitary, since the home reports no version for a computer with no connection up.
+  it("says an out-of-reach computer is out of reach for custom API and account actions, not to update it", async () => {
+    const offline = makeDeviceSignIns([], false, false);
+    const { services, homeCalls } = makeServices(offline.signIns);
+    const handlers = signInActionHandlers(services, {
+      stoppable: (run) =>
+        run({
+          prompt: async () => "",
+          notify: () => {},
+          openExternal: async () => {},
+          signal: new AbortController().signal,
+        }),
+      reapplyCustomFile: () => {},
+    });
+    const sentence = "Mac mini is out of reach, so nothing was sent.";
+    try {
+      await expect(
+        handlers["inf:accounts:custom:address"]("https://api.acme.example/v1", "mini"),
+      ).rejects.toThrow(sentence);
+      const { signIns } = offline;
+      await expect(
+        signIns.forgeWithKey("mini", { kind: "gitlab", address: "gitlab.acme.example", key: "k" }),
+      ).rejects.toThrow(sentence);
+      await expect(signIns.keepGoing("mini", "acct-mini-1", true)).rejects.toThrow(sentence);
+      await expect(signIns.setAllowanceReader("mini", "acct-mini-1", "quota")).rejects.toThrow(
+        sentence,
+      );
+      await expect(signIns.checkAllowanceReader("mini", "quota")).rejects.toThrow(sentence);
+      await expect(signIns.setUseOn("mini", "acct-mini-1", null)).rejects.toThrow(sentence);
+      await expect(signIns.setRefusal("mini", "acct-mini-1", true)).rejects.toThrow(sentence);
+      await expect(
+        signIns.setAccount("mini", {
+          kind: "set-enabled",
+          accountId: "acct-mini-1",
+          enabled: false,
+        }),
+      ).rejects.toThrow(sentence);
+      await expect(signIns.allowNewProject("mini", "acct-mini-1", "infinitary")).rejects.toThrow(
+        "Mac mini is out of reach.",
+      );
+      expect(offline.asked).toHaveLength(0);
+      expect(homeCalls).toEqual([]);
     } finally {
       offline.signIns.dispose();
     }

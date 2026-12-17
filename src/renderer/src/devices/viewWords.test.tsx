@@ -60,23 +60,23 @@ const noop = () => {};
 const NEVER = /\b(home|server|host|offline|connection|socket|sync)\b/i;
 
 describe("controlling another Mac", () => {
-  // INF-4207 piece 2: live, catching up, or out of reach since a time that names the day.
-  it("says live, catching up and how, or out of reach since a time that names the day", () => {
+  // INF-4207 piece 2: live, catching up, or out of reach since a time that names the day; and a
+  // person's report that the line was too long: live is the dot alone after the name.
+  it("says nothing after the name while live, catching up while either catch-up runs, or out of reach since a time that names the day", () => {
     expect(topLine(PRO, null, NOW)).toEqual({
       tone: "ok",
-      lead: "Controlling your first mate on",
       name: "MacBook Pro",
-      tail: "· live",
+      tail: null,
       when: null,
       freshness: "live",
     });
     expect(topLine(PRO, "replay", NOW)).toMatchObject({
       tone: "ring",
-      tail: "· catching up on what was missed",
+      tail: "· catching up",
       freshness: "catching-up",
     });
     expect(topLine(PRO, "reload", NOW)).toMatchObject({
-      tail: "· catching up, reading everything again",
+      tail: "· catching up",
       freshness: "catching-up",
     });
     expect(topLine({ ...PRO, contact: "reaching" }, null, NOW)).toMatchObject({

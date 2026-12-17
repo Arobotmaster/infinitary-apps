@@ -1182,7 +1182,7 @@ export class CardThreads {
           row.id,
           action,
           shown.createdAt,
-          requiredActionProvenance(this.host.tasks),
+          requiredActionProvenance(this.host.tasks, this.host.cardStore),
         );
         const stamped = this.stack.evidence.stamp({
           ...shown,

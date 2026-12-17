@@ -80,10 +80,11 @@ const BEARER_PATTERN = new RegExp(`\\b${BEARER_VALUE_PATTERN}`, "gi");
 
 // The issuer formats come from their one owner, in the order this list has
 // always had: a label's pattern run before or after them writes other words.
+const API_KEY = "[redacted api key]";
 const SECRET_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
-  [KEY_FORMATS.anthropic, "[redacted api key]"],
-  [KEY_FORMATS.openai, "[redacted api key]"],
-  [KEY_FORMATS.xai, "[redacted api key]"],
+  [KEY_FORMATS.anthropic, API_KEY],
+  [KEY_FORMATS.openai, API_KEY],
+  [KEY_FORMATS.xai, API_KEY],
   [KEY_FORMATS.github, "[redacted token]"],
   [KEY_FORMATS.githubPat, "[redacted token]"],
   [KEY_FORMATS.gitlab, "[redacted token]"],
@@ -92,8 +93,10 @@ const SECRET_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
   [BEARER_PATTERN, "Bearer [redacted]"],
   [SENSITIVE_ASSIGNMENT_PATTERN, "[redacted credential]"],
   [KEY_FORMATS.privateKey, "[redacted key]"],
-  [KEY_FORMATS.awsKeyId, "[redacted api key]"],
+  [KEY_FORMATS.awsKeyId, API_KEY],
   [KEY_FORMATS.slack, "[redacted token]"],
+  [KEY_FORMATS.googleClientSecret, API_KEY],
+  [KEY_FORMATS.googleApiKey, API_KEY],
 ];
 
 /**

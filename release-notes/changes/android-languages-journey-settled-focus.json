@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-languages-journey-settled-focus",
+      "reason": "The Android languages test now decides each Tab step on Appearance from one reading of the focused row, taken once a reading finds it, so a reading taken while the sheet scrolls no longer sends Tab past Language; tests only, nothing in the app changes."
+    }
+  ]
+}

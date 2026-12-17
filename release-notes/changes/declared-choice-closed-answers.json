@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "declared-choice-closed-answers",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A card choice keeps its answer whatever it is called",
+      "body": "When a card offered a choice named like one of the app's own ways a card ends, such as closed or dismissed, picking it could file your question as withdrawn instead of answered, a review could leave your answer out, and marking that card a repeat could count as answering it. Now picking such a choice always counts as your answer, and marking a repeat never does.",
+      "noPicture": "Each screen looks the same; only a task's saved outcome after such a choice changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

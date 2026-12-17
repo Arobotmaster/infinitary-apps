@@ -1,3 +1,4 @@
+import { type CardResolved, withdrawsAsk } from "@shared/cardLeave";
 import type { Card, CardAnswer, ChoiceCarriedRecord } from "@shared/cards";
 import type { CardResolution, DuplicateResult, ResolutionHead } from "../storage/cardStore";
 import type { CardEvidence } from "./cardEvidence";
@@ -49,7 +50,7 @@ export class CardResolutions {
     if (result.status !== "flagged") return result;
     if (open) {
       this.seams.drop(open.id);
-      this.record(open, "closed", "captain", undefined, observation);
+      this.record(open, { how: "duplicate", action: "closed" }, "captain", undefined, observation);
       this.seams.scheduleBroadcast();
     }
     this.host.broadcastEvent({
@@ -61,9 +62,11 @@ export class CardResolutions {
 
   /**
    * An explicit card resolution (P1): its task hears `card_resolved`,
-   * and a decision task the Firstmate raised without a task closes with the
-   * choice - answered on an action, cancelled on a dismiss, superseded when
-   * the agent withdrew it.
+   * and a decision task the Firstmate raised without a task closes with it -
+   * answered on a choice, Done, sign-off or settle, superseded when its
+   * author withdrew the card or the captain confirmed it a duplicate. Which
+   * of these it was is `resolved.how`, never the action's spelling: a
+   * declared id may equal one of the app's own ending names (INF-1898).
    *
    * On an ANSWER task the captain's choice is also the CLOSE (Task B,
    * captain F2 A): the card was the deliverable, and answering it closes
@@ -80,76 +83,65 @@ export class CardResolutions {
    * the unified timeline, docs/task-record.md).
    */
   private directionRetention:
-    | ((cardId: string, action: string, actor: string, offerId?: string) => boolean)
+    | ((cardId: string, resolved: CardResolved, actor: string, offerId?: string) => boolean)
     | undefined;
 
   setDirectionRetention(
-    retains?: (cardId: string, action: string, actor: string, offerId?: string) => boolean,
+    retains?: (cardId: string, resolved: CardResolved, actor: string, offerId?: string) => boolean,
   ): void {
     this.directionRetention = retains;
   }
 
   record(
     card: Card,
-    action: string,
+    resolved: CardResolved,
     by: "captain" | "firstmate" | "crewmate" | "host" = "captain",
     answers?: CardAnswer[],
     observation?: string,
     carried?: ChoiceCarriedRecord,
   ): boolean {
     const tasks = this.host.tasks;
+    const { how, action } = resolved;
+    const event = {
+      cardId: card.id,
+      title: card.title,
+      action,
+      how,
+      actor: by,
+      ...(answers ? { answers } : {}),
+      ...(observation ? { observation } : {}),
+      ...(carried ? { carried } : {}),
+    };
     let closedAnswer = false;
     if (card.taskId && tasks.get(card.taskId)?.delivery?.captainAction) {
-      if (action === "dismissed" || action === "defer")
-        tasks.delivery.deferCaptainAction(card.taskId);
-      tasks.capture.recordCardResolved(card.taskId, {
-        cardId: card.id,
-        title: card.title,
-        action,
-        actor: by,
-        ...(answers ? { answers } : {}),
-        ...(observation ? { observation } : {}),
-        ...(carried ? { carried } : {}),
-      });
+      // The required-action card's own Not now (`requiredActionCard.ts`).
+      if (how === "chose" && action === "defer") tasks.delivery.deferCaptainAction(card.taskId);
+      tasks.capture.recordCardResolved(card.taskId, event);
       return false;
     }
     // A put-off choice (INF-3846 piece 3) answers nothing yet: the host
     // keeps the card, so its task stays as it is and its row stays open.
     // Read from the chosen action itself, as `answerTaskResponse` reads it.
-    const putOff = card.actions.some((entry) => entry.id === action && entry.until !== undefined);
+    const putOff =
+      how === "chose" &&
+      card.actions.some((entry) => entry.id === action && entry.until !== undefined);
     if (card.taskId && tasks.get(card.taskId)) {
-      tasks.capture.recordCardResolved(card.taskId, {
-        cardId: card.id,
-        title: card.title,
-        action,
-        actor: by,
-        ...(answers ? { answers } : {}),
-        ...(observation ? { observation } : {}),
-        ...(carried ? { carried } : {}),
-      });
+      tasks.capture.recordCardResolved(card.taskId, event);
       // This explicit resolution resynchronizes the captain gate, with
       // the action as its timeline reason. A real gate change restarts the
       // idle clock; putting a card aside never enters this path.
       this.seams.syncGates(card);
-      if (!putOff) closedAnswer = this.host.closeAnsweredTask(card, action, by, carried);
+      if (!putOff) closedAnswer = this.host.closeAnsweredTask(card, resolved, by, carried);
     }
     const row = tasks.capture.openCardTaskFor(card.id);
     if (!row || putOff) return closedAnswer;
-    if (this.directionRetention?.(card.id, action, by, card.offerId)) {
+    if (this.directionRetention?.(card.id, resolved, by, card.offerId)) {
       tasks.placement.setGate(row.id, null, "the chosen direction is awaiting verified saving");
       return closedAnswer;
     }
     // A host card's row is the host's bookkeeping: its close is not news.
     const quiet = row.kind === "operation" ? { feed: false as const } : {};
-    if (action === "dismissed") {
-      tasks.close(row.id, {
-        status: "dropped",
-        reason: "cancelled",
-        actor: "captain",
-        text: "dismissed without a choice",
-        ...quiet,
-      });
-    } else if (action === "closed") {
+    if (withdrawsAsk(how)) {
       tasks.close(row.id, {
         status: "dropped",
         reason: "superseded",

@@ -1,0 +1,31 @@
+{
+  "entries": [
+    {
+      "id": "windows-work-own-copy",
+      "kind": "feature",
+      "title": "A Windows PC that runs your work now updates by itself",
+      "body": "A Windows PC you added now updates from the computer where your first mate lives, as a Mac does: it downloads the new version, checks it and keeps it as a copy of its own, apart from the Infinitary installed there, and its running work carries on after. A new version that does not start there goes back to the one before by itself. Once its work keeps that copy, the app open on the PC follows the same version when nobody is using it, and words typed there and not yet sent hold it. Match in Settings → Devices updates it too.",
+      "area": "devices",
+      "noPicture": "Its Devices row shows the same Updating and Match lines a Mac's does; a release review takes that row if this becomes a highlight.",
+      "docsSite": [
+        "update-and-remove"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    },
+    {
+      "id": "windows-built-in-administrator-private-folder",
+      "kind": "fix",
+      "title": "Infinitary opens on a Windows PC signed in as its built-in Administrator",
+      "body": "On a Windows PC signed in as its built-in Administrator account, Infinitary now keeps its folders private and opens. Before, it read that account's own folders as another account's and refused to open with \"Infinitary could not keep this folder private\".",
+      "area": "other",
+      "noPicture": "No screen changes: the app opens instead of showing its refusal window.",
+      "noDocsSite": "The docs site does not name which Windows accounts the app keeps folders private for; this fix makes the built-in Administrator work like any other.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

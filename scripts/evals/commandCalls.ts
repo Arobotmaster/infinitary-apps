@@ -8,17 +8,13 @@ import {
 } from "../../src/core/axi/appToolCommands.ts";
 import { appCommandForTool, appToolCommandSpec } from "../../src/core/axi/appToolRegistry.ts";
 import { parseAxiArguments } from "../../src/core/axi/cli.ts";
+import { NotPlainCommand, readHeredoc, shellCommands } from "../../src/core/axi/commandLine.ts";
 
 /**
  * A task command line as an evaluation reads and writes it (docs/account-evaluation.md, "Tools or
  * commands"): split into words the way a POSIX shell would for the plain forms a crewmate uses, and
  * written from a recorded app call as the command call the bridge would take.
  */
-
-/** Why a line is not one plain command: the stand-in shell runs nothing else. */
-export class NotPlainCommand extends Error {}
-
-const META = new Set(["|", "&", ";", "<", ">", "(", ")", "`"]);
 
 /**
  * The words of one plain command line: single quotes keep everything, double quotes keep all but
@@ -29,70 +25,9 @@ const META = new Set(["|", "&", ";", "<", ">", "(", ")", "`"]);
  * {@link NotPlainCommand}.
  */
 export function shellWords(line: string): string[] {
-  const words: string[] = [];
-  let word: string | undefined;
-  let i = 0;
-  const add = (text: string) => {
-    word = (word ?? "") + text;
-  };
-  while (i < line.length) {
-    const ch = line[i]!;
-    if (ch === " " || ch === "\t" || ch === "\n") {
-      if (ch === "\n" && (word !== undefined || words.length > 0) && line.slice(i + 1).trim())
-        throw new NotPlainCommand("more than one command");
-      if (word !== undefined) words.push(word);
-      word = undefined;
-      i++;
-      continue;
-    }
-    if (ch === "'") {
-      const end = line.indexOf("'", i + 1);
-      if (end < 0) throw new NotPlainCommand("an unterminated quote");
-      add(line.slice(i + 1, end));
-      i = end + 1;
-      continue;
-    }
-    if (ch === '"') {
-      i++;
-      let text = "";
-      for (;;) {
-        if (i >= line.length) throw new NotPlainCommand("an unterminated quote");
-        const c = line[i]!;
-        if (c === '"') {
-          i++;
-          break;
-        }
-        if (c === "\\" && i + 1 < line.length && '"\\$`'.includes(line[i + 1]!)) {
-          text += line[i + 1];
-          i += 2;
-          continue;
-        }
-        if (c === "$" && line.startsWith("$(cat <<", i)) {
-          const heredoc = readHeredoc(line, i);
-          text += heredoc.body;
-          i = heredoc.end;
-          continue;
-        }
-        if (c === "$" || c === "`") throw new NotPlainCommand("a shell expansion");
-        text += c;
-        i++;
-      }
-      add(text);
-      continue;
-    }
-    if (ch === "\\") {
-      if (i + 1 >= line.length) throw new NotPlainCommand("a trailing backslash");
-      if (line[i + 1] !== "\n") add(line[i + 1]!);
-      i += 2;
-      continue;
-    }
-    if (ch === "$" || (ch === "#" && word === undefined) || META.has(ch))
-      throw new NotPlainCommand(ch === "#" ? "a comment" : "a shell operator or expansion");
-    add(ch);
-    i++;
-  }
-  if (word !== undefined) words.push(word);
-  return words;
+  const commands = shellCommands(line);
+  if (commands.length > 1 || commands[0]?.after) throw new NotPlainCommand("more than one command");
+  return commands[0]?.words ?? [];
 }
 
 /**
@@ -175,19 +110,6 @@ function wordEnd(line: string, at: number): number {
     } else i += line[i] === "\\" ? 2 : 1;
   }
   return i;
-}
-
-/** `$(cat <<'TAG'\n...\nTAG\n)` from `at`, the tag quoted so the body is literal. */
-function readHeredoc(line: string, at: number): { body: string; end: number } {
-  const head = /^\$\(cat <<-?\s*(['"])([A-Za-z_][A-Za-z0-9_]*)\1\n/.exec(line.slice(at));
-  if (!head) throw new NotPlainCommand("a heredoc whose tag is not quoted");
-  const start = at + head[0].length;
-  const tag = head[2]!;
-  const close = new RegExp(`\\n${tag}\\n?\\s*\\)`, "g");
-  close.lastIndex = start - 1;
-  const found = close.exec(line);
-  if (!found) throw new NotPlainCommand("an unterminated heredoc");
-  return { body: line.slice(start, found.index), end: found.index + found[0].length };
 }
 
 const PLAIN = /^[A-Za-z0-9_@%+=:,./-]+$/;

@@ -17,7 +17,7 @@ import { GITHUB_RUN_EVENTS, lookForRuns, type MovedRepositories } from "./github
  * per-action approval owner. Project delivery keeps the forge's rules.
  */
 
-const GITHUB_ID = "github";
+export const GITHUB_ID = "github";
 
 /** The gateway's calls through the github.com sign-in, whoever asks. */
 export type GithubIntegrationGateway = {

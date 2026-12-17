@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   ACCEPTED,
   NEEDS_TRIAGE,
+  PR_WELCOME,
+  RELEASED,
   REQUIRED,
   syncWaiting,
   WAITING,
@@ -183,6 +185,56 @@ describe("the triage mark", () => {
         expect(untouched.writes(), who.login).toBe(0);
       }
     });
+
+  // Issue #161 was marked accepted, then got the declined reply for stopped
+  // work, and stayed labeled accepted once closed (docs/outside-intake.md,
+  // "When the work ends"). Bounded check: every set of the intake labels
+  // below, on an open or closed issue or pull request.
+  it("leaves a declined item closed and without accepted, whatever labels it carried", async () => {
+    const intakeLabels = [
+      NEEDS_TRIAGE,
+      WAITING,
+      ACCEPTED,
+      RELEASED,
+      PR_WELCOME,
+      "duplicate",
+      "idea",
+      "question",
+      "bug",
+      "from-app",
+    ];
+    const takenOff = new Set([NEEDS_TRIAGE, WAITING, ACCEPTED]);
+    for (let subset = 0; subset < 2 ** intakeLabels.length; subset++) {
+      const carried = intakeLabels.filter((_, at) => subset & (2 ** at));
+      for (const kind of [issue, pull])
+        for (const state of ["open", "closed"]) {
+          const item = { ...kind(carried), state };
+          const api = gitHub(item);
+          const what = `${item.pull_request ? "pull request" : "issue"} ${state} with [${carried.join(", ")}]`;
+          expect(
+            await applyMark({
+              github: api.github,
+              context: commented(item, maintainer, mark("declined")),
+              core,
+            }),
+            what,
+          ).toBe("declined");
+          expect([...api.labels].toSorted(), what).toEqual(
+            carried.filter((name) => !takenOff.has(name)).toSorted(),
+          );
+          expect(api.updates, what).toEqual(
+            state === "open"
+              ? [
+                  expect.objectContaining({
+                    state: "closed",
+                    ...(item.pull_request ? {} : { state_reason: "not_planned" }),
+                  }),
+                ]
+              : [],
+          );
+        }
+    }
+  });
 
   it("closes a pull request with no reason, which GitHub keeps for issues", async () => {
     const api = gitHub(pull());

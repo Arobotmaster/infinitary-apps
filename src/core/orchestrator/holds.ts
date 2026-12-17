@@ -1,12 +1,11 @@
 /**
  * A hold the host placed on a task, and how to get out of it (contract v3.6,
  * captain lock 3 of 2026-09-19 on the visual-density audit, 4.4b rows 7 and
- * 8). Three host state machines - the CI round cap, the review round cap, and
- * the escalation gate a crewmate's own "I am blocked" runs into - each need
- * the captain, and each reached him the same way: a wake or a refusal that
- * SPELLED OUT the card to write, in prose, in three places, while the host
- * already held every fact and every option. The audit found all eight cap
- * cards carrying the same three options under five different labelings.
+ * 8): the escalation gate a crewmate's own "I am blocked" runs into, a
+ * captain gate with no card behind it, and an idle stall. Spelled out as a
+ * card to write, in prose, each such hold drifted: the audit found eight
+ * cards carrying the same three options under five different labelings,
+ * while the host already held every fact and every option.
  *
  * So a hold is an OUTCOME with ways out, the way a close refusal has been
  * since WI-12 (`SettleRefusal`): `text` is the facts in one line, for the
@@ -40,18 +39,12 @@ export type HoldWay = {
 };
 
 export type HoldRefusal = {
-  held: "ci-cap" | "review-cap" | "escalation-needs-captain" | "idle-stall" | "captain-gate";
+  held: "escalation-needs-captain" | "idle-stall" | "captain-gate";
   task: { id: string; title?: string };
   ways: HoldWay[];
   text: string;
 };
 
-/**
- * The three ways out of a crew hold, in the order the audit found every cap
- * card offering them: keep going, go stronger, or stop. Named once here so
- * the CI cap, the review cap and the escalation gate cannot drift apart the
- * way their prose did.
- */
 export function premiumRetryPossible(task?: {
   difficulty?: "low" | "medium" | "high" | "premium" | null;
   shape?: { escalation?: { attempt: number } } | null;
@@ -63,6 +56,12 @@ export function premiumRetryPossible(task?: {
   );
 }
 
+/**
+ * The three ways out of a crew hold, in the order the audit found every such
+ * card offering them: keep going, go stronger, or stop. Named once here so
+ * the escalation gate and the captain gate cannot drift apart the way their
+ * prose did.
+ */
 export function crewHoldWays(
   taskId: string,
   task?: Parameters<typeof premiumRetryPossible>[0],

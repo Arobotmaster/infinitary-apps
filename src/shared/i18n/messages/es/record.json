@@ -196,6 +196,9 @@
     "other": "Esperando {open} de sus {total} partes"
   },
   "recordPartsOpenGuidance": "{counts}. Esta tarea se cierra sola cuando se cierran sus partes.",
+  "recordPartsOpenUnderFinishedGuidance": "{counts}. Bajo sus partes terminadas: {under}. Esta tarea se cierra sola cuando se cierran sus partes.",
+  "recordPartsUnderFinished": "Esperando el trabajo bajo sus partes terminadas",
+  "recordPartsUnderFinishedGuidance": "Bajo sus partes terminadas: {under}.",
   "recordPersonalNone": "Ninguna, en {computer}",
   "recordPersonalVersion": "Versión {version} del {when}, en {computer}",
   "recordPolicyParentTask": "Tarea principal",

@@ -46,7 +46,8 @@ export function lastTabbable(root: HTMLElement): HTMLElement | null {
 }
 
 function mainMessageField(root: HTMLElement): HTMLElement | null {
-  const field = root.querySelector<HTMLElement>('[aria-label="Task prompt"]');
+  // By its name, never its label, which reads in the app's language.
+  const field = root.querySelector<HTMLElement>('[name="task-prompt"]');
   return field && available(field) ? field : null;
 }
 

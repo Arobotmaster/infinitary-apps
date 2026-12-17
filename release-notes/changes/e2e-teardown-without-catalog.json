@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "e2e-teardown-without-catalog",
+      "reason": "Moves the resource read limit into its own module so an e2e run's teardown, which reads the programs left in its folders, no longer compiles the message catalog. On a fresh Linux check machine that compile made the heavy-run test's first journey run outgrow its 25 s budget. No shipped behavior changed."
+    }
+  ]
+}

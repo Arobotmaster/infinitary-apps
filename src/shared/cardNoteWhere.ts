@@ -71,7 +71,7 @@ export function noteWhere(card: NoteWhereBody, note: CardNote): NoteWhere | unde
     if (!part) continue;
     gone = false;
     const texts = textNodes(part);
-    if (!landsOnExcerpt(texts.map((node) => node.data ?? "").join(""), note)) continue;
+    if (!landsOnExcerpt(texts.map((node) => node.data ?? "").join(""), part, note)) continue;
     reading = { body, start, part, texts };
     break;
   }
@@ -133,8 +133,32 @@ function textNodes(node: Node): Node[] {
   return (node.children ?? []).flatMap(textNodes);
 }
 
-function landsOnExcerpt(drawn: string, note: CardNote): boolean {
-  if (!note.span) return !drawn || drawn.slice(0, EXCERPT_MAX) === note.excerpt;
+/**
+ * A whole table row's words as the frame reads them (`annotationWords`, `frameAnnotationScript.ts`):
+ * each cell's words apart, its spaces collapsed, joined by a middle dot.
+ */
+function rowWords(row: Node): string {
+  return (row.children ?? [])
+    .filter((cell) => tag(cell) === "td" || tag(cell) === "th")
+    .map((cell) =>
+      collapse(
+        textNodes(cell)
+          .map((node) => node.data ?? "")
+          .join(""),
+      ),
+    )
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function landsOnExcerpt(drawn: string, part: Node, note: CardNote): boolean {
+  // A view a version behind sends a whole row's words run together, so either reading names the row.
+  if (!note.span)
+    return (
+      !drawn ||
+      drawn.slice(0, EXCERPT_MAX) === note.excerpt ||
+      (tag(part) === "tr" && rowWords(part).slice(0, EXCERPT_MAX) === note.excerpt)
+    );
   const { start, end, endPart } = note.span;
   if (start > drawn.length) return false;
   // A range ending in a later part reads on past this one, so this part's tail opens the excerpt.

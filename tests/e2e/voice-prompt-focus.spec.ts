@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { STANDARD_PLACEHOLDER } from "@shared/firstRun";
+import * as m from "@shared/i18n/messages.generated";
 import { DICTATION_KEY, hintOnThisComputer, holdPastTheHold } from "./dictation";
 import { launchApp } from "./launch";
 import { latestServedTurn } from "./providerRequest";
@@ -16,7 +16,7 @@ test("a transcribed hold and a toggled recording both return focus to the end of
     await provideSpeech(page);
     const input = page.getByRole("textbox", { name: "Task prompt" });
     await expect(input).toBeEnabled();
-    await expect(page.getByPlaceholder(hintOnThisComputer(STANDARD_PLACEHOLDER))).toBeVisible();
+    await expect(page.getByPlaceholder(hintOnThisComputer(m.shellPromptVoice))).toBeVisible();
     // A held key stops on release. Type a prefix to prove insertion is appended.
     await input.fill("Please describe");
     await page.keyboard.down(DICTATION_KEY);

@@ -1,8 +1,4 @@
-import {
-  AUTOMATION_UNREADABLE,
-  type AutomationList,
-  type AutomationRule,
-} from "@shared/automation";
+import type { AutomationList, AutomationRule } from "@shared/automation";
 import {
   automationDateWords,
   automationLooksFailingWords,
@@ -154,7 +150,7 @@ export function AutomationTab() {
         </Button>
       </div>
       <SettingError error={error} />
-      {failed && <SettingError error={AUTOMATION_UNREADABLE} />}
+      {failed && <SettingError error={m.settingsAutomationUnreadable()} />}
       <div style={{ display: "grid", gridTemplateColumns: "300px minmax(0, 1fr)", gap: 20 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: LABEL_GAP, minWidth: 0 }}>
           <Input

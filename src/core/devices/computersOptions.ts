@@ -23,7 +23,8 @@ export type DeviceUpdateEvent = Extract<FmEvent, { type: "device_update" }>;
 /** What the list needs; a restart's SSH route and feed lines are `RestartHost`'s. */
 export type ComputersOptions = Pick<RestartHost, "restartOverSsh" | "onNote"> & {
   pairing: DevicePairing;
-  homeWorkId?: string | undefined;
+  /** This computer's own work service, whose work could not join the first mate (`joinWorkHere`); read at each list. */
+  joinFailedId?: (() => string | null) | undefined;
   work: WorkDevices;
   tasks: TaskService;
   repos: RepoRegistry;
@@ -114,10 +115,12 @@ export type ComputersOptions = Pick<RestartHost, "restartOverSsh" | "onNote"> & 
    */
   prepare?: (device: DeviceView) => Promise<RemoteLoginRefusal | null>;
   /**
-   * Where this computer's version is published for a Mac to download itself
-   * (docs/devices.md, "Downloading over the connection"), with its SHA-256,
-   * looked up without downloading it here; null for a development or
-   * unpublished version, or a lookup that did not answer.
+   * Where this computer's version is published for a Mac, or a Windows PC
+   * whose work keeps its own copy, to download itself (docs/devices.md,
+   * "Downloading over the connection"), with its SHA-256, looked up without
+   * downloading it here; null for a development or unpublished version, or a
+   * Mac's lookup that did not answer. A Windows PC's lookup that could not
+   * reach the release downloads rejects ("Updating a Windows PC").
    */
   download?: (device: DeviceView) => Promise<UpdateDownload | null>;
   /**

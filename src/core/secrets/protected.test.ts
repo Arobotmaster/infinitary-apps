@@ -635,6 +635,7 @@ describe("protected Secrets owner", () => {
       program: realpathSync("/bin/sh"),
       files: [join(cwd, "scripts", "deploy-staging.sh")],
       folder: cwd,
+      privateCopy: true,
     });
     // Each failed check is named; an unknown secret and a hidden one answer alike.
     const failed = await Promise.all([

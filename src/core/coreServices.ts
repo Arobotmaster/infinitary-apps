@@ -26,6 +26,8 @@ import type {
 import type { UsageWrapped, UsageWrappedQuery } from "@shared/usageWrapped";
 import type { AxiChannel } from "./axi/channel";
 import type { Batches } from "./batches/batches";
+import type { Calls } from "./call/calls";
+import type { LiveVoiceModels } from "./call/liveVoiceModels";
 import type { ComputerPort } from "./computers/computers";
 import type { HomeSource } from "./connection/connection";
 import type { DecisionModels } from "./decisions/decisionModel";
@@ -214,8 +216,8 @@ export type CoreServices = {
   };
   /** Settings → Intelligence's cost limit row: the app's own limit and what it would have asked about (docs/usage.md). */
   costLimit: {
-    view: () => AppCostLimitView;
-    set: (limit: CostLimit) => AppCostLimitView;
+    view: () => Promise<AppCostLimitView>;
+    set: (limit: CostLimit) => Promise<AppCostLimitView>;
   };
   /** The mediated fetch seam for plugin frames; serves no grant yet (D6). */
   pluginFetch: MediatedFetch;
@@ -226,6 +228,8 @@ export type CoreServices = {
   personal: PersonalExtensions;
   /** Removes one of the captain's own or added panels, as the first mate's remove does (`inf:plugins:remove`). */
   removePanel: (id: string, confirmed?: OffPanel) => Promise<PanelRemoveAnswer>;
+  /** Removes an added runbook through the installer's queue, as the first mate's remove does (`inf:settings:runbooks:remove`). */
+  removeRunbook: (id: string) => Promise<string>;
   /** What the window did with each panel, as it last said (`inf:plugins:personal:mounts`). */
   panelMounts: PanelMountsHolder;
   /**
@@ -382,6 +386,9 @@ export type CoreServices = {
   deviceSignIns: DeviceSignIns;
   /** The search services the person added to the Web search list, their keys in Secrets (docs/web-search.md). */
   webSearchKeys: SearchKeys;
+  /** Live voice models in Settings, and the one call with the first mate (docs/live-voice.md). */
+  liveVoice: LiveVoiceModels;
+  calls: Calls;
   /** The crew's pictures from a Codex plan and the Image generation list (docs/image-generation.md). */
   images: HomeImages;
   /** This computer's administrator policy (docs/managed-policy.md). */
@@ -469,12 +476,6 @@ export type CoreServices = {
    */
   checkModels?: (accountId: string) => Promise<ModelCheckOutcome>;
   settings: SettingsStore;
-  /**
-   * The Notifications switch changed (Settings -> General): a phone
-   * withdrawal held while it was off goes (docs/phone-push.md, "Withdrawals").
-   * Absent in a helper or test.
-   */
-  notificationsSwitched?: () => void;
   /** The one writer of the captain's presentation preferences; pushes every write. */
   preferences: ShellPreferencesService;
   /** The two switches (roadmap 1.4): the one writer of `sharing` and the gate on what leaves for us. */

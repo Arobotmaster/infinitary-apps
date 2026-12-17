@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-sheet-field-above-keyboard",
+      "reason": "On Android, a sheet that opens half way now opens whole once the keyboard comes up for a field in it, so Your computer's address field stays in sight on a small screen; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "mac-update-says-why-it-failed",
+      "kind": "improvement",
+      "area": "updates",
+      "title": "A Mac update that does not go through says why",
+      "body": "When Infinitary on a Mac cannot download or install an update, the update notice now says what happened, such as that it could not reach the download, that the download stopped before it finished, or the server's answer, instead of only that the update could not be installed. When the app on another of your computers cannot update to your first mate's version, its row in Settings → Devices and its card say the same. That Mac also keeps the full reason in its own data folder, so you or your crew can look into a failed update later; it is never sent anywhere.",
+      "picture": {
+        "dark": "mac-update-says-why-it-failed-dark.webp",
+        "light": "mac-update-says-why-it-failed-light.webp",
+        "alt": "The Alpha updates panel under the update button reads: The download stopped before it finished. Try again. Version 0.5.1-alpha.11 is still available."
+      },
+      "noDocsSite": "The docs site does not list the words an update says when it fails; the notice, the Devices row and the card show them where they happen.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

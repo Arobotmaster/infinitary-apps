@@ -52,8 +52,6 @@ export type PhonePushesOptions = {
   refused?: (deviceId: string) => Promise<boolean>;
   /** Where to post: Infinitary's relay, or a development run's stand-in. */
   relay: string;
-  /** The Notifications switch (Settings -> General); no withdrawal goes while it is off. */
-  switchedOn?: () => boolean;
   /**
    * What the phone's Home Screen widget shows of this computer now, read as
    * each card push and withdrawal goes and fitted into it (`fittedGlance`).
@@ -307,14 +305,6 @@ export class PhonePushes {
     }
   }
 
-  /**
-   * The Notifications switch turned on: a withdrawal held while it was off
-   * goes now, or once its spacing is over.
-   */
-  switched(): void {
-    for (const deviceId of this.withdrawals.keys()) this.sendWithdrawal(deviceId);
-  }
-
   /** Waits for every post in flight; tests and shutdown read what was sent. */
   async settled(): Promise<void> {
     await Promise.all([...this.inFlight]);
@@ -406,14 +396,12 @@ export class PhonePushes {
 
   /**
    * Posts a phone's withdrawal now, or once its spacing and any wait the
-   * relay asked for are over. It goes only while the switch is on, to a
-   * phone that still takes withdrawals, and only when a card was withdrawn
-   * since the last one went.
+   * relay asked for are over. It goes only to a phone that still takes
+   * withdrawals, and only when a card was withdrawn since the last one went.
    */
   private sendWithdrawal(deviceId: string): void {
     const phone = this.withdrawals.get(deviceId);
     if (!phone?.fresh.size || phone.waitingToSend) return;
-    if (!(this.options.switchedOn?.() ?? true)) return;
     const now = this.now();
     const spacing =
       this.options.targets().find((entry) => entry.deviceId === deviceId)?.registration.service ===
@@ -541,8 +529,10 @@ export class PhonePushes {
  * The home's notifiers on the cards broadcast seam: the Mac's own
  * Notification Center, which needs a host that can show them and stays
  * quiet while a window of this computer is in front, and beside it the
- * phone sender, which needs only the switch and a phone that asked, so a
- * computer with no window still sends (docs/phone-push.md). The phone
+ * phone sender, which needs only a phone that asked, so a computer with no
+ * window still sends (docs/phone-push.md). The Notifications switch covers
+ * only the computer's own: a phone follows its own notification setting,
+ * which hands no registration while it is off. The phone
  * sender holds each moment while someone is at a computer that shows this
  * first mate and sends it once nobody is (`PhoneHold`).
  */
@@ -551,7 +541,7 @@ export function cardNotifiers(options: {
   notifications: HostNotifications;
   /** Whether someone is at a computer that shows this first mate, and when the last word of it ends. */
   someoneHere: Pick<SomeoneHere, "any" | "readsOwn" | "onLeft">;
-  /** The Notifications switch (Settings -> General). */
+  /** The Notifications switch (Settings -> General), which only the computer's own notifications follow. */
   switchedOn: () => boolean;
   phones: Pick<
     DevicePairing,
@@ -569,7 +559,6 @@ export function cardNotifiers(options: {
   every?: (run: () => void, ms: number) => () => void;
 }): {
   observe: (cards: Card[]) => void;
-  switched: () => void;
   /** Starts reading each phone's box: once now, then from the hourly pass. */
   start: () => void;
   stop: () => void;
@@ -617,7 +606,6 @@ export function cardNotifiers(options: {
     forget: (deviceId, grant) => phones.forgetPush(deviceId, grant),
     refused: (deviceId) => letters.readNow(deviceId),
     relay: options.relay,
-    switchedOn,
     ...(glance ? { glance } : {}),
     onProblem,
   });
@@ -625,13 +613,12 @@ export function cardNotifiers(options: {
   const hold = new PhoneHold({
     someoneHere: () => someoneHere.any(),
     send: (notice) => pushes.send(notice),
-    switchedOn,
     words: (card, kind) => noticeFor(card, kind, facts),
     done: withdrawable,
   });
   someoneHere.onLeft(() => hold.left());
   const phone = new CardNotifier({
-    enabled: () => switchedOn() && pushes.any(),
+    enabled: () => pushes.any(),
     // A program with no window of its own and none in another program to
     // read it, as a core run alone, keeps the rule before presence: quiet
     // while a window of this computer has the focus.
@@ -648,10 +635,6 @@ export function cardNotifiers(options: {
       // Withdrawals go whether or not someone is at a computer: that is
       // where the captain sees the cards whose notifications the phone removes.
       pushes.observe(cards);
-    },
-    switched: () => {
-      hold.switched();
-      if (switchedOn()) pushes.switched();
     },
     // A home paused mid-move starts no pass, so nothing writes the record it hands on.
     start: () => {

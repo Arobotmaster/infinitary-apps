@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-panel-page-own-layer",
+      "reason": "On a wide Android screen with the frost on, a panel's page no longer ends the app as it draws: the page now draws from a layer of its own, which the frost copies, as a card body already did. No Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

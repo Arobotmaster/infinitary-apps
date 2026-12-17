@@ -139,7 +139,6 @@ async function excluded(
     approved: (task, head) => approvals.get(task) === head,
     live: () => true,
     repos,
-    naming: () => null,
     story: async () => undefined,
     sentBack: () => {},
     addressMoved: () => {},
@@ -254,7 +253,16 @@ describe("reconciling an already-directed exclusion", () => {
     delivery.readHead.mockResolvedValue(head);
     const body = "Reject invalid date values in reports.";
     const title = "fix(report): reject invalid date values";
-    const story = { ...STORY, taskId, base: home.first.base, head, title, whatChanged: [body] };
+    const squashSubject = "REPORT-24 Reject invalid dates";
+    const story = {
+      ...STORY,
+      taskId,
+      base: home.first.base,
+      head,
+      title,
+      whatChanged: ["Reports reject dates the parser cannot read."],
+      squash: { subject: squashSubject, body },
+    };
     delivery.tasks.delivery.updateChangePresentation(taskId, () => ({
       revisions: [story],
       receipts: [],
@@ -285,6 +293,7 @@ describe("reconciling an already-directed exclusion", () => {
     await home.scheduler.pass(home.repo.id);
     expect(home.record().line.find((entry) => entry.taskId === taskId)).toMatchObject({
       title,
+      squashSubject,
       body,
       at: approvedAt,
     });

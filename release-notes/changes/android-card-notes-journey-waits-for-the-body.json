@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-notes-journey-waits-for-the-body",
+      "reason": "The Android test that sends a card's notes now waits for the card's body to draw again after each turn of the phone before it scrolls to a control, so the body's height no longer pushes Send out of view before the tap; tests only, nothing in the app changes."
+    }
+  ]
+}

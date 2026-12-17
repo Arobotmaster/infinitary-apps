@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-screen-test-split",
+      "reason": "Internal: Settings screen tests move to their own suite without changing Android behavior or coverage."
+    }
+  ]
+}

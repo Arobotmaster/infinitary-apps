@@ -8,6 +8,7 @@ import {
   type DecisionsView,
   decisionsViewBeforeChecks,
   decisionsViewBeforeGemini,
+  decisionsViewBeforeLastUse,
   decisionsViewBeforeProviders,
 } from "@shared/decisions";
 import { type DeviceAbilities, narrowedKind } from "@shared/deviceAbilities";
@@ -31,6 +32,8 @@ export const AMBIENT_PAUSE = contractChange("ambient-pause");
 export const AMBIENT_STYLE = contractChange("ambient-style");
 export const AMBIENT_AWAY = contractChange("ambient-away");
 export const CREW_GROUPING = contractChange("crew-grouping");
+/** What crew labels show in the look, and a panel's read of it (`crew-labels.md`). */
+export const CREW_LABELS = contractChange("crew-labels");
 /** The list view of the main stage in the look (`card-view.md`). */
 export const CARD_VIEW = contractChange("card-view");
 /** Side-by-side views on wide windows in the look (`side-by-side-views.md`). */
@@ -70,8 +73,8 @@ export const DEVICE_ADDS_BY_ADDRESS = contractChange("device-adds-by-address");
 export const COMPUTER_UPDATING = contractChange("computer-updating");
 /** A computer the home follows the restart of reads restarting (`computer-restarting.md`). */
 export const COMPUTER_RESTARTING = contractChange("computer-restarting");
-/** Only views listing this change can read `homeWork` on the strict device list. */
-export const HOME_MOVE_WORK = contractChange("home-move-work");
+/** Only views listing this change can read `joinFailed` on the strict device list (`work-joins-home.md`). */
+export const WORK_JOINS_HOME = contractChange("work-joins-home");
 /** A device's own name beside the name the person chose for it (`device-saved-names.md`). */
 export const DEVICE_SAVED_NAMES = contractChange("device-saved-names");
 /** Built-in Tailscale device support (`computer-tailnet.md`). */
@@ -90,6 +93,8 @@ export const MCP_COMMAND_EDIT = contractChange("mcp-command-edit");
  * view's `signingIn`, which an older view reads strictly.
  */
 export const SIGN_IN_ATTEMPTS = contractChange("integration-sign-in-attempts");
+/** A view that reads where an MCP server's row runs (`integration-runs-at.md`), which an older view reads strictly. */
+export const INTEGRATION_RUNS_AT = contractChange("integration-runs-at");
 /** The person's own app for an MCP server's sign-in (`mcp-own-app.md`). */
 export const MCP_OWN_APPS = contractChange("mcp-own-app");
 
@@ -134,7 +139,7 @@ const DEVICE_FIELDS = [
   "packageLineUbuntu",
   "updateLetGo",
   "ownName",
-  "homeWork",
+  "joinFailed",
   "tailscaleCaller",
   "abilities",
   "phoneTailscale",
@@ -186,6 +191,7 @@ export const PAST_CARD_TASK_KEY = contractChange("past-card-task-key");
 
 /** A past card's files for the captain (`past-card-files.md`). */
 export const PAST_CARD_FILES = contractChange("past-card-files");
+export const FIRSTMATE_CARD_EFFORT = contractChange("firstmate-card-effort");
 
 /**
  * A past card for its reader, which reads it strictly: one whose hello does not list
@@ -201,6 +207,7 @@ export function pastCardFor(
   channel: string,
   value: unknown,
   changes: readonly string[] | null | undefined,
+  readsModelEffort = listsChange(changes, FIRSTMATE_CARD_EFFORT),
 ): unknown {
   if (!PAST_CARD_CHANNELS.has(channel) || !value || typeof value !== "object") return value;
   const readsCarried = listsChange(changes, CHOICE_ATTACHMENTS_CHANGE);
@@ -208,6 +215,7 @@ export function pastCardFor(
     ...(readsCarried ? [] : ["carried"]),
     ...(listsChange(changes, PAST_CARD_TASK_KEY) ? [] : ["taskKey"]),
     ...(listsChange(changes, PAST_CARD_FILES) ? [] : ["files"]),
+    ...(readsModelEffort ? [] : ["modelEffort"]),
   ];
   const asSent = value as Record<string, unknown>;
   const record =
@@ -383,12 +391,16 @@ export function lookFor(channel: string, value: unknown, unread: readonly string
     type Listed = { integrations: object[]; signingIn?: object };
     const view = value as Partial<Listed> & { view?: Listed };
     const strip = (listed: Listed): object => {
-      const rows = unread.includes("runsRevision")
-        ? {
-            ...(without(listed, ["refreshPending"]) as object),
-            integrations: listed.integrations.map((row) => without(row, ["runsRevision"])),
-          }
-        : listed;
+      const rowFields = ["runsRevision", "runsAt"].filter((field) => unread.includes(field));
+      const rows =
+        rowFields.length > 0
+          ? {
+              ...(unread.includes("runsRevision")
+                ? (without(listed, ["refreshPending"]) as object)
+                : listed),
+              integrations: listed.integrations.map((row) => without(row, rowFields)),
+            }
+          : listed;
       return unread.includes("signInAttempt") && listed.signingIn
         ? { ...rows, signingIn: without(listed.signingIn, ["attempt"]) }
         : rows;
@@ -462,7 +474,9 @@ function devicesRead(channel: string, unread: readonly string[]): boolean {
 function integrationRowsRead(channel: string, unread: readonly string[]): boolean {
   return (
     (channel === "inf:integrations" || channel.startsWith("inf:integrations:")) &&
-    (unread.includes("runsRevision") || unread.includes("signInAttempt"))
+    (unread.includes("runsRevision") ||
+      unread.includes("runsAt") ||
+      unread.includes("signInAttempt"))
   );
 }
 
@@ -524,6 +538,7 @@ export type CardReads = {
   fseventsdAutomatic?: boolean;
   /** Whether the view reads `kind: "replied"` and `cardId` on `Card.asked` (`CARD_ASKED_REPLIED`). */
   askedReplied?: boolean;
+  modelEffort?: boolean;
 };
 
 function askedFor(asked: unknown, readsAskedReplied: boolean): unknown {
@@ -549,11 +564,13 @@ export function legacyCardSnapshot(value: unknown, reads: CardReads): unknown {
       reads: live,
       sql,
       answeredBy,
+      modelEffort,
       actions,
       asked,
       ...card
     }) => ({
       ...card,
+      ...(reads.modelEffort && modelEffort !== undefined ? { modelEffort } : {}),
       ...(asked !== undefined ? { asked: askedFor(asked, reads.askedReplied === true) } : {}),
       ...(!reads.planSteps && typeof card.body === "string"
         ? { body: withoutPlanStepsPanel(card.body) }
@@ -597,7 +614,8 @@ function readsEveryCardField(reads: CardReads): boolean {
     reads.planSteps === true &&
     reads.fseventsd === true &&
     reads.fseventsdAutomatic === true &&
-    reads.askedReplied === true
+    reads.askedReplied === true &&
+    reads.modelEffort === true
   );
 }
 
@@ -738,6 +756,8 @@ export const DECISION_PROVIDERS = contractChange("decision-providers");
 export const DECISION_CHECKS = contractChange("decision-checks");
 /** A Gemini decision model beside Jev (`gemini-decision-model.md`). */
 export const DECISION_GEMINI = contractChange("gemini-decision-model");
+/** A last answer that names its use and every answer of its call (`decision-last-use.md`). */
+export const DECISION_LAST_USE = contractChange("decision-last-use");
 /** The answers that carry the Decisions view, which an older view reads strictly. */
 const DECISIONS_CHANNELS = new Set([
   "inf:settings:decisions",
@@ -747,16 +767,19 @@ const DECISIONS_CHANNELS = new Set([
   "inf:decisions:use:set",
 ]);
 
-/** The Decisions view as a view from before `decision-checks` or `decision-providers` reads it. */
+/** The Decisions view as a view from before `decision-checks`, `decision-providers` or `decision-last-use` reads it. */
 export function decisionsFor(
   channel: string,
   value: unknown,
   changes: readonly string[] | null | undefined,
 ): unknown {
   if (!DECISIONS_CHANNELS.has(channel)) return value;
-  const known = listsChange(changes, DECISION_GEMINI)
+  const gemini = listsChange(changes, DECISION_GEMINI)
     ? (value as DecisionsView)
     : decisionsViewBeforeGemini(value as DecisionsView);
+  const known = listsChange(changes, DECISION_LAST_USE)
+    ? gemini
+    : decisionsViewBeforeLastUse(gemini);
   if (listsChange(changes, DECISION_CHECKS)) return known;
   const checked = decisionsViewBeforeChecks(known);
   return listsChange(changes, DECISION_PROVIDERS) ? checked : decisionsViewBeforeProviders(checked);

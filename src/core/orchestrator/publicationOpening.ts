@@ -1,3 +1,5 @@
+import type { StoryRequest } from "../storage/changeProjection";
+
 /** How `ChangePresentations` opens or updates a change's publication, as its caller asks. */
 export type PublicationOpening = {
   draft?: boolean;
@@ -5,6 +7,13 @@ export type PublicationOpening = {
   selectedRequest?: number;
   /** The branch the change targets when it opens (INF-1873); an open change keeps its own. */
   base?: string;
+  /**
+   * The base the caller named and the open request found onto it, if any (#354): the publication
+   * is for that pair alone. Absent where the caller named none.
+   */
+  onto?: StoryRequest & { base: string };
+  /** The request the task names for the branch, where its story went to none yet. */
+  known?: number;
   /** Recheck and consume the caller's publication authority after preflight, before uploads. */
   beforePublish?: (head: string) => void;
   /** Re-read the approved address at the plain branch publication boundaries. */

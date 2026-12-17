@@ -420,6 +420,12 @@ export const slotModelViewSchema = z.object({
   speed: crewSpeedSchema.optional(),
   /** Union of fresh account capabilities, not a promise about a routed account. */
   speeds: z.array(crewSpeedSchema).optional(),
+  /**
+   * The speed this model's newest reply to a faster crew request served, on
+   * any account, within the last 24 hours, for a provider whose replies are
+   * its speed availability (Grok). Absent: no such reply is fresh.
+   */
+  servedSpeed: crewSpeedSchema.optional(),
   reasoning: z
     .partialRecord(
       slotSchema,

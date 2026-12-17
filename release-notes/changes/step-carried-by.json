@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "step-carried-by",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A step another task does reads which task carries it on",
+      "body": "When your first mate takes a step card down because another task does that work, the step's record now reads Carried on by and that task's key, instead of Cancelled. Tasks waiting on the step already wait on that task, and the step is still never marked as confirmed by you.",
+      "picture": {
+        "dark": "step-carried-by-dark.webp",
+        "light": "step-carried-by-light.webp",
+        "alt": "A dropped step's record whose status reads Carried on by and the key of the task doing its work."
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

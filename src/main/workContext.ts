@@ -1,7 +1,9 @@
+import { existsSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import {
   launchctlAt,
+  readInstalled,
   type ServiceManager,
   systemLaunchctl,
   systemSystemctl,
@@ -9,6 +11,7 @@ import {
 import { appLauncher } from "@core/helper/launcher";
 import { type HelperPlace, helperPlace } from "@core/helper/place";
 import { type Launchctl, type Launcher, userConfigHome } from "@core/helper/serviceLifecycle";
+import { isWindowsCopy, windowsCopiesOf } from "@core/helper/windowsCopy";
 import { windowsAccount } from "@core/helper/windowsTask";
 import { hostEnv } from "@core/hostEnv";
 import { hostPlatform } from "@core/platform";
@@ -39,6 +42,7 @@ const DEVELOPMENT_STAND_INS = [
   "LAUNCHCTL",
   "SYSTEMCTL",
   "SCHTASKS",
+  "WINDOWS_COPIES",
   "CLAUDE_CLI",
   "SYSTEM_GIT",
   "RUN_NOTE_HOLD",
@@ -135,10 +139,10 @@ export function workContext(isolatedUserData?: string): WorkContext {
     launcher: appLauncher({ ...starts, program: true }),
     personLauncher: appLauncher(starts),
     serviceManager: standIn
-      ? serviceManagerAt(platform, launchctlAt(standIn), env)
+      ? serviceManagerAt(platform, launchctlAt(standIn), env, app.isPackaged)
       : isolated
         ? null
-        : systemServiceManager(platform, env),
+        : systemServiceManager(platform, env, app.isPackaged),
     backgroundEnv: app.isPackaged
       ? {}
       : Object.fromEntries(
@@ -151,24 +155,56 @@ export function workContext(isolatedUserData?: string): WorkContext {
 }
 
 /**
+ * Whether the work here starts a Windows copy of its own, as `installed.json`
+ * records it now (docs/helper.md, "A Windows PC's own copy"): the window's
+ * installer then never ends it, so the window may follow its home's version.
+ */
+export function workKeepsOwnCopy(context: WorkContext): boolean {
+  const manager = context.serviceManager;
+  if (!manager || !("schtasks" in manager) || !manager.copies) return false;
+  const { dataDir, flavor } = context.place;
+  const { app: kept } = readInstalled(dataDir);
+  return isWindowsCopy(manager.copies, flavor, dataDir, kept) && kept !== null && existsSync(kept);
+}
+
+/**
+ * Task Scheduler's start of the work's entry while the work keeps its own
+ * copy: an installer that cannot ask PowerShell for each program's path
+ * stops every Infinitary.exe by name, the work's copy too, and its
+ * hand-over runs this once it ends (docs/helper.md, "A Windows PC's own copy").
+ */
+export function workEntryStart(context: WorkContext): string[] | null {
+  const manager = context.serviceManager;
+  if (!manager || !("schtasks" in manager) || !workKeepsOwnCopy(context)) return null;
+  const program = manager.schtasks.program;
+  const service = readInstalled(context.place.dataDir).service;
+  return program && service ? [program, "/Run", "/TN", service.label] : null;
+}
+
+/**
  * This computer's own service manager for background work: launchd on a
  * Mac, this user's own Task Scheduler on Windows, in its system folder, and
  * on Linux this user's systemd where the search path finds its systemctl.
  * Without it Linux reports unavailable startup rather than confusing an
  * unsupported setup with a test that deliberately sets up nothing.
  */
-function systemServiceManager(platform: string, env: NodeJS.ProcessEnv): ServiceManager | null {
+function systemServiceManager(
+  platform: string,
+  env: NodeJS.ProcessEnv,
+  packaged: boolean,
+): ServiceManager | null {
   if (platform === "darwin") return { launchctl: systemLaunchctl };
   if (platform === "win32")
     return serviceManagerAt(
       platform,
       systemSystemctl(join(env.SystemRoot?.trim() || "C:\\Windows", "System32", "schtasks.exe")),
       env,
+      packaged,
     );
   if (platform !== "linux") return null;
   const systemctl = findOnPath("systemctl", hostEnv());
   return systemctl
-    ? serviceManagerAt(platform, systemSystemctl(systemctl), env)
+    ? serviceManagerAt(platform, systemSystemctl(systemctl), env, packaged)
     : {
         systemctl: async () => ({ ok: false, output: "" }),
         configHome: userConfigHome(env, homedir()),
@@ -180,10 +216,23 @@ function serviceManagerAt(
   platform: string,
   program: Launchctl,
   env: NodeJS.ProcessEnv,
+  packaged: boolean,
 ): ServiceManager {
   // Task Scheduler's task runs as this account, in its signed-in session.
-  if (platform === "win32")
-    return { schtasks: program, account: windowsAccount(env, userInfo().username) };
+  if (platform === "win32") {
+    // An installed app keeps its work's own copies under %LOCALAPPDATA%; a
+    // development run only where a test names a stand-in folder for it.
+    const standIn = packaged ? undefined : settingFrom(env, "WINDOWS_COPIES")?.trim();
+    const copies =
+      packaged || standIn
+        ? windowsCopiesOf(standIn ? { ...env, LOCALAPPDATA: standIn } : env)
+        : null;
+    return {
+      schtasks: program,
+      account: windowsAccount(env, userInfo().username),
+      ...(copies ? { copies } : {}),
+    };
+  }
   if (platform !== "linux") return { launchctl: program };
   return { systemctl: program, configHome: userConfigHome(env, homedir()) };
 }

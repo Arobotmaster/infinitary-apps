@@ -94,6 +94,8 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
     val cards = session.panelCards
     /** Counts the changes to [cards], which hold no state Compose reads. */
     private var cardsChanged by mutableIntStateOf(0)
+    /** Counts the cards [seen] took off the new ones, apart from [cardsChanged] so Home's row is not built again. */
+    private var cardsSeen by mutableIntStateOf(0)
     /** The page of the card Home shows. Only the shown card runs a page, as on the desktop. */
     val cardPages = mutableStateMapOf<String, PanelPage>()
     /** The entry Home shows, when it is one of the panels' cards. */
@@ -102,8 +104,8 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
 
     /** Where a panel's pointing goes: Home's message box, Settings, a task's record, a card on Home. */
     var onDraft: (String) -> Unit = {}
-    /** Opens Settings at a section the phone has, answering whether it did. */
-    var onSettings: (String) -> Boolean = { false }
+    /** Opens Settings at a section the phone has, and the rule or project its item names, answering whether it did. */
+    var onSettings: (section: String, item: String?) -> Boolean = { _, _ -> false }
     var onTask: (String) -> Unit = {}
 
     // State, so a card on Home drawn before the panels were read finds its panel and page once they are.
@@ -253,7 +255,14 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
     }
 
     /** The card showed on Home: it is no longer new. */
-    fun seen(entryId: String) = cards.seen(entryId)
+    fun seen(entryId: String) {
+        if (entryId !in cards.unread) return
+        cards.seen(entryId)
+        cardsSeen += 1
+    }
+
+    /** Whether one of the panels' cards was put up behind the card being read and has not shown on Home since. */
+    fun isNew(entryId: String): Boolean = cardsChanged.let { cardsSeen.let { entryId in cards.unread } }
 
     /** Hide on a panel's card: it leaves Home and its page closes. */
     fun hide(entryId: String) {
@@ -300,7 +309,7 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
             val text = payload["text"].text
             if (text.isNullOrEmpty()) false else { onDraft(text); true }
         }
-        "settings" -> payload["section"].text?.let(onSettings) ?: false
+        "settings" -> payload["section"].text?.let { onSettings(it, payload["item"].text) } ?: false
         "task", "record" -> {
             val id = payload["taskId"].text
             val board = session.taskBoard.value

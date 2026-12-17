@@ -242,8 +242,12 @@ describe("Critique on a ready plan card", () => {
     const card = h.shown();
     if (!card) throw new Error("no plan card");
     const record = h.tasks.get(h.taskId);
-    expect(taskResultResponse(card, record, PLAN_CRITIQUE_ACTION, "captain")).toBe(false);
-    expect(taskResultResponse(card, record, "build", "captain")).toBe(true);
+    expect(
+      taskResultResponse(card, record, { how: "chose", action: PLAN_CRITIQUE_ACTION }, "captain"),
+    ).toBe(false);
+    expect(taskResultResponse(card, record, { how: "chose", action: "build" }, "captain")).toBe(
+      true,
+    );
     const choice = automaticChoice(card, {
       setting: { value: "choose", source: "task" },
       task: { status: "active", kind: "work", repoKind: "clone", unsafeDataReader: false },

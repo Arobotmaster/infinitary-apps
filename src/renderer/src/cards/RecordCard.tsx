@@ -187,7 +187,9 @@ export function RecordCard({
 }) {
   const active = useStageRole() === "shown";
   const [detail, setDetail] = useState<TaskDetail | null>(null);
-  const [unreadable, setUnreadable] = useState(false);
+  /** How many times the record's read failed since it last answered. */
+  const [failures, setFailures] = useState(0);
+  const [bodyFailed, setBodyFailed] = useState(false);
   const [frameDrawn, setFrameDrawn] = useState(false);
   const modelName = useModelNames();
   const knowledge = useKnowledgeHere();
@@ -195,14 +197,18 @@ export function RecordCard({
 
   useEffect(() => {
     setDetail(null);
-    setUnreadable(false);
+    setFailures(0);
+    setBodyFailed(false);
     setFrameDrawn(false);
     return appReadExecutor().subscribe(
       "tasks.detail",
       { id: taskId },
       {
-        onValue: (value) => setDetail(value as TaskDetail),
-        onError: () => setUnreadable(true),
+        onValue: (value) => {
+          setDetail(value as TaskDetail);
+          setFailures(0);
+        },
+        onError: () => setFailures((n) => n + 1),
       },
     );
   }, [taskId]);
@@ -236,8 +242,14 @@ export function RecordCard({
   // alone; the frame stays mounted, unseen.
   const ownView = view === "files" || view === "timeline";
   const ownDrawn = ownView && detail !== null;
+  // A record that could not be read says so once, in its header, with the way
+  // to read it again: the frame's own read fails beside it and says the same,
+  // so the frame stays mounted, unseen, until the record is read.
+  const unread = detail === null && failures > 0;
   const loaded =
-    (detail !== null && (frameDrawn || ownDrawn || (factsDrawn && bodyBelow))) || unreadable;
+    (detail !== null && (frameDrawn || ownDrawn || (factsDrawn && bodyBelow))) ||
+    failures > 0 ||
+    bodyFailed;
   useEffect(() => {
     if (loaded) onDrawn();
   }, [loaded, onDrawn]);
@@ -333,7 +345,6 @@ export function RecordCard({
     const timer = setInterval(() => setClock(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [shown?.startAttempt?.phase, shown?.activity, shown?.answerNoteId]);
-  const meta = shown ? shown.key : unreadable ? m.cardRecordUnreadable() : "";
   const start = useMemo(() => (shown ? recordStartOf(shown, clock) : null), [shown, clock]);
   // The crew summary's projection of the same read, so both say the same.
   const facts = useMemo(() => {
@@ -388,6 +399,7 @@ export function RecordCard({
   // A parent that never runs leaves out the facts of a run: Now, Delivery,
   // Runs on and Use; Spend stays (INF-6805's plan, run_facts: hidden).
   const quiet = shown ? partsDoTheWork(shown) : false;
+  const bodyUnseen = ownView || unread;
   return (
     <ResponseCard
       bodyRef={bodyRef}
@@ -403,7 +415,8 @@ export function RecordCard({
           reading={facts?.status ?? null}
           startInFlight={start?.inFlight ?? false}
           pillTone={shown ? recordPillToneOf(shown) : "neutral"}
-          taskKey={meta || null}
+          failures={failures}
+          taskKey={shown?.key ?? null}
           keyLink={shown?.key ? <RecordTaskKey task={shown} /> : undefined}
           title={facts?.title ?? ""}
           pin={
@@ -566,20 +579,21 @@ export function RecordCard({
         <div
           ref={recordBody}
           data-record-body=""
-          // Unseen on Files and Timeline, the frame takes no focus, Tab stop or word cursor.
-          inert={ownView}
-          aria-hidden={ownView || undefined}
+          // Unseen on Files and Timeline, and while the record is unread, the frame takes no
+          // focus, Tab stop or word cursor.
+          inert={bodyUnseen}
+          aria-hidden={bodyUnseen || undefined}
           style={{
             margin: `0 -${RECORD_ROW_BLEED_PX}px`,
             // On Files and Timeline the frame keeps its place in the record, unseen, so Info,
             // Cards and Activity come back without drawing it again.
-            ...(ownView ? { height: 0, overflow: "hidden" } : {}),
+            ...(bodyUnseen ? { height: 0, overflow: "hidden" } : {}),
           }}
         >
           <FrameMount
             key={`${taskId}:${knowledge ? "knowledge" : ""}`}
             onMountError={() => {
-              setUnreadable(true);
+              setBodyFailed(true);
               onDrawn();
             }}
             title={m.cardRecordBodyTitle()}

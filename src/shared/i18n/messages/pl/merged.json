@@ -1,0 +1,20 @@
+{
+  "mergedAt": "Scalono o {at}",
+  "mergedChangeNewerOn": "Scalono {change} w serwisie {place}, razem z wypchnięciem wykonanym po zatwierdzonej wersji",
+  "mergedChangeOn": "Scalono {change} w serwisie {place}",
+  "mergedChangeOnHost": "Scalono {change} na hostingu projektu",
+  "mergedChangeSkippedReview": "Scalono {change} w serwisie {place}. Serwis {place} pozwolił twojemu logowaniu pominąć recenzję, o którą poproszono recenzenta {who}",
+  "mergedChangeSkippedReviewUnnamed": "Scalono {change} w serwisie {place}. Serwis {place} pozwolił twojemu logowaniu pominąć recenzję, której wymaga",
+  "mergedChangeSkippingRules": "Scalono {change} w serwisie {place} z pominięciem reguł gałęzi",
+  "mergedChangeWhereItLives": "Scalono {change} tam, gdzie znajduje się projekt",
+  "mergedChangeWithFailedChecks": "Scalono {change} w serwisie {place} mimo niezaliczonych kontroli",
+  "mergedFiledNoShownStep": "Kliknięta przez ciebie karta scalenia wymieniała kroki do wykonania po scaleniu, a scalenie nie dodało żadnego z nich do backlogu: {steps}. Twój pierwszy oficer już o tym wie.",
+  "mergedInCommit": "Scalono w commicie {commit}",
+  "mergedInPull": "Scalono w pull requeście {change}",
+  "mergedOn": "Scalono w serwisie {place}",
+  "mergedOnItsOwnAt": "Scalono samodzielnie o {at}",
+  "mergedOutsideNewerOpen": "Scalono zatwierdzoną wersję {change} w serwisie {place}; zmiana pozostaje otwarta z późniejszym wypchnięciem, które wymaga nowej recenzji",
+  "mergedWhereItLives": "Scalono tam, gdzie znajduje się projekt",
+  "mergedWithBatchOn": "Scalono z pakietem {change} w serwisie {place}",
+  "mergedWithBatchWhereItLives": "Scalono z pakietem {change} tam, gdzie znajduje się projekt"
+}

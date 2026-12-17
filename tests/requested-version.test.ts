@@ -3,7 +3,12 @@ import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { hostEnv } from "../src/core/hostEnv";
-import { loadYamlFile, workflowString, workflowValue } from "./helpers/releaseWorkflows";
+import {
+  isCheckout,
+  loadYamlFile,
+  workflowString,
+  workflowValue,
+} from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs";
 
 /**
@@ -42,7 +47,7 @@ const WORKFLOWS = ".github/workflows";
 const REQUESTS = [
   { file: "verify.yml", jobs: ["request"] },
   { file: "source-journeys.yml", jobs: ["source-desktop"] },
-  { file: "windows.yml", jobs: ["build"] },
+  { file: "windows.yml", jobs: ["build", "tests"] },
   { file: "linux-packages.yml", jobs: ["build", "build-arm64"] },
 ];
 
@@ -67,7 +72,7 @@ describe("a check requested by hand", () => {
       for (const job of guardJobs) {
         const steps = jobs[job]?.steps ?? [];
         const guard = steps.findIndex((step) => step.name === GUARD);
-        const checkout = steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"));
+        const checkout = steps.findIndex(isCheckout);
         expect(guard, `${file}:${job}`).toBeGreaterThanOrEqual(0);
         if (checkout >= 0) expect(guard, `${file}:${job}`).toBeLessThan(checkout);
 
@@ -137,8 +142,9 @@ describe("a check requested by hand", () => {
           ),
         );
         for (const step of steps.slice(guard + 1)) {
-          if (!step.uses?.startsWith("actions/checkout@")) continue;
-          if (!String(step.with?.ref ?? "").includes("inputs.ref")) continue;
+          if (!isCheckout(step)) continue;
+          if (!String(step.with?.ref ?? step.env?.SOURCE_REF ?? "").includes("inputs.ref"))
+            continue;
           const runs = workflowValue(condition(step.if), contexts(outcomes, {}), afterRefusal);
           expect(runs, `${file}:${job}: ${step.name}`).toBeFalsy();
         }

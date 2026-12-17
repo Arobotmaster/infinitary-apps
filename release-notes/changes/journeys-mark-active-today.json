@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journeys-mark-active-today",
+      "reason": "Only the journey harness changes: a journey's emulated installed build now opens a data folder already marked active today, so the download server stops counting each journey launch as a Linux copy in use. Nothing a person sees in the app changes."
+    }
+  ]
+}

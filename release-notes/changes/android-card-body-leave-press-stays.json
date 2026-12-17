@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-body-leave-press-stays",
+      "reason": "On Android a press in a card's body that tries to send it to a web address goes nowhere and the body stays, as on the iPhone, and the card form's emulator journey now presses the body's controls only once they show inside the card; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

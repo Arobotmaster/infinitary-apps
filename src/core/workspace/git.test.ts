@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -112,6 +112,27 @@ describe("the host's git calls", () => {
     const repo = scratchDir("infinitary-repo-");
     await git(repo, ["init", "--quiet", "--initial-branch=main"]);
     expect(await git(repo, ["rev-parse", "--is-inside-work-tree"])).toBe("true");
+  });
+
+  // INF-14066: git saves a refreshed index only while it holds index.lock,
+  // and a person's commit made at that moment failed on the lock.
+  it("read a folder's status without taking the lock a commit there needs", async () => {
+    const repo = scratchDir("infinitary-repo-");
+    const file = join(repo, "notes.txt");
+    const index = () => readFileSync(join(repo, ".git", "index"));
+    await git(repo, ["init", "--quiet", "--initial-branch=main"]);
+    writeFileSync(file, "a person's notes\n");
+    await git(repo, ["add", "notes.txt"]);
+    // Saved again with the same words: the index holds the file's old time,
+    // so any status that may lock has something to save.
+    utimesSync(file, new Date(0), new Date(0));
+    const saved = index();
+
+    expect(await git(repo, ["status", "--porcelain"])).toBe("A  notes.txt");
+    expect(index().equals(saved)).toBe(true);
+
+    expect(spawnSync("git", ["-C", repo, "status"], { env: hostEnv() }).status).toBe(0);
+    expect(index().equals(saved)).toBe(false);
   });
 });
 

@@ -23,7 +23,7 @@
 # package list that cannot be downloaded fails the refresh, so an archive that
 # does not answer is never read as a store this system does not package.
 # Every download goes through scripts/apt-next-mirror.sh, which drops a
-# mirror that answers slowly.
+# mirror that answers slowly and waits for the network when no mirror answers.
 #
 # UBUNTU_APT names a folder every case of one check shares, the check's own
 # container and each throwaway one: apt keeps its package lists and the

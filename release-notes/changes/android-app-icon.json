@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-app-icon",
+      "reason": "Gives the Android app Infinitary's own icon on the home screen, in the app list, in recent apps and in Android's settings, with a one-color form for themed icons, where Android drew its default icon before; only internal test builds of the Android app exist yet, so nobody using Infinitary sees it."
+    }
+  ]
+}

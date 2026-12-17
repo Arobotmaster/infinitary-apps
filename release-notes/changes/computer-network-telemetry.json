@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "computer-network-telemetry",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Panels can read network rates and connection latency",
+      "body": "Personal panels can read network receive and send rates when a computer reports them, alongside the first mate's connection latency. The readings use existing resource samples and connection heartbeats.",
+      "noPicture": "The change adds fields to the existing panel read and does not change a built-in view.",
+      "noDocsSite": "The personal panel reference describes the new fields.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

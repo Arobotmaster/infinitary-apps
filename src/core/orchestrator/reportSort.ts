@@ -82,9 +82,9 @@ import type { CarefulReviewOwed, UnstartedReview } from "./carefulReview";
  *     close the sweep turns into its steer: the CREWMATE's turn. No wake;
  *     its next report runs this rule again.
  *  4. The task is held for the captain by its gate and no card is up (a
- *     round cap before the Firstmate's card, or a wait its crewmate
- *     declared with nothing on his screen to answer): the FIRSTMATE's turn,
- *     which owes that card. Wake. Never the crewmate's - it cannot act.
+ *     wait its crewmate declared with nothing on his screen to answer): the
+ *     FIRSTMATE's turn, which owes that card. Wake. Never the crewmate's -
+ *     it cannot act.
  *  4r. The turn left a typed work stall or read-only recovery findings
  *     (INF-1550), and no witness above owns the wait: the FIRSTMATE's
  *     turn, which takes the next consent-free way. Wake. A check-back
@@ -242,8 +242,7 @@ export type Witnesses = {
   browserWithCaptain?: boolean;
   /**
    * The task's gate holds it for the captain and no card is behind it: the
-   * Firstmate owes the card (a round cap before its decision card, or a
-   * wait its crewmate declared with no card up).
+   * Firstmate owes the card (a wait its crewmate declared with no card up).
    */
   captainGateOwed: boolean;
   /**

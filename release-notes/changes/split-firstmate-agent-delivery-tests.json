@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-firstmate-agent-delivery-tests",
+      "reason": "Only the test layout changes: card lifecycle and reply cases move into their own suite, while message and retry cases stay in the delivery suite."
+    }
+  ]
+}

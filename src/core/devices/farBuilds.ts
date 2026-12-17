@@ -32,6 +32,9 @@ export type FarBuildRefusal = Extract<
   "cannot-send" | "no-build" | "build-unverified"
 >;
 
+/** The one Windows build a work's own copy takes: the x64 zip `electron-builder.win.yml` publishes. */
+const WINDOWS_ZIP = { system: "windows", chip: "x64", kind: "zip" } as const;
+
 /** This computer's own app, as another computer of its system may get it. */
 type OwnBuild = { system: "macos"; path: string } | { system: "linux"; path: string };
 
@@ -87,6 +90,36 @@ export class FarBuilds {
     } catch {
       // An offline home can still send its own bundle.
       return null;
+    }
+  }
+
+  /**
+   * Where this version's Windows zip is published, which a Windows PC whose
+   * work keeps its own copy downloads itself (docs/devices.md, "Updating a
+   * Windows PC"). Null when this version published none, as a development
+   * build; a lookup that could not reach the release downloads rejects, so
+   * it is never said to be unpublished.
+   */
+  async windowsDownload(): Promise<{ url: string; sha256: string } | null> {
+    return (await this.options.published?.downloadFor(WINDOWS_ZIP)) ?? null;
+  }
+
+  /**
+   * This version's Windows zip, got and checked here, which this computer
+   * relays to a Windows PC that could not download it itself: no computer
+   * sends a Windows PC a copy of its own app.
+   */
+  async windowsZip(): Promise<FarBuild | { refusal: FarBuildRefusal }> {
+    const { published } = this.options;
+    if (!published) return { refusal: "cannot-send" };
+    try {
+      const got = await published.get(WINDOWS_ZIP);
+      return { form: "zip", path: got.path, sha256: got.sha256 };
+    } catch (error) {
+      if (error instanceof PublishedBuildError && error.reason === "mismatch")
+        return { refusal: "build-unverified" };
+      console.warn("[devices] could not get the published Windows Infinitary:", error);
+      return { refusal: "no-build" };
     }
   }
 

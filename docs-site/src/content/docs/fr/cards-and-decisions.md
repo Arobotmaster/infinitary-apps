@@ -37,7 +37,7 @@ source:
   "#critique-a-plan":
     "b0dd380476e9a04a"
   "#things-only-you-can-do":
-    "025ed1270e1337c3"
+    "c5bd2015e84244b6"
   "#past-cards":
     "db44c21a731ab8a2"
 title: Cartes et décisions
@@ -304,7 +304,7 @@ Parfois, un changement demande après sa fusion quelque chose que vous seul pouv
 La carte de fusion le liste alors après la description du changement, sous « Après la fusion, vous devez… », avec ce qui se passe si vous attendez.
 Un plan peut aussi demander une telle étape, comme un achat ou une demande en votre nom.
 Sa carte la liste sous « Étapes que vous seul pouvez faire », et une fois le plan approuvé, les parties qui en ont besoin l’attendent.
-Un plan en plusieurs parties affiche « Quand chaque partie et chaque étape démarre » sous forme de graphique après son propre texte et ses questions, avec ces étapes juste après ; tout autre plan liste ses étapes en haut.
+Un plan en plusieurs parties affiche « Quand chaque partie et chaque étape démarre » sous forme de graphique après son propre texte et ses questions, avec ces étapes juste après ; tout autre plan liste ses étapes après son propre texte et ses questions, chacune indiquant quand elle vous sollicite, avec la commande d’une étape sous « La commande qu’il exécute ».
 Dans le graphique, chaque partie et chaque étape est une barre placée là où elle démarre, par exemple quand vous approuvez le plan ou quand une partie précédente est fusionnée, avec une ligne pointillée depuis chaque chose qu’elle attend.
 Chaque barre a la même longueur : l’app connaît l’ordre de démarrage des parties, pas leur durée.
 Une légende sous le graphique nomme chaque marque qu’il dessine, et une partie qui livre une modification a sa case de revue minutieuse sur sa ligne ; une partie qui trouve seulement une réponse indique qu’elle ne modifie rien et n’a pas de case.
@@ -313,6 +313,8 @@ La carte d’une étape n’arrive qu’une fois que l’équipage a fini le tra
 Une étape peut aussi attendre une version publiée : sa carte revient dès qu’un des tags de votre projet contient ce travail, et nomme le tag.
 Un plan peut l’indiquer sur sa carte, pour une étape ou pour une partie qui ne doit démarrer qu’une fois qu’une version publiée contient le travail dont elle a besoin, et le diagramme nomme cette attente dans sa ligne.
 
+L’équipage ne liste que ce qu’il ne peut pas faire lui-même.
+Le travail qu’il peut faire, comme configurer quelque chose sur un site web une fois que vous vous y êtes connecté, démarre comme une tâche après la fusion, et le travail qu’une autre tâche fait déjà est laissé à cette tâche.
 La carte qui annonce l’étape et la carte de l’étape elle-même expliquent pourquoi l’équipage ne peut pas la faire à votre place.
 Après la fusion du changement ou l’approbation du plan, chacune de ces actions revient sous forme de carte à part.
 Faites ce qu’elle dit, puis appuyez sur son bouton pour confirmer.
@@ -326,6 +328,7 @@ Dans la fenêtre d’Infinitary sur un ordinateur que l’étape nomme, **Exécu
 Votre terminal affiche à nouveau la commande et ne l’exécute que lorsque vous appuyez sur Retour ; fermer la fenêtre n’exécute rien.
 Son issue revient dans le fil de la carte avec la fin de sa sortie, et une étape terminée par la réussite de sa commande se termine d’elle-même.
 Dans une fenêtre sur un autre ordinateur, ou sur votre téléphone, la carte indique où appuyer sur **Exécuter dans Terminal**.
+Quand un équipier a besoin d’une telle étape avant toute approbation, comme un rapport du disque que seul un administrateur peut lancer, la carte propre à l’étape s’affiche aussitôt, et la carte de l’équipier indique qu’elle est affichée.
 
 ## Cartes passées {#past-cards}
 

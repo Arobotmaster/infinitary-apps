@@ -8,6 +8,7 @@ import {
   type CardPressInput,
   type CardWidth,
   cardMetaWords,
+  cardModelWords,
   cardTakesReplies,
   firstmateOwnCard,
   MERGE_CLOSES_MARK,
@@ -392,6 +393,7 @@ export function StackedCard({
   // of the tasks it acts on or names (#311). Every task key in the card's
   // words is a link on every card, its own task's included.
   const firstmate = firstmateOwnCard(card);
+  const meta = cardMetaWords(card.meta);
   const found = useCardTask(card);
   const task = firstmate ? null : found;
   const groups = footerGroups(card.actions);
@@ -711,11 +713,11 @@ export function StackedCard({
             <CardProjectParts projects={card.projects} cardId={card.id} />
           ) : undefined
         }
-        meta={cardMetaWords(card.meta)}
+        meta={firstmate && card.model ? { author: meta } : meta}
         reviewFinding={Boolean(card.reviewTaskId)}
         quick={card.quick}
         place={card.place}
-        model={card.model}
+        model={cardModelWords(card)}
         revised={card.changes ? revisedLine(card.changes) : undefined}
         asked={
           card.asked ? (
@@ -766,7 +768,8 @@ export function StackedCard({
         }
         attachment={
           !bare &&
-          (refusedLink !== null ||
+          (error ||
+            refusedLink !== null ||
             (card.answerDone && !card.noteDone) ||
             card.attachment ||
             card.files?.length ||
@@ -774,6 +777,7 @@ export function StackedCard({
             secretAsk ||
             secretBring) ? (
             <>
+              {error && <ActionError text={error} />}
               {refusedLink !== null && (
                 <CardRefusedLink href={refusedLink} onDismiss={clearRefusedLink} />
               )}
@@ -824,11 +828,7 @@ export function StackedCard({
         }
         style={style}
       >
-        {error && (
-          <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--text-sm)" }}>
-            <KeyedText text={error} />
-          </p>
-        )}
+        {bare && error && <ActionError text={error} />}
         {folderSaid && (
           <p
             role="status"
@@ -953,6 +953,23 @@ async function draftPickedFirstmateFolder(cardId: string): Promise<void> {
       cardActionErrors: { ...s.cardActionErrors, [cardId]: outcome.text },
     }));
   }
+}
+
+/**
+ * Why the card's press was refused, in the strip above the action row: it
+ * stays in view however far the body is scrolled, where the top of the body
+ * may not be (#1135).
+ */
+function ActionError({ text }: { text: string }) {
+  return (
+    <p
+      role="alert"
+      data-card-action-error=""
+      style={{ margin: 0, color: "var(--danger)", fontSize: "var(--text-sm)" }}
+    >
+      <KeyedText text={text} />
+    </p>
+  );
 }
 
 function AnswerDone({ done }: { done: NonNullable<Card["answerDone"]> }) {

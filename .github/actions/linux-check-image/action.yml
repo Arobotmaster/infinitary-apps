@@ -1,0 +1,19 @@
+name: A Linux package check's system image
+description: >-
+  Pull the image a Linux package check runs its system in, from Docker Hub or,
+  when Docker Hub refuses, from another registry that serves the same image,
+  and name it as Docker Hub does, so the check's own docker run finds it on
+  the runner (pull.sh; docs/linux-packages.md, "The checks").
+inputs:
+  image:
+    description: The image as Docker Hub names it, such as ubuntu:26.04 or opensuse/leap:16.0
+    required: true
+runs:
+  using: composite
+  steps:
+    # The script beside this action, so a stable that checks out its alpha's
+    # older source still pulls this way.
+    - shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+      run: bash "$GITHUB_ACTION_PATH/pull.sh" "$IMAGE"

@@ -7,7 +7,7 @@ source:
   "#add-a-computer":
     "4c6a82734bedff90"
   "#control-your-first-mate-from-another-computer":
-    "ad2a81c593365b72"
+    "c2534d300cf2cdb3"
   "#keep-several-first-mates":
     "c68466f31df2f3f3"
   "#rename-a-computer":
@@ -25,7 +25,7 @@ source:
   "#files-on-another-computer":
     "d6e1536f63b7c2d1"
   "#move-your-first-mate":
-    "1135aea5a1ce72de"
+    "9784686e5f63c0e8"
   "#keep-a-copy-on-another-computer":
     "99f32f246ccf2f87"
   "#take-over":
@@ -102,7 +102,7 @@ Vous pouvez aussi rejoindre depuis l’autre ordinateur : à son premier lancem
 ## Piloter votre second depuis un autre ordinateur {#control-your-first-mate-from-another-computer}
 
 Une fois qu’un ordinateur a rejoint, ouvrir Infinitary dessus affiche votre second.
-Le haut de la fenêtre indique « Contrôle de votre second sur » suivi du nom de cet ordinateur.
+Le haut de la fenêtre affiche le nom de cet ordinateur après un point ; laissez le pointeur sur le point, ou atteignez-le avec Tab, pour lire « Contrôle de » suivi de ce nom.
 Vos cartes, vos tâches et votre conversation restent sur l’ordinateur où vit votre second.
 
 Chaque ordinateur garde ses propres Apparence, Clavier et Panneaux.
@@ -235,9 +235,14 @@ Si vous connaissez une autre adresse pour cet ordinateur, par exemple un port re
 Si le nouvel ordinateur répond à cette adresse, vos appareils l’essaient en premier après le déplacement.
 Sur un Mac où macOS n’a pas laissé Infinitary utiliser votre réseau local, la liste le dit et nomme où l’autoriser : Réglages Système › Confidentialité et sécurité › Réseau local.
 Vos autres ordinateurs, fenêtres et téléphones connectés l’appellent aussi, chacun par son propre Tailscale intégré lorsqu’il est activé, et la liste nomme ceux qui l’ont joint ; un appareil qui n’a pas pu apparaît en avertissement avec chaque adresse essayée, et **Déplacer maintenant** reste possible, car vous joindrez peut-être votre second autrement après le déplacement.
+La liste propose aussi **Démarrer le second à la connexion sur Mac mini**, avec le nom de cet ordinateur, et c’est activé sauf si vous décochez la case.
+À l’arrivée de votre second, Activité indique s’il y démarre à la connexion ; vous pouvez changer cela plus tard avec **Ouvrir à la connexion** dans Réglages → **Général** sur cet ordinateur.
 Une fois qu’il y tourne, cet ordinateur peut contrôler et faire tourner votre second.
 L’ordinateur qu’il a quitté continue à prendre du travail, et garde **Peut contrôler votre second** et **Peut faire tourner votre second** activés, sauf si vous avez désactivé l’un d’eux pour lancer le déplacement.
-Vos [Secrets](/fr/secrets/#when-your-first-mate-moves) partent avec lui une fois que vous confirmez sur l’ordinateur qu’il quitte, et vous vous reconnectez là-bas à vos abonnements.
+Il garde les abonnements et les autres connexions que votre second y avait, et prend donc du travail sans vous demander de vous reconnecter.
+Vos [Secrets](/fr/secrets/#when-your-first-mate-moves) partent avec lui une fois que vous confirmez sur l’ordinateur qu’il quitte, et vous vous reconnectez là-bas seulement aux abonnements qui lui manquent.
+Ce que cet ordinateur exécutait déjà pour vous revient à votre second : ses abonnements, ses autres connexions et ses tâches, si bien qu’il reste un seul ordinateur dans votre liste.
+Si votre second s’y est installé avec une version antérieure, il fait de même au premier démarrage après une mise à jour, et Activité le dit une fois ; s’il n’y arrive pas, la ligne de cet ordinateur dans Réglages → **Appareils** le dit, son travail continue comme avant, et votre second réessaie après sa prochaine mise à jour.
 Quand un ordinateur manque de l’espace disque dont le déplacement a besoin, **Chercher de l’espace à libérer** sous cette ligne demande à votre second d’y regarder ; sa carte liste ce qui peut partir, et rien n’est supprimé sans votre choix.
 
 ## Garder une copie sur un autre ordinateur {#keep-a-copy-on-another-computer}

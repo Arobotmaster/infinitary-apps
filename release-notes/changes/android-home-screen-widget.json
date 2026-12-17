@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-home-screen-widget",
+      "reason": "Gives the Android app the iPhone's home screen widget in three sizes, drawn from a sealed record kept out of backups, with links that open a card, a task or the message box; no Android build is released to anyone until the Play release workflow lands, so nobody using Infinitary can see it yet, and the docs site has no Android page to name."
+    }
+  ]
+}

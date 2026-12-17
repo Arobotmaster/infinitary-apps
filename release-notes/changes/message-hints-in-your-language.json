@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "message-hints-in-your-language",
+      "kind": "fix",
+      "area": "message-box",
+      "title": "The message box's hints read in your language",
+      "body": "When the app speaks a language other than English, the hints in the empty message box now read in that language too: the dictation key hint, the line when dictation is off, the first-task hint and the lines while a subscription is missing or a connection needs a check. The message box over other apps follows the same language. In a narrow window, each language has shorter forms that still name your dictation key.",
+      "picture": {
+        "dark": "message-hints-in-your-language-dark.webp",
+        "light": "message-hints-in-your-language-light.webp",
+        "alt": "The empty message box in a German window, its hint reading tippen oder rechte ⌥ drücken/halten zum Sprechen"
+      },
+      "noDocsSite": "The docs site's English pages quote the English hints, which read the same as before.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journeys-keep-grok-turns-local",
+      "reason": "Keeps the turns and pictures of a made-up Grok sign-in in the end-to-end journeys on a local port, with a development-only address setting an installed app never reads; it changes only how the app is tested."
+    }
+  ]
+}

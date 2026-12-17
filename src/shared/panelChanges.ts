@@ -151,6 +151,7 @@ export const PANEL_CHANGES = {
   "window-wash": true,
   "window-size": true,
   "crew-model-names": true,
+  "crew-labels": true,
   "crew-grouping": true,
   "side-by-side-views": true,
   "ambient-music": true,

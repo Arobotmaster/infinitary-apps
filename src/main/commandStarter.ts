@@ -177,7 +177,7 @@ export function commandStarter(options: {
     },
     atLogin: {
       get: () => runAgentAtLogin(context),
-      set: (enabled) => setRunAgentAtLogin(context, enabled),
+      set: (enabled) => void setRunAgentAtLogin(context, enabled),
     },
     inPlace: () => runAgentInPlace(context),
     stop: (how) => stopRunAgent(context, how),
@@ -190,6 +190,24 @@ export function commandStarter(options: {
       }
     },
   };
+}
+
+/**
+ * Lets this computer's run agent go for good once the window opened as
+ * another computer's view (docs/view.md, "Added by a command or its
+ * address"): a grant that came while the window was closed takes the
+ * window's starter away and leaves the agent Start at login put in place,
+ * whose run has nothing to run beside the view. `starter` reaches that
+ * agent's files and job; nothing is asked of a service manager with no agent
+ * in place, and one that would not let it go is said in the window's log.
+ */
+export async function letViewAgentGo(starter: CommandStarter | null): Promise<void> {
+  if (!starter?.inPlace()) return;
+  try {
+    await starter.stop({ forget: true, run: null });
+  } catch (error) {
+    console.warn(`[run] could not let the command's agent go: ${(error as Error).message}`);
+  }
 }
 
 /**

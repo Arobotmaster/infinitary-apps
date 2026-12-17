@@ -177,6 +177,8 @@ extension PhoneJourney {
         showCard(againTitle)
         let noteDone = app.buttons["note-done"]
         XCTAssertTrue(noteDone.waitForPresence(timeout: 10), app.debugDescription)
+        // INF-14163: a note's button takes no press until its body has drawn.
+        waitUntilEnabled(noteDone)
         tapOnPhone(noteDone)
         XCTAssertTrue(cardHeading(againTitle).waitForAbsence(timeout: 10), app.debugDescription)
         _ = try await home("sent-past", body: againID)

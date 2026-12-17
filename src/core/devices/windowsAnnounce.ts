@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { hostname } from "node:os";
 import { hostEnv } from "../hostEnv";
-import { encodedCommand, windowsPowerShell } from "../storage/ownerOnly";
+import { encodedCommand, windowsPowerShell, windowsPowerShellEnv } from "../storage/ownerOnly";
 import { ANNOUNCE_SERVICE } from "./announce";
 import type { DnsSdRun } from "./dnsSd";
 
@@ -141,8 +141,9 @@ export function runWindowsAnnouncement(env: NodeJS.ProcessEnv = process.env): Dn
       host: `${hostname() || env.COMPUTERNAME || "localhost"}.local`,
       port: Number(port),
     };
+    const powershell = windowsPowerShell(env);
     const child = spawn(
-      windowsPowerShell(env),
+      powershell,
       [
         "-NoLogo",
         "-NoProfile",
@@ -153,7 +154,10 @@ export function runWindowsAnnouncement(env: NodeJS.ProcessEnv = process.env): Dn
         encodedCommand(ANNOUNCE_SCRIPT),
       ],
       {
-        env: { ...hostEnv(), INFINITARY_ANNOUNCE: JSON.stringify(ask) },
+        env: {
+          ...windowsPowerShellEnv(hostEnv(), powershell),
+          INFINITARY_ANNOUNCE: JSON.stringify(ask),
+        },
         stdio: ["pipe", "pipe", "pipe"],
         windowsHide: true,
       },

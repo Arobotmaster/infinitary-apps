@@ -36,7 +36,12 @@ const RULE_KIND: Partial<Record<ModelReason["rule"], string>> = {
 
 function kindWord(reason: ModelReason): string | null {
   if (reason.operation || reason.rule === "R12") return m.modelWhyKindOperation();
-  switch (reason.work ?? reason.kind ?? RULE_KIND[reason.rule]) {
+  return workKindWord(reason.work ?? reason.kind ?? RULE_KIND[reason.rule]);
+}
+
+/** A kind of work in words, as task classification names it; null for a kind this build does not know. */
+export function workKindWord(kind: string | undefined): string | null {
+  switch (kind) {
     case "plan":
       return m.modelWhyKindPlan();
     case "research":

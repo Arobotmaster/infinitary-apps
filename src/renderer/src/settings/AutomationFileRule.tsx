@@ -5,6 +5,7 @@ import type React from "react";
 import { useState } from "react";
 import { Button } from "../design";
 import { messageOf } from "./automationParts";
+import { ProjectFilesLink } from "./ProjectFilesLink";
 import { SettingError } from "./settingRows";
 
 /** A commit as Settings names it: its first seven characters. */
@@ -28,7 +29,10 @@ export function FileRuleSource({ rule }: { rule: AutomationRule }) {
           commit: shortCommit(source.commit),
         })}
       </span>
-      <span>{m.projectFilesSetup({ json: source.json, md: source.md })}</span>
+      <span>
+        {m.projectFilesSetup({ json: source.json, md: source.md })}{" "}
+        <ProjectFilesLink section="automations" />
+      </span>
     </div>
   );
 }

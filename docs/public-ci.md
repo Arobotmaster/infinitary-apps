@@ -162,7 +162,7 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   | `duplicate` | adds `duplicate` | as not planned |
   | `needs-info` | adds `waiting on author` | no |
   | `accepted` | adds `accepted` | no |
-  | `declined` | none | as not planned |
+  | `declined` | takes `accepted` off | as not planned |
   | `answered` | none | as completed |
   | `changes-requested` (pull requests only) | adds `waiting on author` | no |
   | `released` | adds `released` | as completed, if still open |

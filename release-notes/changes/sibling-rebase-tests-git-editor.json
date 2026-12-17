@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "sibling-rebase-tests-git-editor",
+      "reason": "Test-only fix: the catalog merge and workspace service tests give their resolved rebases an editor that accepts the message, so they pass in a shell that sets GIT_EDITOR=false; no app behavior changes."
+    }
+  ]
+}

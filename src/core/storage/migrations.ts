@@ -7,6 +7,7 @@ import {
   addCardLiveReads,
   addCardMessageFiles,
   addCardMessagePictures,
+  addCardWriterColumns,
   clearInterimAnswers,
   migrateCardEffects,
   migrateOneMergeEffect,
@@ -1705,4 +1706,22 @@ export const MIGRATIONS: readonly Migration[] = [
   addQuietLookFacts,
   // A finished task's time, kept; its own comment says what and how to undo it.
   addTaskTimeTotals,
+  // CardStore alone writes attribution; drop the three nullable columns to reverse.
+  addCardWriterColumns,
+  // A task's short title (docs/task-record.md, "A task's short title"): null
+  // on every existing task, which reads its title's first three words.
+  // `TaskService` is the only writer; no published view reads it. Dropping
+  // the column reverses it.
+  (db) => addColumn(db, "tasks", "short_title", "TEXT"),
+  // The registry an added npm runbook or panel was packed from, which the
+  // administrator's install sources judge it by (docs/managed-policy.md,
+  // "Install sources"). Null on every existing row: such an item counts as
+  // from an unknown registry, so a policy that limits npm keeps it from
+  // serving until it is added again. `PluginRecords` is the only writer; no
+  // published view reads it. Dropping the column reverses it.
+  (db) => addColumn(db, "plugins", "registry", "TEXT"),
+  // A message the captain spoke on a call (docs/live-voice.md): 1 on a spoken
+  // message, null on every existing row, which reads typed. `AskStore` is the
+  // only writer; no published view reads it. Dropping the column reverses it.
+  (db) => addColumn(db, "captain_asks", "spoken", "INTEGER"),
 ];

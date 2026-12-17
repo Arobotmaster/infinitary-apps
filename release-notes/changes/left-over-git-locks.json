@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "left-over-git-locks",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A project's folder is cleaned up again after an interrupted cleanup",
+      "body": "An interrupted cleanup of a project's folder could leave an empty file behind that made every later cleanup fail, so the folder kept growing. When a cleanup fails, Infinitary now removes such files once they are an hour old and cleans up again.",
+      "noPicture": "Nothing on screen changes: the project's folder is cleaned up behind the window.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

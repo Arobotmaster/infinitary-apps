@@ -1,0 +1,6 @@
+{
+  "closedDropped": "Zadanie {key} porzucone",
+  "closedFinished": "Zadanie {key} ukończone",
+  "closedMerged": "Zadanie {key} scalone",
+  "closedReleased": "Zadanie {key} wydane"
+}

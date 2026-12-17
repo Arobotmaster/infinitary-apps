@@ -33,10 +33,28 @@ export async function readRemotes(path: string): Promise<MovedProject["remotes"]
     .filter(Boolean);
   const remotes: MovedProject["remotes"] = [];
   for (const name of names.slice(0, 32)) {
-    const url = (
-      await git(path, ["remote", "get-url", name], { timeoutMs: 10_000 }).catch(() => "")
+    // The address as saved, never as a url.<base>.insteadOf rule rewrites it,
+    // which `git remote get-url` applies: the new home compares the folder's
+    // saved address with the project's and asks when they differ. A remote
+    // kept outside the config (.git/remotes) has only get-url's reading.
+    const saved = (
+      await git(path, ["config", "--get-all", `remote.${name}.url`], { timeoutMs: 10_000 }).catch(
+        () => "",
+      )
+    )
+      .split("\n")[0]
+      ?.trim();
+    const url =
+      saved ||
+      (await git(path, ["remote", "get-url", name], { timeoutMs: 10_000 }).catch(() => "")).trim();
+    // The branch the remote's HEAD names, which a bundle can only carry as a commit.
+    const head = (
+      await git(path, ["symbolic-ref", "--quiet", "--short", `refs/remotes/${name}/HEAD`], {
+        timeoutMs: 10_000,
+      }).catch(() => "")
     ).trim();
-    if (url) remotes.push({ name, url });
+    const branch = head.startsWith(`${name}/`) ? head.slice(name.length + 1) : "";
+    if (url) remotes.push({ name, url, ...(branch ? { head: branch } : {}) });
   }
   return remotes;
 }

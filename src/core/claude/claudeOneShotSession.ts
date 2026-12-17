@@ -99,13 +99,14 @@ export class ClaudeOneShotSession extends ClaudeQueryCore<SessionEvent> implemen
     const exit = new ClaudeClientExit();
     let query: Query;
     try {
-      const policy = await readClaudeWorkSettings(this.deps.resolveWorkSettings);
+      const configDir = configDirFor(this.deps, this.accountId);
+      const policy = await readClaudeWorkSettings(this.deps.resolveWorkSettings, configDir);
       // Abort and dispose settle the turn and return the lease while settings are pending.
       if (!this.turn) return;
       const options = claudeSessionOptions({
         spec: this.spec,
         env: this.env,
-        configDir: configDirFor(this.deps, this.accountId),
+        configDir,
         executable: resolveClaudeExecutable(this.env),
         stderr: (data) => this.deps.log?.(data.trimEnd()),
         exit,

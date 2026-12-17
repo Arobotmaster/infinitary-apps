@@ -1,5 +1,6 @@
 import { getBuiltinProviders } from "@earendil-works/pi-ai/providers/all";
 import {
+  CUSTOM_REMOVED_REQUEST_KEYS,
   CUSTOM_RESERVED_REQUEST_KEYS,
   CUSTOM_THINKING_LEVELS,
   type CustomCompaction,
@@ -295,7 +296,11 @@ function requestFieldsOf(
       if (!isObject(value)) throw new Invalid();
       const kept: Json = {};
       for (const [key, param] of Object.entries(value)) {
-        if ((CUSTOM_RESERVED_REQUEST_KEYS as readonly string[]).includes(key))
+        if (
+          ([...CUSTOM_RESERVED_REQUEST_KEYS, ...CUSTOM_REMOVED_REQUEST_KEYS] as string[]).includes(
+            key,
+          )
+        )
           unused(`${path}.${key}`);
         else kept[key] = param;
       }

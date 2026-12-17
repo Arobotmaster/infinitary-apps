@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "progress-answer-asks-next-note",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Claude crewmates' Progress dots move as each step finishes",
+      "body": "A crewmate running on Claude now marks each step of its plan done as it finishes, so the Progress dots on a task move while it works. Before, the dots could stay on the first step until the crewmate reported.",
+      "noPicture": "The existing Progress dots look the same; they now move at each step.",
+      "noDocsSite": "The docs site does not describe a task's Progress dots; this fix changes when they move, not what they are.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

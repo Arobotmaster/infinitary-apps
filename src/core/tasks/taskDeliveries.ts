@@ -1,19 +1,18 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import {
-  AFTER_MERGE_TITLE_PREFIX,
-  type AfterMergeShown,
-  type AfterMergeStep,
-  afterMergeShapeRefusal,
-  type FiledAfterMergeStep,
-  type FirstmateAfterMergeStep,
+import type {
+  AfterMergeShown,
+  AfterMergeStep,
+  FiledAfterMergeStep,
+  FirstmateAfterMergeStep,
+  RaisedRequiredAction,
 } from "@shared/afterMerge";
 import {
   type AllowanceOffer,
   allowanceRowWords,
   type CaptainAllowance,
 } from "@shared/captainAllowances";
-import type { ChangePresentationRecord } from "@shared/changePresentation";
+import type { ChangePresentationRecord, PresentationReceipt } from "@shared/changePresentation";
 import { englishOf, type Said } from "@shared/i18n/said";
 import {
   checkYesCovers,
@@ -22,6 +21,7 @@ import {
   validationConsentWords,
 } from "@shared/liveValidation";
 import { isForkReview } from "@shared/mergeReview";
+import { samePresentationDestination } from "@shared/presentationDestination";
 import {
   type CaptainAction,
   captainActionResult,
@@ -45,10 +45,11 @@ import {
   withWriteAskOutcome,
 } from "@shared/writeAsk";
 import { zodRefusal } from "@shared/zodRefusal";
-import { renderFollowupBrief } from "../orchestrator/intentBrief";
 import {
+  branchStories,
   currentChange,
-  placeStories,
+  type StoryRequest,
+  storyKeptFor,
   storyLedgerOf,
   storyLedgers,
   storyNeverSent,
@@ -66,15 +67,17 @@ import type {
   TaskRecord,
 } from "../storage/taskRecords";
 import { completionAllowed, TerminalComputerList } from "../terminalStep/terminalComputers";
-import { fileFirstmateSteps } from "./firstmateSteps";
+import { AfterMergeSteps } from "./afterMergeSteps";
 import { decideValidation, recordValidation } from "./liveValidation";
+import { captainMergeCard, clickedShownRevision } from "./mergeClick";
 import { moveOwnBranch, type OwnBranchMove } from "./ownBranchMove";
 import { keptStepTag, stepWaits } from "./stepWaits";
 import { deliveryRetiredAtOrigin } from "./taskDeliveryRetire";
 import { TaskGraphRefusal } from "./taskGraph";
 import { TaskService } from "./taskService";
 import { type DeliveryObservation, keyOrId, type TaskWriter } from "./taskWriter";
-import { liveWaitCycle } from "./waitCycles";
+
+export { captainMergeCard, clickedShownRevision };
 
 /** What a required-action correction did (`TaskService.delivery.reviseRequiredAction`). */
 export type RequiredActionRevision =
@@ -108,17 +111,50 @@ export type ChangeEvidenceUpdate = Partial<
 >;
 
 /**
+ * Where a story named by branch is kept: that branch, or the current change's with none named,
+ * and the review's number where the branch is the selected contributor's.
+ */
+function storyPlace(
+  record: TaskRecord,
+  branch: string | undefined,
+): { target: string; forkNumber: number | undefined } {
+  const target = branch ?? currentChange(record.delivery, record.branch).branch;
+  const selected = record.delivery?.checkTarget;
+  return {
+    target,
+    forkNumber:
+      selected && isForkReview(selected) && target === selected.branch
+        ? selected.number
+        : undefined,
+  };
+}
+
+/** One file sent to one place, whichever request's story keeps the receipt. */
+function sameReceipt(left: PresentationReceipt, right: PresentationReceipt): boolean {
+  return (
+    left.digest === right.digest &&
+    left.mediaType === right.mediaType &&
+    samePresentationDestination(left.destination, right.destination)
+  );
+}
+
+/**
  * The delivery records of a task's change: its evidence and presentation,
  * live validation, write asks, a pending settle, and the required
  * actions the captain completes. Reached as `tasks.delivery`.
  */
 export class TaskDeliveries {
   readonly terminalComputers = new TerminalComputerList();
+  private readonly afterMerge: AfterMergeSteps;
 
   constructor(
     private readonly writer: TaskWriter,
     private readonly tasks: TaskService,
-  ) {}
+  ) {
+    this.afterMerge = new AfterMergeSteps(writer, tasks, (id, entry) =>
+      this.recordAllowance(id, entry),
+    );
+  }
 
   recordLiveValidation(
     id: string,
@@ -429,16 +465,29 @@ export class TaskDeliveries {
         ? unbound
         : undefined;
     }
-    return storyLedgerOf(
-      record.delivery,
-      record.branch,
-      branch ?? currentChange(record.delivery, record.branch).branch,
-      record.delivery?.checkTarget &&
-        isForkReview(record.delivery.checkTarget) &&
-        (!branch || branch === record.delivery.checkTarget.branch)
-        ? record.delivery.checkTarget.number
-        : undefined,
-    );
+    return this.presentationFor(id, branch);
+  }
+
+  /**
+   * The story ledger one request of `branch` writes to (#354), the current change's with none
+   * named. A branch whose stories are all on other requests answers its first, so the caller
+   * can say what that one is on.
+   */
+  presentationFor(
+    id: string,
+    branch?: string,
+    request?: StoryRequest,
+  ): ChangePresentationRecord | undefined {
+    const record = this.writer.mustGet(id);
+    const { target, forkNumber } = storyPlace(record, branch);
+    return storyLedgerOf(record.delivery, record.branch, target, forkNumber, request);
+  }
+
+  /** Every story `branch` keeps, one for each request that went from it (#354). */
+  presentationsOn(id: string, branch?: string): ChangePresentationRecord[] {
+    const record = this.writer.mustGet(id);
+    const { target, forkNumber } = storyPlace(record, branch);
+    return branchStories(record.delivery, record.branch, target, forkNumber);
   }
 
   /** Retire active ledgers only; the change record keeps its historical versions. */
@@ -453,37 +502,79 @@ export class TaskDeliveries {
     id: string,
     update: (current: ChangePresentationRecord | undefined) => ChangePresentationRecord,
     branch?: string,
+    request?: StoryRequest,
   ): void {
     this.writer.write(() => {
       const record = this.writer.mustGet(id);
       if (record.status === "done" || record.status === "dropped")
         throw new Error("A closed task cannot publish another story.");
-      const target = branch ?? currentChange(record.delivery, record.branch).branch;
-      const ledgers = storyLedgers(record.delivery);
-      const forkNumber =
-        record.delivery?.checkTarget &&
-        isForkReview(record.delivery.checkTarget) &&
-        target === record.delivery.checkTarget.branch
-          ? record.delivery.checkTarget.number
-          : undefined;
-      const previous = storyLedgerOf(record.delivery, record.branch, target, forkNumber);
+      const { target, forkNumber } = storyPlace(record, branch);
+      const previous = storyLedgerOf(record.delivery, record.branch, target, forkNumber, request);
       const next = {
         ...update(previous),
         branch: target,
         ...(forkNumber !== undefined ? { forkNumber } : {}),
       };
-      this.writer.patch(id, {
-        delivery: this.writer.mergeDelivery(
-          record,
-          placeStories(
-            [...ledgers.filter((ledger) => ledger !== previous), next],
-            record.branch,
-            currentChange(record.delivery, record.branch).branch,
-            forkNumber,
-          ),
-        ),
-        updatedAt: this.writer.now(),
-      });
+      this.keepStories(record, [
+        next,
+        ...storyLedgers(record.delivery).filter((ledger) => ledger !== previous),
+      ]);
+    })();
+  }
+
+  /** `mergeDelivery` places the current change's; the one last written leads its branch's others. */
+  private keepStories(record: TaskRecord, ledgers: ChangePresentationRecord[]): void {
+    this.writer.patch(record.id, {
+      delivery: this.writer.mergeDelivery(record, {
+        presentation: undefined,
+        presentations: ledgers,
+      }),
+      updatedAt: this.writer.now(),
+    });
+  }
+
+  /**
+   * Offer a branch's newest saved `revision` onto a base that none of its stories is for (#354):
+   * the new request takes a ledger of its own, so the others keep theirs as they are. A revision
+   * another request carries is copied and one it never carried moves, since it is this request's
+   * now; a file already sent keeps its receipt, and is not sent again.
+   */
+  offerPresentation(id: string, branch: string, revision: number, request: StoryRequest): void {
+    this.writer.write(() => {
+      const record = this.writer.mustGet(id);
+      if (record.status === "done" || record.status === "dropped")
+        throw new Error("A closed task cannot publish another story.");
+      const { target, forkNumber } = storyPlace(record, branch);
+      const stories = branchStories(record.delivery, record.branch, target, forkNumber);
+      const kept = storyKeptFor(stories, request);
+      const newest = (ledger: ChangePresentationRecord) => ledger.revisions.at(-1)?.revision;
+      const source = stories.find((ledger) => ledger !== kept && newest(ledger) === revision);
+      const story = source?.revisions.at(-1);
+      if (!source || !story || revision <= ((kept && newest(kept)) ?? 0)) return;
+      const carried = [source.publication, source.published, source.completion].some(
+        (sent) => sent?.revision === revision,
+      );
+      const held = kept?.receipts ?? [];
+      const offered: ChangePresentationRecord = {
+        ...kept,
+        branch,
+        revisions: [...(kept?.revisions ?? []), story],
+        receipts: [
+          ...held,
+          ...source.receipts.filter((receipt) => !held.some((own) => sameReceipt(own, receipt))),
+        ],
+        ...(source.pipelineRecord ? { pipelineRecord: true as const } : {}),
+      };
+      const left =
+        carried || source.revisions.length === 1
+          ? source
+          : { ...source, revisions: source.revisions.slice(0, -1) };
+      this.keepStories(record, [
+        offered,
+        ...storyLedgers(record.delivery)
+          .filter((ledger) => ledger !== kept)
+          .map((ledger) => (ledger === source ? left : ledger)),
+      ]);
     })();
   }
 
@@ -505,22 +596,10 @@ export class TaskDeliveries {
         throw new Error(`${to} keeps a story of its own.`);
       if (!storyNeverSent(source))
         throw new Error(`The story of ${from} was sent where the project lives and stays with it.`);
-      const target = record.delivery?.checkTarget;
-      this.writer.patch(id, {
-        delivery: this.writer.mergeDelivery(
-          record,
-          placeStories(
-            [
-              ...storyLedgers(record.delivery).filter((ledger) => ledger !== source),
-              { ...source, branch: to },
-            ],
-            record.branch,
-            currentChange(record.delivery, record.branch).branch,
-            target && isForkReview(target) ? target.number : undefined,
-          ),
-        ),
-        updatedAt: this.writer.now(),
-      });
+      this.keepStories(record, [
+        { ...source, branch: to },
+        ...storyLedgers(record.delivery).filter((ledger) => ledger !== source),
+      ]);
     })();
   }
 
@@ -891,10 +970,25 @@ export class TaskDeliveries {
     })();
   }
 
-  /** Called inside successful close's transaction; receipts make restart/retry recovery idempotent. */
-  activateRequiredActions(sourceId: string): void {
+  /**
+   * Files a crewmate's steps marked now in one write, leaving the task's kept
+   * declaration as it stands: only a later merge card's or plan's declaration
+   * replaces that (docs/required-actions.md, "A step the captain needs now").
+   */
+  fileRequiredActionsNow(id: string, offer: RequiredActionOffer): void {
+    this.writer.write(() => {
+      const actions = this.validateRequiredActions(id, offer.actions);
+      this.activateRequiredActions(id, { ...offer, actions });
+    })();
+  }
+
+  /**
+   * Called inside successful close's transaction; receipts make restart/retry
+   * recovery idempotent. `given` files that offer instead of the kept one.
+   */
+  activateRequiredActions(sourceId: string, given?: RequiredActionOffer): void {
     const source = this.writer.mustGet(sourceId);
-    const offer = source.delivery?.requiredActionOffer;
+    const offer = given ?? source.delivery?.requiredActionOffer;
     if (!offer) return; // Historical offers are unknown, not an empty declaration.
     for (const action of offer.actions) {
       const receipt = `${sourceId}:${offer.offerId}:${action.id}`;
@@ -1004,436 +1098,53 @@ export class TaskDeliveries {
   }
 
   /**
-   * Why a story's after-merge steps cannot stand (INF-2796), read when the
-   * story is prepared: a step's shape (`afterMergeShapeRefusal`), and each
-   * task and project it names. An existing task the merge would start must
-   * be open and not yet started: a running or closed task has nothing to
-   * start. A step may not wait on its own origin, whose merge it follows,
-   * and each task a step holds must wait on the origin now (`holdsRefusal`).
+   * The open required actions the source's kept declaration raised, one per
+   * row, as its merge's settled wake names them. A row shared with another
+   * source counts once it holds this source's requirement.
    */
+  raisedRequiredActions(sourceId: string): RaisedRequiredAction[] {
+    const offer = this.tasks.get(sourceId)?.delivery?.requiredActionOffer;
+    if (!offer?.actions.length) return [];
+    const ids = new Set(offer.actions.map((action) => action.id));
+    return this.tasks
+      .listWithRequirementFrom(sourceId, [])
+      .filter(
+        (row) =>
+          row.status === "open" &&
+          row.delivery?.captainAction?.requirements.some(
+            (requirement) =>
+              requirement.source === sourceId &&
+              requirement.offer === offer.offerId &&
+              ids.has(requirement.action.id),
+          ),
+      )
+      .map((row) => ({ key: keyOrId(row), title: row.title }));
+  }
+
+  // The story's after-merge steps (afterMergeSteps.ts).
+
   afterMergeRefusal(sourceId: string, steps: readonly AfterMergeStep[]): string | undefined {
-    const held = new Set<string>();
-    for (const [index, step] of steps.entries()) {
-      const shape = afterMergeShapeRefusal(step, index);
-      if (shape) return shape;
-      const at = `afterMerge step ${index + 1}`;
-      if (step.task) {
-        const named = this.tasks.resolve(step.task);
-        if (!named) return `${at} names no task "${step.task}".`;
-        if (named.id === sourceId) return `${at} names this task itself.`;
-        if (named.status !== "open" || named.startedAt !== null)
-          return `${at} names ${keyOrId(named)}, which is ${named.status === "open" || named.status === "active" ? "already running" : "closed"}; only an unstarted open task can start at the merge.`;
-        // Already set to start on its own, it could start before this merges.
-        if (
-          named.startPolicy === "when-ready" &&
-          !this.tasks.graph.blockers(named.id).some((blocker) => blocker.id === sourceId)
-        )
-          return `${at} names ${keyOrId(named)}, which is already set to start on its own and could start before this merges.`;
-      }
-      if (step.project) {
-        const project =
-          this.tasks.projects.byKey(step.project) ?? this.tasks.projects.get(step.project);
-        if (!project || project.archivedAt !== null)
-          return `${at} names no project "${step.project}".`;
-      }
-      const placing = this.stepRepository(sourceId, step, at);
-      if ("refused" in placing) return placing.refused;
-      for (const ref of step.blockedBy ?? []) {
-        const blocker = this.tasks.resolve(ref);
-        if (!blocker) return `${at} waits for no task "${ref}".`;
-        if (blocker.id === sourceId) return `${at} waits for this task, which it already follows.`;
-        const named = step.task ? this.tasks.resolve(step.task) : undefined;
-        if (named && this.waitCycle(blocker.id, named.id))
-          return `${at} waits for ${keyOrId(blocker)}, which already waits for ${keyOrId(named)}; nothing could ever start.`;
-      }
-      const holding = this.holdsRefusal(sourceId, step, at, held);
-      if (holding) return holding;
-    }
-    return undefined;
+    return this.afterMerge.afterMergeRefusal(sourceId, steps);
   }
 
-  /**
-   * Where a new step works (INF-4220): its project's repository it names,
-   * else the origin's in the origin's project, else the step's project's
-   * only one. A step filed in another project of several repositories must
-   * name one, and is refused with their names, so nothing is guessed.
-   */
-  private stepRepository(
-    sourceId: string,
-    step: AfterMergeStep,
-    at: string,
-  ): { projectId: string; repoId: string | null } | { refused: string } {
-    const source = this.tasks.get(sourceId);
-    const named = step.project
-      ? (this.tasks.projects.byKey(step.project) ?? this.tasks.projects.get(step.project))
-      : undefined;
-    const project =
-      named && named.archivedAt === null
-        ? named
-        : source && this.tasks.projects.get(source.projectId);
-    if (!project) return { projectId: source?.projectId ?? "", repoId: source?.repoId ?? null };
-    const repositories = this.tasks.projects.repositoriesOf(project.id);
-    const names = repositories.map((repository) => repository.name).join(", ");
-    if (step.repository) {
-      const wanted = step.repository.trim().toLowerCase();
-      const found = repositories.find(
-        (repository) =>
-          repository.id === step.repository?.trim() || repository.name.toLowerCase() === wanted,
-      );
-      return found
-        ? { projectId: project.id, repoId: found.id }
-        : {
-            refused: repositories.length
-              ? `${at} names no repository "${step.repository}" in ${project.name}; its repositories are ${names}.`
-              : `${at} names a repository, and ${project.name} holds none.`,
-          };
-    }
-    if (source && project.id === source.projectId)
-      return { projectId: project.id, repoId: source.repoId };
-    if (repositories.length > 1)
-      return {
-        refused: `${at} is filed in ${project.name}, which holds several repositories (${names}): name the one it works in with repository.`,
-      };
-    return { projectId: project.id, repoId: repositories[0]?.id ?? null };
-  }
-
-  /**
-   * Why a step's `holds` cannot stand (INF-3846 piece 4): each key must name
-   * live work that waits on this task now, held by one step only, and never
-   * the step's own task or work the step waits for, whose wait on the step
-   * would close a cycle. Which waiters still need the rest is the
-   * crewmate's judgment; the host checks only that the move can be made.
-   */
-  private holdsRefusal(
-    sourceId: string,
-    step: AfterMergeStep,
-    at: string,
-    held: Set<string>,
-  ): string | undefined {
-    const named = step.task ? this.tasks.resolve(step.task) : undefined;
-    const waitsFor = new Set(
-      (step.blockedBy ?? []).flatMap((ref) => this.tasks.resolve(ref)?.id ?? []),
-    );
-    for (const ref of step.holds ?? []) {
-      const waiter = this.tasks.resolve(ref);
-      if (!waiter) return `${at} holds no task "${ref}".`;
-      if (waiter.id === sourceId) return `${at} holds this task itself.`;
-      if (named && waiter.id === named.id) return `${at} holds its own task ${keyOrId(waiter)}.`;
-      if (TaskService.isClosed(waiter))
-        return `${at} holds ${keyOrId(waiter)}, which is closed and waits for nothing.`;
-      if (!this.tasks.graph.blockers(waiter.id).some((blocker) => blocker.id === sourceId))
-        return `${at} holds ${keyOrId(waiter)}, which does not wait for this task; only a task waiting for this task can keep waiting for the rest.`;
-      if (held.has(waiter.id))
-        return `${at} holds ${keyOrId(waiter)}, which another step already holds; one step carries each wait.`;
-      const cycle =
-        [...waitsFor].some((blocker) => this.waitCycle(blocker, waiter.id)) ||
-        (named && this.waitCycle(named.id, waiter.id));
-      if (cycle)
-        return `${at} holds ${keyOrId(waiter)}, which the step already waits for, directly or through other tasks; nothing could ever start.`;
-      held.add(waiter.id);
-    }
-    return undefined;
-  }
-
-  /** Whether `waiter` waiting for `blocker` would close a cycle, the test `insertLink` refuses. */
-  private waitCycle(blocker: string, waiter: string): boolean {
-    return (
-      blocker === waiter ||
-      !!this.tasks.graph.blocksReaches(waiter, blocker) ||
-      !!liveWaitCycle(this.tasks, waiter, blocker, TaskService.blockerHoldsClose)
-    );
-  }
-
-  /** The steps as the merge card draws them, each existing task and wait read now. */
   afterMergeShown(steps: readonly AfterMergeStep[]): AfterMergeShown[] {
-    return steps.map((step): AfterMergeShown => {
-      // A wait on work already closed holds nothing, so the card leaves it out.
-      const waitsFor = (step.blockedBy ?? []).flatMap((ref) => {
-        const blocker = this.tasks.resolve(ref);
-        return blocker && TaskService.isClosed(blocker)
-          ? []
-          : [keyOrId(blocker ?? { id: ref, key: ref })];
-      });
-      const drawn = {
-        ...(waitsFor.length ? { waitsFor } : {}),
-        ...(step.uses?.trim() ? { uses: step.uses.trim() } : {}),
-      };
-      // The first mate's change in the app is its own row, never a Continue task, so it has no Continue title.
-      if (step.doer === "firstmate")
-        return {
-          title: (step.title ?? "").trim(),
-          ...(step.goal ? { goal: step.goal } : {}),
-          doer: "firstmate",
-        };
-      const named = step.task ? this.tasks.resolve(step.task) : undefined;
-      if (named)
-        return {
-          key: keyOrId(named),
-          title: named.title,
-          ...(named.goal ? { goal: named.goal } : {}),
-          ...drawn,
-        };
-      return {
-        title: `${AFTER_MERGE_TITLE_PREFIX}${(step.title ?? step.task ?? "").trim()}`,
-        ...(step.goal ? { goal: step.goal } : {}),
-        ...drawn,
-      };
-    });
+    return this.afterMerge.afterMergeShown(steps);
   }
 
-  /**
-   * The after-merge steps of the story the merge carried (INF-2796): called
-   * inside a merged close's transaction, beside the required actions. A new
-   * step is filed once as a Continue task of its own, in the project it
-   * names or the origin's; an existing task the step names is set to start
-   * on its own, unless it started or closed since the card was shown, which
-   * the answer says instead. Each step's `blockedBy` becomes `blocks` links
-   * into its task, so it starts only once those merge. A story that declared
-   * none does nothing, the same as before. A new step's id is derived from
-   * the story's change, revision and the step's place, so a restart or a
-   * second activation answers the task already filed. A first-mate step is
-   * a task assigned to the first mate instead (`activateFirstmateSteps`).
-   * `closedBy` is who settled the merge, which says whether a merge with no
-   * kept approval was the captain's own click (`captainMergeClick`).
-   */
   activateAfterMergeSteps(sourceId: string, closedBy?: string): FiledAfterMergeStep[] {
-    const source = this.writer.mustGet(sourceId);
-    const at = this.writer.now();
-    const note = (taskId: string, text: string, why: string | undefined) =>
-      this.writer.addEvent({
-        taskId,
-        at,
-        actor: "host",
-        kind: "note",
-        text,
-        data: { ...(why ? { why } : {}), originId: sourceId, afterMerge: true, news: true },
-        ref: sourceId,
-        feed: false,
-      });
-    const waitOn = (taskId: string, step: AfterMergeStep) => {
-      for (const ref of step.blockedBy ?? []) {
-        const blocker = this.tasks.resolve(ref);
-        if (!blocker || blocker.id === taskId) continue;
-        // Inside the merged close's transaction: a wait that closes a cycle
-        // since the card was shown is skipped and noted, never thrown, so the
-        // merge is still recorded.
-        try {
-          this.tasks.graph.insertLink(blocker.id, taskId, "blocks", "host", at);
-        } catch (caught) {
-          if (!(caught instanceof TaskGraphRefusal)) throw caught;
-          note(
-            taskId,
-            `could not wait for "${blocker.title}" (${keyOrId(blocker)}) as its merge card listed: ${caught.message}`,
-            undefined,
-          );
-        }
-      }
-    };
-    // Each task the step holds keeps waiting, now for the step that does the
-    // rest of the work (INF-3846 piece 4), before the close's sweep reads it:
-    // it is never told to carry on at this merge. A move that would close a
-    // cycle since the card was shown is skipped and noted on the waiter.
-    const holdOn = (carrier: TaskRecord, step: AfterMergeStep) => {
-      if (TaskService.isClosed(carrier)) return;
-      for (const ref of step.holds ?? []) {
-        const waiter = this.tasks.resolve(ref);
-        if (!waiter || waiter.id === carrier.id || TaskService.isClosed(waiter)) continue;
-        if (this.tasks.graph.carryWait(sourceId, waiter.id, carrier.id, "host", at)) continue;
-        if (!this.tasks.graph.blockers(waiter.id).some((blocker) => blocker.id === sourceId))
-          continue;
-        note(
-          waiter.id,
-          `could not keep waiting for the rest of "${source.title}" (${keyOrId(source)}) in "${carrier.title}" (${keyOrId(carrier)}), as its merge card listed: the wait would close a cycle`,
-          undefined,
-        );
-      }
-    };
-    // The captain's own click on the merge card allows what each step there
-    // named it would use (INF-4574, the captain's yes to
-    // merge_click_allows_listed_step): the yes is recorded on the task the
-    // step starts. A merge the app made on its own records nothing.
-    // Only steps read from the revision the clicked card showed: a yes never
-    // covers words the captain did not see on that card.
-    const clicked = captainMergeClick(source, closedBy);
-    const seen = clicked !== undefined && clicked.revision === mergedStoryRevision(source);
-    const allow = (taskId: string, step: AfterMergeStep) => {
-      const covers = step.uses?.trim();
-      if (!clicked || !seen || !covers) return;
-      this.recordAllowance(taskId, {
-        words: `Merge, on the merge card of "${source.title}" (${keyOrId(source)}), which listed this step`,
-        covers,
-        card: clicked.card,
-        at,
-      });
-    };
-    const listed = this.crewmateAfterMergeSteps(sourceId);
-    // What the brief of a step the app files says about its merge's other steps.
-    const stepName = (step: AfterMergeStep): string => {
-      const named = step.task ? this.tasks.resolve(step.task) : undefined;
-      if (named) return `${keyOrId(named)} "${named.title}"`;
-      return `"${AFTER_MERGE_TITLE_PREFIX}${(step.title ?? step.task ?? "").trim()}"`;
-    };
-    return listed.map(({ id, step }): FiledAfterMergeStep => {
-      const why = step.why?.trim();
-      if (step.task) {
-        const named = this.tasks.resolve(step.task);
-        if (!named) return { key: step.task, title: step.task };
-        const filed = { key: keyOrId(named), title: named.title };
-        holdOn(named, step);
-        // Started or closed since the card was shown, or on an earlier
-        // activation of this merge: there is nothing left to start.
-        if (named.status !== "open" || named.startedAt !== null) return filed;
-        waitOn(named.id, step);
-        allow(named.id, step);
-        // The same link a filed step carries: the named task does the rest
-        // of this work, so the message this task served covers it and its
-        // brief reads this task's report and card (INF-3846 piece 4). Its line
-        // says the merge did not file it, so its own origin stays its line's.
-        this.tasks.graph.linkMergeStep(named.id, sourceId, at, false);
-        if (named.startPolicy !== "when-ready") {
-          this.writer.patch(named.id, { startPolicy: "when-ready", updatedAt: at });
-          note(
-            named.id,
-            `set to start on its own when "${source.title}" (${keyOrId(source)}) merged, as its merge card listed${why ? `: ${why}` : ""}`,
-            why,
-          );
-        }
-        return filed;
-      }
-      const existing = this.tasks.get(id);
-      if (existing) return { key: keyOrId(existing), title: existing.title };
-      const goal = (step.goal ?? "").trim();
-      // Checked when the story was prepared; a repository removed since
-      // leaves the step in the origin's place.
-      const placed = this.stepRepository(sourceId, step, "");
-      const waitsFor = (step.blockedBy ?? []).flatMap((ref) => {
-        const blocker = this.tasks.resolve(ref);
-        return blocker ? [`${keyOrId(blocker)} "${blocker.title}"`] : [];
-      });
-      const record = this.tasks.create({
-        id,
-        kind: "work",
-        title: `${AFTER_MERGE_TITLE_PREFIX}${(step.title ?? "").trim()}`,
-        goal,
-        // The posture is written at its start (`withDeliveryLine`), and the
-        // origin's report and card reach it through the discovered-from link.
-        prompt: renderFollowupBrief(
-          {
-            goal,
-            why: why ?? "",
-            filedBy: "its crewmate's merge card",
-            originTitle: source.title,
-            originKey: keyOrId(source),
-            merged: {
-              siblings: listed
-                .filter((other) => other.id !== id)
-                .map((other) => stepName(other.step)),
-              waitsFor,
-            },
-          },
-          undefined,
-        ),
-        ...("refused" in placed ? { repoId: source.repoId, projectId: source.projectId } : placed),
-        // The app filed it, so the captain did not ask for its result
-        // (INF-4574 change 2): the same typed mark the first mate's own work
-        // carries. Its kind is still the classifier's to establish.
-        shape: { kind: "unclear", kind_source: "none", internal_step: true },
-        startPolicy: "when-ready",
-        actor: "host",
-        createdAt: at,
-      });
-      this.tasks.graph.linkMergeStep(record.id, sourceId, at, true);
-      waitOn(record.id, step);
-      holdOn(record, step);
-      allow(record.id, step);
-      note(
-        record.id,
-        `filed when "${source.title}" (${keyOrId(source)}) merged, as its merge card listed: ${why}`,
-        why,
-      );
-      return { key: keyOrId(record), title: record.title };
-    });
+    return this.afterMerge.activateAfterMergeSteps(sourceId, closedBy);
   }
 
-  /** The tasks a merge filed from its story's after-merge steps, as the settled wake names them. */
   filedAfterMergeSteps(sourceId: string): FiledAfterMergeStep[] {
-    return this.crewmateAfterMergeSteps(sourceId).flatMap(({ id, step }) => {
-      const record = step.task ? this.tasks.resolve(step.task) : this.tasks.get(id);
-      if (!record) return [];
-      const closed = step.task && (record.status === "done" || record.status === "dropped");
-      // The held tasks whose wait the merge moved onto this step.
-      const holds = (step.holds ?? []).flatMap((ref) => {
-        const waiter = this.tasks.resolve(ref);
-        return waiter &&
-          this.tasks.graph.blockers(waiter.id).some((blocker) => blocker.id === record.id)
-          ? [keyOrId(waiter)]
-          : [];
-      });
-      return [
-        {
-          key: keyOrId(record),
-          title: record.title,
-          ...(closed ? { skipped: "closed" } : {}),
-          ...(holds.length ? { holds } : {}),
-        },
-      ];
-    });
+    return this.afterMerge.filedAfterMergeSteps(sourceId);
   }
 
-  /**
-   * The merged story's steps that are the first mate's change in the app
-   * (finding 4 of INF-3060), as the merge's settled wake hands them to the
-   * first mate: each by the key of the row the merge filed for it
-   * (`activateFirstmateSteps`).
-   */
   firstmateAfterMergeSteps(sourceId: string): FirstmateAfterMergeStep[] {
-    return this.firstmateSteps(sourceId).map(({ id, step }) => {
-      const row = this.tasks.get(id);
-      return {
-        title: (step.title ?? "").trim(),
-        goal: (step.goal ?? "").trim(),
-        ...(step.why?.trim() ? { why: step.why.trim() } : {}),
-        ...(row?.delivery?.firstmateStep ? { key: keyOrId(row) } : {}),
-      };
-    });
+    return this.afterMerge.firstmateAfterMergeSteps(sourceId);
   }
 
-  /** Files the merged story's first-mate steps as tasks assigned to the first mate (`fileFirstmateSteps`). */
   activateFirstmateSteps(sourceId: string): void {
-    fileFirstmateSteps(this.writer, this.tasks, sourceId, this.firstmateSteps(sourceId));
-  }
-
-  private firstmateSteps(
-    sourceId: string,
-  ): { id: string; index: number; revision: number; step: AfterMergeStep }[] {
-    return this.afterMergeSteps(sourceId).filter(({ step }) => step.doer === "firstmate");
-  }
-
-  private crewmateAfterMergeSteps(sourceId: string): { id: string; step: AfterMergeStep }[] {
-    return this.afterMergeSteps(sourceId).filter(({ step }) => step.doer !== "firstmate");
-  }
-
-  /** The merged story's after-merge steps, each with the id its filing takes. */
-  private afterMergeSteps(
-    sourceId: string,
-  ): { id: string; index: number; revision: number; step: AfterMergeStep }[] {
-    const record = this.tasks.get(sourceId);
-    const ledger = record?.delivery?.presentation;
-    const shown = record && mergedStoryRevision(record);
-    const story =
-      shown === undefined
-        ? undefined
-        : ledger?.revisions?.find((entry) => entry.revision === shown);
-    if (!ledger || !story?.afterMerge?.length) return [];
-    return story.afterMerge.map((step, index) => ({
-      id: createHash("sha256")
-        .update(`${sourceId}:${ledger.branch ?? ""}:${story.revision}:${index}`)
-        .digest("hex")
-        .slice(0, 8),
-      index,
-      revision: story.revision,
-      step,
-    }));
+    this.afterMerge.activateFirstmateSteps(sourceId);
   }
 
   /**
@@ -1652,13 +1363,17 @@ export class TaskDeliveries {
   }
 
   /**
-   * A Run in Terminal was heard or lost: only `opened` goes. The step keeps its state, so a
-   * step a wait marked blocked during the run is still shown once the wait clears.
+   * A Run in Terminal was heard or lost: `opened` goes. Its start put the card away as
+   * deferred; an open step a wait holds now waits as blocked instead, so the sweep shows it
+   * once its waits clear, whichever wait came during the run: work linked meanwhile marks
+   * nothing blocked while the card is away (`holdRequiredAction`), unlike a tag or event wait.
    */
   dropTerminalRun(id: string): void {
-    const action = this.tasks.get(id)?.delivery?.captainAction;
+    const record = this.tasks.get(id);
+    const action = record?.delivery?.captainAction;
     if (!action?.opened) return;
     const { opened: _heard, ...kept } = action;
+    if (record?.status === "open" && !this.captainActionReady(id)) kept.state = "blocked";
     this.writer.writeDeliveryRecords(id, { captainAction: kept });
   }
 
@@ -1687,108 +1402,4 @@ export class TaskDeliveries {
       return true;
     })();
   }
-}
-
-/** The kept merge approval its own merge spent, when one did. */
-function spentApproval(record: TaskRecord) {
-  const approval = record.delivery?.mergeAuthorization;
-  return approval?.status === "consumed" && approval.receipt ? approval : undefined;
-}
-
-/**
- * The merge card offer the captain's own click merged a task's change by. A
- * kept approval says it when the merge spent one: the captain's, never the
- * app's autonomy. A merge with no kept approval - a local branch, or a host
- * with no checks to keep one for - is the captain's when the captain's own
- * settle closed it (`closedBy`), from the merge card their click recorded
- * (`TaskDelivery.mergeClick`). Absent for a merge the app or the first mate
- * made. The after-merge filing and the settle's account of steps that card
- * showed both read the click here, so they never disagree about it.
- */
-export function captainMergeCard(
-  record: TaskRecord,
-  closedBy: string | undefined,
-): { id: string; offerId: string } | undefined {
-  const spent = spentApproval(record);
-  if (spent) return spent.issuer === "captain" ? spent.card : undefined;
-  const click = record.delivery?.mergeClick;
-  return closedBy === "captain" && click ? { id: click.cardId, offerId: click.offerId } : undefined;
-}
-
-/**
- * The captain's own click that merged a task's change (`captainMergeCard`),
- * and the story revision its card showed. Absent for a merge the app or the
- * first mate made, or a click whose card offer was not recorded.
- */
-function captainMergeClick(
-  record: TaskRecord,
-  closedBy: string | undefined,
-): { card: string; revision: number } | undefined {
-  const card = captainMergeCard(record, closedBy);
-  if (!card) return undefined;
-  const revision = spentApproval(record)
-    ? clickedStoryRevision(record)
-    : record.delivery?.completionOffers?.find(
-        (offer) => offer.cardId === card.id && offer.offerId === card.offerId,
-      )?.presentationRevision;
-  return revision === undefined ? undefined : { card: card.id, revision };
-}
-
-/**
- * The story revision whose after-merge steps a merge carries: the one the
- * clicked merge card showed, or without a kept click, the revision
- * published where the destination keeps a description, otherwise the
- * completion this app keeps.
- */
-function mergedStoryRevision(record: TaskRecord): number | undefined {
-  const ledger = record.delivery?.presentation;
-  return clickedStoryRevision(record) ?? (ledger?.published ?? ledger?.completion)?.revision;
-}
-
-/**
- * The story revision the clicked merge card showed (INF-3623): a story
- * revised after the click merges, but its steps stay the card's until a new
- * merge card shows them. Only an approval that stands or that its own merge
- * spent: one that ended another way names a card the task no longer merges
- * by. Undefined for a review approval, an approval for another branch than
- * `branch` (the story's own by default), or a click whose card offer was not
- * recorded. Saving a story keeps this revision (`ChangePresentations.save`)
- * and the merge reads its steps, so the two agree on which one was clicked.
- */
-export function clickedShownRevision(
-  record: TaskRecord,
-  branch = record.delivery?.presentation?.branch ?? record.branch,
-): number | undefined {
-  const approval = record.delivery?.mergeAuthorization;
-  if (approval?.status !== "standing" && approval?.status !== "consumed") return undefined;
-  if (approval.review) return undefined;
-  if (approval.target.branch !== branch) return undefined;
-  return record.delivery?.completionOffers?.find(
-    (offer) => offer.cardId === approval.card.id && offer.offerId === approval.card.offerId,
-  )?.presentationRevision;
-}
-
-/** The saved story revision that carries the clicked card's revision now (`keptRevision`). */
-function clickedStoryRevision(record: TaskRecord): number | undefined {
-  return keptRevision(record, clickedShownRevision(record));
-}
-
-/**
- * The saved revision that carries a card's shown revision now, for a story
- * saved before saving kept the clicked revision: an accepted repair had the
- * host save the shown story again at the repaired version, with the same
- * words, as a new revision naming it by `refreshOf`, and the save pruned the
- * shown one (INF-8706: a batched merge after a repair filed none of its
- * clicked card's after-merge steps). The shown revision itself when no save carries it.
- */
-function keptRevision(record: TaskRecord, shown: number | undefined): number | undefined {
-  const ledger = record.delivery?.presentation;
-  if (shown === undefined || !ledger) return shown;
-  if (ledger.revisions.some((story) => story.revision === shown)) return shown;
-  const refreshed = [ledger.published, ledger.publication, ledger.completion].find(
-    (bound) => bound?.refreshOf === shown,
-  );
-  return refreshed && ledger.revisions.some((story) => story.revision === refreshed.revision)
-    ? refreshed.revision
-    : shown;
 }

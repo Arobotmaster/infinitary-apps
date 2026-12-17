@@ -40,6 +40,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | builder (the crewmate whose change a review reads) | quien construyó el cambio | The crewmate whose change a review reads; "el proveedor de quien construyó el cambio". |
 | built in place, builds in place | construido en el lugar, construye en el lugar | Delivery with no working copy and no pull request. |
 | Calendar, Drive, Docs, Sheets (Google's products) | Calendar, Drive, Documentos, Hojas de cálculo | Google's own Spanish names; Gmail stays Gmail. |
+| call (a voice call with the first mate) | llamada | Feminine; the same word as an integration's call, told apart by context ("llamada de prueba", "colgar"). |
 | call (one request an integration action sends) | llamada | "{place} detuvo la llamada". |
 | Can run your first mate, Runs your first mate (a computer's switches) | Puede ejecutar a tu primer oficial; Ejecuta a tu primer oficial | Same verb as the runner's fixed reason. |
 | captain | capitán | The usual word a crew uses for a ship's captain; masculine default form, see the register lines above; lowercase in the middle of a sentence, also as a form of address. |
@@ -79,6 +80,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | End access (on a secret's row) | Terminar acceso | Ends what Allow for this task allowed. |
 | escalate (never said) | un modelo más potente | |
 | exclusive full screen (a game's display mode) | pantalla completa exclusiva | As games name it in their display settings. |
+| exempt (from a host's rule set) | exento | The rule set applies none of its rules to that sign-in. |
 | extra usage (Claude's credits past the allowance) | uso adicional | |
 | feed / activity | Actividad | |
 | feedback (/feedback, to Infinitary's maker) | comentarios | Plural: "Enviar comentarios"; a comment on a card part stays "comentario" in the singular. |
@@ -89,6 +91,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | fold (where an iPhone Duo folds) | el pliegue | |
 | folder picker (the computer's own) | selector de carpetas | What Work in a folder on my computer opens: "el selector de carpetas de tu computadora". |
 | font (Settings → Appearance) | fuente | |
+| frame (a frame inside a web page) | marco | In the administrator guide's section on the crew's browser. |
 | Full access | Acceso total | a Crew actions mode |
 | gate | control | The checks work passes before it merges: "Aquí nada pasa por un control." |
 | Group Policy (Windows) | directiva de grupo | Windows' own Spanish word. |
@@ -118,6 +121,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | Leave (a device) | Salir | "{name} salió." |
 | level (a model's slot) | nivel | "slot" is never said: "Niveles de modelos", "tu modelo más barato con nivel asignado". |
 | live validation | validación en vivo | Trying the change for real; kept apart from the checks. |
+| live voice / live voice model | voz en vivo / modelo de voz en vivo | Settings → Intelligence's section for speech-to-speech models such as Grok Voice and Gemini Live. |
 | log (a check's kept output) | el log | "Registro" already names the task's record. |
 | loopback (a computer's own network address) | interfaz de loopback | The computer's own network address. |
 | machine, server, host (never said) | computadora, por su nombre | "this machine" in the voice consent reads "esta computadora". |
@@ -134,6 +138,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | message box | cuadro de mensaje | |
 | middle half (Usage, Cost per task) | mitad central | The band between the quarter and three-quarter marks of a week's tasks. |
 | model | modelo | |
+| mount (a FUSE file system's, on Linux) | montaje | "límite de montajes" for FUSE's limit. |
 | Not now | Ahora no | |
 | note (a comment pointed at part of a card) | nota | The queued comment, "Enviar 2 notas". |
 | offline, disconnected (never said) | fuera de alcance | |
@@ -157,6 +162,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | press (a button or key) | presionar | Chosen over "pulsar" as the more widely shared word; "pulsa Z" kept in one tight hint. |
 | priority: urgent / high / normal / low (a task's) | Urgente / Alta / Normal / Baja | The record's Priority cell, the priority mark's label and Tasks' By priority headers; normal shows only as a header. |
 | project | proyecto | |
+| project files (a repository's `.infinitary` folder) | archivos del proyecto | The docs page and glossary entry for the folder. |
 | prompt (an automation's) | indicación | What the first mate is told on a schedule, as in "Indicación de la tarea"; never "prompt". |
 | provider | proveedor | |
 | pull request | solicitud de incorporación de cambios | GitHub's own Spanish docs say "solicitud de incorporación de cambios"; feminine; kept whole even in labels so one thing keeps one name. |
@@ -185,6 +191,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | reviewer (the one Automatic review uses) | revisor | As Settings' Crew actions description says it. |
 | revision (of a knowledge record) | versión | Kept apart from "revisión", which is review. |
 | rigor levels: Quick, Default, Careful | Rápido, Predeterminado, Cuidadoso | Masculine, agreeing with "cuidado": "Cuidado: Rápido". |
+| rule set (the host's own) | conjunto de reglas | GitHub's Spanish docs. |
 | run (an automation's) | ejecución, ejecutarse | "Próxima ejecución", "Se ejecuta"; the verb is "ejecutar" everywhere. |
 | Runbooks | Manuales | A Settings tab and the folder of guidance it opens. |
 | Save secret / Don't save (an ask for a secret) | Guardar secreto / No guardar | The ask card's buttons; never the word for keep. |
@@ -204,16 +211,18 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | stop | detener | "Detenida". |
 | story (a change's) | historia | |
 | subscription | suscripción | |
+| tablet | tableta | An iPad or an Android tablet. |
 | tag (a name a project gives one commit, such as v1.2.0) | tag | Kept as Git says it, masculine ("un tag"), so it never reads as a task's "etiqueta". |
 | tag (a project's name for a kind of task) | etiqueta | The app's own word ("Etiquetas", "Por etiqueta"), the usual Spanish for a label that sorts things; feminine, plural "etiquetas"; the verb is "etiquetar" and a task "lleva" a tag ("las tareas que la llevan"). |
 | task | tarea | Feminine, so feed lines agree: "Iniciada", "Terminada", "Fusionada". |
 | task board / its lanes | tablero de tareas / Esperándote, Pendientes, En cola, Trabajando, Terminadas · 7 d | |
+| tenant (a Microsoft Entra tenant) | inquilino | Microsoft's own Spanish word ("restricciones de inquilino"); in the administrator guide's section on the crew's browser. |
 | Text size; Text Size, Control Center (iOS's own names) | Tamaño del texto; Tamaño del texto, Centro de control | iOS's own Spanish names for the control. |
 | the checks | las comprobaciones | GitHub's Spanish docs say "comprobaciones"; "Las comprobaciones se superaron", "Las comprobaciones fallaron", "Comprobaciones: en curso". |
 | the project's host | el sitio que aloja el proyecto | Never "servidor" or "host". |
 | the record (a task's record) | el registro, registro de la tarea | |
 | Theme: Device / Dark / Light | Dispositivo / Oscuro / Claro |  |
-| this computer | esta computadora | |
+| this computer | esta computadora | Use only on that computer’s own screen in copy specific to that screen. Use its name on other screens, in shared copy and on the docs site. If the name is unknown, use a fallback from the [Vocabulary](../Vocabulary.prompt.md). |
 | thread (a card's) | hilo | |
 | token, credential (never said) | inicio de sesión, clave | "tokens facturables" stays only where English names billable tokens. |
 | turn (one answer a model serves) | turno | «atender este turno». |
@@ -228,6 +237,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | web search (Settings > Intelligence list) | búsqueda web | Exa Free keeps its own name. |
 | where the project lives | donde se aloja el proyecto | |
 | window wash | velo de la ventana | The theme color laid over the blurred background. |
+| workflow run (GitHub Actions) | ejecución de un flujo de trabajo | "Falla una ejecución de un flujo de trabajo"; the workflow itself is "flujo de trabajo" (masculine). |
 | working copy | copia de trabajo | |
 | workspace (the personal one) | espacio de trabajo | The project that builds in place. |
 | worktree (never said) | copia de trabajo | |

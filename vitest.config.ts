@@ -52,13 +52,25 @@ const isolatedUnit = [
   "src/core/runbooks/runbooks.scanReads.test.ts",
   "src/core/tasks/keptJobs.reads.test.ts",
   "src/core/userBin.keptLookup.test.ts",
+  // Counts the resolver's walks by mocking ../claude/claudeTranscript, which a
+  // shared worker may already hold through the resolver's other importers.
+  "src/core/observe/transcriptSource.test.ts",
   // Stands in for a runtime without ML-KEM by mocking node:crypto, which a
   // shared worker may already hold through another file's import.
   "src/core/standby/noKem.test.ts",
+  // Stands in for a sandbox probe that passes by mocking node:child_process,
+  // which a shared worker may already hold through packageCopy's other importers.
+  "src/core/helper/packageCopy.test.ts",
   // Stands in for a failing disk by mocking node:fs and ./identity, which a
   // shared worker may already hold through another file's import.
   "src/core/devices/joinedHome.test.ts",
   "src/core/devices/firstMates.test.ts",
+  // Holds the record open as a Windows program may by mocking node:fs, which
+  // a shared worker may already hold through identity's other importers.
+  "src/core/helper/workRecordHeld.test.ts",
+  "src/main/view/viewRecordHeld.test.ts",
+  // Writes half a step-log line and fails, as on a full disk, by mocking node:fs.
+  "src/core/homeMove/handOverJournal.test.ts",
   // Builds every catalog line's request from any value by mocking ../pi/appTools,
   // which a shared worker may already hold, or would leak to panelChange.test.ts.
   "src/core/personal/panelChange.place.test.ts",
@@ -71,6 +83,7 @@ const isolatedUnit = [
   // the SDK writes a process environment variable.
   "src/core/claude/claudeAccess.test.ts",
   "src/core/claude/claudeAuth.test.ts",
+  "src/core/claude/claudeAuth.workComputer.test.ts",
   "src/core/usageReport/reportingSamples.test.ts",
   "src/core/claude/claudeClassifierSession.test.ts",
   "src/core/claude/claudeFirstmateSession.test.ts",
@@ -119,6 +132,8 @@ const isolatedUnit = [
   "src/core/models/accountStore.test.ts",
   "src/core/models/catalogReaders.test.ts",
   "src/core/orchestrator/localOrchestrator.test.ts",
+  // The multi-account seat fixture loads the Claude SDK, which writes a process environment variable.
+  "src/core/orchestrator/firstmateCardAuthor.test.ts",
   // Both mock the allowance HTTP client (`src/core/quota/http`).
   "src/core/orchestrator/firstmateSpentAttempt.test.ts",
   "src/core/quota/homeQuota.test.ts",
@@ -147,6 +162,7 @@ const isolatedUnit = [
   "src/core/pi/customApiParallelChecks.test.ts",
   "src/core/pi/customApiRefusedProfileOwner.test.ts",
   "src/core/pi/customApiThinkingReplaySession.test.ts",
+  "src/core/pi/customApiCompactedThinking.test.ts",
   "src/core/pi/customApiPolicy.test.ts",
   "src/core/pi/customApiProtocol.test.ts",
   "src/core/pi/customApiTransport.pin.test.ts",
@@ -168,8 +184,16 @@ const isolatedUnit = [
   // It puts its Electron stand-in in Node's module cache for the updater library.
   "src/main/host/macUpdateFeed.test.ts",
   "src/main/host/macUpdates.test.ts",
+  // Its electron and platform mocks must reach pageClipboard.ts, which a shared
+  // worker may already hold unmocked, with no clipboard, through another file's
+  // import, such as reset/screen.test.ts's through windows.ts and taskBrowser.ts.
+  "src/main/host/pageClipboard.test.ts",
   "src/main/voice/voiceHelper.test.ts",
   "src/main/voice/voiceProtocol.test.ts",
+  // Its electron mock must reach windows.ts, which a shared worker may already
+  // hold unmocked, with no BrowserWindow, through another file's import, such
+  // as reset/screen.test.ts's through savedDataRefusal.ts.
+  "src/main/windows.test.ts",
   "src/main/work.test.ts",
   "src/renderer/src/app/appearance.test.ts",
   "src/renderer/src/app/cardActions.test.ts",
@@ -194,6 +218,10 @@ const isolatedUnit = [
   "src/renderer/src/plugins/panelActions.test.ts",
   "src/renderer/src/plugins/panelCards.test.ts",
   "src/renderer/src/plugins/panelPoint.test.ts",
+  // Each mocks ../app/projectFocus, which any file loading the window store has
+  // already loaded unmocked in a shared worker.
+  "src/renderer/src/plugins/panelMounts.test.ts",
+  "src/renderer/src/plugins/Rail.test.tsx",
   "src/renderer/src/plugins/point/openTask.test.ts",
   "src/renderer/src/plugins/point/linePeek.test.ts",
   "src/renderer/src/plugins/railStore.test.ts",
@@ -215,11 +243,13 @@ const isolatedUnit = [
   // Its Photos readiness checks replace child_process.spawn with an owned stream.
   "tests/phone-photos.test.ts",
   "tests/phone-logs.test.ts",
-  // It loads electron-builder's file matcher, whose builder-util installs
-  // source-map-support for the whole process; every later stack in a shared
-  // worker then names compiled lines, and the statement census names the wrong
-  // source line.
+  // Each loads electron-builder code (its config loader and file matchers,
+  // its icon converter) whose builder-util installs source-map-support for the
+  // whole process; every later stack in a shared worker then names compiled
+  // lines, and the statement census names the wrong source line.
   "tests/linux-native-modules.test.ts",
+  "tests/app-icon.test.ts",
+  "tests/packaged-files.test.ts",
   // Its fixed-clock migration comparison must not inherit a warmed template.
   "tests/helpers/database.test.ts",
   // It loads the Claude SDK through the seat's harness.
@@ -230,6 +260,8 @@ const isolatedUnit = [
   "tests/before-after-pictures-eval.test.ts",
   // It loads the Claude SDK through the eval runner's Claude session factory.
   "tests/tool-arm-eval.test.ts",
+  // It loads the Claude SDK through claudeAuth.ts, which reads the account folder record it seeds.
+  "tests/bench-crew-login.test.ts",
   // It loads the Claude SDK through the next-call fork's live driver.
   "tests/next-call-eval.test.ts",
   // It loads the Claude SDK through claudeCrewmateTools, whose import sets an environment variable.
@@ -247,6 +279,8 @@ const isolatedUnit = [
   "src/core/orchestrator/crewSteer.frameEnvelope.test.ts",
   // Its utilityQos mock must reach the seat, and the first mate's harness loads the Claude SDK.
   "src/core/orchestrator/firstmateRunout.test.ts",
+  // It loads the Claude SDK through the first mate's harness.
+  "src/core/orchestrator/firstmateAgent.appToolWords.test.ts",
 ];
 
 // The in-memory cohorts share one group, so one count: a worker per core but

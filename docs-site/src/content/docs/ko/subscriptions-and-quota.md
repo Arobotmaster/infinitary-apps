@@ -9,7 +9,7 @@ source:
   "#more-than-one-claude-subscription":
     "4d8701f23ec98b6f"
   "#your-google-ai-plan-through-antigravity":
-    "0a5175a6617a3ed8"
+    "477c93a7179ac950"
   "#read-your-plans-allowance":
     "1ec09ec4907e7315"
   "#claude-code-access-through-a-hub":
@@ -17,9 +17,11 @@ source:
   "#amazon-bedrock-through-your-organization":
     "7018e53e6dc805ec"
   "#choose-which-account-does-what":
-    "8049cabb52c45143"
+    "6a1e6a723f6a7bfc"
   "#new-models":
     "b1f2cf4c64080fe7"
+  "#crew-speed":
+    "5ecb43eed8fed359"
   "#when-an-allowance-runs-out":
     "16dffff33b0481de"
   "#saved-codex-resets":
@@ -46,6 +48,8 @@ source:
     "10c7499e6c2c21a0"
   "#image-generation":
     "c71828a1d99f3fb1"
+  "#live-voice":
+    "8437309c70e55224"
   "#long-conversations":
     "f756a03c1df3f4c5"
 title: 구독과 사용 한도
@@ -133,7 +137,7 @@ Antigravity CLI가 아직 로그인되어 있지 않으면 **Google로 로그인
 다른 Google 계정을 쓰려면 그 컴퓨터에서 Antigravity CLI를 그 계정으로 로그인하세요. Infinitary가 그대로 따라가요.
 먼저 그 컴퓨터의 Antigravity 작업을 모두 멈추세요. 실행 중인 Antigravity CLI가 이전 계정을 다시 써 넣을 수 있어요.
 한 컴퓨터에 Antigravity 계정을 둘 이상 연결했다면, Infinitary는 활성 계정을 남기고 나머지는 제거하며, 저장해 두었던 Antigravity 로그인을 삭제하고 카드로 알려 줘요.
-Infinitary는 시작할 때, 몇 시간마다, 그리고 설정에서 **인텔리전스**를 열 때 메시지를 보내지 않고 요금제가 제공하는 Gemini 모델을 Antigravity에 물어보므로, Google이 요금제에 추가한 모델이 저절로 나타나요.
+Infinitary는 로그인한 직후, 시작할 때, 몇 시간마다, 그리고 설정에서 **인텔리전스**를 열 때 메시지를 보내지 않고 요금제가 제공하는 Gemini 모델을 Antigravity에 물어보므로, Google이 요금제에 추가한 모델이 저절로 나타나요.
 Antigravity의 Orchestrator 모델은 Antigravity 안에서만 작동해서 제외돼요.
 사용량은 크루가 작업하는 동안 5분마다, 그리고 **인텔리전스**를 열거나 **새로 고침**을 누를 때 읽어요.
 
@@ -206,6 +210,7 @@ Amazon Bedrock 요청은 AWS로 바로 보내는 요청을 포함해, 이제 컴
 - **일시 정지됨** 스위치가 켜져 있는 동안 이 계정의 모든 작업이 멈춰요.
 - **사용 범위**는 이 계정을 쓸 수 있는 프로젝트를 정해요. 기본값인 **모든 프로젝트**나, 행 아래에 열리는 목록에서 체크하는 **선택한 프로젝트** 가운데 고르면 돼요.
   범위를 좁힌 계정에는 **프로젝트 2개**처럼 개수가 표시돼요.
+  프로젝트 이름이나 키로 검색하거나, **보이는 항목 모두 선택**을 쓰세요.
 - **연결 해제**는 Infinitary에서 계정을 제거해요.
 
 프로젝트의 작업은 **모든 프로젝트**로 설정된 계정이나 그 프로젝트가 들어 있는 계정만 써요. 이 컴퓨터와 다른 컴퓨터 모두 마찬가지예요.
@@ -223,6 +228,19 @@ Infinitary는 시작할 때, 약 4시간마다, 요금제가 바뀐 직후, 그�
 Amazon Bedrock과 사용자 지정 API 연결은 이렇게 확인하지 않아요.
 계정 하나를 바로 확인하려면 그 계정의 **⋯** 메뉴를 열고 **새 모델 확인**을 고르세요.
 사용 한도를 쓰지 않으며, 행에 **방금 확인함** 또는 확인하지 못한 이유가 표시돼요.
+
+## 선원 속도 {#crew-speed}
+
+Codex와 Grok 모델은 비용을 더 들여 선원을 더 빠르게 일하게 할 수 있어요.
+**모델**에서 Codex 또는 Grok 모델을 고른 뒤 **선원 속도**를 고르세요. 기본값인 **Standard**나 더 빠른 속도를 고를 수 있어요.
+일등항해사에게 한 작업의 속도만 바꿔 달라고 할 수도 있어요.
+선원의 작업과 대화 요약에 이 선택이 쓰이고, 일등항해사와 결정은 **Standard**를 유지해요.
+
+- **Codex**는 **Fast**와 **Ultrafast**를 제공해요. Fast는 요금제 사용 한도의 2.5배나 구매한 크레딧의 2배를, Ultrafast는 8배나 6배를 써요.
+- **Grok**는 **Fast**를 제공해요. 같은 모델에서 Grok에 우선 처리를 요청해요. Grok는 토큰 요금의 2배를 받고, Grok 구독에서는 Grok 4.5부터 4.7까지 **Standard**의 주간 크레딧을 약 6배, 다른 모델에서는 2배 쓸 수 있어요.
+
+Grok의 각 응답은 처리한 속도를 알려 주고, 모델 패널에는 지난 하루 동안 Grok가 마지막으로 처리한 속도가 표시돼요.
+고른 속도를 쓸 수 없으면 작업은 같은 모델과 계정에서 **Standard**를 쓰고 그 이유를 활동에 남겨요.
 
 ## 사용 한도를 다 쓰면 {#when-an-allowance-runs-out}
 
@@ -415,6 +433,21 @@ Codex Free 요금제는 그림을 만들지 않고, 요금제의 한도를 다 �
 선원은 Grok 측정기에 공유 크레딧이 남아 있다고 보일 때만 Grok으로 그림을 만들어요.
 스위치를 끄면 선원은 그것으로 그림을 만들지 않아요.
 Tab으로 각 스위치에 가고, Space로 켜거나 꺼요.
+
+## 실시간 음성 {#live-voice}
+
+**지능**의 **모델**은 **실시간 음성**으로 끝나요. 선장님이 전화를 걸면 일등항해사가 말할 때 쓰는 모델이에요.
+로그인으로 쓸 수 있는 모든 실시간 음성 모델이 나와요.
+
+- **Grok Voice**는 이 컴퓨터에 Grok 구독이 연결되어 있는 동안 보이고, 통화마다 그 한도에 포함돼요.
+- **Gemini** 실시간 모델은 행 메뉴의 **Gemini 키 추가**로 Gemini API 키를 추가하면 보여요. Infinitary는 키를 [비밀 정보](/ko/secrets/)에 보관하고, Google이 그 키에 제공하는 실시간 모델을 보여 줘요. Google은 통화마다 키의 계정에 요금을 청구해요.
+
+행 메뉴에서 **실시간 음성 모델**을 고르고 모델을 하나 선택하세요.
+Grok이나 Google의 모델을 처음 고르면, 통화가 무엇을 보내고 비용이 얼마인지 승인 화면이 알려 주고, **켜기**로 수락해요.
+그러면 Infinitary가 정해진 말로 짧은 테스트 통화를 한 번 하고, 모델이 말도 하고 무언가를 해 달라는 요청도 했을 때만 그 모델을 남겨요.
+테스트 통화가 실패하면 행에 이유가 나오고, 원래 쓰던 모델이 그대로 남아요.
+같은 메뉴의 **통화 끄기**는 고른 모델을 지워요.
+통화가 쓴 양은 제공자가 보고하는 대로 선원의 작업처럼 **사용량**에 포함돼요.
 
 ## 긴 대화 {#long-conversations}
 

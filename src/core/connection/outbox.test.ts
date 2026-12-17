@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { FramePartsReader } from "./frameParts";
 import { replacedFrame } from "./journal";
-import { type FrameAbout, LEAST_TRIP_MS, Outbox } from "./outbox";
+import { type FrameAbout, LEAST_TRIP_MS, Outbox, PHONE_PART_BYTES } from "./outbox";
 
 /**
  * A socket that records what the outbox writes and pings, and answers only
@@ -530,6 +530,9 @@ function linked(options: {
     set trip(ms: number) {
       options.trip = ms;
     },
+    set rate(bytesPerMs: number) {
+      options.rate = bytesPerMs;
+    },
     now: () => now,
     tick: () => {
       now += 1;
@@ -624,6 +627,42 @@ describe("how much the outbox lets go ahead of an answer", () => {
   });
 });
 
+describe("what a phone hears once its link slowed", () => {
+  // INF-14320: a phone hears a message only once all of it has arrived, and cuts a connection that was quiet for 20 s
+  // while it awaits no answer (`ReadOnlySession.patience`, Android's `PhoneSession.PATIENCE_MS`). The parts of a
+  // frame were cut to a quarter of the window as it was sent, so after a fast spell a part took minutes on a slow link.
+  it("hears a part of a long push within its 20 s patience on a 1 KB/s link after a fast spell", () => {
+    // INF-14306's lab: a link on the same computer, where three card lists of a 1,001,035-byte card grew the window.
+    const link = linked({ pieceBytes: 4 * 1024, rate: 256_000, trip: 1 });
+    link.out.parts = true;
+    link.out.longestPart = PHONE_PART_BYTES;
+    const settle = () => {
+      while (link.out.waiting > 0) link.tick();
+      link.out.mark();
+      for (let ms = 0; ms < 100; ms++) link.tick();
+    };
+    for (const seq of [1, 2, 3]) {
+      const list = push(seq, "inf:cards", 1_001_035);
+      link.out.send(list.text, undefined, list.about);
+      settle();
+    }
+    // The link slows to 1 KB/s, the slowest the phone is kept on (docs/connection.md), and the lab's next list goes.
+    link.rate = 1;
+    const sentAt = link.now();
+    const from = link.arrived.length;
+    const list = push(4, "inf:cards", 442_174);
+    link.out.send(list.text, undefined, list.about);
+    while (link.out.waiting > 0) link.tick();
+
+    const heard = [sentAt, ...link.arrived.slice(from).map((message) => message.at)];
+    const gaps = heard.slice(1).map((at, n) => at - (heard[n] as number));
+    expect(
+      link.arrived.slice(from).reduce((total, message) => total + message.bytes, 0),
+    ).toBeGreaterThan(442_174);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(20_000);
+  });
+});
+
 /**
  * INF-10325's part E, checked over every sequence of up to `STEPS` of these
  * on the real outbox: pushes reach each device in their numbered order, a
@@ -659,9 +698,13 @@ describe("the outbox's order over every sequence of sends and answers", () => {
     "inf:tasks": ["inf:tasks", "inf:tasks:delta"],
   };
 
-  function check(steps: Step[], parts: boolean) {
+  // A phone's longest part here: more than a piece at first, less than one once answers grow the window past 160 B.
+  const PHONE_PART = 40;
+
+  function check(steps: Step[], parts: boolean, longestPart?: number) {
     const { socket, out } = outbox({ pieceBytes: 32, aheadTrips: 2 });
     out.parts = parts;
+    if (longestPart !== undefined) out.longestPart = longestPart;
     const sent: { text: string; seq?: number; channel?: string }[] = [];
     let seq = 0;
     // Pings answered so far, in the order they went, and the pieces their pongs say arrived.
@@ -715,6 +758,8 @@ describe("the outbox's order over every sequence of sends and answers", () => {
       else out.send(text, undefined, step.about);
     }
     while (answered < socket.pings.length) answerUpTo(answered + 1);
+    const longest = Math.max(0, ...socket.pieces.map((piece) => piece.data.length));
+    if (longestPart !== undefined) expect(longest).toBeLessThanOrEqual(longestPart);
     const read = framesRead(socket, parts);
     // Each frame read is one frame sent, whole, or the empty push standing in for a whole list a later one covers.
     const left = new Set(sent.map((frame) => frame.text));
@@ -771,20 +816,26 @@ describe("the outbox's order over every sequence of sends and answers", () => {
         expect(answeredFor, `a wait heard before ${as} was answered for`).toContain(as);
       }
     }
+    return longest;
   }
 
-  it(`holds for every sequence of up to ${STEPS} steps, to a device that reads parts and one that does not`, () => {
+  // INF-14320: a phone hears a message only once all of it has arrived, so none it is sent is longer than its part.
+  it(`holds for every sequence of up to ${STEPS} steps, to a device that reads parts, one that does not and a phone`, () => {
     let cases = 0;
+    let longerThanAPhonePart = 0;
     const walk = (steps: Step[]) => {
       if (steps.length) {
-        check(steps, true);
+        if (check(steps, true) > PHONE_PART) longerThanAPhonePart++;
         check(steps, false);
-        cases += 2;
+        check(steps, true, PHONE_PART);
+        cases += 3;
       }
       if (steps.length === STEPS) return;
       for (const step of STEP_KINDS) walk([...steps, step]);
     };
     walk([]);
-    expect(cases).toBe(2 * ((12 ** (STEPS + 1) - 12) / 11));
+    expect(cases).toBe(3 * ((12 ** (STEPS + 1) - 12) / 11));
+    // The sequences reach a window whose piece is longer than a phone's part, where the part holds the phone's to it.
+    expect(longerThanAPhonePart).toBeGreaterThan(0);
   });
 });

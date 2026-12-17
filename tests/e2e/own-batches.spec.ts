@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { batchTitle } from "../../src/core/batches/batches";
 import { BATCH_DESCRIPTION_WORDS } from "../../src/core/batches/description";
@@ -16,10 +15,9 @@ import { BATCH_HOLD_WORDS, BATCH_OWN_WORDS } from "../../src/renderer/src/settin
 import { BATCH_BRANCH_PREFIX } from "../../src/shared/batches";
 import { branchComparePage, changeNumberLabel } from "../../src/shared/forge";
 import { BATCH_CHECK_WORDS, MERGE_WORDS } from "../../src/shared/vocabulary";
-import { BUNDLED_NAMING } from "../helpers/namingRunbook";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
-import { seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
+import { hostRepo, seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
 import { launchApp, SHORT_TICK } from "./launch";
 import { heroShot } from "./pictures";
 import { seedHostedOrigins, seedProject } from "./projectSeed";
@@ -45,6 +43,8 @@ const FAILED = [
   { name: "unit-tests", status: "completed", conclusion: "failure" },
   { name: "journeys", status: "completed", conclusion: "skipped" },
 ];
+
+const ORIGIN = "https://github.com/o/meterlab.git";
 
 /**
  * INF-3759 piece 1, the captain's approved plan for batches of their own:
@@ -83,19 +83,9 @@ test("approved changes of a batched project merge in batches of the captain's ow
   test.setTimeout(6 * 60_000);
   const userDataDir = scratchDir("infinitary-own-batches-");
   const { repoDir } = seedRepo(userDataDir);
-  const git = (...args: string[]) =>
-    execFileSync("git", ["-C", repoDir, ...args], { stdio: "pipe" })
-      .toString()
-      .trim();
   const github = await startGitHubStub();
-  github.headOf((branch) => git("rev-parse", `refs/heads/${branch}`));
-  // GitHub's merge moves the project's default branch; the project folder is its own mirror here.
-  github.onPutIn((sha) => {
-    git("merge", "--ff-only", sha);
-  });
-  github.onBranchDelete((branch) => {
-    git("branch", "-D", branch);
-  });
+  // GitHub's merge moves the default branch of its own repository, which each crewmate pushes to.
+  const hosted = hostRepo(github, repoDir, ORIGIN);
   // Each change's own pushed branch passed its check; a batch pull request's
   // checks run until this journey ends them.
   github.setChecks(PASSED);
@@ -107,7 +97,7 @@ test("approved changes of a batched project merge in batches of the captain's ow
     path: repoDir,
     name: "meterlab",
     setupKind: "clone",
-    origin: "https://github.com/o/meterlab.git",
+    origin: ORIGIN,
     runsOn: null,
     delivery: "queue-pr",
     rigor: "quick",
@@ -230,10 +220,7 @@ test("approved changes of a batched project merge in batches of the captain's ow
     const pair = [ownBatchTitle("export"), ownBatchTitle("legend")];
     expect(second).toMatchObject({
       number: 101,
-      title: batchTitle(
-        pair.map((title) => ({ title })),
-        BUNDLED_NAMING,
-      ),
+      title: batchTitle(pair.map((title) => ({ title }))),
       merged: false,
     });
     for (const title of pair) expect(second?.body).toContain(title);
@@ -251,13 +238,13 @@ test("approved changes of a batched project merge in batches of the captain's ow
     await expect
       .poll(() => github.merges()[1], { timeout: 30_000 })
       .toMatchObject({ number: 101, method: "rebase" });
-    expect(git("log", "--format=%s", "-3", "main").split("\n")).toEqual([
+    expect(hosted("log", "--format=%s", "-3", "main").split("\n")).toEqual([
       ownBatchTitle("legend"),
       ownBatchTitle("export"),
       ownBatchTitle("dates"),
     ]);
-    const exportCommit = git("rev-parse", "main~1");
-    const legendCommit = git("rev-parse", "main");
+    const exportCommit = hosted("rev-parse", "main~1");
+    const legendCommit = hosted("rev-parse", "main");
     await expect
       .poll(() => [saved("export")?.closedReason ?? null, saved("legend")?.closedReason ?? null], {
         timeout: 30_000,
@@ -277,10 +264,7 @@ test("approved changes of a batched project merge in batches of the captain's ow
     await expect.poll(() => github.pulls().length, { timeout: 30_000 }).toBe(3);
     expect(github.pulls()[2]).toMatchObject({
       number: 102,
-      title: batchTitle(
-        [{ title: ownBatchTitle("axis") }, { title: ownBatchTitle("grid") }],
-        BUNDLED_NAMING,
-      ),
+      title: batchTitle([{ title: ownBatchTitle("axis") }, { title: ownBatchTitle("grid") }]),
     });
     // INF-4759: the two stories pass GitHub's description limit together, though each fits
     // alone. The description lists both changes, holds the first story and says one follows;
@@ -416,7 +400,7 @@ test("approved changes of a batched project merge in batches of the captain's ow
     await expect
       .poll(() => saved("grid")?.closedReason ?? null, { timeout: 30_000 })
       .toBe("merged");
-    const subjects = git("log", "--format=%s", "main").split("\n");
+    const subjects = hosted("log", "--format=%s", "main").split("\n");
     expect(subjects[0]).toBe(ownBatchTitle("grid"));
     expect(subjects).not.toContain(ownBatchTitle("axis"));
     expect(github.pulls()).toHaveLength(3);
@@ -426,7 +410,7 @@ test("approved changes of a batched project merge in batches of the captain's ow
     // check says the change was sent back once, and its details give the reason, by keys.
     await expect.poll(cardTitles, { timeout: 60_000 }).toContain(ownBatchTitle("axis"));
     expect(saved("axis")?.delivery?.mergeAuthorization?.status).not.toBe("standing");
-    expect(git("show", `refs/heads/${saved("axis")?.branch}:axis.txt`)).toBe(
+    expect(hosted("show", `refs/heads/${saved("axis")?.branch}:axis.txt`)).toBe(
       ownBatchRepaired("axis"),
     );
     // Settings is still open on the project's page from the send-back: go back to the Projects
@@ -460,8 +444,8 @@ test("approved changes of a batched project merge in batches of the captain's ow
     await expect
       .poll(() => saved("axis")?.closedReason ?? null, { timeout: 30_000 })
       .toBe("merged");
-    expect(git("log", "--format=%s", "-1", "main")).toBe(ownBatchTitle("axis"));
-    expect(git("show", "main:axis.txt")).toBe(ownBatchRepaired("axis"));
+    expect(hosted("log", "--format=%s", "-1", "main")).toBe(ownBatchTitle("axis"));
+    expect(hosted("show", "main:axis.txt")).toBe(ownBatchRepaired("axis"));
     expect(saved("axis")?.delivery?.mergeAuthorization?.approvedHead).not.toBe(sentBackVersion);
   } finally {
     await launched.close();

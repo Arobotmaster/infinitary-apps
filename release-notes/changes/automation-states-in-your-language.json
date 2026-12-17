@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "automation-states-in-your-language",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Settings → Automation says each automation's state in your language",
+      "body": "In Settings → Automation, on your computer and in Settings on your iPhone and iPad, an automation's state (Running, Paused, Draft or Done) reads in the app's language, and so does the line that says your automations cannot be read. Before, both were always in English.",
+      "noPicture": "Only the words of existing lines change; the layout stays the same.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -18,7 +18,7 @@ import {
 import { presentBoard, presentProjects, presentTask } from "@shared/taskWaiting";
 import { useShellStore } from "../../app/store";
 import { type ReadApi, ReadExecutor } from "./executor";
-import { onResync } from "./resync";
+import { onResync, onRetryFailed } from "./resync";
 import { sharedSubscription } from "./sharedPush";
 
 const boardPushes = sharedSubscription(
@@ -78,6 +78,8 @@ const PUSHES: Record<Exclude<CorePushChannel, "inf:event">, ReadApi["onPush"]> =
   // (docs/task-browser.md, "The view"): no read names it; the browser view
   // subscribes directly.
   "inf:browser:frame": (_channel, listener) => window.infinitary.browser.onFrame(listener),
+  // A call's speech goes to the window that started it (docs/live-voice.md): no read names it.
+  "inf:call:live": (_channel, listener) => window.infinitary.voice.onCall(listener),
   // The app's own panels a phone draws (docs/view.md, "The app's own panels
   // on the phone"): a window draws them from its own build, so none hears it.
   "inf:plugins:app-panels": () => () => {},
@@ -291,6 +293,7 @@ export function firstmateReadApi(): ReadApi {
     onEvent: (listener) => window.infinitary.events.on(listener),
     onPush: (channel, listener) => PUSHES[channel](channel, listener),
     onResync,
+    onRetryFailed,
   };
 }
 

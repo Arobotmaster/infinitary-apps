@@ -25,7 +25,7 @@ source:
   "#use-history-and-backups":
     "027ef3c0cb929478"
   "#when-your-computer-cannot-confirm-you":
-    "c6c1c74fbcc32720"
+    "12f606c592455d0d"
   "#when-secrets-cannot-open":
     "8afb7d7f8c1f1271"
   "#signed-in-sites":
@@ -227,9 +227,12 @@ Hãy giữ chúng tách biệt: bất kỳ ai có cả hai đều đọc đượ
 
 ## Khi máy tính của bạn không thể xác nhận đó là bạn {#when-your-computer-cannot-confirm-you}
 
-Một số máy tính không có cách nào xác nhận đó là bạn, chẳng hạn máy tính Linux chạy bản AppImage.
+Một số máy tính không có cách nào xác nhận đó là bạn, chẳng hạn máy tính Linux chạy bản AppImage, hoặc máy tính Windows không có Windows Hello mà tài khoản không có mật khẩu.
 Trên máy đó, Bí mật vẫn giữ các lần đăng nhập trong **Tích hợp**, nhưng không lần dùng mới nào của thủy thủ đoàn có thể được cho phép.
 Một thông báo ở đầu mục Bí mật cho biết điều này, và cách thay đổi, chẳng hạn cài gói .deb, .rpm hoặc gói Arch.
+Trên máy tính Linux cài gói .deb, .rpm hoặc gói Arch mà không có màn hình nền trên chính màn hình của nó, hoặc bạn truy cập qua màn hình từ xa hay SSH, thông báo sẽ hướng dẫn thiết lập một thiết bị duyệt việc dùng bí mật thay vào đó, như mô tả bên dưới.
+Trên máy tính Windows như vậy, thông báo hướng dẫn đặt mật khẩu trong Cài đặt Windows, mục Tài khoản → Tùy chọn đăng nhập; tại đó bạn cũng có thể thiết lập Windows Hello.
+Sau mỗi lần khởi động Infinitary, thông báo xuất hiện khi bạn bấm OK trong Bảo mật Windows mà không nhập mật khẩu.
 **Thêm bí mật** và **Chuyển từ công cụ khác** bị tắt, cũng như **Duyệt việc dùng bí mật** trong Cài đặt → **Thiết bị** trên máy tính đó, **Gỡ bỏ** trong **Quyết định đã lưu** và **Dừng duyệt**.
 Một lần dùng bạn đã lưu bằng **Luôn cho phép** vẫn chạy.
 Nếu một điện thoại, máy Mac hoặc PC Windows đã duyệt việc dùng bí mật, mục này và từng lần dùng đang chờ đều nêu tên thiết bị đó: hãy cho phép từng lần dùng từ đó, một lần hoặc cho tác vụ của nó, và **Thêm bí mật** cùng **Chuyển từ công cụ khác** vẫn bật.

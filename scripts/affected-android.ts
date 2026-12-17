@@ -5,8 +5,9 @@ import { parseArgs } from "node:util";
 import {
   ANDROID_JOB_BUDGET_MS,
   ANDROID_PARTS,
+  onDefault,
   androidPath,
-  dealAndroidParts,
+  dealAndroidJobs,
   journeyReach,
   readAndroidPartTimes,
 } from "./android-test-plan.ts";
@@ -15,8 +16,8 @@ import {
  * The Android check's chooser (docs/testing.md, "The Android check on request"), plain Node with no install.
  *
  *   node scripts/affected-android.ts --base <ref> [--affected] [--parts "<part> ..."]   (android.yml's request job)
- *     Chooses the emulator journey parts, every part unless --affected or --parts narrows them, and deals them into
- *     jobs of about 20 recorded minutes; writes `jobs=<JSON>` to $GITHUB_OUTPUT and the choice to the step summary.
+ *     Chooses the emulator journey parts, every part unless --affected or --parts narrows them, and deals each
+ *     emulator shape's parts into jobs of about 10 recorded minutes; writes `jobs=<JSON>` to $GITHUB_OUTPUT and the choice to the step summary.
  *   node scripts/affected-android.ts --batch --base <ref>   (batch-checks.yml's android-paths job)
  *     Writes `android=true|false`: whether the batch changes the Android app, a phone generator or the check itself.
  */
@@ -85,17 +86,18 @@ function main(): void {
     parts = reach.parts;
     summary.push(parts.length ? `The change reaches ${parts.join(", ")}.` : "The change reaches no journey part.", ...reach.why);
   } else {
-    parts = ANDROID_PARTS.map((part) => part.name);
+    parts = onDefault().map((part) => part.name);
     summary.push("The request runs every journey part.");
   }
-  const jobs = dealAndroidParts(parts, readAndroidPartTimes()).map((job) => ({
+  const jobs = dealAndroidJobs(parts, readAndroidPartTimes()).map((job) => ({
     number: job.number,
+    device: job.device,
     parts: job.parts.join(" "),
     classes: job.parts.map((name) => ANDROID_PARTS.find((part) => part.name === name)!.test).join(","),
   }));
   summary.push(
     jobs.length
-      ? `Dealt into ${jobs.length} job${jobs.length === 1 ? "" : "s"} of at most ${ANDROID_JOB_BUDGET_MS / 60_000} recorded minutes: ${jobs.map((job) => `job ${job.number}: ${job.parts}`).join("; ")}.`
+      ? `Dealt into ${jobs.length} job${jobs.length === 1 ? "" : "s"} of at most ${ANDROID_JOB_BUDGET_MS / 60_000} recorded minutes, one emulator shape each: ${jobs.map((job) => `job ${job.number} (${job.device}): ${job.parts}`).join("; ")}.`
       : "No emulator job runs.",
   );
   output([`jobs=${JSON.stringify(jobs)}`, `count=${jobs.length}`], summary);

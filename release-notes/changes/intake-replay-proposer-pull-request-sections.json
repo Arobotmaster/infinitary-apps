@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-replay-proposer-pull-request-sections",
+      "reason": "Repo rule: the outside-intake replay proposer seat in scripts/evals is served the pull request sections of docs/outside-intake.md, with a unit test and developer documentation; no app code changed."
+    }
+  ]
+}

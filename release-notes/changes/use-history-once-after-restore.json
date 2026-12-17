@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "use-history-once-after-restore",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Use history lists each use once after a restore",
+      "body": "After you restored Secrets from a backup on the same computer, Use history in Settings → Secrets listed each earlier use twice and showed the backup's copy above newer uses. It now lists each use once, newest first, so its count matches the uses that ran. A use from the backup that this computer no longer has still appears, marked as recovered history, in its place by date.",
+      "noPicture": "Use history looks as before; after a restore it only lists fewer rows in date order, which a picture cannot tell from an ordinary list.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

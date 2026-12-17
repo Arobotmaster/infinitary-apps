@@ -20,6 +20,7 @@
   "projectFilesFaultsTitle": "Fehler in den Dateien des Projekts bei {commit}",
   "projectFilesHeldRule": "Die Regel {rule} behält ihre zuletzt übernommene Version.",
   "projectFilesHeldSettings": "Die Einstellungen behalten ihre zuletzt übernommene Version.",
+  "projectFilesLearnMore": "Mehr erfahren",
   "projectFilesMergeAdd": "Das Zusammenführen fügt die Regel {rule} hinzu, ausgeschaltet.",
   "projectFilesMergeBoth": "Das Zusammenführen ändert den Prompt der Regel {rule} und ihren Namen oder ihre Zeiten.",
   "projectFilesMergeChecksOff": "Das Zusammenführen hebt die Pflicht zu Überprüfungen für Pull Requests in diesem Repository auf.",

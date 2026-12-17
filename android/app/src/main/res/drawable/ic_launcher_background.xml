@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The navy tile and glow of .claude/skills/infinitary-design/assets/app-icon.svg, placed as the foreground places the
+     mark. The tile runs to the layer's edge, past the 72dp a mask shows, because launchers slide the layers apart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1536"
+    android:viewportHeight="1536">
+    <path android:pathData="M0,0 H1536 V1536 H0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="768"
+                android:centerY="686.08"
+                android:gradientRadius="768">
+                <item android:offset="0" android:color="#182A4A" />
+                <item android:offset="0.6" android:color="#0C1528" />
+                <item android:offset="1" android:color="#070C18" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M328,768 a440,440 0 1,0 880,0 a440,440 0 1,0 -880,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="768"
+                android:centerY="768"
+                android:gradientRadius="440">
+                <item android:offset="0" android:color="#427FDCFF" />
+                <item android:offset="1" android:color="#007FDCFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

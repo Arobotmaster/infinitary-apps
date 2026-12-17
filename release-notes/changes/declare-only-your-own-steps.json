@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "declare-only-your-own-steps",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Merge cards list only the steps you alone can do",
+      "body": "Crewmates now list a step under \"After merging, you need to…\" only when it needs you, such as a payment, a click only you can make or a device in your hand. Work the crew can do, such as setting something up on a website once you sign in, starts as a task after the merge instead, and that task's browser asks you there for the sign-in. Work another task already does is left to that task, so it no longer reaches you as a card of its own.",
+      "noPicture": "This changes which steps a crewmate declares, not how any card looks.",
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

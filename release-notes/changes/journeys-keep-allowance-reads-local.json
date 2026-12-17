@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journeys-keep-allowance-reads-local",
+      "reason": "Keeps the end-to-end journeys' Codex, Grok and Kimi allowance reads on a local port, with a development-only address setting an installed app never reads; it changes only how the app is tested."
+    }
+  ]
+}

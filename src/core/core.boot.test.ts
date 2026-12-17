@@ -1,5 +1,5 @@
 import { X509Certificate } from "node:crypto";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
 import { CONNECTION_PORT } from "@shared/connection";
@@ -16,11 +16,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MOCK_PROVIDER_ID, mockModelsJson } from "../../tests/e2e/mockModels";
 import { fakeHost, listening, quotaFixture, waitFor } from "../../tests/helpers/bootedCore";
 import { recordNewerMigration } from "../../tests/helpers/database";
+import {
+  lacks,
+  leaveAsBefore,
+  relinkCopy,
+  serviceCopy,
+  setCloneAside,
+  WORK,
+} from "../../tests/helpers/handedOverCopy";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { PrivateSites } from "./browser/privateSites";
 import { WebSignIns } from "./browser/webSignIns";
 import { createKeyIdentity } from "./devices/identity";
 import { RemoteLoginRefusedError } from "./devices/remoteLogin";
+import { JOINING_FILE, JOINING_STEPS_FILE, JoinHeldError } from "./homeMove/joinHere";
 import { absentKeychain, type HostCapabilities, type HostTaskBrowser } from "./host";
 import { type Core, startCore } from "./index";
 import { KnowledgeService } from "./knowledge/knowledgeService";
@@ -1300,6 +1309,54 @@ describe("unsupported saved work stops before services start", () => {
     expect(existsSync(join(userData, "accounts"))).toBe(false);
     expect(existsSync(join(userData, "auth"))).toBe(false);
     expect(existsSync(join(userData, "firstmate"))).toBe(false);
+  });
+});
+
+// INF-13043 (INF-13035's approved plan, part 2): the record never opens over a join of this
+// computer's work service a step of which could not be taken back yet; the next start tries again.
+describe("a join of the work beside the first mate held part way", () => {
+  it("stops before the record opens, keeping the step for the next start", async () => {
+    const userData = scratchDir("fm-core-join-held-");
+    mkdirSync(join(userData, "work"), { mode: 0o700 });
+    // The copy that step puts back cannot be read, as after a lost permission.
+    const copy = join(userData, "moved-away", "joined-1", "kept-copy");
+    mkdirSync(join(copy, ".."), { recursive: true });
+    writeFileSync(copy, "before\n", { mode: 0o000 });
+    writeFileSync(
+      join(userData, JOINING_FILE),
+      JSON.stringify({ id: "joined-1", deviceId: "work-device", paused: false }),
+    );
+    const steps = `${JSON.stringify({ kind: "kept", path: join(userData, "kept-file"), copy })}\n`;
+    writeFileSync(join(userData, JOINING_STEPS_FILE), steps);
+
+    await expect(
+      startCore(fakeHost(userData).host, {
+        joinWork: { version: "1.0.0", service: null, log: () => {} },
+      }),
+    ).rejects.toBeInstanceOf(JoinHeldError);
+    expect(existsSync(join(userData, "firstmate.db"))).toBe(false);
+    expect(readFileSync(join(userData, JOINING_STEPS_FILE), "utf8")).toBe(steps);
+  });
+});
+
+// INF-14072: a computer whose work an earlier version handed over to its first mate keeps the
+// project folders that version left short, so the start after the update repairs them.
+describe("a project folder an earlier hand-over left short", () => {
+  it("holds what its working copy names after the next start", async () => {
+    const userData = realpathSync(scratchDir("fm-core-hand-over-"));
+    const { project, copy } = await serviceCopy(userData, 2);
+    await WORK.rebase(copy, "Hello");
+    expect(await relinkCopy(userData)).toBe("linked");
+    await leaveAsBefore(copy, project);
+    setCloneAside(userData);
+    expect(await lacks(project)).not.toEqual([]);
+
+    const core = await startCore(fakeHost(userData).host);
+    try {
+      await vi.waitFor(async () => expect(await lacks(project)).toEqual([]));
+    } finally {
+      await core.dispose();
+    }
   });
 });
 

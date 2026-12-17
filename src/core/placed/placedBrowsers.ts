@@ -3,6 +3,7 @@ import type { AuditEvent } from "@shared/auditEvents";
 import { HERE } from "@shared/deviceNames";
 import * as m from "@shared/i18n/messages.generated";
 import type { InvokeRequest, InvokeResponse } from "@shared/ipc";
+import { type BrowserRuleValues, browserRuleValues, NO_POLICY } from "@shared/managedPolicy";
 import type {
   ComputerSignIns,
   OfferedSignIn,
@@ -118,6 +119,8 @@ export type PlacedBrowsersOptions = {
   privateSites?: Pick<PrivateSites, "list">;
   /** Whether this Mac's administrator turned off the built-in engine, which a browser there also follows. */
   installedOnly?: () => boolean;
+  /** This Mac's administrator's browser keys, which a browser there also follows. */
+  browserRules?: () => BrowserRuleValues;
   /** One line on the task's own timeline. */
   note: (taskId: string, text: string) => void;
   /** A task's browser changed for the captain: its record and view read it again. */
@@ -621,6 +624,10 @@ export class PlacedBrowsers implements PlacedBrowserSink {
 
   installedOnly(): boolean {
     return this.options.installedOnly?.() === true;
+  }
+
+  browserRules(): BrowserRuleValues {
+    return this.options.browserRules?.() ?? browserRuleValues(NO_POLICY);
   }
 
   heardFact(deviceId: string, task: string, fact: TaskBrowserFact | null, unstarted?: true): void {

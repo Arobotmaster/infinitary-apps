@@ -244,6 +244,9 @@
     "other": "بانتظار {open} من أجزائها الـ {total}"
   },
   "recordPartsOpenGuidance": "{counts}. تُغلق هذه المهمة من تلقاء نفسها عند إغلاق أجزائها.",
+  "recordPartsOpenUnderFinishedGuidance": "{counts}. تحت أجزائها المنتهية: {under}. تُغلق هذه المهمة من تلقاء نفسها عند إغلاق أجزائها.",
+  "recordPartsUnderFinished": "بانتظار العمل تحت أجزائها المنتهية",
+  "recordPartsUnderFinishedGuidance": "تحت أجزائها المنتهية: {under}.",
   "recordPersonalNone": "لا شيء، على {computer}",
   "recordPersonalVersion": "النسخة {version} من {when}، على {computer}",
   "recordPolicyParentTask": "المهمة الأم",

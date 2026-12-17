@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "welcome-connect-never-stuck",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Connecting a subscription no longer waits forever with nothing to press",
+      "body": "Connecting a subscription on the welcome screen or in Settings now offers Cancel from the first moment, and Claude says at once that it is checking Claude Code. If the sign-in never starts within a minute, you see that the provider did not answer, with Try again, instead of Connecting with no end. A Claude Code that never opens its sign-in page is stopped after half a minute with words on what to do. A sign-in no longer waits behind other Settings changes, and on Windows Claude Code's sign-in no longer opens console windows.",
+      "picture": {
+        "dark": "welcome-connect-never-stuck-dark.webp",
+        "light": "welcome-connect-never-stuck-light.webp",
+        "alt": "The welcome screen's Claude sign-in step saying Opening Claude in your browser, with a Cancel button under it"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

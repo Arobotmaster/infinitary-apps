@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "merge-host-state-split",
+      "reason": "Internal file split; merge behavior and wording are unchanged."
+    }
+  ]
+}

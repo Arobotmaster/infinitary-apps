@@ -40,6 +40,9 @@ import {
 import { packageRollbackWatcher, recoverPackageTrial } from "./updateTrial";
 import { helperWords } from "./words";
 
+/** How long a hello reuses this package computer's answer on keeping a copy of its own. */
+const HELLO_COPY_ANSWER_MS = 60 * 60_000;
+
 /**
  * The work mode's self-maintenance orders — updates, downloads, restarts,
  * source builds, package installs and interrupted AppImage rollback recovery
@@ -120,8 +123,19 @@ export function startHelperUpdates({
         installed.service &&
         options.background &&
         packageKind() &&
-        (await canKeepPackageCopy(options.background.context, installed.service)),
+        (await canKeepPackageCopy(options.background.context, installed.service, log)),
     );
+  };
+  // A hello goes before every dial, every few seconds while the home is out
+  // of reach, and each ask starts a unit the user's journal records, so a
+  // hello reuses an answer younger than an hour. The home's own check before
+  // it sends a copy, and an update order, ask afresh.
+  let helloAnswer: { at: number; keeps: Promise<boolean> } | undefined;
+  const helloCanKeepCopy = () => {
+    const now = (options.now ?? Date.now)();
+    if (!helloAnswer || now - helloAnswer.at >= HELLO_COPY_ANSWER_MS)
+      helloAnswer = { at: now, keeps: canKeepCopy() };
+    return helloAnswer.keeps;
   };
   const packageBackground = options.background?.context;
   let checkingRollback: Promise<void> | undefined;
@@ -417,6 +431,7 @@ export function startHelperUpdates({
     checkingRollback,
     packageKind,
     canKeepCopy,
+    helloCanKeepCopy,
     updatesItself: selfUpdate.updatesItself,
     systemPackage: () =>
       options.systemPackage ??

@@ -168,8 +168,10 @@ export function countedItem(entry: CountedEntry): HistoryItem {
 }
 
 /**
- * Puts each counted line among the kept ones by time: before the first kept
- * one asked after its newest use. The kept ones keep their own order.
+ * Puts each counted line, or each use a restore recovered, among the kept
+ * ones by time: before the first kept one asked after its newest use, so on
+ * the same time it comes first. `counted` comes in time order; the kept ones
+ * keep their own order.
  */
 export function amongKept<T>(
   kept: readonly T[],

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-journeys-own-github-repository",
+      "reason": "Test-only: three end-to-end tests of batched merges give the GitHub stand-in a repository of its own, so its merges no longer share git's lock with the app in the project's folder; nothing in the app changes."
+    }
+  ]
+}

@@ -138,6 +138,7 @@ export function actionsOf(server: McpSavedServer, slack: boolean): IntegrationAc
     description: tool.description ?? `The server's ${tool.tool} tool.`,
     input: looseInput,
     schema: tool.schema,
+    mcpTool: tool.tool,
     ...(slack && slackScoped(tool.tool) ? { scope: slackChannelScope } : {}),
   }));
   if (server.resources.length > 0 || server.noResources) {

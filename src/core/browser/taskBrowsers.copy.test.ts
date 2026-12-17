@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { type FakePage, harness } from "../../../tests/helpers/taskBrowserStandIn";
+import { type FakePage, harness, openPopup } from "../../../tests/helpers/taskBrowserStandIn";
 import { WebSignIns } from "./webSignIns";
 
 /**
  * Copying from a task's browser (docs/task-browser.md, "Copy"), against the
  * stand-in host. The captain's words: "currently i can't copy some text from
  * within a task browser to my desktop". A site's own copy button may write
- * the clipboard through the Clipboard API from the captain's Take control
- * until his Return control, the crewmate's driving left to INF-7396; and what
- * the page copies comes back to his window when that window is on another
- * computer. The host's real guard, grants and clipboard are driven on both
- * engines by the task's recorded harness.
+ * the clipboard from the captain's Take control until Return control, and
+ * never while the crewmate drives (the page guard's own refusal is checked
+ * in a real Chromium by tests/browser/page-guard-hold.test.ts); and what the
+ * page copies comes back to the captain's window when that window is on
+ * another computer. The host's real guard, grants and clipboard are driven
+ * on both engines by the task's recorded harness.
  */
 
 const URL = "https://docs.example/";
@@ -32,6 +33,22 @@ describe('a site\'s copy button (docs/task-browser.md, "Copy")', () => {
     expect(page.copies).toBe(true);
     expect(await browsers.returnControl("t1", handle)).toEqual({ ok: true });
     expect(page.copies).toBe(false);
+  });
+
+  // A page held only through its opener's take would refuse the captain's copy.
+  it("may write on a page a site opens while the captain holds the browser, until Return control", async () => {
+    const { browsers, page, handle } = await open();
+    await browsers.takeControl("t1", handle);
+    const opened = openPopup(page, `${URL}opened`) as FakePage;
+    expect(opened.copies).toBe(true);
+    await browsers.returnControl("t1", handle);
+    expect(opened.copies).toBe(false);
+  });
+
+  it("may not write on a page a site opens while the crewmate drives", async () => {
+    const { page } = await open();
+    const opened = openPopup(page, `${URL}opened`) as FakePage;
+    expect(opened.copies).toBe(false);
   });
 
   it("may write on the page a sign-in he took control for opens in the kept profile", async () => {

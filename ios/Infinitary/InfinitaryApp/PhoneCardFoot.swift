@@ -1,5 +1,4 @@
 import InfinitaryKit
-import PhotosUI
 import SwiftUI
 
 /// The card pane's pinned footer: the Mac's footer order, the choice row, the question stepper, the reply field and the
@@ -75,6 +74,10 @@ extension PhoneCardPane {
         .overlay(alignment: .top) { if runsOn && pinsFrame { Rectangle().fill(PhoneTheme.line).frame(height: 1) } }
     }
 
+    /// INF-14163: the foot moves down as the body draws, so no press lands there before the body stands at its drawn
+    /// height. A note asks nothing in its body, so one whose body stopped is not left waiting for a Retry to work.
+    var footReady: Bool { host.revealed || (card.actions.isEmpty && host.failure != nil) }
+
     @ViewBuilder var choiceRow: some View {
             // INF-2794: every live note's one button, Done or Got it, where a decision's default sits.
             if card.actions.isEmpty, !card.isPast, let label = card.value["noteDone"]["label"].text {
@@ -86,7 +89,7 @@ extension PhoneCardPane {
                         }
                     }
                     .buttonStyle(PhoneChoiceStyle(replyTyping ? .muted : .primary))
-                    .disabled(host.changing || !session.canChange || carry.holds)
+                    .disabled(host.changing || !session.canChange || !footReady || carry.holds)
                     .accessibilityHint(rest(card.value["noteDone"]["restWords"].text ?? ""))
                     .accessibilityIdentifier("note-done")
                 }

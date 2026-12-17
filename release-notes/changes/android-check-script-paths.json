@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-check-script-paths",
+      "reason": "Repository CI selection and regression coverage only; no app behavior changes."
+    }
+  ]
+}

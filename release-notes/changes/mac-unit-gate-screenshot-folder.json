@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "mac-unit-gate-screenshot-folder",
+      "reason": "Test-only fix: the check that keeps Mac-only unit cases in the Mac lane's files lists files only, so a failed browser test's screenshot folder no longer fails it. No app behavior changes."
+    }
+  ]
+}

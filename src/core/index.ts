@@ -1,4 +1,5 @@
 import { customHomeDefinition } from "@shared/customApiFile";
+import { said, saidLine } from "@shared/i18n/said";
 import { remoteAllowed } from "@shared/remoteAccess";
 import { askedFromAView, askingViewHas } from "./askedFromAView";
 import type { CoreServices } from "./coreServices";
@@ -6,8 +7,16 @@ import { ownComputerName } from "./devices/computerName";
 import { type CoreDispatch, createCoreDispatcher } from "./dispatcher";
 import { CoreEventBus } from "./events";
 import { unstepped } from "./freeze/passSteps";
+import { repairHandedOver } from "./homeMove/handOverRepair";
+import {
+  JoinHeldError,
+  type JoinWorkOptions,
+  joinedToTell,
+  joinWorkHere,
+} from "./homeMove/joinHere";
+import { forgetMoved, movedToTell } from "./homeMove/movedToTell";
 import type { HomeHandOver } from "./homeMove/outgoing";
-import { movePending } from "./homeMove/outgoing";
+import { movePending } from "./homeMove/pendingMove";
 import { askSignInsAgainAt, homeMoveStaging, outgoingHomeMove } from "./homeMove/wiring";
 import type { HostCapabilities } from "./host";
 import { OwnWindow } from "./ownWindow";
@@ -21,6 +30,8 @@ import { type Standbys, standbyCopies } from "./standby/wiring";
 import { schedulePendingQueryIndexes } from "./storage/queryIndexes";
 import { recordStartAtLogin } from "./storage/startAtLoginRecord";
 import { homeViewWindows } from "./viewWindows";
+import { holdCleanups } from "./workspace/git";
+import { nameSavedWorkAgain } from "./workspace/savedWorkRefs";
 
 /**
  * The application core, entire (daemon study D1,
@@ -74,6 +85,12 @@ export type CoreOptions = {
    * one already stopping throws, so the core starts nothing.
    */
   accepted?: () => void;
+  /**
+   * This computer's own work service a move put beside the first mate
+   * (docs/devices.md, "Work a move left beside the first mate"): stopped and
+   * taken over before the record opens. Absent, nothing is looked for.
+   */
+  joinWork?: Pick<JoinWorkOptions, "version" | "service" | "log">;
 };
 
 export async function startCore(given: HostCapabilities, options: CoreOptions = {}): Promise<Core> {
@@ -132,11 +149,27 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
   // keeps its first mate stopped and asks again (docs/devices.md, "The stop").
   const paused =
     options.onHomeMoved !== undefined && movePending(homeMoveStaging(host.app.userDataDir));
+  // Before the record opens, so nothing reads it while the work joins it; a
+  // home stopped for its own move joins nothing until it starts here again.
+  if (
+    options.joinWork &&
+    !paused &&
+    (await joinWorkHere({ ...options.joinWork, homeData: host.app.userDataDir })) === "held"
+  )
+    throw new JoinHeldError();
+  // Until saved work whose ref is gone is named again (`nameSavedWork` below),
+  // the app cleans up no project: git's cleanup deletes a save no ref names,
+  // and a ref made midway through one is left naming nothing. Held from before
+  // the services start, since their first commits and merges would start git's.
+  const letCleanupsRun = paused ? () => {} : holdCleanups();
   const services = await createServices(host, events.emit, {
     ...(options.policy ? { policy: options.policy } : {}),
     ...(options.computerLanguage ? { computerLanguage: options.computerLanguage } : {}),
     ...(paused ? { paused } : {}),
     ...(options.accepted ? { accepted: options.accepted } : {}),
+  }).catch((caught: unknown) => {
+    letCleanupsRun();
+    throw caught;
   });
   let standbys: Standbys | undefined;
   // One set of window asks, so a window's answer reaches the move's asks and the first mate's alike.
@@ -182,6 +215,19 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
   followCopies();
   if (paused) await homeMove?.resume();
   else askSignInsAgainAt(services, (sink) => events.subscribe(sink));
+  // Said once, on the start that joined this computer's work, or the next.
+  const joined = joinedToTell(host.app.userDataDir);
+  if (joined) {
+    services.broadcastEvent({ type: "firstmate_note", ...saidLine(said("devicesWorkJoined")) });
+    joined.told();
+  }
+  // Said once, on the first start after a move put the first mate here.
+  const moved = paused ? null : movedToTell(host.app.userDataDir);
+  if (moved) {
+    const computer = await ownComputerName({ packaged: host.app.packaged, env: process.env });
+    services.broadcastEvent({ type: "firstmate_note", ...saidLine(moved(computer)) });
+    forgetMoved(host.app.userDataDir);
+  }
   // The connection file (docs/custom-api.md, "Connection file").
   const customApiFile = followCustomApiFile(services.settings, services.vault, () => {
     services.slots.reconcile();
@@ -245,6 +291,28 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
   // Each project's folder is read once against where the project lives, in
   // the background, so the window opens as fast as before (INF-572).
   if (!paused) void services.supervisor.inPlaceWork.checkFoldersAtStart();
+  // What a hand-over of this computer's work left out of a project's folder is
+  // brought in once, in the background, so git's cleanup there finishes.
+  if (!paused)
+    void repairHandedOver(host.app.userDataDir, (line) => console.warn(`[devices] ${line}`)).catch(
+      () => {},
+    );
+  // Saved work whose ref is gone from its project's folder is named again,
+  // in the background (docs/task-record.md, "Saved work named again").
+  const savedWork = new AbortController();
+  if (!services.recordReader.available) letCleanupsRun();
+  const nameSavedWork = () =>
+    void nameSavedWorkAgain({
+      page: (after, limit) => services.recordReader.savedWork(after, limit),
+      folderOf: (repoId) =>
+        repoId ? services.repos.get(repoId)?.path : services.paths.defaultWorkspaceDir,
+      signal: savedWork.signal,
+      log: (line) => console.info(line),
+    })
+      .catch((caught) => {
+        if (!savedWork.signal.aborted) console.warn("[workspace] saved work was not read:", caught);
+      })
+      .finally(letCleanupsRun);
   // Build any new or changed optional query indexes after the core starts
   // running so first starts after updates never stall database open (INF-9443, INF-9464).
   const cancelDeferredIndexes = paused
@@ -255,6 +323,8 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
           ? {
               warmTable: (table, afterRowid, limit) =>
                 services.recordReader.warmTable(table, afterRowid, limit),
+              // Its read names an index these builds make.
+              ready: nameSavedWork,
             }
           : {}),
         log: (line) => console.info(line),
@@ -269,6 +339,8 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
       // even when the shell's limit ends the process before it finishes.
       services.runNote.end();
       cancelDeferredIndexes();
+      savedWork.abort();
+      letCleanupsRun();
       // The health log dates the quit and the sign-in on file first, so a
       // sign-in that dies while the app is closed is bracketed (docs/forge.md).
       services.forges.recordApp("quit");

@@ -16,9 +16,13 @@
     "many": "{count} سطرًا",
     "other": "{count} سطر"
   },
+  "composerPictureOpen": "فتح {name}",
+  "composerPicturePeekHint": "انقر أو اضغط Enter للفتح",
   "composerPictureTooBig": "هذه الصورة كبيرة جدًا، لذا لم تُضف. يمكن أن يصل حجم كل صورة إلى {max} ميغابايت.",
   "composerPicturesBudget": "تحمل الرسالة حتى {max} ميغابايت من الصور معًا.",
+  "composerPicturesNotSent": "صور لم تُرسل بعد",
   "composerReplacesLast": "تحل محل آخر رسالة لك",
+  "composerTextNotSent": "نص لم يُرسل بعد",
   "composerTextTooBig": "هذا النص كبير جدًا، لذا لم يُضف. يمكن أن يصل حجم النص الملصق إلى {max} ميغابايت.",
   "composerTooLargeForHome": "هذه الرسالة أطول من أن تُرسل إلى الحاسوب الآخر دفعة واحدة. أرسل معها صورًا أقل أو ملفات أقصر، أو حدّث Infinitary هناك.",
   "composerTooLongShorten": "النص أطول من أن يُرسل. اختصره أولًا.",

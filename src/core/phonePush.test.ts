@@ -565,7 +565,7 @@ function withdrawing(
     ...(options.tabletWithdraws ? { withdrawals: true as const } : {}),
   };
   const relay = relayStandIn(status);
-  const clock = { now: 5_000_000, on: true };
+  const clock = { now: 5_000_000 };
   const waits: { at: number; run: () => void }[] = [];
   const problems: string[] = [];
   const forgotten: string[] = [];
@@ -599,7 +599,6 @@ function withdrawing(
       targets = () => [];
     },
     relay: "https://relay.test/v1/push",
-    switchedOn: () => clock.on,
     fetch: fetchAndTime,
     now: () => clock.now,
     later: (run, ms) => waits.push({ at: clock.now + ms, run }),
@@ -737,7 +736,7 @@ describe("PhonePushes withdrawals", () => {
     expect(second).not.toContain(DOCS);
   });
 
-  it("sends at most three an hour, and none while the switch is off", async () => {
+  it("sends at most three an hour", async () => {
     const w = withdrawing();
     const ids = Array.from({ length: 8 }, (_, at) => `card-${at}0a1b2c3-review-${at}`);
     await w.push(...ids);
@@ -756,18 +755,6 @@ describe("PhonePushes withdrawals", () => {
         w.sentAt.filter((other) => other >= at && other < at + 60 * 60_000).length,
       ).toBeLessThanOrEqual(3);
     expect(new Set(w.withdrawals().at(-1))).toEqual(new Set(ids));
-
-    const quiet = withdrawing();
-    await quiet.push(FOOTER);
-    quiet.clock.on = false;
-    quiet.pushes.observe([stageCard(FOOTER, { currentUpdateSeen: true })]);
-    await quiet.pass(WITHDRAW_SPACING_MS);
-    expect(quiet.withdrawals()).toEqual([]);
-    // Turned on again, the withdrawal held while it was off goes, with no new broadcast.
-    quiet.clock.on = true;
-    quiet.pushes.switched();
-    await quiet.pushes.settled();
-    expect(quiet.withdrawals()).toEqual([[FOOTER]]);
   });
 
   // The plan's builder's spec: FCM sets no hourly cap like Apple's background

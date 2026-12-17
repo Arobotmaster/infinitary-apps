@@ -1,3 +1,5 @@
+import * as m from "@shared/i18n/messages.generated";
+import { defaultBranchName, resolveCommit } from "./changeReading";
 import { git } from "./git";
 
 /**
@@ -16,6 +18,8 @@ export async function landBesideFolder(input: {
   target: string;
   head: string;
   message: string;
+  /** The merge commit's name (`mergeCommitEnv`). */
+  env: NodeJS.ProcessEnv;
   check: () => void;
 }): Promise<"fast-forward" | "merge"> {
   const { repoDir, branch, into, target, head } = input;
@@ -58,18 +62,96 @@ export async function landBesideFolder(input: {
       `Merging ${branch} into ${into} hit a conflict; resolve it manually.${paths.length ? ` CONFLICT in ${paths.join(", ")}` : ""}`,
     );
   }
-  const commit = await git(repoDir, [
-    "commit-tree",
-    tree.split("\n")[0] ?? "",
-    "-p",
-    target,
-    "-p",
-    head,
-    "-m",
-    input.message,
-  ]);
+  const commit = await git(
+    repoDir,
+    ["commit-tree", tree.split("\n")[0] ?? "", "-p", target, "-p", head, "-m", input.message],
+    { env: input.env },
+  );
   await git(repoDir, ["update-ref", "-m", reason, ref, commit, target]);
   return "merge";
+}
+
+/**
+ * The branch a local merge lands in (`landTaskWork`): the working branch when
+ * one is set, else the host default when it is a local branch here, else the
+ * checked-out branch; empty on a detached HEAD with neither.
+ */
+export async function landingBranch(
+  repoDir: string,
+  workingBranch?: string | null,
+): Promise<string> {
+  const configured = workingBranch?.trim();
+  if (configured) {
+    if (!(await resolveCommit(repoDir, `refs/heads/${configured}`)))
+      throw new Error(m.projectsWorkingBranchMissing({ branch: configured }));
+    return configured;
+  }
+  const named = await defaultBranchName(repoDir);
+  if (await resolveCommit(repoDir, `refs/heads/${named}`)) return named;
+  return git(repoDir, ["symbolic-ref", "--quiet", "--short", "HEAD"]).catch(() => "");
+}
+
+/**
+ * The head of `branch` once it is in `into`, merged there by hand or by a
+ * local merge; undefined while it is not, or when either cannot be read.
+ */
+export async function headLandedIn(
+  repoDir: string,
+  branch: string,
+  into: string,
+): Promise<string | undefined> {
+  if (!into) return undefined;
+  const ref = `refs/heads/${branch}^{commit}`;
+  const head = await git(repoDir, ["rev-parse", "--verify", "--quiet", ref]).catch(() => "");
+  return head && (await isAncestor(repoDir, head, `refs/heads/${into}`)) ? head : undefined;
+}
+
+/**
+ * Refuses a merge into the folder's own checked-out branch while the folder
+ * holds work the merge could lose: an edit to a tracked file, or an
+ * untracked file where the branch adds a file - the same path, or a folder
+ * and a file under one name (#1135). Every other untracked file stays where
+ * it is, as git's own merge leaves it; an ignored one git may replace, so it
+ * never refuses. The words keep the tracked-edit refusal's opening, which
+ * the feed's plain line reads, and name the clashing files.
+ */
+export async function requireFolderTakesMerge(
+  repoDir: string,
+  base: string,
+  head: string,
+): Promise<void> {
+  if (await git(repoDir, ["status", "--porcelain", "--untracked-files=no"]))
+    throw new Error("The repository has uncommitted changes; commit or stash them first.");
+  const untracked = await paths(repoDir, ["ls-files", "--others", "--exclude-standard", "-z"]);
+  if (untracked.length === 0) return;
+  const added = await paths(repoDir, [
+    "diff",
+    "--name-only",
+    "--no-renames",
+    "--diff-filter=A",
+    "-z",
+    base,
+    head,
+  ]);
+  // A folder that ignores case, as macOS's does by default, cannot hold two
+  // names that differ only in case, so git refuses the merge over either.
+  const folded =
+    (await git(repoDir, ["config", "--bool", "core.ignorecase"]).catch(() => "")) === "true";
+  const key = (path: string) => (folded ? path.toLowerCase() : path);
+  const adds = added.map(key);
+  const clash = (path: string) =>
+    adds.some((add) => add === path || add.startsWith(`${path}/`) || path.startsWith(`${add}/`));
+  const inTheWay = untracked.filter((path) => clash(key(path)));
+  if (inTheWay.length === 0) return;
+  const named = inTheWay.slice(0, 5).join(", ");
+  const more = Math.max(0, inTheWay.length - 5);
+  throw new Error(
+    `The repository has uncommitted changes: the merge would overwrite untracked ${named}${more ? ` and ${more} more` : ""}; move or commit them first.`,
+  );
+}
+
+async function paths(repoDir: string, args: string[]): Promise<string[]> {
+  return (await git(repoDir, args, { trim: false })).split("\0").filter(Boolean);
 }
 
 /**
@@ -95,4 +177,33 @@ async function isAncestor(repo: string, ancestor: string, descendant: string): P
     () => true,
     () => false,
   );
+}
+
+/**
+ * The words for a failed in-folder merge. It is a conflict only when git
+ * left paths unmerged, read from the index rather than git's words, which
+ * follow the computer's language; the words match the merge beside the
+ * folder (`landBesideFolder`), which the feed's plain line reads. Any other
+ * failure, such as a commit name git cannot find, keeps git's own first
+ * line.
+ */
+export function mergeFailure(
+  branch: string,
+  into: string,
+  conflicted: string[],
+  caught: unknown,
+): string {
+  // i18n-exempt: a refusal served to the first mate; a person reads plainProblem's line
+  if (conflicted.length)
+    return `Merging ${branch} into ${into} hit a conflict; resolve it manually. CONFLICT in ${conflicted.join(", ")}`;
+  const failure = caught as { stderr?: unknown; message?: unknown };
+  const lines = (text: unknown) =>
+    (typeof text === "string" ? text : "")
+      .split("\n")
+      .map((entry) => entry.trim())
+      .filter((entry) => entry && !entry.startsWith("hint:"));
+  // i18n-exempt: a refusal served to the first mate; a person reads plainProblem's line
+  const said = lines(failure.stderr)[0] ?? lines(failure.message).at(-1) ?? "git gave no reason";
+  // i18n-exempt: a refusal served to the first mate; a person reads plainProblem's line
+  return `Merging ${branch} into ${into} failed: ${said}`;
 }

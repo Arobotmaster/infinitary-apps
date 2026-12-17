@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "crew-scratch-goes-with-its-task",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "A Claude crewmate's scratch goes when its task closes, and a disk look finds old scratch",
+      "body": "A crewmate on Claude now keeps the scratch files its Claude client makes in its task's temporary folder, which goes when the task closes. Before, that scratch stayed in a shared folder Claude never empties, and it could grow to many gigabytes. A look for disk space now also measures your temporary folder and Claude's scratch folder, by names and sizes, without administrator rights, and offers finished tasks' scratch first.",
+      "noPicture": "No screen of the app changes: the scratch files move, and the disk look's card lists more of what it finds.",
+      "noDocsSite": "Settings already says a task's temporary folder goes at its close, and the move page's Look for space to free line still says what the look does.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

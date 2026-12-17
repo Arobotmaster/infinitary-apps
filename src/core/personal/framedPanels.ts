@@ -30,6 +30,12 @@ export type InstalledRoot = {
    * you made or added that are on, served as added panels are. Absent, none.
    */
   runbooks?: () => RunbookPanelEntry[];
+  /**
+   * Added panels the administrator policy keeps from serving, since it no
+   * longer allows where they came from (`allowedInstallSources`): never
+   * mounted, only listed so they can be removed. Absent, none.
+   */
+  blocked?: () => { id: string; name: string }[];
 };
 
 /**

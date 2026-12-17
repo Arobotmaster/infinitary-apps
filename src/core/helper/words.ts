@@ -162,6 +162,12 @@ export const helperWords = {
 
   notKept: [`Could not keep Infinitary on ${HERE.this}.`, NOTHING_CHANGED],
 
+  /** The home spent the link and this computer could not save its grant; `reason` is the system's own. */
+  notSaved: (place: HomePlace, reason: string) => [
+    m.devicesTerminalJoinNotSaved({ here: HERE.This, home: there(place) }),
+    reason,
+  ],
+
   sameUser: [
     `This is the user Infinitary already runs as. Log in as another user on ${HERE.this}, and run it there.`,
     NOTHING_CHANGED_HERE,
@@ -302,6 +308,18 @@ export const helperWords = {
     `Infinitary on ${place.thisMac ? HERE.this : (name ?? there(place))} quit. ${self(place)} keeps trying.`,
   ],
 
+  /**
+   * What a welcome said - where the home answers, its name, where this
+   * computer runs - could not be saved; `reason` is the system's own.
+   */
+  welcomeNotSaved: (place: HomePlace, name: string | null, reason: string) => [
+    m.devicesWorkWelcomeNotSaved({
+      here: self(place),
+      home: place.thisMac ? homeLabel(place, name) : (name ?? there(place)),
+    }),
+    reason,
+  ],
+
   noNewWork: (place: HomePlace, name: string | null) => [
     `${homeLabel(place, name)} has another version of Infinitary, so ${self(place).toLowerCase()} takes no new work.`,
     `It takes work again once it is updated from ${place.thisMac ? `Infinitary on ${HERE.this}` : homeLabel(place, name)}.`,
@@ -316,6 +334,12 @@ export const helperWords = {
       ? `Infinitary on ${HERE.this} updated this user to its version.`
       : `${homeLabel(place, name)} updated Infinitary on ${HERE.this} to its version.`,
     restarts ? "It starts again now." : "Start it again to run its work.",
+  ],
+
+  /** The first mate arrived here and took this computer's work over (docs/devices.md, "The work already there"). */
+  handedOver: [
+    // i18n-exempt: said in Terminal, in English as the rest of this run's words
+    "Your first mate runs on this computer now and took its work over, so this work run ends here.",
   ],
 
   removed: (place: HomePlace, name: string | null) =>

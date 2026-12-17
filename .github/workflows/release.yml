@@ -1092,12 +1092,54 @@ jobs:
 
       # The notes job's catalog replaces the development placeholder `pnpm
       # build` leaves; electron-builder packages it as Resources/release-notes.json
-      # and its hero pictures as Resources/release-notes/pictures.
-      - name: Fetch the verified release notes catalog
+      # and its hero pictures as Resources/release-notes/pictures. A fetch that
+      # failed waits until GitHub's artifact service answers the job again,
+      # then runs once more (docs/testing.md, "GitHub not answering an
+      # artifact fetch").
+      - id: catalog
+        name: Fetch the verified release notes catalog
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
+        continue-on-error: true
+        with: &catalog-artifact
           name: release-notes-catalog
           path: ${{ runner.temp }}/release-notes
+      - name: Wait until GitHub's artifact service answers
+        if: ${{ !cancelled() && steps.catalog.outcome == 'failure' }}
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        with:
+          script: |
+            // Asks the address the fetch reads first, the job's own results
+            // service, which only an action's environment names, every 15
+            // seconds for up to 10 minutes, then lets the fetch try once more.
+            // An answer below 500 means the service reaches this job again:
+            // the fetch's own client tries a server error again, but never a
+            // lost connection.
+            const url = process.env.ACTIONS_RESULTS_URL;
+            const patience = Number(process.env.ARTIFACT_PATIENCE_SECONDS || 600);
+            const pause = Number(process.env.ARTIFACT_PAUSE_SECONDS || 15);
+            const started = Date.now();
+            for (;;) {
+              let answer;
+              try {
+                answer = (await fetch(url, { signal: AbortSignal.timeout(60_000) })).status;
+              } catch (error) {
+                answer = error.cause?.code ?? error.name;
+              }
+              if (typeof answer === "number" && answer < 500) return;
+              const waited = Math.round((Date.now() - started) / 1000);
+              if (waited >= patience) {
+                core.warning(`It answered ${answer} after ${waited}s; the fetch tries once more.`, {
+                  title: "GitHub's artifact service still does not answer",
+                });
+                return;
+              }
+              core.info(`GitHub's artifact service answered ${answer} after ${waited}s; asking again in ${pause}s`);
+              await new Promise((done) => setTimeout(done, pause * 1000));
+            }
+      - name: Fetch the verified release notes catalog again
+        if: ${{ !cancelled() && steps.catalog.outcome == 'failure' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: *catalog-artifact
 
       - name: Place the release notes catalog
         run: |
@@ -1708,7 +1750,8 @@ jobs:
   # every half minute with the cut's rule (scripts/batch-stop.mjs) until the
   # upload job is listed or nothing else runs. On a failed or timed-out job
   # it says which, the stop jobs cancel every job still queued or running,
-  # and the watch then fails itself naming that job, so the cut's red lines
+  # and the watch then fails itself naming that job and saying whether any
+  # job was left running to stop, so the cut's red lines
   # are the failed job and this one, and GitHub's Re-run failed jobs re-runs
   # the watch beside the jobs it re-runs. A watch that cannot read the run,
   # or its own script, passes and leaves the cut to run on: only a stop
@@ -1765,15 +1808,18 @@ jobs:
         if: ${{ steps.watch.outputs.stop == 'failed' }}
         env:
           FAILED: ${{ steps.watch.outputs.failed }}
+          RUNNING: ${{ steps.watch.outputs.running }}
         run: |
-          echo "::error title=Stopped the cut::Stopped the cut after ${FAILED:-a job} failed. Its own error lines say why; the cut stopped its other jobs, which show as cancelled."
+          STOPPED="the cut stopped its other jobs, which show as cancelled"
+          [ "$RUNNING" != 0 ] || STOPPED="no other job was left running to stop"
+          echo "::error title=Stopped the cut::Stopped the cut after ${FAILED:-a job} failed. Its own error lines say why; $STOPPED."
           exit 1
 
   # After a failed job: each job of the cut that can still be running enters
   # its own concurrency group with cancel-in-progress, which cancels it,
   # queued or running: verify.yml's lanes and test groups,
   # source-journeys.yml's journey groups, the signing job, linux-packages.yml's
-  # build and install checks, windows.yml's build and check,
+  # build and install checks, windows.yml's build, tests and check,
   # mac-installer.yml's build and mac-update.yml's update. The cut never
   # requests reused installer copies, so their separate check needs no stop.
   # The resolve, phone and notes jobs end before any of these start, the
@@ -1855,6 +1901,7 @@ jobs:
           - linux-packages-check-arm64-appimage-fedora:latest
           - linux-packages-check-arm64-nix-ubuntu-24.04-arm
           - windows-build
+          - windows-tests
           - windows-check
           - windows-check-card-overlay-windows
           - mac-installer-build

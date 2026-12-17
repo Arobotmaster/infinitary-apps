@@ -505,7 +505,7 @@ describe("a task's own Runs on", () => {
       repoId: repo.id,
       shape: { kind: "fix", override_model_id: "gpt-6-sol" },
     });
-    const words = placementNamedModelWait("gpt-6-sol");
+    const { words } = placementNamedModelWait("gpt-6-sol");
     const told = () => home.wakes.filter((wake) => wake.facts?.kind === "named-model-wait");
 
     await home.supervisor.starts.dispatchQueuedTask("t-named");

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { chmodSync, closeSync, mkdirSync, openSync, rmSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
@@ -134,7 +135,13 @@ export async function writePicture(
   dir: string,
   name: string | undefined,
   png: Uint8Array,
+  preserve = false,
 ): Promise<string> {
+  if (preserve) {
+    const path = join(dir, `capture-${randomUUID()}.${name ?? "page.png"}`);
+    await writeFile(path, png, { flag: "wx" });
+    return path;
+  }
   if (name) {
     const path = join(dir, name);
     await writeFile(path, png);

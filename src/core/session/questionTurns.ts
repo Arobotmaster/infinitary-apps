@@ -121,6 +121,8 @@ export class QuestionTurns {
   async turn(input: {
     /** The task, or the caller's purpose, the burn is attributed to. */
     attribution: string;
+    /** A caller with its own longer bounded wait may spend it; other questions keep the shorter default. */
+    timeoutMs?: number;
     instruction: string;
     text: string;
     signal: AbortSignal;
@@ -154,7 +156,7 @@ export class QuestionTurns {
       stop();
       void session?.abort().catch(() => {});
     };
-    const timer = setTimeout(() => end("timeout"), QUESTION_TIMEOUT_MS);
+    const timer = setTimeout(() => end("timeout"), input.timeoutMs ?? QUESTION_TIMEOUT_MS);
     const onAbort = () => end(stopReason(signal));
     signal.addEventListener("abort", onAbort, { once: true });
     try {

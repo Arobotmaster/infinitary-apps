@@ -25,7 +25,7 @@ source:
   "#use-history-and-backups":
     "027ef3c0cb929478"
   "#when-your-computer-cannot-confirm-you":
-    "c6c1c74fbcc32720"
+    "12f606c592455d0d"
   "#when-secrets-cannot-open":
     "8afb7d7f8c1f1271"
   "#signed-in-sites":
@@ -227,9 +227,12 @@ Infinitary 使用它们时不会询问，因为登录或添加带密钥的服务
 
 ## 当你的电脑无法确认是你时 {#when-your-computer-cannot-confirm-you}
 
-有些电脑无法确认是你本人，例如运行 AppImage 的 Linux 电脑。
+有些电脑无法确认是你本人，例如运行 AppImage 的 Linux 电脑，或者没有 Windows Hello 且帐户没有密码的 Windows 电脑。
 在这样的电脑上，机密仍然保存**集成**中的登录信息，但无法允许船员的新使用。
 机密区域顶部的提示会说明这一点，以及如何改变，例如安装 .deb、.rpm 或 Arch 软件包。
+在安装了 .deb、.rpm 或 Arch 软件包的 Linux 电脑上，如果它本机的屏幕上没有桌面，或者你是通过远程桌面或 SSH 连到它的，提示会改为指引你设置一台批准机密使用的设备，如下所述。
+在这样的 Windows 电脑上，提示会指引你在 Windows 设置的帐户 → 登录选项中设置密码，也可以在那里设置 Windows Hello。
+每次启动 Infinitary 后，你在“Windows 安全中心”中不输入密码就按“确定”，提示便会出现。
 **添加机密**和**从其他工具迁入**会关闭，那台电脑上设置 → **设备**中的**批准机密使用**、**已保存的决定**中的**移除**以及**停止批准**也会关闭。
 你用**始终允许**保存的使用仍会运行。
 如果已有手机、Mac 或 Windows PC 批准机密使用，这个区域和每个等待中的使用都会写出它的名字：请从那里允许每次使用（仅此一次或在它的任务中），**添加机密**和**从其他工具迁入**保持开启。

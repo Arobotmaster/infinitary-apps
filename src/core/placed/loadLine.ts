@@ -8,7 +8,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { softHoldWords } from "@shared/holds";
 import {
   LOAD_ORDER,
   type LoadDemand,
@@ -33,32 +32,24 @@ import { hostPlatform } from "../platform";
 import { ENDED_FILE, EndedRuns, type LineEnded, lineEndedOf } from "./loadEnded";
 import { type LoadJobs, loadGroupExists, stopLoadGroup } from "./loadGroup";
 import { addReading, compareInLine, type InLine, taskHoldings } from "./loadOrder";
+import {
+  CANCEL_GRACE_MS,
+  CANCELLED_WHY,
+  type Held,
+  heldSchema,
+  type LoadCancel,
+  type LoadPeak,
+  type LoadReceipt,
+  LoadRunCalls,
+  PEAK_WAIT_MS,
+} from "./loadRunCalls";
 import { awaitsLinux, memoryUsedBytes } from "./memoryUsed";
-import { type ProcessReading, readProcesses, readReceiptProcess } from "./processResources";
+import { type ProcessReading, readProcesses } from "./processResources";
 import { processRoots } from "./processRoots";
 import { nextQuietStretch, type QuietStretch } from "./quietStretch";
 import { emptyCapacity, pressureBlocksAdmission, resourceCapacity } from "./resourceCapacity";
 import type { CpuWindow, ProcessWindow } from "./resourceSampler";
 import { windowsJobs } from "./windowsProcesses";
-
-const heldSchema = z.object({
-  id: z.string().uuid(),
-  taskId: z.string().min(1),
-  demand: loadDemandSchema,
-  pid: z.number().int().positive(),
-  started: z.string().min(1),
-  state: z.enum(["waiting", "running"]),
-  launch: z.object({ pid: z.number().int().positive(), started: z.string().min(1) }).optional(),
-  /** The process that started the waiting wrapper; its end means nobody reads the run. */
-  caller: z.object({ pid: z.number().int().positive(), started: z.string().min(1) }).optional(),
-  /**
-   * When the run joined the line, in milliseconds on this computer's wall clock.
-   * Additive: a hold saved without it takes the time this code first reads it.
-   */
-  joined: z.number().int().nonnegative().optional(),
-  admitted: z.number().int().nonnegative().optional(),
-});
-type Held = z.infer<typeof heldSchema>;
 
 /** The journal keeps its newest lines within this size; the oldest half drops. */
 export const JOURNAL_MAX_BYTES = 1024 * 1024;
@@ -67,12 +58,6 @@ export const JOURNAL_FILE = "journal.jsonl";
 /** The operating system's first process adopts a wrapper whose caller ended. */
 const ADOPTER_PID = 1;
 const CALLER_GONE = "The run's caller has ended, so the run left the line; nothing started.";
-// i18n-exempt: refusals the crewmate's command reads, served to a model in English
-const CANCELLED_GONE = {
-  waiting:
-    "This task cancelled the run while it waited in line, so it left the line; its program never started.",
-  running: "This task cancelled the run after its program started, so it left the line.",
-} as const;
 // i18n-exempt: a journal line for reading later, never shown in the window
 const MOVING_WHY = "its task is moving to another computer";
 const MIB = 1024 ** 2;
@@ -116,13 +101,6 @@ export const UNCOLLECTED_MS = 2 * 60_000;
  * to read (`peak`), which asks as soon as its program ends. In memory only.
  */
 export const ENDED_KEPT_MS = 2 * 60_000;
-/**
- * How long a wrapper's peak request waits for the run's group to end, so the
- * figure it prints is the one the release entry writes. A group that outlives
- * its program's end, such as one whose program left a process running,
- * answers its peak so far once this passes.
- */
-export const PEAK_WAIT_MS = 5_000;
 
 /** One journal line: what the line did, to which run, and what it compared against. */
 export type LoadJournalEntry = {
@@ -158,7 +136,6 @@ export type LoadJournalEntry = {
  * wrapper names the outer program it was started by (docs/heavy-runs.md, "On Windows").
  */
 export type LoadClaim = { pid: number; demand: LoadDemand; parent?: string; caller?: number };
-export type LoadReceipt = { hold: string; pid: number; payload: number; started: string };
 /**
  * A claim's answer: its run, or, when the process table could not be read
  * and the caller holds no verified place, a wait with no hold that the
@@ -183,27 +160,6 @@ export type LoadLarge = { cpu?: number; memoryBytes?: number };
 export type ClaimHold = { signal?: AbortSignal; permitted?: () => boolean };
 /** A task's own run as its shell finds it: its hold, state and group leader's process number. */
 export type LoadGroup = { id: string; state: "waiting" | "running"; pid: number };
-/**
- * What a cancel did: the run's state when it was stopped, and the last signal
- * its group took, or none when its group had already ended.
- */
-export type LoadCancel = {
-  id: string;
-  state: "waiting" | "running";
-  signal: "TERM" | "KILL" | "none";
-};
-/**
- * What a run's wrapper prints when its program ends: the declaration beside the
- * highest summed resident memory the line's readings measured while it ran, absent
- * when no reading measured it. `ended` is false while processes of its group still run.
- */
-export type LoadPeak = {
-  id: string;
-  demand: LoadDemand;
-  peakBytes?: number;
-  readings: number;
-  ended: boolean;
-};
 export type TaskLoad = {
   receipt: (input: LoadReceipt, permitted?: () => boolean) => Promise<void>;
   claim: (input: LoadClaim, hold?: ClaimHold) => Promise<LoadClaimAnswer>;
@@ -221,17 +177,8 @@ export type TaskLoad = {
   stopJob?: (jobId: string) => Promise<JobStop | undefined>;
 };
 
-/**
- * How long a cancelled run's group has to end after its termination signal
- * before it is killed, and how long the kill has to take.
- */
-export const CANCEL_GRACE_MS = 5_000;
-const CANCEL_KILL_MS = 2_000;
-const CANCEL_POLL_MS = 100;
-// i18n-exempt: the cancelled run's journal and release reason, never shown in the window
-const CANCELLED_WHY = "its task cancelled it";
-
 export { type LoadJobs, loadGroupExists } from "./loadGroup";
+export { CANCEL_GRACE_MS, type LoadCancel, type LoadPeak, type LoadReceipt, PEAK_WAIT_MS };
 
 /**
  * One line on a work computer. The native wrapper is its own process-group
@@ -261,8 +208,11 @@ export class LoadLine {
    * Never restored: a run restored after a restart starts its baseline at its first reading.
    */
   private readonly baselines = new Map<string, number>();
-  /** Running holds whose admitted program has exited while other group members live on. */
-  private exited = new Set<string>();
+  /**
+   * Running holds whose admitted program has exited while other group members live on,
+   * with how many living processes the newest readable table listed in each group.
+   */
+  private exited = new Map<string, number>();
   private readonly journaledExits = new Set<string>();
   /**
    * Each running hold's highest summed resident memory, how many readings measured it,
@@ -310,6 +260,13 @@ export class LoadLine {
   private readonly uncollected = new Set<string>();
   /** Holds their task is cancelling: whichever pass sees the group end first, it keeps no place. */
   private readonly cancelling = new Set<string>();
+  /**
+   * When each hold's wrapper last asked, on this host lifetime's clock. Its group was alive
+   * then, so a process table whose reading began earlier proves nothing about its end: the
+   * sampler hands the line a table only after reading folders and memory, so a wrapper can
+   * start, ask and be admitted between that table's read and its arrival (INF-12524).
+   */
+  private readonly asked = new Map<string, number>();
   private blocked: string | undefined;
   /**
    * The run first in line and when its passing window started, on this host
@@ -338,6 +295,7 @@ export class LoadLine {
   private readonly listeners = new Set<() => void>();
   /** Runs that left the line, oldest first, until the home keeps them (`loadEnded.ts`). */
   private readonly unkept: EndedRuns;
+  private readonly runCalls: LoadRunCalls;
 
   constructor(
     private readonly options: {
@@ -385,6 +343,21 @@ export class LoadLine {
       this.held = [];
     }
     this.unkept = new EndedRuns(options.endedFile ?? join(dirname(options.stateFile), ENDED_FILE));
+    this.runCalls = new LoadRunCalls({
+      check: () => this.check(),
+      now: () => this.now(),
+      held: () => this.held,
+      commit: (next, why, keep, ending) => this.commit(next, why, keep, ending),
+      processes: () => (options.processes ?? readProcesses)(),
+      rowsFor: (pid) => this.rowsFor(pid),
+      groupExists: (group) => (options.groupExists ?? loadGroupExists)(group),
+      stopGroup: () => options.stopGroup ?? stopLoadGroup(this.jobs()),
+      cancelling: this.cancelling,
+      left: this.left,
+      peaks: this.peaks,
+      verified: this.verified,
+      leftRuns: () => this.leftRuns,
+    });
     for (const held of this.held) {
       this.track(held);
       if (held.launch) this.verified.set(held.id, this.now());
@@ -456,7 +429,7 @@ export class LoadLine {
   forTask(taskId: string): TaskLoad {
     return {
       claim: (input, hold) => this.claim(taskId, input, hold),
-      receipt: (input, permitted) => this.receipt(taskId, input, permitted),
+      receipt: (input, permitted) => this.runCalls.receipt(taskId, input, permitted),
       read: () => ({ runs: this.snapshot().runs.filter((run) => run.taskId === taskId) }),
       groups: () => {
         this.check();
@@ -464,8 +437,8 @@ export class LoadLine {
           .filter((held) => held.taskId === taskId)
           .map((held) => ({ id: held.id, state: held.state, pid: held.pid }));
       },
-      cancel: (hold) => this.cancel(taskId, hold),
-      peak: (caller) => this.peak(taskId, caller),
+      cancel: (hold) => this.runCalls.cancel(taskId, hold),
+      peak: (caller) => this.runCalls.peak(taskId, caller),
     };
   }
 
@@ -511,10 +484,17 @@ export class LoadLine {
     try {
       if (processes) {
         const byPid = new Map(processes.map((row) => [row.pid, row]));
-        const groups = new Set(processes.map((row) => row.group));
+        // A group whose every process has exited holds only zombies a parent outside it has
+        // not reaped: nothing in it runs, so it has ended, however long that parent lives (#1139).
+        const living = new Map<number, number>();
+        for (const row of processes)
+          if (!row.exited) living.set(row.group, (living.get(row.group) ?? 0) + 1);
+        const tableAt = this.latest.at;
+        const predates = (held: Held) => (this.asked.get(held.id) ?? -Infinity) > tableAt;
         this.commit(
           this.held.filter((held) => {
-            if (!groups.has(held.pid)) return false;
+            if (predates(held)) return true;
+            if (!living.has(held.pid)) return false;
             const leader = byPid.get(held.pid);
             // A reused group identifier is not the group this caller registered.
             return !leader || leader.group !== held.pid || leader.started === held.started;
@@ -530,8 +510,10 @@ export class LoadLine {
           );
         for (const key of this.left.keys())
           if (!byPid.has(Number(key.slice(0, key.indexOf(":"))))) this.left.delete(key);
-        this.exited = new Set(
-          this.held.filter((held) => this.programExited(held, byPid)).map((held) => held.id),
+        this.exited = new Map(
+          this.held
+            .filter((held) => !predates(held) && this.programExited(held, byPid))
+            .map((held) => [held.id, living.get(held.pid) ?? 0]),
         );
       }
       if (cpuWindow && observation.status === "sampled") {
@@ -577,7 +559,7 @@ export class LoadLine {
           hold: held.id,
           demand: held.demand,
           residentBytes: this.measuredMemory.get(held.id) ?? 0,
-          ...this.peakFields(held),
+          ...this.runCalls.peakFields(held),
           why: "its program exited; the reservation drops to what its processes use",
         });
       }
@@ -644,6 +626,7 @@ export class LoadLine {
       runs: this.held.map((held): LoadRun => {
         const quiet = this.quiet.get(held.id);
         if (held.state === "running") {
+          const left = this.exited.get(held.id);
           return {
             id: held.id,
             taskId: held.taskId,
@@ -654,6 +637,7 @@ export class LoadLine {
             ...age(held),
             ...(held.admitted === undefined ? {} : { runningMs: elapsed(held.admitted) }),
             ...(quiet?.worked ? { quietMs: Math.floor(quiet.at - quiet.since) } : {}),
+            ...(left ? { processesLeft: left } : {}),
           };
         }
         // Not in line until its wrapper asks again, so no run behind it counts it.
@@ -789,6 +773,7 @@ export class LoadLine {
 
   private async claimOnce(taskId: string, input: LoadClaim): Promise<LoadClaimAnswer> {
     this.check();
+    const asked = this.now();
     const demand = loadDemandSchema.parse(input.demand);
     if (!Number.isSafeInteger(input.pid) || input.pid <= 0)
       throw new Error("The run has no process identity.");
@@ -937,6 +922,7 @@ export class LoadLine {
     this.watch();
     const held = this.held.find((held) => held.taskId === taskId && held.pid === row.pid);
     if (!held) throw new Error("The requesting process group has ended.");
+    this.asked.set(held.id, asked);
     const answer = this.runOf(held.id);
     if (answer.state === "running") {
       this.granted.add(held.id);
@@ -996,188 +982,6 @@ export class LoadLine {
     return new Error(
       "This task is moving to another computer, so this run left the line before it started; nothing ran. End this turn and run it again once the task continues there.",
     );
-  }
-
-  /**
-   * Stops one of the task's own runs, waiting or running: its whole group takes
-   * a termination signal, then a kill if it is still there after
-   * `CANCEL_GRACE_MS`, and it leaves the line keeping no place. A hold of
-   * another task reads exactly as one that does not exist, so a task learns
-   * nothing about other tasks' runs and can never stop one.
-   */
-  private async cancel(taskId: string, hold: string): Promise<LoadCancel> {
-    this.check();
-    const find = () => this.held.find((held) => held.id === hold && held.taskId === taskId);
-    const held = find();
-    // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
-    if (!held)
-      throw new Error(
-        `This task has no run ${hold} in this computer's line; nothing was stopped. Run infinitary-load-axi to list this task's runs.`,
-      );
-    const rows = await (this.options.processes ?? readProcesses)();
-    this.check();
-    if (rows === null)
-      // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
-      throw new Error(
-        "This computer's process list could not be read, so the run's group could not be checked; nothing was stopped. Try again.",
-      );
-    const exists = this.options.groupExists ?? loadGroupExists;
-    const leader = rows.find((row) => row.pid === held.pid);
-    // The leader's birth is the group's identity: a reused number is another program's.
-    const same = leader
-      ? leader.started === held.started
-      : rows.some((row) => row.group === held.pid) || exists(held.pid);
-    const current = find();
-    if (!current) throw new Error(`The run ${hold} has already ended; nothing was stopped.`);
-    const state = current.state;
-    let signal: LoadCancel["signal"] = same ? "TERM" : "none";
-    this.cancelling.add(hold);
-    // A held claim from the ended wrapper may wake on a table read before the
-    // signal and would join the line again, as a caller-ended group's would;
-    // on Windows a waiting wrapper outlives the termination and reads this refusal.
-    this.left.set(`${held.pid}:${held.started}`, CANCELLED_GONE[state]);
-    try {
-      if (same) {
-        const stop = this.options.stopGroup ?? stopLoadGroup(this.jobs());
-        stop(held.pid, "SIGTERM");
-        if (!(await this.ended(held.pid, CANCEL_GRACE_MS))) {
-          signal = "KILL";
-          stop(held.pid, "SIGKILL");
-          if (!(await this.ended(held.pid, CANCEL_KILL_MS)))
-            // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
-            throw new Error(
-              `The run ${hold} took a kill signal and its group has not ended yet; run infinitary-load-axi again to see whether it left the line.`,
-            );
-        }
-      }
-      if (find())
-        this.commit(
-          this.held.filter((each) => each.id !== hold),
-          CANCELLED_WHY,
-          false,
-        );
-    } finally {
-      this.cancelling.delete(hold);
-    }
-    return { id: hold, state, signal };
-  }
-
-  /**
-   * The peak of the task's running or just-ended run whose recorded caller is the
-   * asking wrapper. A group that has ended leaves the line here rather than at the
-   * next pass, so the answer and the release entry carry one figure.
-   */
-  private async peak(taskId: string, caller: number): Promise<LoadPeak> {
-    this.check();
-    const rows = await this.rowsFor(caller);
-    this.check();
-    // The wrapper asks while it lives, so its birth stamp tells its run from an
-    // earlier one whose caller had the same number; an unreadable table cannot.
-    const started = rows?.find((row) => row.pid === caller)?.started;
-    const asked = (of?: { pid: number; started: string }): boolean =>
-      of?.pid === caller && (started === undefined || of.started === started);
-    const held = this.held.find(
-      (held) => held.taskId === taskId && held.state === "running" && asked(held.caller),
-    );
-    if (held) {
-      const gone = await this.ended(held.pid, PEAK_WAIT_MS);
-      this.check();
-      if (gone && this.held.some((each) => each.id === held.id))
-        this.commit(this.held.filter((each) => each.id !== held.id));
-      const current = this.held.find((each) => each.id === held.id);
-      if (current)
-        return { id: current.id, demand: current.demand, ...this.peakOf(current), ended: false };
-    }
-    const now = this.now();
-    const run = this.leftRuns.findLast(
-      (run) =>
-        run.taskId === taskId && run.until > now && (held ? run.id === held.id : asked(run.caller)),
-    );
-    if (!run)
-      // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
-      throw new Error("This task has no run started by that process in this computer's line.");
-    return {
-      id: run.id,
-      demand: run.demand,
-      readings: run.readings,
-      ...(run.peakBytes === undefined ? {} : { peakBytes: run.peakBytes }),
-      ended: true,
-    };
-  }
-
-  private peakOf(held: Held): { peakBytes?: number; readings: number } {
-    const peak = this.peaks.get(held.id);
-    return peak ? { peakBytes: peak.bytes, readings: peak.readings } : { readings: 0 };
-  }
-
-  /** A running hold's peak for its journal entries; a waiting hold has none. */
-  private peakFields(held: Held): { peakBytes?: number; readings?: number } {
-    return held.state === "running" ? this.peakOf(held) : {};
-  }
-
-  /** Whether the run's group has ended within `ms`, looking every `CANCEL_POLL_MS`. */
-  private async ended(group: number, ms: number): Promise<boolean> {
-    const exists = this.options.groupExists ?? loadGroupExists;
-    const until = Date.now() + ms;
-    while (exists(group)) {
-      if (Date.now() >= until) return false;
-      await new Promise((resolve) => setTimeout(resolve, CANCEL_POLL_MS));
-    }
-    return true;
-  }
-
-  private async receipt(
-    taskId: string,
-    input: LoadReceipt,
-    permitted?: () => boolean,
-  ): Promise<void> {
-    this.check();
-    if (
-      !input ||
-      !Number.isSafeInteger(input.pid) ||
-      !Number.isSafeInteger(input.payload) ||
-      input.pid <= 0 ||
-      input.payload <= 0 ||
-      typeof input.started !== "string" ||
-      !input.started
-    )
-      throw new Error("The launch has no process identity.");
-    const rows = await (this.options.processes ?? readProcesses)();
-    const utc = input.started.startsWith("utc:");
-    const payload = utc
-      ? await readReceiptProcess(input.payload)
-      : rows?.find((row) => row.pid === input.payload);
-    this.check();
-    if (permitted && !permitted()) throw new Error("This task no longer has a load command.");
-    const held = this.held.find((held) => held.id === input.hold && held.taskId === taskId);
-    const leader = rows?.find((row) => row.pid === input.pid);
-    if (
-      held?.state !== "running" ||
-      held.pid !== input.pid ||
-      leader?.group !== held.pid ||
-      leader.started !== held.started ||
-      payload?.group !== held.pid ||
-      (utc ? `utc:${payload.started}` : payload.started) !== input.started ||
-      payload.pid === held.pid ||
-      payload.exited === true ||
-      leader.exited === true
-    )
-      throw new Error("The launch does not belong to this living admitted group.");
-    if (held.launch) {
-      if (held.launch.pid !== input.payload || held.launch.started !== input.started)
-        throw new Error("This hold already verified a different launch.");
-      return;
-    }
-    // Save before acknowledgment. A lost answer can repeat this exact receipt,
-    // never the payload creation. The store contains identities only.
-    this.commit(
-      this.held.map((row) =>
-        row.id === held.id
-          ? { ...row, launch: { pid: input.payload, started: input.started } }
-          : row,
-      ),
-    );
-    this.verified.set(held.id, this.now());
   }
 
   private runOf(id: string): LoadRun {
@@ -1571,6 +1375,7 @@ export class LoadLine {
       this.roots.get(held.id)?.();
       this.roots.delete(held.id);
       this.verified.delete(held.id);
+      this.asked.delete(held.id);
       this.granted.delete(held.id);
       this.admittedAt.delete(held.id);
       this.uncollected.delete(held.id);
@@ -1597,7 +1402,7 @@ export class LoadLine {
       // Whichever pass sees a cancelled run's group end first releases it, and
       // the cancel then finds nothing left to release: the reason stays the cancel.
       const reason = this.cancelling.has(held.id) ? CANCELLED_WHY : why;
-      const peak = this.peakFields(held);
+      const peak = this.runCalls.peakFields(held);
       this.peaks.delete(held.id);
       if (held.state === "running")
         this.leftRuns.push({
@@ -1739,25 +1544,6 @@ function shown(run: { state: string; ahead: number; reason?: string }): string {
 
 function round(value: number): number {
   return Math.round(value * 100) / 100;
-}
-
-export function loadWaitWords(): string {
-  return softHoldWords("load-line", "crewmate");
-}
-
-/** The warning a waiting wrapper prints for a run whose ask only a nearly empty computer gives. */
-export function loadLargeWords(hold: string, demand: LoadDemand, large: LoadLarge): string {
-  // i18n-exempt: a command answer served to a model in English
-  const asks = [
-    ...(large.cpu === undefined ? [] : [`${demand.cpu} of the ${large.cpu} processors`]),
-    ...(large.memoryBytes === undefined
-      ? []
-      : [
-          `${Math.ceil(demand.memoryBytes / MIB)} of the ${Math.floor(large.memoryBytes / MIB)} MiB of memory`,
-        ]),
-  ].join(" and ");
-  // i18n-exempt: a command answer served to a model in English
-  return `This run asks for ${asks} this computer gives one run with nothing else running. That is more than half, so it starts only when the line is nearly empty, and once it has been first in line for ${PASSING_WINDOW_MS / 60_000} minutes no run behind it starts. If the program can do its work with less, cancel it with infinitary-load-axi cancel ${hold} and run it again asking for less; it joins the end of the line.`;
 }
 
 /**

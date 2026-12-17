@@ -1,8 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, test, vi } from "vitest";
-import { COMPILE_CACHE_FOLDER } from "../src/main/compileCache.ts";
+import {
+  COMPILE_CACHE_FOLDER,
+  compileCacheBuild,
+  compileCacheFileOf,
+} from "../src/main/compileCache.ts";
 import { scratchDir } from "./helpers/scratchDirs.ts";
 
 /**
@@ -50,5 +54,43 @@ describe("the compile cache", () => {
     const dataDir = join(scratchDir("compile-cache-first-"), "not-yet");
     expect(start(dataDir, "this-build")).toBe("off");
     expect(existsSync(dataDir)).toBe(false);
+  });
+
+  // Outside report #1385: every start of one installed app wrote a new cache folder, since
+  // Electron answers a file inside app.asar with the time the process opened the archive. The
+  // archive's own size and time name the build instead; Electron itself is not run here, so the
+  // installed app is a scratch bundle whose archive is a plain file of known size and time.
+  // As src/main/index.ts names a start's build, with plain Node's file system for Electron's
+  // original-fs, which reads app.asar as the file it is.
+  const buildAt = (version: string, entry: string) =>
+    compileCacheBuild(version, statSync(compileCacheFileOf(entry)));
+
+  test("an installed build is named by its archive's own size and time, and an update by its new ones", () => {
+    const resources = join(
+      scratchDir("compile-cache-installed-"),
+      "Infinitary.app",
+      "Contents",
+      "Resources",
+    );
+    mkdirSync(resources, { recursive: true });
+    const archive = join(resources, "app.asar");
+    const entry = join(archive, "out", "main", "index.js");
+    const installed = new Date("2026-12-01T18:00:00.000Z");
+    writeFileSync(archive, Buffer.alloc(4096));
+    utimesSync(archive, installed, installed);
+    expect(buildAt("0.8.19-alpha.179", entry)).toBe("0.8.19-alpha.179-4096-1796148000000");
+    const updated = new Date("2026-12-08T18:00:00.000Z");
+    writeFileSync(archive, Buffer.alloc(5120));
+    utimesSync(archive, updated, updated);
+    expect(buildAt("0.8.19-alpha.187", entry)).toBe("0.8.19-alpha.187-5120-1796752800000");
+  });
+
+  test("a development build, whose entry is a file of its own, is named by that file", () => {
+    const entry = join(scratchDir("compile-cache-source-"), "out", "main", "index.js");
+    mkdirSync(join(entry, ".."), { recursive: true });
+    writeFileSync(entry, Buffer.alloc(2031));
+    const built = new Date("2026-12-13T20:00:00.000Z");
+    utimesSync(entry, built, built);
+    expect(buildAt("0.8.19-alpha.187", entry)).toBe("0.8.19-alpha.187-2031-1797192000000");
   });
 });

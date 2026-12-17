@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "commands-words-less-output",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Crewmates on alpha builds write shorter first timeline notes",
+      "body": "On alpha builds, where crewmates reach the app through commands in their shell, a crewmate's first timeline note is again one short line, as it is on release builds. Crewmates there also spend less of your subscription on each task, since they retry fewer mistyped commands and write less with each one.",
+      "noPicture": "The timeline looks the same; its first note is shorter.",
+      "noDocsSite": "No docs site page describes how a crewmate words its timeline notes or its commands.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

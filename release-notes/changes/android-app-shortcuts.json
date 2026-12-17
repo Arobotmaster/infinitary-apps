@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-app-shortcuts",
+      "reason": "Gives the Android app the iPhone's three shortcuts as app shortcuts, Message your first mate, Check what's waiting and Open a waiting card, with the waiting cards offered beside them; no Android build is released to anyone until the Play release workflow lands, so nobody using Infinitary can see it yet, and the docs site has no Android page to name."
+    }
+  ]
+}

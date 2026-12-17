@@ -161,6 +161,7 @@ export class TaskStarts {
         id: input.id,
         kind: "work",
         title: old.title,
+        shortTitle: old.shortTitle,
         goal: old.goal,
         intent: old.intent,
         prompt: old.prompt,

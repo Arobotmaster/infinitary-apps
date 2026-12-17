@@ -1,3 +1,4 @@
+import { recordAttentionOf } from "@shared/recordAttention";
 import { type TaskPlace, taskDetailSchema } from "@shared/tasks";
 import type { WorkPosture } from "@shared/workPosture";
 import { describe, expect, it, vi } from "vitest";
@@ -871,6 +872,129 @@ describe("the task protocol (task-system P3)", () => {
     const children = { total: 4, closed: 2, closedIds: ["third", "first"] };
     expect(protocol.board().tasks.find((task) => task.id === "plan")?.children).toEqual(children);
     expect(protocol.detail("plan")?.children).toEqual(children);
+  });
+
+  // INF-13436's plan, the captain's choice "Count and bar read the whole tree": a task whose
+  // parts have parts counts every task under it, kept current by a write two levels down.
+  it("counts a task's whole tree beside its parts, once a part has parts, and keeps it current", () => {
+    const f = taskProtocolFixture();
+    const unstarted = { status: "queued", startPolicy: "on-request" } as const;
+    seedTask(f.tasks, { id: "axi", title: "Agent tools to commands", ...unstarted });
+    seedTask(f.tasks, { id: "rerun", title: "Rerun the gate", parentId: "axi", ...unstarted });
+    seedTask(f.tasks, { id: "alpha", title: "Alpha builds", parentId: "axi", ...unstarted });
+    const row = (id: string) => f.protocol.board().tasks.find((task) => task.id === id);
+    // Its parts have none of their own: the tree is its parts, and none is sent.
+    expect(row("axi")?.children).toEqual({ total: 2, closed: 0, closedIds: [] });
+    seedTask(f.tasks, { id: "plan", title: "Plan the fixes", parentId: "axi", ...unstarted });
+    seedTask(f.tasks, { id: "built", title: "Built fix", parentId: "plan", ...unstarted });
+    seedTask(f.tasks, { id: "flag", title: "Show the flag", parentId: "plan", ...unstarted });
+    seedTask(f.tasks, { id: "review", title: "Review the flag", parentId: "flag", ...unstarted });
+    f.tick(1_000);
+    f.tasks.close("rerun", { status: "done", reason: "merged", actor: "host" });
+    f.tick(1_000);
+    f.tasks.close("built", { status: "done", reason: "merged", actor: "host" });
+    f.tick(1_000);
+    f.tasks.close("plan", { status: "done", reason: "answered", actor: "host" });
+    expect(row("axi")?.children).toEqual({
+      total: 3,
+      closed: 2,
+      closedIds: ["rerun", "plan"],
+      tree: { total: 6, closed: 3, closedIds: ["rerun", "built", "plan"] },
+    });
+    // A write three levels down reaches the top's tree with no write of the top.
+    f.tick(1_000);
+    f.tasks.close("review", { status: "done", reason: "settled", actor: "host" });
+    expect(row("axi")?.children.tree).toEqual({
+      total: 6,
+      closed: 4,
+      closedIds: ["rerun", "built", "plan", "review"],
+    });
+    expect(f.protocol.board().tasks).toEqual(f.fresh().tasks);
+    f.protocol.dispose();
+    f.db.close();
+  });
+
+  // INF-13436's plan, the captain's answer "the mark reads the same work as the bar": a plan part
+  // closed as answered passes up the open work filed under it, through a finished part of its own.
+  it("reads a backlog parent's status through a finished part, on its row and its record", () => {
+    const f = taskProtocolFixture();
+    const unstarted = { status: "queued", startPolicy: "on-request" } as const;
+    seedTask(f.tasks, { id: "axi", title: "Agent tools to commands", ...unstarted });
+    seedTask(f.tasks, { id: "plan", title: "Plan the fixes", parentId: "axi", ...unstarted });
+    seedTask(f.tasks, {
+      id: "round",
+      title: "Plan the second round",
+      parentId: "plan",
+      ...unstarted,
+    });
+    seedTask(f.tasks, { id: "flag", title: "Show the flag", parentId: "round", ...unstarted });
+    seedTask(f.tasks, { id: "packet", title: "Evaluation packet", parentId: "plan", ...unstarted });
+    f.tasks.close("packet", { status: "done", reason: "answered", actor: "host" });
+    f.tasks.close("round", { status: "done", reason: "answered", actor: "host" });
+    f.tasks.close("plan", { status: "done", reason: "answered", actor: "host" });
+    const row = (id: string) => f.protocol.board().tasks.find((task) => task.id === id);
+    expect(row("axi")?.partsStatus).toBe("backlog");
+    expect(f.protocol.detail("axi").partsStatus).toBe("backlog");
+    f.cards.push({
+      id: "card-flag",
+      taskId: "flag",
+      author: "crewmate",
+      priority: 1,
+      title: "Which flag?",
+      meta: "",
+      body: "",
+      actions: [{ id: "yes", label: "Yes", default: true }],
+      status: "ready",
+      createdAt: f.clock(),
+    });
+    expect(row("axi")?.partsStatus).toBe("waiting");
+    expect(f.protocol.detail("axi").partsStatus).toBe("waiting");
+    // Its record's parts sentence counts the same work (the captain's answer "Count the work
+    // under finished parts in the sentence too"): the open build two finished levels down,
+    // never the finished packet beside it.
+    const record = f.protocol.detail("axi");
+    expect(record.partsUnderFinished?.map((each) => each.id)).toEqual(["flag"]);
+    expect(recordAttentionOf(record, f.clock())).toMatchObject({
+      title: "Waiting for the work under its finished parts",
+      guidance: "Under its finished parts: 1 waiting on you.",
+    });
+    f.protocol.dispose();
+    f.db.close();
+  });
+
+  // The same answer names every finished part, not only a parent's own: under an open part, a
+  // plan closed as answered still passes up its build, on the record as on the board.
+  it("reads a finished part under an open part on the record as its board row reads it", () => {
+    const f = taskProtocolFixture();
+    const unstarted = { status: "queued", startPolicy: "on-request" } as const;
+    seedTask(f.tasks, { id: "axi", title: "Agent tools to commands", ...unstarted });
+    seedTask(f.tasks, { id: "tools", title: "Move the tools", parentId: "axi", ...unstarted });
+    seedTask(f.tasks, { id: "plan", title: "Plan the move", parentId: "tools", ...unstarted });
+    seedTask(f.tasks, { id: "build", title: "Build the move", parentId: "plan", ...unstarted });
+    f.tasks.close("plan", { status: "done", reason: "answered", actor: "host" });
+    f.cards.push({
+      id: "card-build",
+      taskId: "build",
+      author: "crewmate",
+      priority: 1,
+      title: "Which command?",
+      meta: "",
+      body: "",
+      actions: [{ id: "yes", label: "Yes", default: true }],
+      status: "ready",
+      createdAt: f.clock(),
+    });
+    const row = (id: string) => f.protocol.board().tasks.find((task) => task.id === id);
+    expect(row("axi")?.partsStatus).toBe("waiting");
+    expect(row("tools")?.partsStatus).toBe("waiting");
+    const record = f.protocol.detail("axi");
+    expect(record.partsStatus).toBe(row("axi")?.partsStatus);
+    expect(record.parts?.map((part) => part.partsStatus)).toEqual([row("tools")?.partsStatus]);
+    expect(recordAttentionOf(record, f.clock())).toMatchObject({
+      title: "Its last part is waiting on you",
+    });
+    f.protocol.dispose();
+    f.db.close();
   });
 
   // INF-6805's plan, piece 2, the captain's answer status_word: "Follow its parts: Working while

@@ -11,7 +11,7 @@ source:
   "#more-than-one-computer":
     "9d8c6a349f2d62d9"
   "#what-it-shows":
-    "985a108f43d03e48"
+    "d1dac04ffb8c65a6"
   "#swipe-to-decide":
     "e09f1059c2e57852"
   "#open-a-cards-files":
@@ -33,7 +33,7 @@ source:
   "#settings-on-the-phone":
     "7ff5290fa5aced0a"
   "#when-your-computer-is-out-of-reach":
-    "0e0f4206a38beb13"
+    "9b71f597f9a4f53e"
   "#tailscale-in-this-app":
     "92123e0341046ac6"
   "#leave-or-remove":
@@ -108,6 +108,7 @@ La barre du haut comporte **Accueil**, **Tâches** et **Activité**.
 Quand vos panneaux sont activés, un quatrième onglet, **Panneaux**, les affiche les uns sous les autres.
 Les boutons d'un panneau y fonctionnent aussi, comme **Démarrer maintenant** et **Mettre en pause** dans le panneau **Lots**, ou le bouton d'un panneau qui démarre une tâche ou la met en file : touchez-en un et l'action a lieu sur votre ordinateur.
 Depuis votre téléphone, un panneau ne peut pas changer l'apparence propre de votre ordinateur, comme son thème.
+Tant que **Filtre** concentre votre téléphone sur un projet, un panneau que vous affichez seulement dans d'autres projets quitte **Panneaux**, et **Tous les projets** le remet à la même place ; voir [Afficher un panneau seulement dans certains projets](/fr/panels/#show-a-panel-only-in-some-projects).
 
 ## Balayer pour décider {#swipe-to-decide}
 
@@ -221,6 +222,7 @@ Le téléphone ne garde l’adresse que si votre ordinateur y répond avec sa pr
 Avant que votre second ne déménage vers un autre ordinateur, votre téléphone vérifie aussi qu’il peut joindre cet ordinateur, comme vos autres appareils.
 
 Avec les notifications activées, votre téléphone affiche une notification pour chaque nouvelle carte, même quand Infinitary y est fermé.
+Votre téléphone ne suit que son propre réglage de notifications : **M’avertir quand mon second a besoin de moi** dans les réglages de votre ordinateur ne concerne que vos ordinateurs.
 Tant que vous êtes devant un ordinateur qui affiche votre second, votre téléphone reste silencieux ; les cartes arrivées entre-temps lui parviennent dès que vous partez, après cinq minutes sans clavier ni souris ou dès que l'écran se verrouille, et une carte déjà vue là ne lui parvient jamais.
 Avec plus d’un ordinateur gardé, chacun envoie les siennes, et la notification nomme l’ordinateur d’où elle vient ; la toucher affiche cet ordinateur et ouvre la carte.
 Chaque ordinateur continue de les envoyer pendant que vous en affichez un autre : votre téléphone lui laisse une note scellée par le relais d’Infinitary chaque fois que son autorisation de notifications se renouvelle, et seul cet ordinateur peut la lire.

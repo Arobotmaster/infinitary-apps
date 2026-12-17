@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-phase-1-journeys-back",
+      "reason": "Brings seven Android emulator journeys back into the Android check now that the features they read are built; it changes only how the project is checked, so nobody using Infinitary sees a difference."
+    }
+  ]
+}

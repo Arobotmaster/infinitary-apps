@@ -1,17 +1,17 @@
 ---
 source:
   start:
-    "2a45f040d3491b41"
+    "81e781a2166fb061"
   "#where-integrations-live":
-    "9267803a718b9a80"
+    "d14ffdb898f6a1da"
   "#github-gitlab-github-enterprise-and-bitbucket":
-    "aaf85f26d19f3420"
+    "b04272ea2607adcb"
   "#google-gmail-calendar-drive-docs-and-sheets":
     "c18e5e1e9d926033"
   "#mcp-servers":
     "c0484ebbf4f55513"
   "#on-a-computer-your-organization-manages":
-    "f9ae5a5fa215678d"
+    "ce24689b954296dc"
   "#a-server-that-asks-you-to-sign-in":
     "1a7eba7bde140bc3"
   "#slack":
@@ -23,7 +23,7 @@ source:
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
-    "f9bc5aa28ccae671"
+    "6291c4b87bb99d59"
   "#the-infinitary-command":
     "00ddff5c32438108"
   "#private-sites":
@@ -38,16 +38,21 @@ Une intégration est une connexion à quelque chose en dehors de vos projets, co
 Chacune est établie à votre nom.
 Votre second, votre équipage, vos automatisations et vos panneaux la joignent de la même façon, avec la même connexion et les mêmes règles.
 
-<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="Réglages, section Intégrations : un serveur Notes connecté dont chaque lecture et la modification sont réglées sur Vous demande à côté d’un interrupteur activé, puis des boutons pour ajouter GitHub, Google, un serveur MCP, Notion, Linear, Bitbucket, GitLab ou GitHub Enterprise, la commande Infinitary désactivée et une liste Sites privés vide." width="1180" height="709" />
-<img class="picture-light" src="/pictures/integrations-light.webp" alt="Réglages, section Intégrations : un serveur Notes connecté dont chaque lecture et la modification sont réglées sur Vous demande à côté d’un interrupteur activé, puis des boutons pour ajouter GitHub, Google, un serveur MCP, Notion, Linear, Bitbucket, GitLab ou GitHub Enterprise, la commande Infinitary désactivée et une liste Sites privés vide." width="1180" height="709" />
+<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="Réglages, section Intégrations : Là où vos projets sont hébergés, avec le groupe de cet ordinateur qui contient une connexion GitHub, sa ligne Commits au nom de et des boutons pour ajouter GitHub Enterprise, GitLab ou Bitbucket, puis le groupe d’un autre ordinateur avec sa propre connexion GitHub, puis Connexions avec un serveur Notes qui s’exécute sur cet ordinateur et des boutons pour ajouter Google, un serveur MCP, Notion, Linear, Atlassian ou Slack." width="1100" height="665" />
+<img class="picture-light" src="/pictures/integrations-light.webp" alt="Réglages, section Intégrations : Là où vos projets sont hébergés, avec le groupe de cet ordinateur qui contient une connexion GitHub, sa ligne Commits au nom de et des boutons pour ajouter GitHub Enterprise, GitLab ou Bitbucket, puis le groupe d’un autre ordinateur avec sa propre connexion GitHub, puis Connexions avec un serveur Notes qui s’exécute sur cet ordinateur et des boutons pour ajouter Google, un serveur MCP, Notion, Linear, Atlassian ou Slack." width="1100" height="665" />
 
 ## Où se trouvent les intégrations {#where-integrations-live}
 
 Ouvrez **Réglages**, puis **Intégrations**.
 Vous pouvez aussi chercher **Ouvrir Intégrations** dans la recherche de commandes.
 
+L’onglet a deux listes.
+**Là où vos projets sont hébergés** a un groupe pour chacun de vos ordinateurs, celui de votre second en premier.
+Chaque groupe affiche les connexions de cet ordinateur à GitHub, GitLab, GitHub Enterprise ou Bitbucket et, sous chaque connexion, **Commits au nom de** : le nom et l’adresse e-mail que portent là-bas les nouveaux commits des tâches.
+**Connexions** contient tout le reste que votre second et votre équipage joignent, depuis chaque ordinateur.
+
 Chaque ligne est une connexion.
-Elle affiche le nom de la connexion, le compte auquel elle est connectée ou ce qu’elle exécute, et combien de ses actions sont activées.
+Elle affiche le nom de la connexion, le compte auquel elle est connectée ou l’endroit où elle s’exécute, et combien de ses actions sont activées.
 Ouvrez une ligne pour voir ses actions, et ce qu’elle peut signaler à vos automatisations.
 
 Le menu au bout d’une ligne propose :
@@ -57,7 +62,7 @@ Le menu au bout d’une ligne propose :
 - **Modifier la commande**, pour un serveur MCP local.
 - **Se déconnecter et retirer**, ou **Retirer** pour un serveur MCP.
 
-Les boutons sous la liste connectent quelque chose de nouveau, comme **GitHub**, **Google** ou **Serveur MCP**.
+Les boutons sous chaque groupe et sous **Connexions** connectent quelque chose de nouveau, comme **GitHub**, **Google** ou **Serveur MCP**.
 Vous pouvez aussi demander à votre second de connecter quelque chose.
 Une connexion reste toujours à faire par vous, donc votre second vous apporte une carte qui ouvre cet onglet.
 
@@ -78,7 +83,7 @@ Chaque ligne a deux actions : l’une qui lit, et l’autre qui modifie quelque
 Ce sont elles que votre second et votre équipage utilisent pour chercher des informations ou agir là-bas au-delà du travail propre à une tâche.
 La branche d’une tâche, sa demande de tirage, ses vérifications et sa fusion suivent plutôt les réglages de votre projet.
 
-Si un autre ordinateur exécute du travail pour vous, sa propre connexion GitHub, pour cloner et pousser là-bas, a aussi une ligne ici.
+Si un autre ordinateur exécute du travail pour vous, il a son propre groupe ici, avec sa propre connexion GitHub pour cloner et pousser là-bas.
 Voir [Vos autres ordinateurs](/fr/your-other-computers/).
 
 Se déconnecter de GitHub arrête les clonages privés et les demandes de tirage jusqu’à ce que vous vous reconnectiez.
@@ -199,6 +204,12 @@ Votre organisation peut limiter les serveurs MCP de cet ordinateur à `localhost
 Une autre adresse sur cet ordinateur, comme `http://[::1]:3000/mcp`, `http://127.0.0.2:3000/mcp` ou `http://localhost/mcp`, est refusée, et le formulaire dit pourquoi.
 Un serveur ajouté plus tôt à une telle adresse reste dans la liste, suspendu, jusqu’à ce que vous le retiriez ou que votre organisation lève la limite.
 La même limite s’applique à une page de connexion sur cet ordinateur.
+
+Votre organisation peut aussi n’autoriser que certains serveurs MCP et bloquer certains de leurs outils.
+Cela vaut aussi pour Notion, Linear, Atlassian, Slack et Google, qui se connectent par des serveurs MCP.
+Un serveur qu’elle n’autorise pas ne peut pas être ajouté, et un serveur ajouté plus tôt affiche **Bloqué par votre organisation** et ne démarre pas, en gardant ses clés et sa connexion, jusqu’à ce que vous le retiriez ou que votre organisation l’autorise.
+Un outil bloqué reste dans la liste des actions de son serveur, marqué **Bloqué par votre organisation**, et l’équipage ne peut pas l’appeler.
+**Réglages**, **Général** affiche alors **Serveurs MCP autorisés** et **Outils MCP bloqués** sous **Défini par votre organisation**.
 
 ### Un serveur qui vous demande de vous connecter {#a-server-that-asks-you-to-sign-in}
 
@@ -325,7 +336,7 @@ Toute autre adresse attend sur la carte, « Ouvrir des pages web ? », sous 
 Certaines connexions signalent quand quelque chose se produit, et une automatisation peut l’attendre.
 Une ligne ouverte les liste avec la mention **signale**.
 
-- GitHub : **Une exécution de workflow échoue** et **Une exécution de workflow se termine**, dans un dépôt que vous nommez, et **Une version est publiée** dans ce dépôt, à partir d'une version que vous nommez ou toute nouvelle version.
+- GitHub : **Une exécution de workflow échoue**, **Une exécution de workflow se termine** et **Une exécution de workflow réussit**, dans un dépôt que vous nommez, et **Une version est publiée** dans ce dépôt, à partir d'une version que vous nommez ou toute nouvelle version.
 - Gmail : **Un message arrive**.
 - Agenda : **Un événement d’agenda change**.
 - Un serveur MCP qui le propose : **Une ressource a changé**.

@@ -84,10 +84,11 @@ jobs:
     uses: ./.github/workflows/phone.yml
     # GitHub starts no job of a called workflow that asks for more than this
     # grant, even one its condition skips: phone.yml's request and Export
-    # phone pictures jobs ask for actions: read (tests/workflow-hygiene.test.ts).
+    # phone pictures jobs ask for actions: read, and its replace-older-request
+    # job, which a call skips, for actions: write (tests/workflow-hygiene.test.ts).
     permissions:
       contents: read
-      actions: read
+      actions: write
     with:
       trigger: Requested TestFlight
       source_commit: ${{ needs.resolve.outputs.source_commit }}

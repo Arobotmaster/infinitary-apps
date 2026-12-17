@@ -109,7 +109,7 @@ function commitNotHere(repoDir: string): string {
 /** The change GitHub holds for the task's branch, as its crewmate opened it. */
 const CHANGE = {
   number: 55,
-  title: "feat: the crewmate's work",
+  title: "The crewmate's work",
   body: "The crewmate's work, ready to go in.",
 };
 
@@ -410,14 +410,15 @@ const REFUSALS: {
   stoppedBy: (stop: ReturnType<typeof stopOf>, fact: string) => boolean;
 }[] = [
   {
-    change: "an unconventional title",
+    change: "a title rejected by the project's check",
     arrange: (github) => {
-      github.servePull({ ...CHANGE, title: "The crewmate's work" });
-      return JSON.stringify("The crewmate's work");
+      github.servePull(CHANGE);
+      github.setChecks([{ name: "project-title", status: "completed", conclusion: "failure" }]);
+      return "red";
     },
     asksGitHub: false,
     crewVerdict: "ready",
-    stoppedBy: (stop, title) => stop.problem.includes(title),
+    stoppedBy: (stop, reading) => stop.ci === reading,
   },
   {
     change: "no title",

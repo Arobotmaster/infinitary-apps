@@ -117,14 +117,14 @@ test("a long paste sends as a removable file with exact full text and recalls it
   await input.press("ArrowUp");
   await expect(chip).toHaveCount(1);
   await expect(input).toHaveValue("multiline paste: summarize this transcript");
-  await chip.getByRole("button").click();
+  await chip.getByRole("button", { name: "Remove file, 2 lines", exact: true }).click();
   await expect(chip).toHaveCount(0);
   await input.fill("");
 
   await pastePictures(input, [{ name: "shot.png" }]);
   const picture = page.locator("[data-voice-input-attachment]");
   await expect(picture).toHaveCount(1);
-  await picture.getByRole("button").click();
+  await picture.getByRole("button", { name: "Remove shot.png", exact: true }).click();
   await expect(picture).toHaveCount(0);
 
   // Even many-line text below 2,000 characters is written to a file.

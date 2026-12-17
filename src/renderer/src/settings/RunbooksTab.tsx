@@ -9,7 +9,7 @@ import {
   runbookName,
   runbookPanelTitles,
 } from "@shared/runbookWords";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCommandKeys } from "../app/keyHints";
 import { useShellStore } from "../app/store";
 import { Button } from "../design/core/Button";
@@ -39,6 +39,25 @@ export function RunbooksTab() {
   const folderKeys = useCommandKeys("runbooks.open-folder");
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The added runbook whose Remove is asking, and the row whose Remove button
+  // takes focus back when the question closes without removing it.
+  const [asking, setAsking] = useState<string | null>(null);
+  const focusRemove = useRef<string | null>(null);
+  const rowsRef = useRef<HTMLDivElement>(null);
+  // The question takes focus as it opens, on its Remove, and gives it back to
+  // the row's Remove when it closes with the runbook kept.
+  useEffect(() => {
+    if (asking === null) return;
+    rowsRef.current?.querySelector<HTMLButtonElement>("[data-runbook-remove-confirm]")?.focus();
+  }, [asking]);
+  useEffect(() => {
+    if (asking !== null || focusRemove.current === null) return;
+    const id = focusRemove.current;
+    focusRemove.current = null;
+    rowsRef.current
+      ?.querySelector<HTMLButtonElement>(`[data-runbook-remove="${CSS.escape(id)}"]`)
+      ?.focus();
+  });
   useEffect(() => {
     void saved.refresh();
   }, [saved.refresh]);
@@ -66,6 +85,9 @@ export function RunbooksTab() {
     const locked = book.policyLocked === true;
     // A built-in that a runbook the policy keeps on replaces is kept off with it.
     const replacedBy = book.policyReplacedBy;
+    // An added runbook from a place the organization no longer allows is not
+    // served; its row offers only Remove (docs/managed-policy.md, "Install sources").
+    const blocked = book.policyBlocked === true;
     return (
       <SettingRow
         key={book.id}
@@ -73,7 +95,7 @@ export function RunbooksTab() {
         title={name}
         description={runbookDescription(book)}
         detail={
-          book.policyOff || replacedBy || book.panels?.length || (policy && locked) ? (
+          blocked || book.policyOff || replacedBy || book.panels?.length || (policy && locked) ? (
             <>
               {book.panels?.length ? (
                 <span data-runbook-panels="">
@@ -81,6 +103,15 @@ export function RunbooksTab() {
                     panels: formatList(runbookPanelTitles(book)),
                   })}
                 </span>
+              ) : null}
+              {blocked ? (
+                <div
+                  data-policy-line=""
+                  style={{ fontSize: "var(--text-sm)", color: SETTINGS_QUIET_TEXT }}
+                >
+                  {m.settingsRunbooksBlockedPolicy()}
+                  <PolicyLockedLine policy={policy} policyKey="allowedInstallSources" />
+                </div>
               ) : null}
               {book.policyOff ? (
                 <div
@@ -110,7 +141,73 @@ export function RunbooksTab() {
         }
         error={book.error}
         control={
-          book.error ? null : book.policyOff ? (
+          blocked ? (
+            asking === book.id ? (
+              <fieldset
+                aria-label={m.settingsRunbooksRemoveNamed({ name })}
+                data-runbook-remove-ask=""
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: ROW_GAP,
+                  flexWrap: "wrap",
+                  margin: 0,
+                  padding: 0,
+                  border: "none",
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape") return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  focusRemove.current = book.id;
+                  setAsking(null);
+                }}
+              >
+                <span style={{ fontSize: "var(--text-sm)" }}>
+                  {m.settingsRunbooksRemoveAsk({ name })}
+                </span>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  data-runbook-remove-confirm=""
+                  pending={saved.saving}
+                  disabled={saved.saving}
+                  onClick={() =>
+                    void saved
+                      .save(() => window.infinitary.settings.removeRunbook(book.id))
+                      .finally(() => setAsking(null))
+                  }
+                >
+                  {m.settingsRunbooksRemoveConfirm()}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={saved.saving}
+                  onClick={() => {
+                    focusRemove.current = book.id;
+                    setAsking(null);
+                  }}
+                >
+                  {m.settingsRunbooksRemoveKeep()}
+                </Button>
+              </fieldset>
+            ) : (
+              <div style={{ display: "flex", alignItems: "center", gap: ROW_GAP }}>
+                <PolicyLockedValue>{m.settingsPolicyBlocked()}</PolicyLockedValue>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  data-runbook-remove={book.id}
+                  aria-label={m.settingsRunbooksRemoveNamed({ name })}
+                  disabled={saved.saving || asking !== null}
+                  onClick={() => setAsking(book.id)}
+                >
+                  {m.settingsRunbooksRemoveConfirm()}
+                </Button>
+              </div>
+            )
+          ) : book.error ? null : book.policyOff ? (
             <PolicyLockedValue>{m.settingsPolicyOff()}</PolicyLockedValue>
           ) : (
             <div style={{ display: "flex", alignItems: "center", gap: ROW_GAP }}>
@@ -150,7 +247,7 @@ export function RunbooksTab() {
   const builtins = (saved.value ?? []).filter((book) => book.source === "builtin");
   const yours = (saved.value ?? []).filter((book) => book.source !== "builtin");
   return (
-    <div data-runbooks>
+    <div data-runbooks ref={rowsRef}>
       <section aria-label={m.settingsRunbooksBuiltIn()}>
         <SectionLabel>{m.settingsRunbooksBuiltIn()}</SectionLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: ROW_GAP }}>

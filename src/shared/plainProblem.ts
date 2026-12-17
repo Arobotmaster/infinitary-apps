@@ -403,10 +403,14 @@ export function isProviderRefusal(error: string | undefined): boolean {
 /**
  * A refusal's words as the stuck count compares them: the provider's
  * per-response request id (Anthropic's `"request_id": "req_..."`) left out,
- * so the same refusal twice reads as the same words.
+ * so the same refusal twice reads as the same words. A server's reason kept
+ * beside the words (`turn_failed`'s `serverReason`) is compared too, so a
+ * custom connection's refusals that share a status but not a cause count
+ * apart.
  */
-export function refusalWords(error: string): string {
-  return error
+export function refusalWords(error: string, serverReason?: string): string {
+  const words = serverReason ? `${error}\n${serverReason}` : error;
+  return words
     .replace(/"request_id"\s*:\s*"[^"]*"/g, '"request_id":""')
     .replace(/\breq_[A-Za-z0-9]+/g, "req_");
 }
@@ -435,11 +439,12 @@ export function turnRefusalWords(
   typed: {
     refused?: { category?: string } | undefined;
     bypassWithheld?: true | undefined;
+    serverReason?: string | undefined;
   },
 ): string | undefined {
   if (typed.bypassWithheld) return "permission_mode:bypass_withheld";
   if (typed.refused) return modelRefusalWords(typed.refused);
-  return isProviderRefusal(error) ? refusalWords(error) : undefined;
+  return isProviderRefusal(error) ? refusalWords(error, typed.serverReason) : undefined;
 }
 
 /**

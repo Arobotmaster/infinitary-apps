@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "grok-crew-speed",
+      "kind": "feature",
+      "title": "Choose Fast crew speed for Grok models",
+      "body": "In Models, each Grok model now offers Standard or Fast crew speed, and you can ask your first mate to change it for one task. Fast asks Grok for priority service on the same model. Grok charges it at 2× its token rate, and on a Grok subscription it can use about 6× the weekly credits of Standard on Grok 4.5 to 4.7, and 2× on other models. Each Grok reply names the speed it served, and the model's panel says which speed Grok last served there. Crew work and its conversation summaries use the choice; your first mate and Decisions stay Standard.",
+      "area": "subscriptions",
+      "picture": {
+        "dark": "grok-crew-speed-dark.webp",
+        "light": "grok-crew-speed-light.webp",
+        "alt": "Grok 4.7's model panel with Fast crew speed selected, Grok's cost line and the crew-only scope"
+      },
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

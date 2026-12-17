@@ -84,7 +84,7 @@ Each computer connects one Antigravity account, which must be your own Google AI
 To use another Google account, sign Antigravity CLI in to that account on the computer; Infinitary follows it.
 Stop any Antigravity work on that computer first, since a running Antigravity CLI can write the earlier account back.
 If you had connected more than one Antigravity account on a computer, Infinitary keeps the active one, removes the others, deletes the Antigravity sign-ins it had saved, and a card says so.
-Infinitary asks Antigravity which Gemini models your plan offers when it starts, every few hours and when you open **Intelligence** in Settings, without sending a message, so a model Google adds to your plan shows up on its own.
+Infinitary asks Antigravity which Gemini models your plan offers right after you sign in, when it starts, every few hours and when you open **Intelligence** in Settings, without sending a message, so a model Google adds to your plan shows up on its own.
 Antigravity's Orchestrator models are left out because they work only inside Antigravity.
 Its allowance is read every five minutes while your crew works on it, and when you open **Intelligence** or press **Refresh**.
 
@@ -156,6 +156,7 @@ Its settings come first, each with a switch that shows whether it is on; picking
 - **Paused** stops all work on this account while its switch is on.
 - **Use on** sets which projects may use this account: **All projects**, the default, or **Selected projects**, ticked in a list that opens under the row.
   A limited account shows how many, such as **2 projects**.
+  Search by a project's name or key, or use **Select all shown**.
 - **Disconnect** removes the account from Infinitary.
 
 A project's work uses only accounts set to **All projects** or that list it, on this computer and on your other computers.
@@ -173,6 +174,19 @@ A check sends no prompt, so it uses none of your allowance.
 Amazon Bedrock and custom API connections are not checked this way.
 To check one account right away, open its **⋯** menu and choose **Check for new models**.
 It uses no allowance, and the row then says **Checked just now** or why the check could not run.
+
+## Crew speed
+
+Codex and Grok models can run your crew faster for a higher cost.
+In **Models**, choose a Codex or Grok model, then pick its **Crew speed**: **Standard**, the default, or a faster speed.
+You can also ask your first mate to change the speed for one task.
+Crew work and its conversation summaries use the choice; your first mate and Decisions stay **Standard**.
+
+- **Codex** offers **Fast** and **Ultrafast**. Fast uses 2.5× your plan's allowance or 2× purchased credits, and Ultrafast 8× or 6×.
+- **Grok** offers **Fast**, which asks Grok for priority service on the same model. Grok charges it at 2× its token rate, and on a Grok subscription it can use about 6× the weekly credits of **Standard** on Grok 4.5 to 4.7, and 2× on other models.
+
+Each Grok reply names the speed it served, and the model's panel says which speed Grok last served in the past day.
+When the chosen speed is unavailable, the task uses **Standard** on the same model and account and says why in its Activity.
 
 ## When an allowance runs out
 
@@ -365,6 +379,21 @@ Codex Free plans make no pictures, and once a plan's allowance is spent your cre
 Your crew makes Grok pictures only while the Grok meter shows shared credits left.
 Turn a switch off and your crew makes no pictures with it.
 Tab reaches each switch, and Space turns it on or off.
+
+## Live voice
+
+Under **Intelligence**, **Models** ends with **Live voice**: the model your first mate talks in when you call it.
+It lists every live voice model your sign-ins reach:
+
+- **Grok Voice** shows while a Grok subscription is connected on this computer, and each call counts on its allowance.
+- **Gemini** live models show once you add a Gemini API key with **Add a Gemini key** in the row's menu. Infinitary keeps the key in [Secrets](/secrets/) and lists the live models Google offers that key. Google bills each call to the key's account.
+
+Choose **Live voice models** in the row's menu and pick one.
+The first time you pick a model from Grok or from Google, an approval screen says what a call sends and what it costs, and **Turn on** accepts it.
+Infinitary then holds one short test call with fixed words, and keeps the model only if it both spoke and asked to do something.
+If the test call fails, the row says why and keeps the model you had.
+**Turn calls off** in the same menu forgets the pick.
+What a call uses, as its provider reports it, counts under **Usage** like your crew's work.
 
 ## Long conversations
 

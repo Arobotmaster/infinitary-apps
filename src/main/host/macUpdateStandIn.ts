@@ -7,7 +7,8 @@ import { settingFrom } from "@shared/envSettings";
 /**
  * A direct Mac copy's update, stood in for a development or test run that
  * names a version (`INFINITARY_MAC_UPDATE_STAND_IN`): the release feed offers
- * it, the download finishes at once and the install, where a release would
+ * it, the download finishes at once, after as many failed ones as
+ * `INFINITARY_MAC_UPDATE_STAND_IN_FAILS` names, and the install, where a release would
  * quit and replace the copy, replaces nothing and never answers, so the
  * real update controller, the crew's save and every request around them run
  * as a release's would (tests/e2e/home-update.spec.ts,
@@ -23,6 +24,11 @@ export function macUpdateStandIn(
   if (!version) return undefined;
   /** Where each install that reached the replacement says its version, one line each. */
   const installs = settingFrom(env, "MAC_UPDATE_STAND_IN_INSTALLS")?.trim();
+  /**
+   * How many downloads stop partway before one finishes, as a release's does when the
+   * network drops: each throws an error the host did not write.
+   */
+  let failing = Number(settingFrom(env, "MAC_UPDATE_STAND_IN_FAILS") ?? 0) || 0;
   /** The version last downloaded, the one an install replaces the copy with. */
   let downloaded: string | undefined;
   return {
@@ -34,6 +40,10 @@ export function macUpdateStandIn(
       releaseUrl: releaseSource.releaseUrl(exact),
     }),
     download: async (offer, progress) => {
+      if (failing > 0) {
+        failing--;
+        throw new Error("net::ERR_CONNECTION_RESET");
+      }
       downloaded = offer.version;
       progress(100);
     },

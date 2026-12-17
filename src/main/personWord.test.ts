@@ -233,6 +233,22 @@ describe("a refused launch's word to the person", () => {
     expect(await inTurn(async () => "after")).toBe("after");
   });
 
+  it("reads the PC's built-in Administrator in Windows' lists by the number Windows answered for it", async () => {
+    const admin = "S-1-5-21-1-2-3-500";
+    const kept = "O:LAD:P(A;OICI;FA;;;LA)";
+    const asAdmin =
+      (local?: Record<string, string>) =>
+      async ({ read }: { read: readonly string[] }) => ({
+        user: admin,
+        ...(local ? { local } : {}),
+        set: [],
+        read: read.map((path) => ({ path, sddl: kept, error: null })),
+      });
+    const paths = ["C:\\data\\word-profile-Ab12Cd", "C:\\data\\word-profile-Ab12Cd\\temp"];
+    expect(await keptToOwner(paths, "win32", asAdmin({ LA: admin }))).toBe(true);
+    expect(await keptToOwner(paths, "win32", asAdmin())).toBe(false);
+  });
+
   it("reads Windows' lists of a word's profile and its temporary folder by the order asked", async () => {
     const user = "S-1-5-21-1-2-3-1001";
     const kept = `O:${user}D:(A;OICIID;FA;;;${user})`;

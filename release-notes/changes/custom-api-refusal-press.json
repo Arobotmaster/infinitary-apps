@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "custom-api-refusal-press",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "A click in the custom API form is no longer lost when an address is refused",
+      "body": "When Infinitary refused a custom API address because of what DNS answered, the sentence saying so and the exception checkbox appeared a moment after you typed it and pushed the rest of the form down. A click made just then, such as on Add by hand, could land beside the button and do nothing. Infinitary now shows that answer once you let go, so the click lands where you pressed.",
+      "noPicture": "At rest the form looks as it did before; the fix removes a jump during a single click that a still picture cannot show.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

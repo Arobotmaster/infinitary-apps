@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-helper-ssh-tests",
+      "reason": "Moves helper SSH route tests into their own suite without changing app behavior."
+    }
+  ]
+}

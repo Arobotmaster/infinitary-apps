@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The three app shortcuts (docs/android.md, "App shortcuts"), the iPhone's Shortcuts actions. Each opens
+     ShortcutActivity, which draws Message's and Check's panel over the app in use and opens the app on a card for Open.
+     Their words are the catalog's, the same the iPhone's actions show. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="message"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_message"
+        android:shortcutShortLabel="@string/phoneShortcutMessageTitle"
+        android:shortcutLongLabel="@string/phoneShortcutMessageTitle">
+        <intent
+            android:action="com.getinfinitary.app.shortcut.MESSAGE"
+            android:targetPackage="com.getinfinitary.app"
+            android:targetClass="com.getinfinitary.app.ShortcutActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="check"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_check"
+        android:shortcutShortLabel="@string/phoneShortcutCheckTitle"
+        android:shortcutLongLabel="@string/phoneShortcutCheckTitle">
+        <intent
+            android:action="com.getinfinitary.app.shortcut.CHECK"
+            android:targetPackage="com.getinfinitary.app"
+            android:targetClass="com.getinfinitary.app.ShortcutActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="open"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_card"
+        android:shortcutShortLabel="@string/phoneShortcutOpenTitle"
+        android:shortcutLongLabel="@string/phoneShortcutOpenTitle">
+        <intent
+            android:action="com.getinfinitary.app.shortcut.OPEN"
+            android:targetPackage="com.getinfinitary.app"
+            android:targetClass="com.getinfinitary.app.ShortcutActivity" />
+    </shortcut>
+</shortcuts>

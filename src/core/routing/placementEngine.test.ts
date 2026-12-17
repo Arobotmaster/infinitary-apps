@@ -1,7 +1,9 @@
 import { HERE } from "@shared/deviceNames";
+import { inLanguage } from "@shared/i18n/current";
+import { wordSaid } from "@shared/i18n/said";
 import {
-  PLACEMENT_HELD_WAIT,
-  PLACEMENT_MODEL_WAIT,
+  HELD_ROOM_WAIT,
+  MODEL_WAIT,
   type PlacementRequirements,
   type PlacementWait,
   placementNamedModelWait,
@@ -222,6 +224,7 @@ describe("placementWait names the check that refused a start", () => {
   const waitFor = (
     candidates: PlacementCandidate[],
     reservations: PlacementReservation[] = [],
+    named?: string,
   ): PlacementWait => {
     const decision = evaluatePlacement({ requirements: standard, candidates, reservations });
     expect(decision.status).toBe("waiting");
@@ -232,6 +235,7 @@ describe("placementWait names the check that refused a start", () => {
         capacity: row.capacity,
       })),
       standard.demand,
+      named,
     );
   };
 
@@ -253,10 +257,9 @@ describe("placementWait names the check that refused a start", () => {
 
   it("names the room set aside for tasks that are starting when this Mac's own reading has room", () => {
     // FI3-1741's shape: two standard starts leave 0.8 of this Mac's 4.8 GiB.
-    expect(waitFor([thisMac], [starting("prepare:footer"), starting("prepare:totals")])).toEqual({
-      kind: "room",
-      words: PLACEMENT_HELD_WAIT,
-    });
+    expect(waitFor([thisMac], [starting("prepare:footer"), starting("prepare:totals")])).toEqual(
+      HELD_ROOM_WAIT,
+    );
   });
 
   it("names each computer's own reasons when none could take it for room alone", () => {
@@ -275,7 +278,35 @@ describe("placementWait names the check that refused a start", () => {
       ...thisMac,
       model: { ...(thisMac.model as RoutePreview), preferenceRank: Number.POSITIVE_INFINITY },
     };
-    expect(waitFor([noModel])).toEqual({ kind: "model", words: PLACEMENT_MODEL_WAIT });
+    expect(waitFor([noModel])).toEqual(MODEL_WAIT);
+  });
+
+  // INF-7765: a wait reads in the person's chosen language wherever it is
+  // shown, from the fact saved beside its English.
+  it("words the wait in the person's chosen language", () => {
+    const german = (wait: PlacementWait) =>
+      inLanguage("de", () => (wait.said ? wordSaid(wait.said) : undefined));
+    const stays = "Bestehende Arbeit bleibt, wo sie begonnen hat.";
+    expect(german(waitFor([busy({ idleFraction: 0 }), olderMacMini]))).toBe(
+      `Wartet auf einen passenden Computer mit freier Rechenleistung zum Starten. ${stays}`,
+    );
+    expect(
+      german(waitFor([thisMac], [starting("prepare:footer"), starting("prepare:totals")])),
+    ).toBe(`Wartet auf Platz, der für andere startende Aufgaben reserviert ist. ${stays}`);
+    const noModel: PlacementCandidate = {
+      ...thisMac,
+      model: { ...(thisMac.model as RoutePreview), preferenceRank: Number.POSITIVE_INFINITY },
+    };
+    expect(german(waitFor([noModel]))).toBe(
+      `Wartet auf einen Computer mit einem Modell, das diese Aufgabe übernehmen kann. ${stays}`,
+    );
+    expect(german(waitFor([noModel], [], "claude-fable-5-2"))).toBe(
+      `Wartet auf einen Computer, dessen Anmeldungen claude-fable-5-2 anbieten – das Modell, um das du gebeten hast. ${stays}`,
+    );
+    // No computer compared yet.
+    expect(german(placementWait([], standard.demand))).toBe(
+      `Wartet auf einen passenden Computer mit Platz zum Starten. ${stays}`,
+    );
   });
 });
 
@@ -1022,7 +1053,7 @@ describe("a model the captain named", () => {
       requirements.demand,
       fable,
     );
-    expect(wait).toEqual({ kind: "model", words: placementNamedModelWait(fable) });
+    expect(wait).toEqual(placementNamedModelWait(fable));
   });
 });
 

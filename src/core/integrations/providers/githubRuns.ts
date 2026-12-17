@@ -3,7 +3,7 @@ import type { IntegrationEventItem, IntegrationEventSpec, IntegrationLook } from
 
 /**
  * GitHub's events (docs/integrations.md, "GitHub's events"): a workflow
- * run that fails, and one that finishes, in one repository, read on the
+ * run that fails, one that finishes, and one that succeeds, in one repository, read on the
  * app's tick through the captain's GitHub sign-in. Each item is one run by
  * its id, with the run's typed facts in its summary; what to do about it is
  * the rule's own words, never this file's.
@@ -11,7 +11,9 @@ import type { IntegrationEventItem, IntegrationEventSpec, IntegrationLook } from
 
 export const WORKFLOW_RUN_FAILED = "workflow_run_failed";
 export const WORKFLOW_RUN_FINISHED = "workflow_run_finished";
+export const WORKFLOW_RUN_SUCCEEDED = "workflow_run_succeeded";
 
+// i18n-exempt: the agents' names for the filters; Settings shows the catalog's words
 const FILTERS = [
   { name: "repository", label: "Repository (owner/name)", required: true },
   { name: "workflow", label: "Workflow (name or file; empty for every one)" },
@@ -21,17 +23,28 @@ const FILTERS = [
 export const GITHUB_RUN_EVENTS: readonly IntegrationEventSpec[] = [
   {
     name: WORKFLOW_RUN_FAILED,
+    // i18n-exempt: the agents' name for the event; Settings shows the catalog's words
     label: "A workflow run fails",
     description:
-      "A GitHub Actions run in the repository fails: told once per run, at its first failed job while it still runs, or when it ends failed, timed out or unable to start, or cancelled after a job failed. Filter by workflow (its name, its file such as build.yml, or the file without .yml) and branch. The summary carries the run's id, workflow, branch, event, attempt, version, each failed job with its failed step, the newest passing run of that workflow on that branch and its version, and the run's page. Runs from a fork are left out.",
+      "A GitHub Actions run in the repository fails: told once per run, at its first failed job while it still runs, or when it ends failed, timed out or unable to start, or cancelled after a job failed. Filter by workflow (its name, its file such as build.yml, or the file without .yml) and branch. The summary carries the run's id, workflow, branch, event, attempt, version, each failed job with its failed step, the newest passing run of that workflow on that branch and its version, and the run's page. Runs from a fork are left out. Only runs created after the rule starts listening are told, and a re-run keeps its run's creation time, so a run already going then, or a later re-run of one, may never be told.",
     every: 2,
     filters: FILTERS,
   },
   {
     name: WORKFLOW_RUN_FINISHED,
+    // i18n-exempt: the agents' name for the event; Settings shows the catalog's words
     label: "A workflow run finishes",
     description:
-      "A GitHub Actions run in the repository ends, whatever its conclusion: told once per run. Filter by workflow (its name, its file such as build.yml, or the file without .yml) and branch. The summary carries the run's id, workflow, branch, event, attempt, version and conclusion, each failed job with its failed step, the newest passing run of that workflow on that branch when this one did not pass, and the run's page. Runs from a fork are left out.",
+      "A GitHub Actions run in the repository ends, whatever its conclusion: told once per run. Filter by workflow (its name, its file such as build.yml, or the file without .yml) and branch. The summary carries the run's id, workflow, branch, event, attempt, version and conclusion, each failed job with its failed step, the newest passing run of that workflow on that branch when this one did not pass, and the run's page. Runs from a fork are left out. Only runs created after the rule starts listening are told, and a re-run keeps its run's creation time, so a run already going then, or a later re-run of one, may never be told.",
+    every: 2,
+    filters: FILTERS,
+  },
+  {
+    name: WORKFLOW_RUN_SUCCEEDED,
+    // i18n-exempt: the agents' name for the event; Settings shows the catalog's words
+    label: "A workflow run succeeds",
+    description:
+      "A GitHub Actions run in the repository ends with the conclusion success: told once per run; a run that ends any other way is never told. Filter by workflow (its name, its file such as build.yml, or the file without .yml) and branch. The summary carries the run's id, workflow, branch, event, attempt, version and conclusion, and the run's page. Runs from a fork are left out. Only runs created after the rule starts listening are told, and a re-run keeps its run's creation time, so a run already going then, or a later re-run of one, may never be told.",
     every: 2,
     filters: FILTERS,
   },
@@ -188,9 +201,13 @@ export async function lookForRuns(
       run.head_repository.full_name !== run.repository.full_name;
     if (fork || !workflowMatches(run, workflow) || (branch && run.head_branch !== branch)) continue;
     const ended = run.status === "completed";
-    if (event === WORKFLOW_RUN_FINISHED) {
+    if (event === WORKFLOW_RUN_FINISHED || event === WORKFLOW_RUN_SUCCEEDED) {
       if (!ended) {
         going.push(run.created_at);
+        continue;
+      }
+      if (event === WORKFLOW_RUN_SUCCEEDED) {
+        if (run.conclusion === "success") items.push(await told(read, base, run, [], ended));
         continue;
       }
       const jobs = run.conclusion === "success" ? [] : await failedJobs(read, base, run.id);

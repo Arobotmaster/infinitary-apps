@@ -1,6 +1,11 @@
 import type { AccountView } from "@shared/accounts";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
-import { automationRuleSchema, automationRunSchema, eventsWords } from "@shared/automation";
+import {
+  type AutomationList,
+  automationRuleSchema,
+  automationRunSchema,
+  eventsWords,
+} from "@shared/automation";
 import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import { quotaSnapshotViewSchema } from "@shared/quota";
@@ -16,6 +21,7 @@ import {
 } from "@shared/usage";
 import { describe, expect, it } from "vitest";
 import {
+  automationPage,
   automationRulePage,
   intelligencePage,
   projectsPage,
@@ -604,5 +610,43 @@ describe("the phone's Runbooks page under a policy that locks a runbook", () => 
         "Off: your organization keeps the My workflows runbook on in its place. It cannot be changed here.",
       ],
     ]);
+  });
+});
+
+/**
+ * INF-13784: the Runbooks and Automation rows' one line is said in the
+ * phone's language, as the other rows' lines are; an Arabic phone read
+ * "11 on · 7 off" and "1 active · 2 paused" in English, laid out right to
+ * left. Fixture: runbooks and rules as the home lists them, parsed by the
+ * published schemas, with a draft among the rules that neither count names.
+ */
+describe("the phone's Runbooks and Automation rows in the phone's language", () => {
+  it("say how many runbooks are on and off", () => {
+    const books = [
+      { id: "lessons", enabled: false },
+      { id: "sequences", enabled: true },
+      { id: "naming", enabled: true },
+    ].map((book) =>
+      runbookViewSchema.parse({ ...book, name: book.id, description: "", source: "builtin" }),
+    );
+    const summary = inLanguage("ar", () => runbooksPage({ books, home: "Studio Mac" }).summary);
+    expect(summary).toBe("مفعّلة: 2 · معطّلة: 1");
+  });
+
+  it("say how many automations are active and paused, and when they cannot be read", () => {
+    const rule = (id: string, state: "enabled" | "paused" | "draft") =>
+      automationRuleSchema.parse({ ...eventRule("enabled"), id, state, lastFired: null });
+    const rules = [
+      rule("rule_invoices", "enabled"),
+      rule("rule_quotes", "paused"),
+      rule("rule_receipts", "paused"),
+      rule("rule_orders", "draft"),
+    ];
+    const summary = (list: AutomationList) =>
+      inLanguage("ar", () => automationPage({ list, home: "Studio Mac" }).summary);
+    expect(summary({ state: "ready", rules })).toBe("نشطة: 1 · موقوفة مؤقتًا: 2");
+    expect(summary({ state: "unavailable", reason: "The rules file is locked", rules })).toBe(
+      "نشطة: 1 · موقوفة مؤقتًا: 2 · تتعذّر قراءتها",
+    );
   });
 });

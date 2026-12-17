@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-tool-command-common-flags",
+      "reason": "Internal: a crewmate served the bridged app-tool commands sees report's call template with --summary, tasks' with --key and forge read's with --fields; commands stay switched off for every crewmate until the evaluation gate passes, so people using the app see no change."
+    }
+  ]
+}

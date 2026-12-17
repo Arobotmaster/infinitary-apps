@@ -53,9 +53,37 @@ export async function findOffPanel(
       : panel;
   }
   const record = installed?.list().find((panel) => panel.id === id);
-  if (!installed || !record) return null;
+  if (!installed || !record) return findBlockedPanel(workspace, installed, id);
   const panel = await addedPanelMetadata(installed, record);
   return panel && (await hasOwnPanelFolder(workspace, id)) ? { ...panel, sharedData: true } : panel;
+}
+
+/** An added panel the policy keeps from serving, as its row lists it. */
+async function findBlockedPanel(
+  workspace: string,
+  installed: InstalledRoot | undefined,
+  id: string,
+): Promise<OffPanel | null> {
+  const record = installed?.blocked?.().find((panel) => panel.id === id);
+  if (!installed || !record) return null;
+  const panel = await addedPanelMetadata(installed, record);
+  if (!panel) return null;
+  return (await hasOwnPanelFolder(workspace, id))
+    ? { ...panel, sharedData: true, blocked: true }
+    : { ...panel, blocked: true };
+}
+
+/**
+ * The added panels the policy keeps from serving, each listed with Remove
+ * whether or not your panels are on (`InstalledRoot.blocked`).
+ */
+export async function listBlockedPanels(
+  workspace: string,
+  installed: InstalledRoot | undefined,
+): Promise<OffPanel[]> {
+  const ids = installed?.blocked?.().map((panel) => panel.id) ?? [];
+  const found = await Promise.all(ids.map((id) => findBlockedPanel(workspace, installed, id)));
+  return found.filter((panel) => panel !== null);
 }
 
 export async function listOffPanels(
@@ -77,10 +105,11 @@ export async function listOffPanels(
     found.filter((panel) => panel.source === "yours").map((panel) => panel.id),
   );
   const addedIds = new Set(added.map((record) => record.id));
-  return found.map(
+  const listed = found.map(
     (panel): OffPanel =>
       (panel.source === "yours" ? addedIds : ownIds).has(panel.id)
         ? { ...panel, sharedData: true }
         : panel,
   );
+  return [...listed, ...(await listBlockedPanels(workspace, installed))];
 }

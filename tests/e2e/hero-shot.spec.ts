@@ -110,7 +110,7 @@ test("a hero pair of Activity shows the same lines in both themes, none of its o
     await chooseSize(app, page, 110);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByRole("tab", { name: "Appearance", exact: true }).click();
-    await page.getByRole("switch", { name: "Crew model names" }).click();
+    await page.locator('[data-setting="crew-labels"]').getByText("Off", { exact: true }).click();
     await page.keyboard.press("Escape");
     const region = page.locator('[data-side-panel="activity"]');
     const rows = activityFrame(page).locator("[data-feed-row]");

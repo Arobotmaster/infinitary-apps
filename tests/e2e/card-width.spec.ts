@@ -4,16 +4,17 @@ import { type LaunchedApp, launchApp } from "./launch";
 import { minimumWindowSize, overflows, type Rect, resizeWindow, settled, within } from "./layout";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { promptInput } from "./prompt";
-import { expandDock } from "./rails";
+import { atRest, dockBody, dockTitle, expandDock } from "./rails";
 import { CARD_WIDTH_PROMPT_MARKER, cardWidths, WIDTH_CARD_TITLES } from "./scenarios/cardWidths";
-import { pager, showCard } from "./stack";
-import { pressKey } from "./windowKeys";
+import { cardSurface, pager, showCard, shownCard } from "./stack";
+import { pressKey, pressWindowKey, typeInto } from "./windowKeys";
 
 /**
  * Real crewmate emits through the mock provider and the host's width rule:
  * wide content stays reachable whole, and a card that folds the docks gives
  * them back on the edge tab, with the Tasks dock's own frame putting it on
- * its rail. The captain's drag is `tests/browser/card-width.test.tsx`'s; the
+ * its rail; a panel asked into sight, such as Find a task's Tasks search,
+ * comes back the same way. The captain's drag is `tests/browser/card-width.test.tsx`'s; the
  * widths themselves are `cardGeometry.test.ts`'s.
  */
 
@@ -86,4 +87,47 @@ test("a wide card's table is reachable whole at the smallest window, and the rai
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-rail="left"]')).toBeVisible();
   await expect(page.locator('[data-rail="right"]')).toBeVisible();
+});
+
+// INF-3707: Find a task opens the Tasks dock, and in the default window a
+// wide card folded it away once its slide ended, taking the search's caret
+// to the main message; the keyboard page promises the search in sight with
+// the caret in it.
+test("Find a task beside a wide card in the default window shows the Tasks search with its caret", async () => {
+  const { app, page } = launched;
+  const original = await resizeWindow(app, page, { width: 1200, height: 800 });
+  const tasks = page.locator('[data-side-panel="now"]');
+  const query = dockBody(page, "now").locator("[data-now-query]");
+  const findTask = async () => {
+    await pressWindowKey(app, "f", ["meta", "shift"]);
+    await expect(query).toBeFocused();
+    // The card makes its room, or the rail its fold, as the search takes
+    // focus; once both stop, the panel is seen in the window, since a
+    // frame's own page cannot tell that the rail around it hid.
+    await atRest(page, cardSurface(page));
+    await atRest(page, tasks);
+    await expect(tasks).toBeVisible();
+    await typeInto(query, "w");
+    await expect(query).toHaveValue("w");
+    await expect(shownCard(page, WIDTH_CARD_TITLES.wide)).toBeVisible();
+    await query.fill("");
+  };
+  try {
+    await showCard(page, WIDTH_CARD_TITLES.regular);
+    for (const dock of ["activity", "now"] as const) {
+      const panel = page.locator(`[data-side-panel="${dock}"]`);
+      await panel.getByRole("button", { name: `Collapse ${dockTitle(dock)}` }).click();
+      await expect(panel).toHaveAttribute("data-side-panel-collapsed", "");
+    }
+    await showCard(page, WIDTH_CARD_TITLES.wide);
+    await findTask();
+
+    // Back at its own width the card folds the open dock away; asking again
+    // brings it back.
+    await page.locator('[data-card-edge="left"]').dblclick();
+    await expect(tasks).toBeHidden();
+    await findTask();
+  } finally {
+    await resizeWindow(app, page, original);
+  }
 });

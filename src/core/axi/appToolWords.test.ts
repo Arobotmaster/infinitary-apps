@@ -5,6 +5,7 @@ import {
   appToolWordsMode,
   BRIDGED_APP_TOOL_NAMES,
   DISTINCTIVE_BRIDGED_APP_TOOLS,
+  inSeatCommands,
   keepAppToolMentions,
   renderAppToolMentions,
   renderKeptAppToolMentions,
@@ -103,5 +104,42 @@ describe("a kept brief", () => {
     expect(renderKeptAppToolMentions("They typed {{tool:x}}.", "commands")).toBe(
       "They typed {{tool:x}}.",
     );
+  });
+});
+
+// Intent: INF-10069's approved plan, part `firstmate-commands`: "Served words name commands".
+describe("fixed text in the first mate's commands", () => {
+  it("names a tool by its command where the wording can only mean the tool, once", () => {
+    const REWORDED = {
+      "Use crew_status, or the tasks query, which reads the backlog.":
+        "Use infinitary-crew-axi status, or infinitary-task-axi tasks, which reads the backlog.",
+      "Read saved plans with tasks by key.":
+        "Read saved plans with infinitary-task-axi tasks by key.",
+      "Search it with the knowledge tool.": "Search it with infinitary-knowledge-axi search.",
+      "The integrations tool lists each one's events.":
+        "infinitary-app-axi integrations lists each one's events.",
+      "Linear is already connected; integrations lists it.":
+        "Linear is already connected; infinitary-app-axi integrations lists it.",
+      "on_event (integration/event; event_filter from integrations).":
+        "on_event (integration/event; event_filter from infinitary-app-axi integrations).",
+      "Read its key from the task board or tasks.":
+        "Read its key from the task board or infinitary-task-axi tasks.",
+      "Read the result through tasks/crew_status.":
+        "Read the result through infinitary-task-axi tasks/infinitary-crew-axi status.",
+      "Use personalize to remove a panel.": "Use infinitary-app-axi personalize to remove a panel.",
+      "Keys come from app_state read models.offered, provider-qualified.":
+        "Keys come from infinitary-app-axi state --read models.offered, provider-qualified.",
+      'Read it with app_state read firstmate.guide, args {"name": "<guide>"}, and follow it.': `Read it with infinitary-app-axi state --read firstmate.guide --args '{"name": "<guide>"}', and follow it.`,
+    };
+    for (const [tools, commands] of Object.entries(REWORDED)) {
+      expect(inSeatCommands(tools)).toBe(commands);
+      expect(inSeatCommands(commands)).toBe(commands);
+    }
+  });
+
+  it("leaves the same words alone where they are prose", () => {
+    const prose =
+      "Name the tasks by their keys, move tasks with no project, search their saved knowledge, and open Settings, such as integrations and inbox.";
+    expect(inSeatCommands(prose)).toBe(prose);
   });
 });

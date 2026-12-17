@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "connection-test-heartbeat-running-time",
+      "reason": "The connection's tests time their home's heartbeat on the time the test worker ran, so a stall of the worker no longer cuts a device that shares it, and their test device fails at once with the close instead of waiting when cut before its welcome; the app's own heartbeat is unchanged and nothing a person sees changes."
+    }
+  ]
+}

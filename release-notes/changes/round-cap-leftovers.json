@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "round-cap-leftovers",
+      "reason": "Removes code and words left over from the retired CI and review round caps, which nothing has raised since they were retired; saved rows of those kinds still read, and nothing a person sees changes."
+    }
+  ]
+}

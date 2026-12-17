@@ -3,11 +3,11 @@ import { wordedDeviceLabel } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
 import type { StandbyReady, StandbyView, StandbyViews } from "@shared/standby";
 import { useEffect, useState } from "react";
-import { useShellStore } from "../app/store";
 import { Button } from "../design";
 import { useHereAs } from "../devices/useFirstMatePlace";
 import { sinceWhen } from "../devices/viewWords";
 import { LookForSpace, ReachTried } from "./HomeMove";
+import { SignInsThere } from "./SignInsThere";
 
 /**
  * Keeping a copy of the first mate on other computers (design skill
@@ -116,21 +116,6 @@ export function StandbyQuestion({
       })
       .catch(() => setProblem(m.settingsDevicesMoveCouldNot({ device: label })));
   };
-  // Its own sign-ins are made from this window, where Settings starts them on that computer.
-  const signInThere = (to: { providerId: string } | { host: string }) =>
-    useShellStore.setState(
-      "providerId" in to
-        ? {
-            view: "settings",
-            settingsSection: "subscriptions",
-            accountArrival: { group: device.id, providerId: to.providerId },
-          }
-        : {
-            view: "settings",
-            settingsSection: "integrations",
-            pendingDeviceForgeSignIn: { deviceId: device.id, host: to.host },
-          },
-    );
   const stop = () => {
     setProblem(null);
     void window.infinitary.devices.standby
@@ -166,28 +151,7 @@ export function StandbyQuestion({
                 </div>
               )}
               {gap.id === "sign-ins" && gap.level === "blocks" && ready.missing && (
-                <div className="fm-devices-aside-actions">
-                  {ready.missing.providers.map((provider) => (
-                    <Button
-                      key={provider.id}
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => signInThere({ providerId: provider.id })}
-                    >
-                      {m.settingsDevicesStandbySignInThere({ name: provider.name })}
-                    </Button>
-                  ))}
-                  {ready.missing.forges.map((forge) => (
-                    <Button
-                      key={forge.host}
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => signInThere({ host: forge.host })}
-                    >
-                      {m.settingsDevicesStandbySignInThere({ name: forge.name })}
-                    </Button>
-                  ))}
-                </div>
+                <SignInsThere deviceId={device.id} missing={ready.missing} />
               )}
             </li>
           ))}

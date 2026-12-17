@@ -51,6 +51,7 @@ export function placedCopyOf(
 type SecretsSupervisor = {
   cards: {
     get(id: string): Card | undefined;
+    values(): Iterable<Card>;
     hostCards: {
       raiseHostCard(card: Omit<Card, "author" | "priority" | "status" | "createdAt">): void;
       withdrawHostCard(id: string, reason: string): void;
@@ -155,6 +156,7 @@ export function startSecrets(options: {
           ...(host.unlock ? { unlock: host.unlock } : {}),
           ...(host.keyringPassword ? { keyringPassword: host.keyringPassword } : {}),
           ...(host.screen ? { screen: host.screen } : {}),
+          ...(host.desktop ? { desktop: host.desktop } : {}),
           ...(host.recovery ? { recovery: host.recovery } : {}),
           ...(host.clipboard ? { clipboard: host.clipboard } : {}),
         }
@@ -210,6 +212,10 @@ export function startSecrets(options: {
       }
     }
   });
+  // A use's or a device setup's card an earlier run left up answers nothing now.
+  secrets.endEarlierCards(
+    [...supervisor.cards.values()].filter((card) => card.author === "host").map((card) => card.id),
+  );
   void secrets.resumeAsks(); // An ask that waited through a restart comes back with a new pass.
   void secrets.resumeUses(); // A use a restart ended is told to its requester now.
   secretBrings.resume(); // A bring that waited through a restart ends, and its asker hears so.

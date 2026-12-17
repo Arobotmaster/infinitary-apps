@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { type FakeBridge, fakeBridge } from "./bridge";
 import { freshHome, subscribed } from "./freshHome";
-import { messageBox, messageBoxLocator } from "./prompt";
+import { messageBox, messageBoxLocator, pasteText } from "./prompt";
 import { openSize, openWindow } from "./window";
 
 /**
@@ -38,14 +38,6 @@ async function typeLines(lines: string[], newline = "{Shift>}{Enter}{/Shift}"): 
     if (i > 0) await userEvent.keyboard(newline);
     await userEvent.keyboard(line);
   }
-}
-
-function pasteText(text: string): void {
-  const clipboardData = new DataTransfer();
-  clipboardData.setData("text/plain", text);
-  field().dispatchEvent(
-    new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
-  );
 }
 
 const hint = (kind: string) => document.querySelector(`[data-voice-input-hint="${kind}"]`);
@@ -102,7 +94,7 @@ test("the message box adds lines, pastes, recalls and undoes as the captain type
     await expect.element(hint("keys") as HTMLElement).toBeVisible();
     await userEvent.fill(messageBoxLocator(), "");
   }
-  pasteText("one\r\ntwo\rthree");
+  pasteText(field(), "one\r\ntwo\rthree");
   await expect.poll(() => field().value).toBe("one\ntwo\nthree");
   expect(pasteChips()).toHaveLength(0);
   await userEvent.fill(messageBoxLocator(), "");

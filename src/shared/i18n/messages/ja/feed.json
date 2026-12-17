@@ -1,4 +1,7 @@
 {
+  "feedAddRefusedNowhere": "「{title}」を追加できませんでした：組織のポリシーで、ランブックとパネルはどこからも追加できません。",
+  "feedAddRefusedSources": "「{title}」を追加できませんでした：組織のポリシーで、ランブックとパネルは {entries} からのみ追加できます。",
+  "feedAddRefusedUnreadable": "「{title}」を追加できませんでした：組織のポリシーのソースを読み取れないため、ランブックもパネルもどこからも追加できません。",
   "feedAmbientMusicOff": "{who}アンビエント音楽オフ、音量 {volume}%、スタイル {style}",
   "feedAmbientMusicOffThere": "{who}{computer} のアンビエント音楽オフ、音量 {volume}%、スタイル {style}",
   "feedAmbientMusicOn": "{who}アンビエント音楽オン、音量 {volume}%、スタイル {style}",
@@ -37,6 +40,7 @@
   "feedBatchQueuedHost": "{project}：プロジェクトのホストが {label} をメインブランチのマージキューに入れました。キューのチェックに合格すると、そこでマージされます。",
   "feedBatchRetried": "{project}：{label} をまとめ直し、チェックを再び実行しています。",
   "feedBatchSentBack": "{project}：「{title}」が一括プルリクエストから差し戻されました：{reason}",
+  "feedBatchStoryTooLong": "{project}：{label} は {titles} のストーリーなしで開いています。ストーリーがプロジェクトの保管先で説明やコメント1件に収まる長さを超えているため、この一括プルリクエストには含められません。",
   "feedBatchTrial": "{project}：{label} は、宣言された修正が承認される前に、その修正を含めてチェックを実行しています。修正がこのバージョンで承認され、これらのチェックが通れば、バッチはそのままマージされます。",
   "feedBatchTrialFailed": "{project}：宣言された修正を含めて次のチェックが失敗したため、{label} は保留のままです：{checks}。修正の乗組員が新しいバージョンで直します。",
   "feedBatchTrialFailedUnnamed": "{project}：宣言された修正を含めてチェックが失敗したため、{label} は保留のままです。修正の乗組員が新しいバージョンで直します。",
@@ -151,6 +155,8 @@
   "feedRunsOnFromHere": "{name} は今後{where}実行されます。次のタスクはそちらで開始し、現在{here}実行中のタスクは{here}完了します。",
   "feedRunsOnHere": "{name} は今後 {computer} で実行されます。次のタスクは{here}開始します。",
   "feedRunsOnThere": "{name} は今後{where}実行されます。次のタスクはそちらで開始し、実行中のタスクは開始した場所で完了します。",
+  "feedServerReason": "{line} · サーバーの説明：{reason}",
+  "feedSignedOff": "あなたの返信を受けて、担当の乗組員が回答を締めくくりました",
   "feedStarted": "開始",
   "feedStopped": "停止",
   "feedTagCheckFinished": {

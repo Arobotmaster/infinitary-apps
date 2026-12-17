@@ -175,7 +175,7 @@ describe("protected recovery restore", () => {
     expect(f.received).toEqual([TOKEN, TOKEN]);
   });
 
-  it("restores the credential with fresh authority, keeps local history and labels archive history without replay", async () => {
+  it("restores the credential with fresh authority, keeps local history and lists the backup's uses once without replay", async () => {
     const f = await fixture();
     const original = (await f.owner.metadata())[0];
     if (!original) throw new Error("No original entry.");
@@ -223,7 +223,10 @@ describe("protected recovery restore", () => {
     expect(restored.history().find((row) => row.request === later.request)?.state).toBe(
       "completed",
     );
-    expect(restored.history().some((row) => row.recoveredFrom === home)).toBe(true);
+    // INF-14407: the backup's one use is one this journal holds, so history
+    // lists it once, as this home's own, beside the two uses after the backup.
+    expect(restored.history()).toHaveLength(3);
+    expect(restored.history().some((row) => row.recoveredFrom === home)).toBe(false);
     expect(
       (await readFile(join(f.dir, "history.jsonl"))).subarray(0, beforeHistory.length),
     ).toEqual(beforeHistory);
@@ -372,7 +375,9 @@ describe("protected recovery restore", () => {
     expect(restored.history()).toContainEqual(
       expect.objectContaining({ request: later.request, state: "completed" }),
     );
-    expect(restored.history().some((row) => row.recoveredFrom !== undefined)).toBe(true);
+    // INF-14407: the backup's use is one the re-keyed journal holds, so none is listed twice.
+    expect(restored.history()).toHaveLength(2);
+    expect(restored.history().some((row) => row.recoveredFrom !== undefined)).toBe(false);
     expect(restored.authority()).toMatchObject({ rules: [], devices: [] });
     const reopenedRequests = new SecretRequests(restored);
     expect(await reopenedRequests.broker(f.input("after-backup-before-damage"))).toEqual(

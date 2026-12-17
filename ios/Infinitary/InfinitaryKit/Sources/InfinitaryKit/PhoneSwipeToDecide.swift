@@ -297,7 +297,7 @@ public enum PhoneSwipeDecision {
             switch side {
             case .towardMain:
                 guard let label = card.value["noteDone"]["label"].text else { return .resist(.takesATap) }
-                guard !state.carryHolds else { return .resist(.unavailable) }
+                guard state.revealed, !state.carryHolds else { return .resist(.unavailable) }
                 return .pressNote(label: label)
             case .towardOther:
                 return .putAside

@@ -212,6 +212,9 @@
     "other": "Ждёт {open} из {total} частей"
   },
   "recordPartsOpenGuidance": "{counts}. Эта задача закроется сама, когда закроются её части.",
+  "recordPartsOpenUnderFinishedGuidance": "{counts}. Под завершёнными частями: {under}. Эта задача закроется сама, когда закроются её части.",
+  "recordPartsUnderFinished": "Ждёт работу под завершёнными частями",
+  "recordPartsUnderFinishedGuidance": "Под завершёнными частями: {under}.",
   "recordPersonalNone": "Нет, на компьютере {computer}",
   "recordPersonalVersion": "Версия {version} от {when}, на компьютере {computer}",
   "recordPolicyParentTask": "Родительская задача",

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "sign-in-return-tests-held-port",
+      "reason": "The iPhone app's tests of the Google sign-in's return now ask the port of the listener that holds it; the app behaves as before."
+    }
+  ]
+}

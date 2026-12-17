@@ -1,0 +1,75 @@
+name: Replace an older request of the same selection
+description: >-
+  Name a check request by a hash of its branch and selection, mark its run with an artifact of that name, and cancel
+  every older live first-attempt run holding the same mark. GitHub fails a run at creation, with no job, when its
+  concurrency group name reaches 400 characters, and a selection may name any number of files or parts, so a request
+  is replaced here rather than through a group named for its selection (INF-3635). The job using it asks for
+  actions: write.
+inputs:
+  check:
+    description: The check's name, which leads the mark and the saved file's name, such as phone
+    required: true
+  selection:
+    description: The request's inputs as JSON, toJSON(inputs)
+    required: true
+  leave-out:
+    description: Inputs, separated by spaces, that never change what the request checks, such as task and reason
+    default: ''
+runs:
+  using: composite
+  steps:
+    # Every run marks itself before it looks, so whichever looks last sees both and the older one stops.
+    - id: mark
+      name: Name this request by its selection
+      uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+      env:
+        CHECK: ${{ inputs.check }}
+        SELECTION: ${{ inputs.selection }}
+        LEAVE_OUT: ${{ inputs.leave-out }}
+      with:
+        script: |
+          const selection = JSON.parse(process.env.SELECTION);
+          const leftOut = new Set(process.env.LEAVE_OUT.split(/\s+/).filter(Boolean));
+          // GitHub leaves an unset input with no default out of inputs, so an empty one is the same request.
+          const set = Object.keys(selection).sort()
+            .filter(name => !leftOut.has(name) && selection[name] !== '' && selection[name] !== null);
+          const key = JSON.stringify([context.ref, set.map(name => [name, selection[name]])]);
+          const name = `${process.env.CHECK}-request-${require('node:crypto').createHash('sha256').update(key).digest('hex')}`;
+          require('node:fs').writeFileSync(`${process.env.RUNNER_TEMP}/${process.env.CHECK}-request.json`, JSON.stringify({ref: context.ref, inputs: selection}, null, 2));
+          core.setOutput('name', name);
+          core.info(`${context.ref} ${JSON.stringify(selection)} is ${name}`);
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: ${{ steps.mark.outputs.name }}
+        path: ${{ runner.temp }}/${{ inputs.check }}-request.json
+        retention-days: 1
+    - name: Cancel the older requests of this selection
+      uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+      env:
+        MARK: ${{ steps.mark.outputs.name }}
+      with:
+        script: |
+          const marks = await github.paginate(github.rest.actions.listArtifactsForRepo, {
+            ...context.repo, name: process.env.MARK, per_page: 100
+          });
+          const live = [context.runId];
+          for (const run_id of new Set(marks.map(mark => mark.workflow_run?.id).filter(Boolean))) {
+            if (run_id === context.runId) continue;
+            const { data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id });
+            // A rerun keeps its place, as it did in the group of its own run.
+            if (run.status !== 'completed' && run.run_attempt === 1) live.push(run.id);
+          }
+          const newest = Math.max(...live);
+          // This run, when a newer request holds its selection, cancels itself last.
+          const replaced = live.filter(id => id !== newest && id !== context.runId);
+          if (newest !== context.runId) replaced.push(context.runId);
+          for (const run_id of replaced) {
+            core.info(`Run ${run_id} requested this selection before run ${newest}; cancelling it.`);
+            try {
+              await github.rest.actions.cancelWorkflowRun({ ...context.repo, run_id });
+            } catch (error) {
+              // It ended between the reading and the cancel.
+              if (error.status !== 409) throw error;
+            }
+          }
+          if (!replaced.length) core.info('No older request of this selection is still going.');

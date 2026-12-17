@@ -5,13 +5,13 @@ source:
   "#where-a-task-stands":
     "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "b439081ad954bb46"
+    "ebf508fa38b04a21"
   "#the-task-board":
     "3e251e34b174a872"
   "#a-tasks-card":
     "4364e2928c2d27d5"
   "#a-task-split-into-parts":
-    "c785bee0ef72aedb"
+    "9be64c333b17ce3a"
   "#tags":
     "6bed00f97966b8f6"
   "#steering-a-crewmate":
@@ -91,6 +91,11 @@ description: 什么是任务，它如何从待办列表走到完成，在哪里�
 拆分成多个部分的任务，会在它下面列出它的各个部分。
 一旦其中一个部分开始，这个任务就会列在“工作中”下，它未完成的部分列在它下面。
 排队中的任务在那里保留排队中的标记；而由各部分做工作的待办列表任务，会显示它最紧迫的未完成部分的标记，比如某个部分的卡片在等待时显示“等你处理”。
+这也包括已完成部分之下仍未完成的工作，比如一个已作为已回答关闭的计划之下的构建工作。
+
+有部分的任务会显示它之下已完成的任务数量，比如 4/9，并且计入每一层：它的部分、这些部分的部分，依此类推。
+按下这个数字即可折叠任务：它的标题下方会出现一条进度条，其中每个任务各占一段，已完成的在前，然后工作中的为橙色，等你处理的为蓝色，其余为轮廓。
+把指针停在某一段上可以阅读该任务的摘要，点击它即可打开该任务。
 
 任务未开始或进行中时，紧急、高或低优先级会在状态标记旁加一个标记：<svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5 8 4.5 12 8.5 M4 12.5 8 8.5 12 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **紧急**、<svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10 8 6 12 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **高**、<svg class="task-mark task-mark-dim" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 8 10 12 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **低**。
 普通优先级的任务不显示标记。
@@ -153,6 +158,7 @@ description: 什么是任务，它如何从待办列表走到完成，在哪里�
 
 待办列表中由各部分完成工作的任务，从不要求你为它本身点击 **开始**。
 它的 **信息** 标签页顶部会说明它的部分在等什么，例如“它的最后一个部分在等你点击“开始””，并且它的部分全部关闭后，任务会自动关闭。
+它也会计入已完成部分之下仍在进行的工作，例如一个已回答而关闭的计划下的构建。
 
 当你批准一个包含两个或更多部分、且不在任何其他任务之下的计划时，它的部分会归入计划本身之下。
 计划仍以已回答关闭，固定它会让它未关闭的部分在 **已固定** 中聚在它下面。

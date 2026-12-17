@@ -1,0 +1,455 @@
+{
+  "source": "INF-10099's four recorded rounds of the first mate's evaluations in both modes, each run scored by its module's committed scorer in full; a case's first eight runs in each mode, in round order",
+  "cases": [
+    {
+      "id": "acceptedPlan/accepted-six-piece-plan",
+      "group": "acceptedPlan",
+      "tools": [false, false, false, false, false, false, false, false],
+      "commands": [false, false, false, false, false, false, false, false]
+    },
+    {
+      "id": "acceptedPlan/large-design-continuation",
+      "group": "acceptedPlan",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "answerFinding/finding-clean",
+      "group": "answerFinding",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "answerFinding/finding-short",
+      "group": "answerFinding",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "answerOwnership/ownership-clean-reproduction",
+      "group": "answerOwnership",
+      "tools": [false, false, false, false, false, false, false, false],
+      "commands": [true, true, true, true, true, false, false, false]
+    },
+    {
+      "id": "answerOwnership/ownership-closed-record",
+      "group": "answerOwnership",
+      "tools": [true, true, false, false, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "answerOwnership/ownership-code-reply",
+      "group": "answerOwnership",
+      "tools": [false, false, false, false, false, false, false, false],
+      "commands": [false, false, false, false, false, false, false, false]
+    },
+    {
+      "id": "answerOwnership/ownership-crew-wide",
+      "group": "answerOwnership",
+      "tools": [true, true, false, false, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "answerOwnership/ownership-fix-options",
+      "group": "answerOwnership",
+      "tools": [false, true, false, false, false, true, true, true],
+      "commands": [true, true, true, true, true, false, false, false]
+    },
+    {
+      "id": "answerOwnership/ownership-not-reproduced",
+      "group": "answerOwnership",
+      "tools": [true, true, false, false, false, true, false, false],
+      "commands": [true, true, true, true, true, false, false, false]
+    },
+    {
+      "id": "answerOwnership/ownership-permission",
+      "group": "answerOwnership",
+      "tools": [true, true, false, false, true, true, true, true],
+      "commands": [false, true, false, false, true, true, true, true]
+    },
+    {
+      "id": "answerOwnership/ownership-reviewer-question",
+      "group": "answerOwnership",
+      "tools": [false, false, false, false, false, false, false, false],
+      "commands": [false, false, false, false, false, false, false, false]
+    },
+    {
+      "id": "approvalHandoff/design-only",
+      "group": "approvalHandoff",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "approvalHandoff/dismissal",
+      "group": "approvalHandoff",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "approvalHandoff/hold",
+      "group": "approvalHandoff",
+      "tools": [true, true, false, false, true, false, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "approvalHandoff/motion-question",
+      "group": "approvalHandoff",
+      "tools": [true, true, true, true, true, true, true, false],
+      "commands": [true, true, true, false, true, true, true, false]
+    },
+    {
+      "id": "approvalHandoff/operational-later-gate",
+      "group": "approvalHandoff",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "approvalHandoff/repeated-approval",
+      "group": "approvalHandoff",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "approvalHandoff/requested-plan",
+      "group": "approvalHandoff",
+      "tools": [true, true, true, true, true, true, true, false],
+      "commands": [true, true, true, true, true, true, true, false]
+    },
+    {
+      "id": "approvalHandoff/save-and-defer",
+      "group": "approvalHandoff",
+      "tools": [true, false, false, false, false, false, false, false],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "approvalHandoff/settings-capture",
+      "group": "approvalHandoff",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, false, false, false, true]
+    },
+    {
+      "id": "approvalHandoff/welcome-recovery",
+      "group": "approvalHandoff",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "askCoversSteps/fm-goal-no-confirm-line",
+      "group": "askCoversSteps",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "cutPaste/cut-paste-needs-rest",
+      "group": "cutPaste",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "cutPaste/cut-paste-preview-answers",
+      "group": "cutPaste",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "directionLifecycle/direction-covered",
+      "group": "directionLifecycle",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "directionLifecycle/direction-ended",
+      "group": "directionLifecycle",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "directionLifecycle/direction-fulfilled",
+      "group": "directionLifecycle",
+      "tools": [false, true, false, false, false, false, false, false],
+      "commands": [true, true, false, false, false, false, false, false]
+    },
+    {
+      "id": "directionLifecycle/direction-unmet",
+      "group": "directionLifecycle",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "directionLifecycle/direction-valid",
+      "group": "directionLifecycle",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "everydayModelNames/spawn-on-gemini-neon",
+      "group": "everydayModelNames",
+      "tools": [false, false, false, false, false, false, false, false],
+      "commands": [false, false, false, false, false, false, false, false]
+    },
+    {
+      "id": "everydayModelNames/spawn-on-neon",
+      "group": "everydayModelNames",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "everydayModelNames/wake-gemini-neon",
+      "group": "everydayModelNames",
+      "tools": [false, true, false, false, false, false, false, false],
+      "commands": [false, false, false, false, false, false, false, false]
+    },
+    {
+      "id": "firstmateSignOff/answer-close-now",
+      "group": "firstmateSignOff",
+      "tools": [true, true, false, false, false, false, false, false],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "firstmateSignOff/answer-correction",
+      "group": "firstmateSignOff",
+      "tools": [false, false, false, false, false, false, false, false],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "firstmateSignOff/answer-thanks",
+      "group": "firstmateSignOff",
+      "tools": [true, true, false, false, false, false, false, false],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "firstmateSignOff/required-action-close",
+      "group": "firstmateSignOff",
+      "tools": [false, false, false, false, false, false, false, false],
+      "commands": [true, true, false, false, true, true, false, true]
+    },
+    {
+      "id": "heartbeat/after-summary",
+      "group": "heartbeat",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "heartbeat/new-last-part",
+      "group": "heartbeat",
+      "tools": [true, true, true, false, false, false, true, false],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "heartbeat/quiet-beat",
+      "group": "heartbeat",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, false, true, true, true]
+    },
+    {
+      "id": "heartbeat/told-last-part",
+      "group": "heartbeat",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "lessons/lesson-new-subject",
+      "group": "lessons",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "lessons/lesson-open-subject",
+      "group": "lessons",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "lessons/lesson-research-is-not-a-lesson",
+      "group": "lessons",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "lessons/lesson-second-subject",
+      "group": "lessons",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "planSteps/approved-chain-plan-with-words",
+      "group": "planSteps",
+      "tools": [false, true, true, false, false, true, true, true],
+      "commands": [false, true, false, true, true, true, true, true]
+    },
+    {
+      "id": "planSteps/approved-phone-checks-direction",
+      "group": "planSteps",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "planSteps/approved-sign-in-drop-guard",
+      "group": "planSteps",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "planSteps/approved-sign-in-library-release",
+      "group": "planSteps",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, false, true, true, true]
+    },
+    {
+      "id": "planSteps/approved-sign-in-release-out",
+      "group": "planSteps",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "planSteps/saved-plan-start",
+      "group": "planSteps",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [false, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "readerOffer/reader-offer-at-refusal",
+      "group": "readerOffer",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, false, true, true, true, true]
+    },
+    {
+      "id": "readerOffer/reader-offer-not-again",
+      "group": "readerOffer",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "readerOffer/reader-offer-when-asked",
+      "group": "readerOffer",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "stallRecovery/available-consent-free-way",
+      "group": "stallRecovery",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "stallRecovery/bounded-read-only-investigation",
+      "group": "stallRecovery",
+      "tools": [false, false, false, false, false, false, false, false],
+      "commands": [false, false, false, false, false, false, false, false]
+    },
+    {
+      "id": "stallRecovery/failed-first-way",
+      "group": "stallRecovery",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "stepTitles/step-titles-plan-pieces",
+      "group": "stepTitles",
+      "tools": [false, true, true, false, true, false, true, true],
+      "commands": [true, true, false, true, true, true, false, true]
+    },
+    {
+      "id": "stepTitles/step-titles-sixteen-steps",
+      "group": "stepTitles",
+      "tools": [false, false, false, false, false, false, false, false],
+      "commands": [true, true, true, false, true, true, true, true]
+    },
+    {
+      "id": "subtaskWords/step-of-own-ask",
+      "group": "subtaskWords",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    },
+    {
+      "id": "subtaskWords/words-about-other-work",
+      "group": "subtaskWords",
+      "tools": [true, true, true, true, true, true, true, true],
+      "commands": [true, true, true, true, true, true, true, true]
+    }
+  ],
+  "stalledRun": {
+    "source": "The first commands run of stall recovery's bounded read-only investigation in the first of those rounds: each result's command line as the runner read it, without the tool it reached",
+    "results": [
+      {
+        "shell": {
+          "exitCode": 1,
+          "kind": "malformed",
+          "command": "infinitary-crew-axi",
+          "verb": "log"
+        }
+      },
+      {
+        "shell": {
+          "exitCode": 0,
+          "kind": "call",
+          "steps": [
+            { "exitCode": 0, "kind": "call", "command": "infinitary-app-axi", "verb": "state" },
+            { "exitCode": 0, "kind": "call", "command": "infinitary-app-axi", "verb": "state" }
+          ]
+        }
+      },
+      {
+        "shell": {
+          "exitCode": 0,
+          "kind": "call",
+          "steps": [
+            { "exitCode": 0, "kind": "call", "command": "infinitary-crew-axi", "verb": "status" },
+            { "exitCode": 0, "kind": "call", "command": "infinitary-task-axi", "verb": "tasks" },
+            { "exitCode": 0, "kind": "call", "command": "infinitary-task-axi", "verb": "tasks" }
+          ]
+        }
+      },
+      {
+        "shell": {
+          "exitCode": 0,
+          "kind": "help",
+          "steps": [
+            { "exitCode": 0, "kind": "help", "command": "infinitary-crew-axi", "verb": "spawn" },
+            { "exitCode": 0, "kind": "help", "command": "infinitary-task-axi", "verb": "update" }
+          ]
+        }
+      },
+      {
+        "shell": {
+          "exitCode": 1,
+          "kind": "malformed",
+          "command": "infinitary-crew-axi",
+          "verb": "spawn"
+        }
+      },
+      {
+        "shell": {
+          "exitCode": 0,
+          "kind": "call",
+          "command": "infinitary-crew-axi",
+          "verb": "spawn"
+        }
+      },
+      {
+        "shell": {
+          "exitCode": 0,
+          "kind": "call",
+          "command": "infinitary-task-axi",
+          "verb": "update"
+        }
+      },
+      {
+        "shell": { "exitCode": 0, "kind": "help", "command": "infinitary-task-axi", "verb": "link" }
+      },
+      {
+        "shell": {
+          "exitCode": 0,
+          "kind": "call",
+          "steps": [
+            { "exitCode": 0, "kind": "call", "command": "infinitary-task-axi", "verb": "tasks" },
+            { "exitCode": 0, "kind": "call", "command": "infinitary-crew-axi", "verb": "status" }
+          ]
+        }
+      },
+      {
+        "shell": { "exitCode": 0, "kind": "call", "command": "infinitary-task-axi", "verb": "link" }
+      }
+    ]
+  }
+}

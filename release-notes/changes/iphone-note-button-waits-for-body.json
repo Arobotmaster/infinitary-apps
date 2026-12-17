@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "iphone-note-button-waits-for-body",
+      "kind": "fix",
+      "area": "cards",
+      "title": "On iPhone and iPad a note's button waits until the note has drawn",
+      "body": "On an iPhone or iPad, a note's Done or Got it now stays dimmed and takes no tap until the note's words have drawn, as a card's choices already do. With Swipe to decide on, a swipe toward that button waits too. Before, a tap in that moment could land on a button that was about to move down. A note whose words cannot load keeps its button, so you can still close it.",
+      "noPicture": "The button is dimmed only for the moment before a note's words draw, which a still picture of a drawn note does not show.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

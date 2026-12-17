@@ -33,7 +33,7 @@ source:
   "#computer-where-your-first-mate-lives":
     "83a7f690d4e71aa8"
   "#controlling":
-    "99168d68de8647f8"
+    "25ff0e7c86001454"
   "#copy-of-your-first-mate":
     "be61dea015d1c5e3"
   "#crews-browser":
@@ -92,6 +92,8 @@ source:
     "d242df58a8ef70b9"
   "#project":
     "7b6ff2df7e14b465"
+  "#project-files":
+    "fbd3d089994fe8b8"
   "#pull-request":
     "72007872944e1c2d"
   "#put-aside":
@@ -224,7 +226,7 @@ Consulta [Tus otras computadoras](/es/your-other-computers/#the-computer-where-y
 ### Controlando {#controlling}
 
 Lo que hace otra computadora que agregaste mientras Infinitary está abierto ahí: muestra a tu primer oficial desde la computadora donde vive.
-La parte superior de su ventana dice «Controlando tu primer oficial en» y el nombre de esa computadora.
+La parte superior de su ventana muestra el nombre de esa computadora después de un punto; deja el puntero sobre el punto, o llega a él con Tab, para leer «Controlando» y ese nombre.
 Consulta [Tus otras computadoras](/es/your-other-computers/#control-your-first-mate-from-another-computer).
 
 ### Copia de tu primer oficial {#copy-of-your-first-mate}
@@ -359,6 +361,12 @@ Consulta [El navegador de la tripulación](/es/the-crews-browser/#private-sites)
 Aquello en lo que trabaja tu tripulación: un repositorio, o varios que van juntos.
 Cada tarea pertenece a un proyecto.
 Consulta [Proyectos](/es/projects/).
+
+### Archivos del proyecto {#project-files}
+
+La carpeta `.infinitary` en la raíz de un repositorio, con ajustes y automatizaciones que comparten todos los que trabajan en él.
+Infinitary la lee de la rama predeterminada, y una automatización nueva de ella espera a que la actives.
+Consulta [Archivos del proyecto](/es/project-files/).
 
 ### Solicitud de incorporación de cambios {#pull-request}
 

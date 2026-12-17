@@ -266,3 +266,56 @@ export function mp4(options: Mp4Options = {}): Buffer {
   const moov = moovFor(mediaStart + track.shiftSamples);
   return Buffer.concat([ftyp, moov, box("mdat", Buffer.alloc(frames * 10))]);
 }
+
+const SAMPLE_TABLE_PARENTS = new Set(["moov", "trak", "mdia", "minf", "stbl"]);
+
+/** Moves every chunk offset (`stco`, `co64`) under the boxes from `at` to `end` by `by` bytes, in place. */
+function moveChunkOffsets(file: Buffer, at: number, end: number, by: number): void {
+  while (at < end) {
+    const size = file.readUInt32BE(at);
+    const type = file.toString("latin1", at + 4, at + 8);
+    if (size < 8) throw new Error(`a ${type} box of ${size} bytes`);
+    if (SAMPLE_TABLE_PARENTS.has(type)) moveChunkOffsets(file, at + 8, at + size, by);
+    const count = type === "stco" || type === "co64" ? file.readUInt32BE(at + 12) : 0;
+    for (let entry = 0; entry < count; entry++) {
+      if (type === "stco") {
+        const offset = at + 16 + entry * 4;
+        file.writeUInt32BE(file.readUInt32BE(offset) + by, offset);
+      } else {
+        const offset = at + 16 + entry * 8;
+        file.writeBigUInt64BE(file.readBigUInt64BE(offset) + BigInt(by), offset);
+      }
+    }
+    at += size;
+  }
+}
+
+/**
+ * A real recording with `bytes` of free space (a `free` box) before its
+ * media data, every chunk offset moved past it: the same pictures and sound,
+ * all lying past the file's first `bytes`, as a long recording's later
+ * seconds do. Its movie box must come first, as a recording made to play
+ * while it loads keeps it.
+ */
+export function withSpaceBeforeMedia(recording: Buffer, bytes: number): Buffer {
+  const out = Buffer.from(recording);
+  let at = 0;
+  let moov: number | undefined;
+  while (at < out.length) {
+    const size = out.readUInt32BE(at);
+    const type = out.toString("latin1", at + 4, at + 8);
+    if (size < 8) throw new Error(`a ${type} box of ${size} bytes`);
+    if (type === "moov") moov = at;
+    if (type === "mdat") {
+      if (moov === undefined) throw new Error("the movie box comes after the media data");
+      moveChunkOffsets(out, moov, moov + out.readUInt32BE(moov), bytes);
+      return Buffer.concat([
+        out.subarray(0, at),
+        box("free", Buffer.alloc(bytes - 8)),
+        out.subarray(at),
+      ]);
+    }
+    at += size;
+  }
+  throw new Error("the recording holds no media data");
+}

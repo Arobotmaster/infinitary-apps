@@ -15,7 +15,7 @@ source:
   "#stable-or-alpha":
     "0f0cd436ad84740e"
   "#your-other-computers-and-your-phone":
-    "1405c36a95fea1a7"
+    "47feb8e1e1005954"
   "#remove-infinitary":
     "6e29f8f528dc984c"
   "#what-deletes-your-saved-work":
@@ -124,6 +124,7 @@ Quand elle est plus ancienne, elle récupère cette version d’elle-même, et r
 Sa ligne dans Réglages → **Appareils** indique où elle en est, et **Mettre à jour l’app** récupère la version tout de suite.
 Les mots tapés là-bas et pas encore envoyés retiennent le redémarrage jusqu’à ce qu’ils soient envoyés ou effacés.
 Une copie venue de Homebrew lance sa mise à niveau Homebrew dès que Homebrew propose cette version, et un AppImage remplace son fichier.
+Sur un PC Windows, le travail garde sa propre copie d’Infinitary, à part de l’app installée, dès sa première mise à jour ; l’app y lance ensuite son programme d’installation, et ce travail continue de tourner.
 Quand cette app ne peut pas se mettre à jour d’elle-même, comme une copie venue d’un paquet .deb ou .rpm, qui demande un mot de passe, sa ligne et une carte disent quoi faire là-bas.
 
 Depuis un ordinateur qui pilote votre second, vous pouvez aussi mettre à jour l’ordinateur où vit votre second.

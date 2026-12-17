@@ -1,4 +1,5 @@
 import { z } from "zod";
+import * as m from "./i18n/messages.generated.ts";
 import { type PlanEvent, planEventSchema } from "./planEvent.ts";
 import type { PlanChain } from "./planParts";
 import { type RequiredActionTerminal, requiredActionTerminalSchema } from "./terminalStep.ts";
@@ -200,6 +201,11 @@ export const captainActionSchema = z.object({
   completedAt: z.number().optional(),
   cancelledReason: z.string().optional(),
   /**
+   * The key of the task that carries on a cancelled step's work: a drop that named it with
+   * `replaced_by` (docs/required-actions.md). The step stays cancelled, never confirmed.
+   */
+  carriedBy: z.string().optional(),
+  /**
    * The tag found holding the work a step waited for, kept when its card went up, with the
    * expression and merges it answered for (`TaskGraph.tagInputs`; docs/required-actions.md,
    * "A step's waits").
@@ -232,7 +238,9 @@ export function captainActionResult(action: CaptainAction): string {
     : action.state === "checked"
       ? "Checked by your first mate"
       : action.state === "cancelled"
-        ? "Cancelled"
+        ? action.carriedBy
+          ? m.feedCarriedOnBy({ key: action.carriedBy })
+          : "Cancelled"
         : "Waiting on you";
 }
 

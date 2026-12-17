@@ -133,6 +133,7 @@ const HOST_CARD_PATHS = [
   "src/core/orchestrator/cardBrowserClicks.ts",
   "src/core/orchestrator/cardWriteAsks.ts",
   "src/core/orchestrator/crewmateCards.ts",
+  "src/core/orchestrator/crewmateCardChecks.ts",
   "src/renderer/src/design/cards/",
 ];
 export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly string[]; request?: true }[] = [
@@ -160,7 +161,13 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     // The continued merge republishes a change's story at its repaired
     // version through these modules, which the journey reaches only through
     // the running app (INF-7820's weekly audit).
-    paths: ["src/core/orchestrator/changePresentations.ts", "src/core/orchestrator/changePublication.ts"],
+    paths: [
+      "src/core/orchestrator/changePresentations.ts",
+      "src/core/orchestrator/changePublication.ts",
+      "src/core/orchestrator/storyAttachments.ts",
+      "src/core/orchestrator/storyHostWords.ts",
+      "src/core/orchestrator/storyRetainedMedia.ts",
+    ],
     specs: ["continued-merge.spec.ts"],
     request: true,
   },

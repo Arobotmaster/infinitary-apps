@@ -511,7 +511,13 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
       const stand = github;
       tools = [
         ...tools.filter((tool) => tool.name !== "github_read" && tool.name !== "github_write"),
-        listShellTool(repo.path, join(dir, "temp"), (input) => stand.read(input), shellRuns),
+        listShellTool(
+          repo.path,
+          join(dir, "temp"),
+          (input) => stand.read(input),
+          shellRuns,
+          host.spec.tools.find((tool) => tool.name === "tasks"),
+        ),
       ];
       const key = host.tasks.get(build)!.key;
       prompt = [

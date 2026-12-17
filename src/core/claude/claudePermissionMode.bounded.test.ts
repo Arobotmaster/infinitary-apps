@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import {
   type ClaudeModeRole,
   claudeModePolicy,
+  claudeModeVerdict,
   claudeModeWorks,
   claudeRequestedMode,
 } from "./claudePermissionMode";
@@ -73,11 +74,75 @@ it("never asks the client for a mode its policy forbids, and asks for the one th
 
 it("counts a client that reports a mode other than the one asked for as not working", () => {
   const open = claudeModePolicy(undefined);
-  // A crewmate a policy left in ask-first mode works: the action gate answers its prompts.
+  // A crewmate a policy left in ask-first mode works where the action gate answers its
+  // prompts, which a client asked for bypass is not handed (INF-12340's reproduction of
+  // #877: such a client refused the crewmate's command).
   for (const reported of ["default", "acceptEdits", "plan", "dontAsk"])
     for (const requested of ["bypassPermissions", "auto"] as const)
       for (const role of ["crew", "app-tools"] as ClaudeModeRole[])
         expect(claudeModeWorks(reported, requested, role, open), reported).toBe(
-          role === "crew" && reported === "default",
+          role === "crew" && reported === "default" && requested === "auto",
         );
+});
+
+/**
+ * Bounded check of INF-12340's "What a fix needs to cover" for #877: a
+ * session that asked for bypass and whose client runs in another mode met a
+ * policy the read before its start did not hold, and asks again for what
+ * such a policy allows, never running on without a prompt answerer and
+ * never stopping as if auto mode had been refused; one that asked for auto
+ * or ask-first mode stops only where its client's mode lets none of its
+ * tools run. Every mode the client can report, against every mode asked
+ * for, role and managed tier above: 7 x 3 x 2 x 6^4 cases.
+ */
+const REPORTED = [
+  "bypassPermissions",
+  "auto",
+  "default",
+  "acceptEdits",
+  "plan",
+  "dontAsk",
+  "anything else",
+] as const;
+
+it("asks again where the client turned bypass off, and stops only after auto or ask-first was asked for", () => {
+  let cases = 0;
+  for (const bypass of VALUES)
+    for (const autoUnder of VALUES)
+      for (const autoTop of VALUES)
+        for (const rulesOnly of VALUES)
+          for (const role of ["crew", "app-tools"] as ClaudeModeRole[])
+            for (const requested of ["bypassPermissions", "auto", "default"] as const)
+              for (const reported of REPORTED) {
+                const policy = claudeModePolicy(tier(bypass, autoUnder, autoTop, rulesOnly));
+                const where = JSON.stringify({
+                  bypass,
+                  autoUnder,
+                  autoTop,
+                  rulesOnly,
+                  role,
+                  requested,
+                  reported,
+                });
+                const verdict = claudeModeVerdict(reported, requested, role, policy);
+                // Bypass and auto mode run every tool without a yes.
+                const promptFree = reported === "bypassPermissions" || reported === "auto";
+                // In ask-first mode a crewmate's prompts reach the action gate unless it
+                // asked for bypass; the app's tools run under their allow rule only where
+                // ask-first was asked for and the policy keeps that rule.
+                const askFirstWorks =
+                  reported === "default" &&
+                  (role === "crew"
+                    ? requested !== "bypassPermissions"
+                    : requested === "default" && rulesOnly !== true);
+                const expected =
+                  promptFree || askFirstWorks
+                    ? "works"
+                    : requested === "bypassPermissions"
+                      ? "bypass-turned-off"
+                      : "stopped";
+                expect(verdict, where).toBe(expected);
+                cases += 1;
+              }
+  expect(cases).toBe(REPORTED.length * 3 * 2 * 6 ** 4);
 });

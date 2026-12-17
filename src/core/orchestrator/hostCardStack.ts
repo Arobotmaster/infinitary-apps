@@ -225,14 +225,32 @@ export class HostCardStack {
     );
   }
 
-  /** A moved first mate's ask for one sign-in the old home had (`signInAgainCard`). */
+  /**
+   * A moved first mate's ask for one sign-in the old home had
+   * (`signInAgainCard`). With `reviseOnly`, a card still up is brought to
+   * the current card in place, so one raised by an earlier version gains its
+   * Not now, and a card the captain closed is never raised again.
+   */
   addSignInAgainCard(
     id: string,
     signIn: { kind: "provider" | "forge"; id: string; name: string },
     from: string,
+    options: { reviseOnly?: boolean } = {},
   ): void {
-    if (this.cards.has(id)) return;
-    this.put({ ...signInAgainCard(id, signIn, from), createdAt: this.host.now() });
+    const previous = this.cards.get(id);
+    if (!previous && options.reviseOnly) return;
+    const next = signInAgainCard(id, signIn, from);
+    if (
+      previous &&
+      previous.title === next.title &&
+      previous.body === next.body &&
+      JSON.stringify(previous.actions) === JSON.stringify(next.actions)
+    )
+      return;
+    this.put(
+      { ...next, createdAt: previous?.createdAt ?? this.host.now() },
+      { revise: previous !== undefined },
+    );
   }
 
   /** The bypass notices that went up in this run of the app (`addClaudeBypassCard`). */

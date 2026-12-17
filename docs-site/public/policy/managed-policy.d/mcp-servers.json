@@ -1,0 +1,11 @@
+{
+  "allowedMcpServers": [
+    { "serverUrl": "https://mcp.slack.com/mcp" },
+    { "serverUrl": "https://*mcp.googleapis.com/*" },
+    { "serverUrl": "https://mcp.notion.com/*" },
+    { "serverCommand": ["npx", "-y", "@modelcontextprotocol/server-memory"] }
+  ],
+  "deniedMcpTools": [
+    { "serverUrl": "https://mcp.notion.com/*", "tools": ["delete_*"] }
+  ]
+}

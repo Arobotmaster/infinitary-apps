@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-journeys-reports-limit",
+      "reason": "Ends an Android emulator journeys job soon after its setup fails instead of letting the step that keeps its reports hold it to the job's limit; it changes only how the Android app is checked."
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 import { CardSound } from "../../src/renderer/src/cards/CardSound";
 import { FileViewer } from "../../src/renderer/src/cards/FileViewer";
 import { PictureViewer } from "../../src/renderer/src/design/cards/PictureViewer";
+import { pictureHint } from "../../src/renderer/src/design/cards/pictureViewerWords";
 import { ComposerCount } from "../../src/renderer/src/design/core/ComposerField";
 
 /**
@@ -13,9 +14,10 @@ import { ComposerCount } from "../../src/renderer/src/design/core/ComposerField"
  * in every language, as the welcome card's step count does (docs/i18n.md,
  * "Right to left"). A right-to-left line lays the two numbers and the slash
  * of "2 / 6" out right to left unless the count is isolated, so an Arabic
- * reader saw "6 / 2". Each counter's real component draws here in Arabic,
- * right to left, and in English, and the test reads where each character of
- * its count is drawn.
+ * reader saw "6 / 2"; a picture's size, width then height, read "30 × 40" the
+ * same way. Each counter's real component draws here in Arabic, right to
+ * left, and in English, and the test reads where each character of its count
+ * is drawn.
  */
 
 const LANGUAGES = ["ar", "en"] as const;
@@ -178,6 +180,28 @@ test.each(LANGUAGES)(
   },
 );
 
+test.each(LANGUAGES)(
+  "in %s a lone picture's size reads width, then height, in the header and the hint",
+  async (language) => {
+    await draw(
+      language,
+      <PictureViewer
+        title="The meter row"
+        pictures={[{ src: picture(), alt: "The meter row", width: 40, height: 30 }]}
+        index={0}
+        onClose={() => {}}
+      />,
+    );
+    expect(await seenIn("[data-picture-count]", "40 × 30")).toBe("40 × 30");
+    // The picture fits the viewer at its own size, so the hint says so.
+    const hint = await seenIn("[data-picture-hint]", pictureHint({ width: 40, height: 30 }, "own"));
+    expect(hint).toContain("40 × 30");
+    // The size starts the sentence, which starts on the line's own reading side.
+    expect(hint.endsWith("40 × 30")).toBe(language === "ar");
+    expect(hint.startsWith("40 × 30")).toBe(language === "en");
+  },
+);
+
 test.each(LANGUAGES)("in %s a demo's clock reads time, then length", async (language) => {
   const src = picture();
   await draw(
@@ -238,5 +262,29 @@ test.each(LANGUAGES)(
       ),
     );
     expect(await seenIn("[data-file-viewer-time]", "0:01 / 0:03")).toBe("0:01 / 0:03");
+  },
+);
+
+test.each(LANGUAGES)(
+  "in %s the file viewer's picture size reads width, then height",
+  async (language) => {
+    await draw(
+      language,
+      <FileViewer
+        name="walkthrough-start.png"
+        open={async () => ({
+          id: "0".repeat(32),
+          url: frameSaying({ type: "picture", width: 1920, height: 1080 }),
+          kind: "picture",
+          type: "image/png",
+          name: "walkthrough-start.png",
+          bytes: 1000,
+        })}
+        onSave={() => {}}
+        saving={false}
+        onClose={() => {}}
+      />,
+    );
+    expect(await seenIn("[data-file-viewer-meta]", "1,920 × 1,080")).toBe("1,920 × 1,080");
   },
 );

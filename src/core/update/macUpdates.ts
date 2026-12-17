@@ -5,9 +5,18 @@ import { PolicyLocked } from "@shared/managedPolicy";
 import { isAlphaVersion, isNewerVersion, isStableVersion } from "@shared/semver";
 import type { UpdateChannel, UpdateInstallResult, UpdateStatus } from "@shared/update";
 import { UPDATE_LATER, UPDATE_NOTICES, UPDATE_PROBLEMS } from "@shared/updateWords";
+import { appPathsFor } from "../paths";
 import type { ActiveMark, ActiveMarks } from "./activeMark";
 import { type ChannelPolicy, lockedChannel } from "./channelLock";
 import type { MacInstallation } from "./macInstallation";
+import {
+  cleanUpdateError,
+  macUpdateFailure,
+  macUpdateFailureWords,
+  type UpdateFailureLine,
+  type UpdateFailureRecord,
+  updateFailureRecordAt,
+} from "./macUpdateFailures";
 import { readUpdateMarker, resolveUpdateChannel, UPDATE_CHANNEL_MARKER } from "./updateChannels";
 import type { UpdateChecker } from "./updateChecker";
 import { createUpdateSaving, type UpdateSaving } from "./updateWork";
@@ -39,9 +48,10 @@ export type MacUpdateDriver = {
   ) => Promise<void>;
   /**
    * After consent, download and the crew's saved work; owns native
-   * signature verification and graceful shutdown. It installs `version`
-   * alone: the one staged already, or the one whose archive it downloaded
-   * last, and refuses any other. `stillWanted` is asked
+   * signature verification and graceful shutdown, and throws
+   * `MacUpdateNotStaged` when the native updater could not stage the
+   * archive. It installs `version` alone: the one staged already, or the
+   * one whose archive it downloaded last, and refuses any other. `stillWanted` is asked
    * before native staging starts and again once staged, before shutdown;
    * false keeps the copy running and nothing quits. The install answers
    * `unstaged` when it was asked before staging, and `staged` once staged:
@@ -59,7 +69,10 @@ export type MacInstallKept = "unstaged" | "staged";
 const ALREADY_INSTALLING = "The update is already installing.";
 /** What an install or a followed version answers once a channel change let it go. */
 const CHANNEL_CHANGED = "The channel changed, so the previous update was cancelled.";
-/** What an install or a followed version answers when it failed for a reason the host did not write. */
+/**
+ * What an install or a followed version answers when it failed for a reason
+ * the host did not write and the error's typed facts do not name (`macUpdateFailureWords`).
+ */
 const NOT_INSTALLED =
   "The update could not be installed. Try again, or download the disk image from the releases page.";
 
@@ -89,8 +102,13 @@ export function createMacUpdateChecker(options: {
    * locks it (docs/managed-policy.md, "The update channel").
    */
   policy?: ChannelPolicy;
+  /** Where each failed try's own error is kept; absent, `logs/update-failures.jsonl` in `dataRoot`. */
+  failures?: UpdateFailureRecord;
 }): UpdateChecker {
   const now = options.now ?? Date.now;
+  const failures =
+    options.failures ??
+    updateFailureRecordAt(appPathsFor(options.dataRoot).updateFailureRecordPath);
   const saving = options.saving ?? createUpdateSaving(undefined);
   // Adopting an existing subscription is independent of which app a person just copied.
   let channel =
@@ -283,6 +301,28 @@ export function createMacUpdateChecker(options: {
     return download !== undefined || phase === "installing";
   }
 
+  /**
+   * A try that failed for a reason the host did not write: its own error
+   * goes to the local record, since the words name only what its typed
+   * facts say (docs/mac-installation.md, "When an update does not go
+   * through"), and the words are answered.
+   */
+  function failedWith(
+    error: unknown,
+    at: Pick<UpdateFailureLine, "version" | "update" | "step">,
+    otherwise: string,
+  ): string {
+    const failure = macUpdateFailure(error, at.step === "download" && (percent ?? 0) > 0);
+    void failures.append({
+      at: new Date(now()).toISOString(),
+      from: options.currentVersion,
+      ...at,
+      ...failure,
+      error: cleanUpdateError(error instanceof Error ? error.message : String(error)),
+    });
+    return macUpdateFailureWords(failure, otherwise);
+  }
+
   /** The install under way, which Update later waits on to answer where it rests. */
   let inFlight: Promise<UpdateInstallResult> | undefined;
 
@@ -309,6 +349,8 @@ export function createMacUpdateChecker(options: {
     if (!current.updateAvailable || !offer)
       return { ok: false, problem: "There is no newer update to install." };
     const wanted = offer;
+    const update = following ? "followed" : "own";
+    let step: "download" | "install" = "download";
     const controller = new AbortController();
     download = controller;
     phase = "downloading";
@@ -341,6 +383,7 @@ export function createMacUpdateChecker(options: {
         return { ok: false, later: true, problem: UPDATE_LATER };
       }
       let kept: void | MacInstallKept;
+      step = "install";
       try {
         kept = await options.driver.install(wanted.version, stillWanted);
       } catch (error) {
@@ -360,10 +403,13 @@ export function createMacUpdateChecker(options: {
         ? CHANNEL_CHANGED
         : error instanceof MacUpdateProblem
           ? error.message
-          : NOT_INSTALLED;
+          : failedWith(error, { version: wanted.version, update, step }, NOT_INSTALLED);
       if (consent === generation) {
         phase = error instanceof MacUpdateReadyProblem ? "ready" : "error";
         problem = message;
+        // Nothing staged, and the archive may be what failed: the next follow
+        // downloads and checks it again rather than install it as it is.
+        if (!(error instanceof MacUpdateReadyProblem)) downloaded = undefined;
       }
       if (error instanceof MacUpdateProblem && !(error instanceof MacUpdateReadyProblem))
         blocked = message;
@@ -396,8 +442,10 @@ export function createMacUpdateChecker(options: {
     let next: MacUpdateOffer | null;
     try {
       next = await options.driver.checkVersion(version);
-    } catch {
+    } catch (error) {
       if (consent === generation) following = undefined;
+      // A manifest read says only that it failed; the record keeps why.
+      failedWith(error, { version, update: "followed", step: "read" }, UPDATE_PROBLEMS.checkFailed);
       return { ok: false, failed: UPDATE_PROBLEMS.checkFailed };
     }
     if (consent !== generation) return { ok: false, failed: CHANNEL_CHANGED };
@@ -426,7 +474,7 @@ export function createMacUpdateChecker(options: {
         ? CHANNEL_CHANGED
         : error instanceof MacUpdateProblem
           ? error.message
-          : NOT_INSTALLED;
+          : failedWith(error, { version, update: "followed", step: "download" }, NOT_INSTALLED);
       if (consent === generation) {
         phase = "error";
         problem = message;

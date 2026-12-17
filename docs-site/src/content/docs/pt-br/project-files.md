@@ -1,0 +1,151 @@
+---
+source:
+  start:
+    "7d355e401c08d859"
+  "#the-folder":
+    "ee948bf540b9dd06"
+  "#settings":
+    "410f90d783108b00"
+  "#automations":
+    "1138c603a2a9f618"
+  "#when-a-change-takes-effect":
+    "d245630863d6f852"
+  "#what-stays-in-settings":
+    "7f09783d1a143859"
+  "#when-a-file-has-a-problem":
+    "a0f7f73d81d41b2d"
+  "#check-a-file-as-you-write-it":
+    "1623d7f40c75c64b"
+  "#next":
+    "d3a924d5333736bd"
+title: Arquivos do projeto
+description: Guarde as automações de um repositório e alguns dos seus ajustes ao lado do código, numa pasta .infinitary, para que todos que trabalham nele os compartilhem.
+---
+
+Um repositório pode guardar alguns dos próprios ajustes e as suas automações ao lado do código, numa pasta `.infinitary` na raiz.
+Todos que adicionam o repositório ao Infinitary passam a compartilhar esses ajustes e automações, e uma mudança neles é revisada e mesclada como qualquer outra.
+O Infinitary lê a pasta só do branch padrão do repositório, então uma edição em outro branch, ou ainda sem commit, não muda nada.
+Um arquivo pode descrever um ajuste ou uma automação, mas nunca aprova nada por você: uma automação nova espera você ativá-la.
+
+## A pasta {#the-folder}
+
+```
+.infinitary/
+  settings.json
+  rules/
+    weekly-tidy.json
+    weekly-tidy.md
+```
+
+- `settings.json` define os ajustes do próprio repositório.
+- Cada automação é um par de arquivos em `rules`: um arquivo `.json` com o nome e quando ela roda, e um arquivo `.md` com a mensagem.
+
+O Infinitary não lê nenhum outro arquivo da pasta e mostra o nome de qualquer outro arquivo que encontrar ali na página do projeto.
+Todo arquivo é opcional, e cada um guarda no máximo 64 KB de texto.
+
+## Ajustes {#settings}
+
+`settings.json` pode definir quatro dos ajustes da página de um projeto em **Ajustes → Projetos**.
+Cada um é opcional:
+
+```json
+{
+  "$schema": "https://docs.getinfinitary.com/schemas/project-settings.schema.json",
+  "scope": "The website and its blog.",
+  "rigor": "reviewed",
+  "requireChecks": true,
+  "workingBranch": "staging"
+}
+```
+
+- `scope` é o **Escopo** do projeto: o trabalho que pertence a ele, como o seu imediato o lê, em no máximo 4.000 caracteres.
+- `rigor` é o seu **Cuidado**: `quick`, `standard` ou `reviewed`, para **Rápido**, **Padrão** ou **Cuidadoso**.
+  As tarefas novas do projeto começam com esse cuidado.
+- `requireChecks` é **Exigir verificações nas solicitações de pull**.
+  `false` diz que o repositório não roda verificações nas suas solicitações de pull, então as suas alterações são mescladas sem esperar verificações.
+- `workingBranch` é o seu **Branch de trabalho**: o branch de onde o trabalho novo parte e para onde vai.
+  O próprio arquivo continua sendo lido do branch padrão.
+
+Um ajuste que o arquivo nomeia aparece na página do projeto com o arquivo e a versão de onde veio, e só muda no arquivo.
+Um ajuste que o arquivo deixa de fora continua sendo seu para mudar em Ajustes, e remover um ajuste do arquivo traz de volta o valor que Ajustes guardou.
+Num projeto de vários repositórios, o arquivo de cada repositório define só os ajustes dele.
+
+## Automações {#automations}
+
+Cada automação são dois arquivos com o mesmo nome, a sua chave: letras minúsculas e números em palavras unidas por hífens, como `weekly-tidy`, com no máximo 64 caracteres.
+
+`rules/weekly-tidy.json` dá o nome, com no máximo 80 caracteres, e quando ela roda:
+
+```json
+{
+  "$schema": "https://docs.getinfinitary.com/schemas/project-rule.schema.json",
+  "name": "Weekly tidy",
+  "when": {
+    "kind": "weekly",
+    "days": ["monday"],
+    "times": ["09:00"],
+    "timeZone": "Europe/Berlin"
+  }
+}
+```
+
+`rules/weekly-tidy.md` é a mensagem, como o seu imediato a recebe:
+
+```md
+List the tasks in this project that waited over a week.
+Say which ones to drop.
+```
+
+`when` aceita um de quatro tipos, os mesmos horários que **Configuração** oferece, exceto **Quando algo acontece**:
+
+| Tipo | Campos | Exemplo |
+| --- | --- | --- |
+| `every` | `minutes`, pelo menos 15 | `{ "kind": "every", "minutes": 60 }` |
+| `daily` | `times`, e um `timeZone` opcional | `{ "kind": "daily", "times": ["09:00", "17:30"] }` |
+| `weekly` | `days`, `times`, e um `timeZone` opcional | `{ "kind": "weekly", "days": ["monday", "thursday"], "times": ["08:00"] }` |
+| `once` | `at`, uma data e hora com o seu fuso | `{ "kind": "once", "at": "2027-03-01T09:00:00+01:00" }` |
+
+- Os horários usam o relógio de 24 horas, como `"17:30"`, e dois horários do mesmo dia ficam a pelo menos 15 minutos um do outro.
+- Os dias são escritos em inglês e em minúsculas, de `"sunday"` a `"saturday"`.
+- `timeZone` é um nome como `"America/New_York"`.
+  Sem ele, uma automação diária ou semanal roda no fuso horário do computador onde o seu imediato vive.
+
+O Infinitary lista cada automação em **Ajustes → Automação** com o arquivo e a versão de onde ela veio.
+Uma nova começa como rascunho e só roda depois que você a ativa, como qualquer automação (veja [Ativar](/pt-br/automation/#turn-it-on)).
+**Configuração** mostra o nome, os horários e a mensagem, mas não os edita: mude os arquivos.
+Você ainda pode pausá-la e retomá-la.
+Para excluí-la, remova os dois arquivos do branch padrão.
+
+## Quando uma mudança vale {#when-a-change-takes-effect}
+
+- Uma mudança que você mesmo mesclou, clicando no cartão de mesclagem, vale assim que está no branch padrão.
+  Se ela chega ao branch padrão a partir do branch de trabalho em um único commit combinado, espera por **Aplicar**.
+- Qualquer outra mudança espera, como uma mesclada por outra pessoa ou sem perguntar a você, ou enviada direto para o branch padrão.
+  A página do projeto, ou a da automação, mostra **Antes**, **Depois** e **Aplicar**, e mantém o que você aprovou até você escolher **Aplicar**.
+- Quando você adiciona um repositório cuja pasta já define algo, os ajustes dele esperam por **Aplicar** e as automações chegam como rascunhos.
+
+Antes de você mesclar uma mudança na pasta, o cartão de mesclagem diz o que a mesclagem faz, como "A mesclagem define o cuidado deste repositório como Cuidadoso."
+
+## O que fica em Ajustes {#what-stays-in-settings}
+
+Um arquivo nunca pode ativar uma automação, aprovar trabalho ou ampliar o que alguém pode fazer.
+Etiquetas, **Para onde vão as alterações**, **Perguntar antes de mesclar**, **Cartões de decisão**, o limite de custo, os segredos e o computador em que um projeto roda ficam em Ajustes.
+Um arquivo que nomeia um desses não é usado, e a página do projeto mostra o ajuste que ele tentou definir.
+
+## Quando um arquivo tem um problema {#when-a-file-has-a-problem}
+
+Um arquivo que o Infinitary não consegue usar, como um que não é JSON válido, nomeia um ajuste que ele não conhece, tem um arquivo de automação sem o seu par, tem uma mensagem vazia ou roda com mais frequência do que a cada 15 minutos, aparece na página do projeto em **Ajustes → Projetos**, com a versão que o Infinitary leu.
+O seu imediato também avisa você numa nota, uma vez para cada versão com problema.
+Um problema segura só o próprio arquivo: uma automação mantém a última versão aplicada, os ajustes mantêm os deles, e todo o resto da pasta continua valendo.
+
+## Confira um arquivo enquanto escreve {#check-a-file-as-you-write-it}
+
+Um editor que entende JSON Schema, como o Visual Studio Code, confere um arquivo e sugere os seus campos quando o arquivo nomeia o seu esquema em `$schema`:
+
+- `https://docs.getinfinitary.com/schemas/project-settings.schema.json` para `settings.json`
+- `https://docs.getinfinitary.com/schemas/project-rule.schema.json` para o arquivo `.json` de cada automação
+
+## Próximos passos {#next}
+
+- [Projetos](/pt-br/projects/): adicione um projeto e escolha como as alterações dele são mescladas.
+- [Automação](/pt-br/automation/): rode uma mensagem num horário.

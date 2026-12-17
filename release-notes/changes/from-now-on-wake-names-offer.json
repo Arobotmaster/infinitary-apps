@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "from-now-on-wake-names-offer",
+      "reason": "The first mate's wake for a filed offer row with From now on ticked names the offer whose standing answer was kept, instead of the literal placeholder text; only the first mate's model reads that wake, so nothing a person sees changes."
+    }
+  ]
+}

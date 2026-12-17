@@ -41,6 +41,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | builder (the crewmate whose change a review reads) | ビルダー | The crewmate whose change a review reads; ビルダーのプロバイダー. |
 | built in place | その場で作成 | Delivery with no branch or pull request. |
 | Calendar, Drive, Docs, Sheets (Google's products) | カレンダー、ドライブ、ドキュメント、スプレッドシート | Google's own Japanese names; Gmail stays Gmail. |
+| call (a voice call with the first mate) | 通話 | Kept apart from 呼び出し, one request an integration sends. |
 | call (one request an integration action sends) | 呼び出し | 「呼び出しを停止」. |
 | Can run your first mate, Runs your first mate (a computer's switches) | 一等航海士を実行できる; 一等航海士を実行している | Same verb as the runner's fixed reason. |
 | captain | 船長 | The usual word for a ship's captain, used as a form of address (「ようこそ、船長」). |
@@ -89,6 +90,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | estimate / estimated (cost) | 推定 | As in 推定値 and 推定（米ドル）; the command search keeps 見積もり as a search word. |
 | evidence / source | 根拠 / 出典 | A finding's support and what it cites. |
 | exclusive full screen (a game's display mode) | 排他的フルスクリーン | As games name it in their display settings. |
+| exempt (from a host's rule set) | 免除 | 「適用を免除されている」; the rule set applies none of its rules to that sign-in. |
 | extra usage (Claude's credits past the allowance) | 追加使用量 | |
 | feed / activity | アクティビティ | The pane's name. |
 | feedback (/feedback, to Infinitary's maker) | フィードバック | 「フィードバックを送信」. |
@@ -100,6 +102,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | folder picker | フォルダの選択画面 | The system window for choosing a folder, as the app's own message names it. |
 | font (Settings → Appearance) | フォント | |
 | forget (a computer, on the phone) | 登録を解除 | Kept apart from 削除 (Remove) and 離脱 (Leave). |
+| frame (a frame inside a web page) | フレーム | In the administrator guide's section on the crew's browser. |
 | Full access | フルアクセス | a Crew actions mode |
 | gate | 関門 | The checks work passes before it merges; ゲート would read as a physical gate. |
 | Group Policy (Windows) | グループ ポリシー | Windows's own Japanese name. |
@@ -129,6 +132,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | level (a model's level; also "slot") | レベル | The Models board's Premium / High / Med / Low; "slot" and "slotted model" say the same thing. |
 | link (to add a device) | リンク | The one-time link that adds a computer or phone. |
 | live validation | 実地検証 | Trying the change for real; kept apart from チェック. |
+| live voice / live voice model | ライブ音声 / ライブ音声モデル | Settings → Intelligence's section for speech-to-speech models such as Grok Voice and Gemini Live. |
 | local merge | ローカルマージ | Delivery pill. |
 | log (a check's kept output) | ログ | Plain loanword, distinct from the record, 記録. |
 | log in (to a computer's user account) | ログイン | Kept apart from サインイン, which is for services. |
@@ -147,6 +151,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | message box | メッセージ欄 | 欄 is the standard word for a field. |
 | middle half (Usage, Cost per task) | 中間の半分 | The band between the quarter and three-quarter marks of a week's tasks. |
 | model | モデル | Standard. |
+| mount (a FUSE file system's, on Linux) | マウント | |
 | Not now | 今はしない | Consent button. |
 | note (a comment pointed at part of a card) | メモ | The queued comment, 「2件のメモを送信」; a note card stays お知らせ. |
 | note (card kind) | お知らせ | A note card carries a fact for the person; メモ is kept for a crewmate's own notes and first mate's noted lines. |
@@ -169,6 +174,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | priority: urgent / high / normal / low (a task's) | 緊急 / 高 / 通常 / 低 | The record's Priority cell, the priority mark's label and Tasks' By priority headers; normal shows only as a header. |
 | private network | プライベートネットワーク | A network that joins computers wherever they are. |
 | project | プロジェクト | Standard. |
+| project files (a repository's .infinitary folder) | プロジェクトのファイル | The docs site page and glossary entry; the folder name stays `.infinitary`. |
 | provider | プロバイダー | Long-vowel mark per current Microsoft and Apple style. |
 | pull request | プルリクエスト | GitHub's own Japanese interface says プルリクエスト. |
 | purge (task data) | 消去 | Settings → General's button and its confirm; distinct from 削除 for a device. |
@@ -197,6 +203,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | reviewer (the automatic review's) | レビュー担当 | The model that checks each action under 自動レビュー, as Settings calls it. |
 | revision (of a record) | 改訂 | 「改訂 {revision}」. |
 | rigor (the level) | 慎重さ | 「慎重さ：{care}」 replaces "{care} rigor". |
+| rule set (the host's own) | ルールセット | GitHub Japanese docs. |
 | Runbooks | ランブック | Settings section name. |
 | Runs on | 実行先 | Record label. |
 | Save secret / Don't save (an ask for a secret) | シークレットを保存 / 保存しない | The ask card's buttons; never the word for keep. |
@@ -216,11 +223,13 @@ A number placeholder sits directly against its counter with no space (「{count}
 | story (a change's) | ストーリー | |
 | subscription | サブスクリプション | The name on the bill. |
 | System Settings (macOS) | システム設定 | macOS's own name. |
+| tablet | タブレット | An iPad or an Android tablet. |
 | tag (a name a project gives one commit, such as v1.2.0) | タグ | Git's word, as Japanese developer tools say it; the sentence names commits or patterns, which keeps it apart from a task's tag. |
 | tag (a project's name for a kind of task) | タグ | The app's own word and the standard loanword in Japanese software; no plural form. 「タグを付ける」 for tagging a task, 「タグ別」 for By tag. |
 | task | タスク | Standard in Japanese software. |
 | task board | タスクボード | The Tasks panel's board; 列 for its columns. |
 | task key | タスクキー | The letters tasks are numbered with, such as {key}-1, as Japanese project tools say. |
+| tenant (a Microsoft Entra tenant) | テナント | Microsoft's own Japanese word; in the administrator guide's section on the crew's browser. |
 | Text size; Text Size, Control Center (iOS's own names) | テキストサイズ; テキストサイズ, コントロールセンター | iOS's own Japanese names for the control. |
 | the checks are running | チェック実行中 | Short state label. |
 | the checks failed | チェックに失敗しました | GitHub's Japanese status wording. |
@@ -228,7 +237,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | the project's host | プロジェクトのホスト | Used where English says host. |
 | the record (a task's record) | 記録 | 「タスクの記録」 for the pane's title. |
 | Theme: Device / Dark / Light | テーマ: デバイスに合わせる / ダーク / ライト |  |
-| this computer | このコンピューター | Never 本機 or ホスト. |
+| this computer | このコンピューター | Never 本機 or ホスト. Use only on that computer’s own screen in copy specific to that screen. Use its name on other screens, in shared copy and on the docs site. If the name is unknown, use a fallback from the [Vocabulary](../Vocabulary.prompt.md). |
 | time zone | タイムゾーン | The common software word; Apple's 時間帯 also means a time of day and would blur beside a schedule. |
 | token (a custom API's token command and model sizes) | トークン | Only where the person chose a command that prints one, and for context and output sizes. |
 | token (what Usage counts) | トークン | The same unit as the model sizes in the custom API row above; a sign-in or a key is never a トークン. |
@@ -244,6 +253,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | Where changes go | 変更の届け先 | Row title in Settings → Projects; pairs with 届け方 for Delivery. |
 | where the project lives | プロジェクトの保管先 | Plain phrase for the remote; never リモート or オリジン. |
 | window | ウインドウ | Apple's Japanese spelling. |
+| workflow run (GitHub Actions) | ワークフローの実行 | 「ワークフローの実行が失敗」; the workflow itself is ワークフロー. |
 | working copy | 作業コピー | The isolated copy the app makes. |
 | workspace (the personal workspace) | ワークスペース | Plain loanword, standard in Japanese software. |
 | Wrapped (the Usage view) | Wrapped | The feature's name, never translated. |

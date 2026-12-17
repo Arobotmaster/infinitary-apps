@@ -15,7 +15,7 @@ class SceneBoardOfTest {
     @Before fun words() {
         PhoneWords.source = object : PhoneWords.Source {
             override fun format(name: String, fills: List<Any>, count: Int?) = name
-            override fun list(items: List<String>) = items.joinToString()
+            override fun list(items: List<String>, or: Boolean) = items.joinToString()
         }
     }
 

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { STANDARD_PLACEHOLDER } from "@shared/firstRun";
+import * as m from "@shared/i18n/messages.generated";
 import type { MicAccess } from "@shared/voice";
+import { hintOnThisComputer } from "./dictation";
 import { type LaunchedApp, launchApp } from "./launch";
 import { probeMicrophone } from "./micPreflight";
 import { MAC_ONLY_TAG } from "./tags";
@@ -95,7 +96,7 @@ test("while macOS asks, a line under the input explains, no card covers the Firs
   });
   try {
     const { page } = launched;
-    await expect(page.getByPlaceholder(STANDARD_PLACEHOLDER)).toBeVisible();
+    await expect(page.getByPlaceholder(hintOnThisComputer(m.shellPromptVoice))).toBeVisible();
     const cardsBefore = await page.evaluate(() => window.infinitary.cards.list());
     await standInForMac(page, true);
     const asking = page.locator('[data-voice-notice="mic-asking"]');
@@ -130,7 +131,7 @@ test("Don't Allow leaves a line that leads to System Settings, and access turned
   });
   try {
     const { page } = launched;
-    await expect(page.getByPlaceholder(STANDARD_PLACEHOLDER)).toBeVisible();
+    await expect(page.getByPlaceholder(hintOnThisComputer(m.shellPromptVoice))).toBeVisible();
     await launched.app.evaluate(({ shell }) => {
       const opened: string[] = [];
       (globalThis as { __fmOpened?: string[] }).__fmOpened = opened;

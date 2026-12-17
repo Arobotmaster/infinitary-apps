@@ -57,6 +57,7 @@ Days and months are Pacific, the stats page's own day, so a copy counts at most 
 - Only an installed copy sends it, and only to the download server: a direct Mac copy's feed read (`src/main/host/macUpdates.ts` sets it on the update library's request headers for the check alone, so a download never carries it), and a Linux package's read of the builds file, never its fallback to the tap.
   A Homebrew copy reads its tap on GitHub, a Windows copy reads nothing, and a development, source or test run marks nothing.
   The project's own checks that open a packaged copy with a fresh data folder (`scripts/check-app-launch.sh`, `scripts/check-user-data-dir.sh` and the Linux package checks' `tests/installed/installedApp.ts`) write today's `active-mark.json` there first, so they are never counted.
+  So does a journey's emulated installed build (`launchApp`'s `packaged` launch in `tests/e2e/launch.ts`, through `tests/helpers/activeMark.ts`), which reads the real builds file as a Linux copy on any computer.
 - `src/core/update/activeMark.test.ts`, `src/core/update/updateChecker.test.ts` and `src/main/host/macUpdateFeed.test.ts` hold the days, the months, the read it rides and the reads it never rides.
 
 Settings → General → Sharing says it in a line under the switches, and the alpha notice and the privacy policy say it too.
@@ -115,6 +116,7 @@ Infinitary Labs never receives anything the app reads from another tool's sign-i
 For the Claude subscription the app reads Claude Code's saved sign-in on the person's own computer, the Keychain item `Claude Code-credentials` or `~/.claude/.credentials.json`, and `~/.claude.json` (the account's email, account ID and organization ID), only to ask Anthropic for the allowance and to label the account in the app (`src/core/claude/claudeQuota.ts`, `docs/quota.md`).
 The token goes only to Anthropic's own allowance request; a SHA-256 of it exists only in memory to tell one sign-in from another, and the email and IDs stay on the computer, shown in the app.
 Each Claude sign-in renewal leaves one line in `logs/claude-renewals.jsonl` in the app's data folder on the computer that ran it, newest 200 kept and never sent: typed outcomes, the account's internal id, the client's version and the client's own refresh lines with tokens and email addresses removed (`docs/claude-renew-probe.md`, "The record").
+Each failed try at a direct Mac copy's update leaves one line in `logs/update-failures.jsonl` in the app's data folder on that computer, newest 200 kept and never sent: typed facts, both versions and the error's own words with the updater's loopback address, any address's sign-in and query, the home folder, secrets and email addresses removed; a followed version's report to its home carries only the typed words (`docs/mac-installation.md`, "When an update does not go through").
 Other providers' sign-ins live in the app's own folder, never in another tool's.
 The published privacy policy should say this in the person's words (a gap those words still owe); a change that reads another tool's files, or sends one of these values anywhere, moves this section, the policy and the notice together.
 

@@ -90,6 +90,7 @@ The story note of a task that merges on its own stays in its close-out wait unti
 A merge card the captain replied under whose change moved to a newer version stays in its close-out wait until that version's checks end ("A reworked merge card" below).
 A card the stage has already shown in its lifecycle - one the captain replied under, put aside, or is reading while its crewmate revises it - waits for its crewmate's idle, so it comes back or redraws once, with the last write, never at a report while its crewmate works on (INF-926; INF-797: "it should come back when the crewmate's turn is finished"), and `show-card` brings a held edit up early only on a card in no wait of its own.
 Cancellation and terminal session failure close the task and retire all its open cards, including hidden replies and pending revisions, without releasing them onto the stage.
+A terminal session failure after the task's change merged closes it done as that merge instead, so its cards end as a merge's close ends them: its notes stay, and a story note held for the merge shows with its merged line.
 Card rows, revisions and threads remain on the record; they do not return after restart.
 A recoverable provider-failed turn or interruption is still an idle boundary, not a task close.
 Emission also rechecks the task at publication, so a completion check that finishes after closure cannot recreate a retired choice.
@@ -174,8 +175,9 @@ The steer preamble's do-this sentence says the answer names the captain's messag
 Putting a card aside never asks to discard an unanswered reply; its hold and draft remain until its author answers.
 
 **Signing off** (INF-2845, the captain's direction A): a reply resolves nothing, except a line its author marks `signs_off`, or `settles` ("Settled by your reply" below): a crewmate's, or the first mate's on its own card.
-When the captain's line under its answer says they need nothing more from it, in whatever words, the crewmate answers it naming the message in `answers_message` with `signs_off` true.
-The card resolves as read, the message takes it as its answer, and the answer task closes as answered (`docs/task-capture.md`, "How a message ends").
+When the captain's line under its answer says they are finished with it, in whatever words, the crewmate answers it naming the message in `answers_message` with `signs_off` true.
+Thanks or an acknowledgement that they read it, alone, ends nothing (#1386): the crewmate answers it with no mark, the card and its choices stay up, and it relays the line to no one as an ending.
+The card resolves as read, the message takes it as its answer, and the answer task closes as answered (`docs/task-capture.md`, "How a message ends"), in the crewmate's name: Activity reads "Its crewmate signed the answer off under your reply", never that the captain chose Done.
 When the captain had seen the card, it stays in front of them marked ended, with the crewmate's line in its thread and one Close, as a card its author closed does (`docs/card-authoring.md`, "A card its author ended while the captain had seen it"); the captain's words on INF-5561: "even if it's considered a sign-off, the card should not just disappear in front of me".
 The crewmate judges the words; the rule's one home is the thread steer's preamble (`THREAD_STEER_PREAMBLE`), which reaches a Claude crewmate with the captain's line, and the tool's top-level `signs_off` parameter says only what the mark does.
 No code, test or instruction keeps a list of phrases.
@@ -231,20 +233,21 @@ A crewmate's merge card for its task's own change, answered under a captain's re
 
 - `job`: a background job of the crewmate's runs;
 - `turn`: the crewmate's turn is running;
-- `read`: the change has not been read since the crewmate's turn and background jobs ended, so a push from its shell is not known yet; the hold starts that read at once (`CheckWatcher.readAfterTurn`), which starts no second read while one is out;
-- `tip`: the working copy's checked-out tip holds commits past the version where the project lives that were never pushed (`TaskDelivery.unpushed`), and that tip is not the version the card shows (INF-8206); the reading comes from the working copy on this computer or from the computer the task runs on, and a read that computer cannot answer keeps the last reading;
+- `read`: the change has not been read since the crewmate's turn and background jobs ended, so a push from its shell, or on a local-only change a commit in its working copy, is not known yet; the hold starts that read at once (`CheckWatcher.readAfterTurn`), which starts no second read while one is out;
+- `tip`: the working copy's checked-out tip holds commits past the version where the project lives that were never pushed (`TaskDelivery.unpushed`), and that tip is not the version the card shows (INF-8206); on a local-only change, which is never pushed, the working copy's committed tip read since the card offered its version (`TaskDelivery.localTip`, #483) is neither the version the card shows nor the one its newest write offers, so the card waits until its crewmate shows the revised card at that commit; the reading comes from the working copy on this computer or from the computer the task runs on, and a read that computer cannot answer keeps the last reading;
 - `checks`: a check watch or a run watch stands on the task;
 - `wake`: a wake waits for the crewmate on a lane that can deliver it.
 
 `job` and `turn` hold before the version is compared: a push may still come from that work, and a read taken while it runs can miss it, so only the read after that work ends decides whether the change moved.
 The job hold ends at the background-job bound (`JOB_BOUND_MS`, two hours), as the idle ladder's does: past it, a card with no newer version returns while the job still runs.
-The `tip` hold ends at the same bound counted from the captain's reply, so a crewmate that never pushes cannot keep the card away for good; past it, the card returns with Merge held for the unpushed commits.
+The `tip` hold ends at the same bound counted from the captain's reply, so a crewmate that never pushes, or never shows its revised card, cannot keep the card away for good; past it, the card returns with Merge held for the unpushed commits, or for the newer commit on a local-only change.
 
 The version the card showed is the offer the stage last showed (`CardStore.lastAvailableOffer`); a revision written while the card is held, which INF-834 still takes while checks run, reaches the stage only with its return.
-While held, the stage keeps that version beside its thread, with the host's live facts: Merge off and the line saying why ("A merge card behind its change"), which follows its reason while it holds: commits never pushed under the `tip` hold, then a newer version pushed once the push lands, and the fact strip reading the new version's checks.
+While held, the stage keeps that version beside its thread, with the host's live facts: Merge off and the line saying why ("A merge card behind its change"), which follows its reason while it holds: commits never pushed under the `tip` hold, then a newer version pushed once the push lands, and the fact strip reading the new version's checks; on a local-only change the line says a newer commit was made.
 A held card the captain put aside stays aside while it is held, whether he put it aside before its author's answer or between later turns, a restart included: the close-out reads the hold before it brings the card back, and saves a card the stage kept aside (`StageHold.aside`) as aside again; only a restart between its author's line and that turn's end brings it back, as above.
 `CardService.recheckHeld` returns the card once nothing holds it - after a record change, after the read, and on every tick - once, unread, with no crewmate turn needed; its `card_raised` event carries `heldFor`, the fact that last held it, and the task's timeline carries one note once the record shows the newer version with its checks watched, never for the crewmate's work or the read alone.
 A reply that changed nothing returns once the crewmate's turn and background jobs end, within one read of the change; one that committed without pushing stays away until the push, or until the `tip` hold's bound (INF-8206, the captain's words on INF-8100: "the card would come back before the card content was even updated, and before the change is actually ready for me to review").
+On a local-only change the same reply stays away until its crewmate shows the revised card at the new commit, or until that bound (#483).
 A wake the lane cannot deliver holds nothing: a held account, a lane stuck at its provider, a computer out of reach or waiting for its update.
 A project with no checks, or only checks a person starts, arms no watch, so the card returns when the crewmate's turn and background jobs end.
 A failed read holds nothing.
@@ -717,6 +720,7 @@ The buttons leave when a press in the card or the window clears the selection, a
 With Point at on, selecting text or clicking a part opens the popover at once, with the caret in its comment.
 Point at turns off once it has picked a part or words, on the keyboard as with the pointer: the picked part stays lit and its popover open, and pointing at another part means turning Point at on again.
 The host draws the popover outside the authored frame, with the excerpt, an optional comment, Cancel and Queue.
+A whole table row's excerpt is each cell's words apart, joined by a middle dot, as `Browser tests · Linux · Failed`, never the row's own text, which runs its cells together; the host finds the row's place from those words, or from the run-together text a view a version behind sends (`annotationWords` in `src/shared/plugins/frameAnnotationScript.ts`, `rowWords` in `src/shared/cardNoteWhere.ts`).
 The popover stays below modal views, keeping its draft while the picture viewer or command search covers it.
 Enter in the comment field queues the note, and Command+Enter queues and sends all queued notes (Ctrl+Enter on Linux).
 Escape closes an empty popover; with a comment it explains that Cancel discards it.
@@ -752,7 +756,7 @@ The frame receives only targets, range offsets and selection state, never the ca
 Draft notes live with this window's reply draft; sent notes persist on the card's thread.
 
 A view that lists the annotation change, the phone included, receives the structured note field; one without it receives readable Pointed at lines instead.
-The phone draws the same notes natively (`docs/ios.md`, "Cards on the phone").
+The iPhone and Android apps draw the same notes natively (`docs/ios.md`, "Cards on the phone"; `docs/android.md`, "Home").
 
 ### Pointing at a place
 

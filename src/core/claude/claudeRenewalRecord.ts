@@ -1,7 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
 import type { RenewalOutcome } from "../accounts/credentialHealth";
-import { redactObserveText } from "../observe/redact";
+import { KeptRecord, keptText } from "../keptRecord";
 
 /**
  * The local record of Claude sign-in renewals on this computer
@@ -55,12 +53,10 @@ export type ClaudeRenewalLine = {
 // as Claude Code's "OAuth refresh failed (expected): <error message>". Its
 // oauth_refresh_* failure types are analytics codes it does not print.
 const REFRESH_LINE = /oauth|refresh/i;
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
 
 /** One line or error made fit to keep: redacted, no email, one line, capped. */
 export function cleanRenewalText(text: string): string {
-  const one = redactObserveText(text).replace(EMAIL, "[email]").replace(/\s+/g, " ").trim();
-  return one.length > RENEWAL_LINE_CHARS ? `${one.slice(0, RENEWAL_LINE_CHARS - 1)}…` : one;
+  return keptText(text, RENEWAL_LINE_CHARS);
 }
 
 /**
@@ -104,54 +100,10 @@ export function refreshLineCollector(): { write: (text: string) => void; lines: 
   };
 }
 
-/**
- * The record file's one writer in this process: appends are serialized, a
- * write is whole (written beside and renamed over), and a record that cannot
- * be written is lost without failing the renewal.
- */
-export class ClaudeRenewalRecord {
-  private writing: Promise<void> = Promise.resolve();
-
-  constructor(
-    readonly path: string,
-    private readonly max = RENEWAL_RECORD_MAX,
-  ) {}
-
-  append(line: ClaudeRenewalLine): Promise<void> {
-    const next = this.writing.then(async () => {
-      try {
-        const kept = [...(await this.existing()), JSON.stringify(line)].slice(-this.max);
-        // The data folder of a computer that runs work keeps its folders 0700
-        // and its files 0600 (docs/helper.md); this file does too everywhere.
-        await mkdir(dirname(this.path), { recursive: true, mode: 0o700 });
-        const beside = `${this.path}.writing`;
-        await writeFile(beside, kept.map((each) => `${each}\n`).join(""), {
-          encoding: "utf8",
-          mode: 0o600,
-        });
-        await rename(beside, this.path);
-      } catch {
-        // A record that cannot be written is lost; the renewal's outcome stands.
-      }
-    });
-    this.writing = next;
-    return next;
-  }
-
-  /** The kept records, oldest first; a torn or foreign line is skipped. */
-  async read(): Promise<ClaudeRenewalLine[]> {
-    return (await this.existing()).flatMap((each) => {
-      try {
-        return [JSON.parse(each) as ClaudeRenewalLine];
-      } catch {
-        return [];
-      }
-    });
-  }
-
-  private async existing(): Promise<string[]> {
-    const text = await readFile(this.path, "utf8").catch(() => "");
-    return text.split("\n").filter((each) => each.trim() !== "");
+/** The record file's one writer in this process (`KeptRecord`). */
+export class ClaudeRenewalRecord extends KeptRecord<ClaudeRenewalLine> {
+  constructor(path: string, max = RENEWAL_RECORD_MAX) {
+    super(path, max);
   }
 }
 

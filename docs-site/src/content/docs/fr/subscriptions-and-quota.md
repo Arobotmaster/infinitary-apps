@@ -9,7 +9,7 @@ source:
   "#more-than-one-claude-subscription":
     "4d8701f23ec98b6f"
   "#your-google-ai-plan-through-antigravity":
-    "0a5175a6617a3ed8"
+    "477c93a7179ac950"
   "#read-your-plans-allowance":
     "1ec09ec4907e7315"
   "#claude-code-access-through-a-hub":
@@ -17,9 +17,11 @@ source:
   "#amazon-bedrock-through-your-organization":
     "7018e53e6dc805ec"
   "#choose-which-account-does-what":
-    "8049cabb52c45143"
+    "6a1e6a723f6a7bfc"
   "#new-models":
     "b1f2cf4c64080fe7"
+  "#crew-speed":
+    "5ecb43eed8fed359"
   "#when-an-allowance-runs-out":
     "16dffff33b0481de"
   "#saved-codex-resets":
@@ -46,6 +48,8 @@ source:
     "10c7499e6c2c21a0"
   "#image-generation":
     "c71828a1d99f3fb1"
+  "#live-voice":
+    "8437309c70e55224"
   "#long-conversations":
     "f756a03c1df3f4c5"
 title: Abonnements et allocation
@@ -133,7 +137,7 @@ Chaque ordinateur connecte un seul compte Antigravity, qui doit être votre prop
 Pour utiliser un autre compte Google, connectez Antigravity CLI à ce compte sur l'ordinateur ; Infinitary le suit.
 Arrêtez d’abord tout travail Antigravity sur cet ordinateur, car un Antigravity CLI en cours peut réécrire le compte précédent.
 Si vous aviez connecté plus d'un compte Antigravity sur un ordinateur, Infinitary garde le compte actif, retire les autres, supprime les connexions Antigravity qu'il avait enregistrées, et une carte vous le dit.
-Infinitary demande à Antigravity quels modèles Gemini votre forfait propose au démarrage, toutes les quelques heures et quand vous ouvrez **Intelligence** dans les Réglages, sans envoyer de message, donc un modèle que Google ajoute à votre forfait apparaît tout seul.
+Infinitary demande à Antigravity quels modèles Gemini votre forfait propose juste après votre connexion, au démarrage, toutes les quelques heures et quand vous ouvrez **Intelligence** dans les Réglages, sans envoyer de message, donc un modèle que Google ajoute à votre forfait apparaît tout seul.
 Les modèles Orchestrator d’Antigravity sont écartés car ils ne fonctionnent que dans Antigravity.
 Son quota est lu toutes les cinq minutes pendant que votre équipage travaille dessus, et quand vous ouvrez **Intelligence** ou appuyez sur **Actualiser**.
 
@@ -205,6 +209,7 @@ Ses réglages viennent en premier, chacun avec un interrupteur qui montre s’il
 - **En pause** arrête tout travail sur ce compte tant que son interrupteur est activé.
 - **Utiliser pour** fixe les projets qui peuvent utiliser ce compte : **Tous les projets**, par défaut, ou **Projets choisis**, que vous cochez dans une liste qui s’ouvre sous la ligne.
   Un compte limité indique combien, par exemple **2 projets**.
+  Cherchez par le nom ou la clé d’un projet, ou utilisez **Choisir tous ceux affichés**.
 - **Déconnecter** retire le compte d’Infinitary.
 
 Le travail d’un projet n’utilise que les comptes réglés sur **Tous les projets** ou qui le nomment, sur cet ordinateur et sur vos autres ordinateurs.
@@ -222,6 +227,19 @@ Une vérification n’envoie aucun prompt, elle ne consomme donc rien de votre a
 Les connexions Amazon Bedrock et d’API personnalisée ne sont pas vérifiées ainsi.
 Pour vérifier un compte tout de suite, ouvrez son menu **⋯** et choisissez **Rechercher de nouveaux modèles**.
 Cela n’utilise pas l’allocation, et la ligne indique ensuite **Vérifié à l’instant** ou pourquoi la vérification n’a pas pu se faire.
+
+## Vitesse de l’équipage {#crew-speed}
+
+Les modèles Codex et Grok peuvent faire travailler votre équipage plus vite, pour un coût plus élevé.
+Dans **Modèles**, choisissez un modèle Codex ou Grok, puis sa **Vitesse de l’équipage** : **Standard**, par défaut, ou une vitesse plus rapide.
+Vous pouvez aussi demander à votre second de changer la vitesse pour une seule tâche.
+Le travail de l’équipage et les résumés de ses conversations suivent ce choix ; votre second et les Décisions restent en **Standard**.
+
+- **Codex** propose **Fast** et **Ultrafast**. Fast consomme 2,5× l’allocation de votre abonnement ou 2× les crédits achetés, et Ultrafast 8× ou 6×.
+- **Grok** propose **Fast**, qui demande à Grok un service prioritaire sur le même modèle. Grok le facture au double de son tarif par jeton, et avec un abonnement Grok il peut consommer environ 6× les crédits hebdomadaires de **Standard** sur Grok 4.5 à 4.7, et 2× sur les autres modèles.
+
+Chaque réponse de Grok indique la vitesse à laquelle elle a été servie, et le panneau du modèle indique la vitesse que Grok a servie en dernier au cours de la dernière journée.
+Quand la vitesse choisie n’est pas disponible, la tâche utilise **Standard** sur le même modèle et le même compte, et en explique la raison dans son Activité.
 
 ## Quand une allocation est épuisée {#when-an-allowance-runs-out}
 
@@ -414,6 +432,21 @@ Les forfaits Free de Codex ne créent pas d’images, et une fois l’allocation
 Votre équipage ne crée des images Grok que tant que la jauge Grok affiche des crédits partagés restants.
 Désactivez un interrupteur et votre équipage ne crée plus d’images avec lui.
 Tab atteint chaque interrupteur, et Espace l’active ou le désactive.
+
+## Voix en direct {#live-voice}
+
+Sous **Intelligence**, **Modèles** se termine par **Voix en direct** : le modèle dans lequel votre second parle quand vous l’appelez.
+Elle liste chaque modèle de voix en direct que vos connexions atteignent :
+
+- **Grok Voice** s’affiche tant qu’un abonnement Grok est connecté sur cet ordinateur, et chaque appel compte sur son allocation.
+- Les modèles en direct de **Gemini** s’affichent une fois que vous ajoutez une clé d’API Gemini avec **Ajouter une clé Gemini** dans le menu de la ligne. Infinitary garde la clé dans [Secrets](/fr/secrets/) et liste les modèles en direct que Google propose à cette clé. Google facture chaque appel au compte de la clé.
+
+Choisissez **Modèles de voix en direct** dans le menu de la ligne et choisissez-en un.
+La première fois que vous choisissez un modèle de Grok ou de Google, un écran d’approbation indique ce qu’un appel envoie et ce qu’il coûte, et **Activer** l’accepte.
+Infinitary passe alors un court appel de test avec des mots fixes, et ne garde le modèle que s’il a à la fois parlé et demandé à faire quelque chose.
+Si l’appel de test échoue, la ligne dit pourquoi et garde le modèle que vous aviez.
+**Désactiver les appels** dans le même menu oublie le choix.
+Ce qu’un appel utilise, tel que son fournisseur le déclare, compte sous **Utilisation** comme le travail de votre équipage.
 
 ## Longues conversations {#long-conversations}
 

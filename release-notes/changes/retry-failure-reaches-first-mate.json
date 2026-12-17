@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "retry-failure-reaches-first-mate",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "The first mate hears when a retried task fails to start again",
+      "body": "When a task could not start and the first mate tried it again within five minutes, a second failure for the same reason never reached the first mate, so the task could sit with nothing running. Every failed start now reaches the first mate, and it is told when a retry failed for the same reason as the start before it.",
+      "noPicture": "Nothing on screen changes: only what the first mate is told about a failed start does.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

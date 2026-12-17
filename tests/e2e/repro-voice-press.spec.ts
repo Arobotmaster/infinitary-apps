@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { STANDARD_PLACEHOLDER } from "@shared/firstRun";
+import * as m from "@shared/i18n/messages.generated";
 import { scratchDir } from "../helpers/scratchDirs";
 import { DICTATION_KEY, hintOnThisComputer, voiceSettled } from "./dictation";
 import { launchApp } from "./launch";
@@ -13,7 +13,7 @@ test("dictation key taps toggle talking while a hold stops on release", async ()
   const { page } = launched;
   const abandon = page.getByRole("button", { name: "Abandon" });
   try {
-    await expect(page.getByPlaceholder(hintOnThisComputer(STANDARD_PLACEHOLDER))).toBeVisible();
+    await expect(page.getByPlaceholder(hintOnThisComputer(m.shellPromptVoice))).toBeVisible();
     await voiceSettled(page);
     await page.keyboard.down(DICTATION_KEY);
     await expect(abandon).toBeVisible();

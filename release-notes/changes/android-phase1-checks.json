@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-phase1-checks",
+      "reason": "On Android a phone also tries addresses its computer announces nearby, keeps a slow connection until a new one opens and names the address it reached; a task's record shows its reasoning, change, checks and review; choices go quiet while a reply is typed; a hidden past card stays hidden; no Android build is released to anyone until the Play setup's first upload, so nobody can see it yet."
+    }
+  ]
+}

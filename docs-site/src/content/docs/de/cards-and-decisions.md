@@ -37,7 +37,7 @@ source:
   "#critique-a-plan":
     "b0dd380476e9a04a"
   "#things-only-you-can-do":
-    "025ed1270e1337c3"
+    "c5bd2015e84244b6"
   "#past-cards":
     "db44c21a731ab8a2"
 title: Karten und Entscheidungen
@@ -304,7 +304,7 @@ Manchmal braucht eine Änderung nach dem Zusammenführen etwas, das nur du tun k
 Die Karte zum Zusammenführen listet es dann nach der Beschreibung der Änderung auf, unter „Nach dem Zusammenführen musst du …“, mit dem, was passiert, wenn du wartest.
 Auch ein Plan kann so einen Schritt brauchen, etwa einen Kauf oder eine Anfrage in deinem Namen.
 Seine Karte listet ihn unter „Schritte, die nur du erledigen kannst“ auf, und sobald du den Plan genehmigst, warten die Teile, die den Schritt brauchen, auf ihn.
-Ein Plan in Teilen zeigt „Wann jeder Teil und Schritt startet“ als Diagramm nach seinem eigenen Text und seinen Fragen, mit diesen Schritten direkt danach; jeder andere Plan listet seine Schritte ganz oben auf.
+Ein Plan in Teilen zeigt „Wann jeder Teil und Schritt startet“ als Diagramm nach seinem eigenen Text und seinen Fragen, mit diesen Schritten direkt danach; jeder andere Plan listet seine Schritte nach seinem eigenen Text und seinen Fragen auf, jeden mit dem Zeitpunkt, an dem er dich fragt, und den Befehl eines Schritts unter „Der Befehl, den er ausführt“.
 Im Diagramm ist jeder Teil und Schritt ein Balken dort, wo er startet, etwa sobald du den Plan freigibst oder sobald ein früherer Teil zusammengeführt ist, mit einer gestrichelten Linie von allem, worauf er wartet.
 Jeder Balken ist gleich lang: Die App kennt die Reihenfolge, in der Teile starten, nicht wie lange einer dauert.
 Eine Legende unter dem Diagramm nennt jede Markierung, die es zeichnet, und ein Teil, der eine Änderung liefert, hat sein Häkchen für ein sorgfältiges Review in seiner Zeile; ein Teil, der nur eine Antwort findet, sagt, dass er nichts ändert, und hat kein Häkchen.
@@ -313,6 +313,8 @@ Die Karte eines Schritts kommt erst, wenn die Crew die Arbeit erledigt hat, die 
 Ein Schritt kann auch auf ein Release warten: Seine Karte kommt zurück, sobald eines der Tags deines Projekts diese Arbeit enthält, und nennt das Tag.
 Ein Plan kann das schon auf seiner Karte sagen, für einen Schritt oder einen Teil, der erst starten soll, wenn ein Release die Arbeit enthält, die er braucht, und das Diagramm nennt diese Wartezeit in seiner Zeile.
 
+Die Crew listet nur auf, was sie nicht selbst tun kann.
+Arbeit, die sie erledigen kann, etwa etwas auf einer Website einzurichten, sobald du dich dort anmeldest, startet nach dem Zusammenführen als Aufgabe, und Arbeit, die schon eine andere Aufgabe erledigt, überlässt sie dieser Aufgabe.
 Die Karte, die den Schritt ankündigt, und die Karte des Schritts selbst erklären, warum die Crew ihn nicht für dich erledigen kann.
 Nachdem du die Änderung zusammengeführt oder den Plan genehmigt hast, kommt jedes davon als eigene Karte zurück.
 Tu, was sie sagt, und drück dann ihre Schaltfläche zur Bestätigung.
@@ -326,6 +328,7 @@ Im Infinitary-Fenster auf einem Computer, den der Schritt nennt, öffnet **Im Te
 Dein Terminal zeigt den Befehl noch einmal und führt ihn erst aus, wenn du Return drückst; das Fenster zu schließen führt nichts aus.
 Wie er endete, kommt mit dem Ende seiner Ausgabe in den Verlauf der Karte zurück, und ein Schritt, der mit dem Erfolg seines Befehls erledigt ist, wird von selbst erledigt.
 In einem Fenster auf einem anderen Computer oder auf deinem Telefon sagt die Karte, wo du **Im Terminal ausführen** drückst.
+Braucht ein Crewmitglied einen solchen Schritt, bevor etwas freigegeben ist, etwa einen Bericht über die Festplatte, den nur ein Administrator ausführen kann, erscheint die eigene Karte des Schritts sofort, und die Karte des Crewmitglieds sagt, dass sie jetzt da ist.
 
 ## Frühere Karten {#past-cards}
 

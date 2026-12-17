@@ -5,13 +5,13 @@ source:
   "#the-sections":
     "acc8f324980df860"
   "#general":
-    "29a5c99d0d2bd918"
+    "4044991c917bcb28"
   "#appearance":
-    "edcfa9907ae23156"
+    "501de18110f14488"
   "#fonts":
     "1aabbfb466bd221d"
   "#language":
-    "525df963d359e5a4"
+    "37425fed18206a47"
   "#sound":
     "ce8c318fad843683"
   "#runbooks":
@@ -63,6 +63,7 @@ Veja [Seus outros computadores](/pt-br/your-other-computers/).
 - **Abrir ao fazer login** abre o Infinitary quando você faz login no seu computador.
 - **Mostrar no Dock**, no Mac, esconde o ícone do Dock quando está desligado, e a janela continua.
 - **Avisar quando meu imediato precisar de mim** manda um aviso discreto para decisões e relatórios enquanto a janela está em segundo plano.
+  Vale só para seus computadores: celulares e tablets seguem os próprios ajustes de notificação.
 - **Hooks** executa seus próprios hooks do Claude Code antes e depois de cada chamada de um tripulante, da mesma forma em modelos Claude, Pi e Antigravity.
   Ele começa desativado; ativado, lista cada hook das suas configurações de usuário do Claude Code, das configurações `.claude` dos seus projetos e os que você adiciona ali, com o comando exato e os arquivos que ele executa.
   Nenhum é executado até você pressionar o **Ativar** dele, e um hook pode parar uma chamada ou marcar o resultado dela como falha.
@@ -112,7 +113,8 @@ Com **Seus painéis** desativado, a lista aparece abaixo do interruptor em **Aju
   Você ainda pode redimensionar cada cartão.
 - **Manter os cartões maximizados** mantém todos os cartões maximizados depois que você maximiza um, até você restaurar um.
 - **Mostrar as visualizações lado a lado em janelas largas** vem ativado e mostra a lista de cartões, o cartão e a conversa como colunas em uma janela larga.
-- **Nomes dos modelos da tripulação** mostra os nomes dos modelos enquanto seus tripulantes usam só uma órbita.
+- **Rótulos da tripulação** escolhe o que o rótulo de cada tripulante mostra na animação da tripulação: **Modelo**, o padrão, **Chave da tarefa**, **Título curto**, poucas palavras que nomeiam a tarefa, ou **Desativado**.
+  Os rótulos aparecem enquanto uma órbita tem 12 tripulantes ou menos, e apontar para um tripulante ainda abre o resumo dele.
 - **Agrupar a animação da tripulação por projeto** reúne os tripulantes de cada projeto na animação da tripulação, seja qual for o computador que os executa.
   Vem desligado e aparece enquanto você tiver dois projetos ou mais.
   A busca de comandos e o seu imediato também podem alterá-lo.
@@ -139,7 +141,7 @@ Cada uma oferece a fonte própria do Infinitary, **Fonte deste computador** ou u
 
 **Idioma** define as palavras que o Infinitary mostra e o idioma em que seu imediato e sua tripulação escrevem para você.
 Inglês é o padrão.
-Os outros são chinês simplificado, chinês tradicional, japonês, coreano, espanhol, francês, alemão, português do Brasil, vietnamita, árabe e russo, cada um com o nome no próprio idioma.
+Os outros são chinês simplificado, chinês tradicional, japonês, coreano, espanhol, francês, alemão, português do Brasil, vietnamita, árabe, russo e polonês, cada um com o nome no próprio idioma.
 Algumas partes do Infinitary ainda aparecem em inglês.
 
 ### Som {#sound}

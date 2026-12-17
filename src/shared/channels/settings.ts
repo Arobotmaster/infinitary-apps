@@ -339,6 +339,14 @@ export const settingsChannels = {
     request: z.tuple([z.string(), z.boolean()]),
     response: z.array(runbookViewSchema),
   },
+  /** Removes an added runbook, as the first mate's install_plugin remove does (docs/runbooks.md). */
+  "inf:settings:runbooks:remove": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string()]),
+    response: z.array(runbookViewSchema),
+  },
   /** Settings, General's Crew actions row (docs/managed-policy.md, "Approval modes"). */
   "inf:settings:crew-actions:get": {
     effect: "read",

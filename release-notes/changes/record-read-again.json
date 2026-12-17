@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "record-read-again",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A task's record no longer stays on Loading after a slow or dropped connection",
+      "body": "On a computer that controls your first mate from elsewhere, a task's record the connection could not bring now says it could not be read and has a Try again button. It also appears by itself once the connection is back. A connection that slows down while it is still bringing something is no longer cut part way, unless it becomes very slow.",
+      "picture": {
+        "dark": "record-read-again-dark.webp",
+        "light": "record-read-again-light.webp",
+        "alt": "A task's record card whose top row reads Not loaded and This record could not be read, with a Try again button"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

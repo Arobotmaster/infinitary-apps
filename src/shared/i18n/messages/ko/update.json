@@ -9,6 +9,7 @@
   "updateDownloadUnreachable": "Infinitary가 다운로드에 연결할 수 없습니다. 연결을 확인한 후 다시 시도하세요.",
   "updateInstallerNoStart": "설치 프로그램을 시작할 수 없어 아무것도 설치하지 않았습니다.",
   "updateLinuxInstallerNeeds": "시스템 설치 프로그램이 멈춰서 아무것도 바뀌지 않았어요. 이 버전에 필요한 다음 항목을 설치하지 못했어요: {needs}.",
+  "updateMacNotStaged": "업데이트를 다운로드했지만 이 사본을 대체할 준비를 하지 못해 아무것도 바뀌지 않았어요. 다시 시도하거나 릴리스 페이지에서 디스크 이미지를 다운로드하세요.",
   "updateNotFollowed": "이 앱은 더 이상 그 버전을 따르지 않아서 아무것도 설치하지 않았어요.",
   "updateNotInstalled": "업데이트를 설치하지 못해 아무것도 바뀌지 않았어요.",
   "updatePasswordFreeAsk": "이제부터 암호 없이 업데이트 설치",

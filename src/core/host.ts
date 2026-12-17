@@ -1,6 +1,7 @@
 import type { KeymapSnapshot } from "@shared/keymap";
 import type { FrameLibPins } from "@shared/plugins/frameLib";
 import type { ResourceMemory, ResourceMemoryGate } from "@shared/resources";
+import type { SecretsDesktop } from "@shared/secrets";
 import type { TaskBrowserInput } from "@shared/taskBrowser";
 import type { BuildFlavor } from "@shared/userDataFolders";
 import type { VoiceDownloadProgress } from "@shared/voice";
@@ -218,6 +219,7 @@ export type HostBrowserNetwork =
 export type HostPageEvents = {
   /** The top frame committed a new document (a link, a redirect, a script). */
   onNavigated: (url: string) => void;
+  onDocumentChanged?: () => void;
   /**
    * The top frame's load of `url` failed, and the page now shows the
    * browser's own error page at that address, such as its refusal of an
@@ -327,6 +329,8 @@ export type HostBrowserProxy = { host: string; port: number; username: string; p
  * the first page's own doings the core reports to the crewmate.
  */
 export type HostBrowserOpen = HostPageEvents & {
+  engine?: "chrome";
+  fontconfig?: string;
   /**
    * The size the first page lays out at: the check's own, or the room the
    * captain's maximized view gives it (docs/task-browser.md, "The view").
@@ -338,7 +342,14 @@ export type HostBrowserOpen = HostPageEvents & {
    * that its top-level move reached go through, and no other's
    * (docs/task-browser.md, "Where a page may go").
    */
-  allow: (request: { url: string; topLevel: boolean; page?: string }) => boolean;
+  allow: (request: { url: string; topLevel: boolean; frame?: boolean; page?: string }) => boolean;
+  /**
+   * The headers the organization adds to a request to `url` before it
+   * leaves (`browserRequestHeaders`, docs/task-browser.md, "An
+   * organization's rules"), each replacing a header of the same name the
+   * page set; none when absent.
+   */
+  headers?: (url: string) => readonly { name: string; value: string }[];
   proxy: HostBrowserProxy;
   onRefused: (refusal: HostBrowserRefusal) => void;
   /**
@@ -449,7 +460,7 @@ export type HostBrowserPage = {
   settle: () => Promise<void>;
   nodes: () => Promise<BrowserNode[]>;
   /** Scroll an element into view and answer its box; null when it has none. */
-  box: (target: number) => Promise<HostBrowserBox | null>;
+  box: (target: number, signal?: AbortSignal) => Promise<HostBrowserBox | null>;
   /** Give a file field these files, as a person's pick in a picker would. */
   setFiles: (target: number, paths: readonly string[]) => Promise<void>;
   /** A real left click at a point of the viewport. */
@@ -475,9 +486,15 @@ export type HostBrowserPage = {
   >;
   capture: (options: {
     fullPage: boolean;
+    signal?: AbortSignal;
     /** Photograph only this element; null when it has no visible box. */
     target?: number;
-  }) => Promise<{ png: Uint8Array; width: number; height: number } | null>;
+  }) => Promise<{
+    png: Uint8Array;
+    width: number;
+    height: number;
+    document?: { targetId: string; frameId: string; loaderId: string; title: string };
+  } | null>;
   /**
    * Pictures of the page while the captain watches it: one now, then one
    * each time it changes, until the answered stop is called. Watching sends
@@ -499,11 +516,12 @@ export type HostBrowserPage = {
   ) => Promise<HostBrowserInputAnswer>;
   /**
    * The captain holds the browser (docs/task-browser.md, "Copy"): from now
-   * until `revokeAsks`, a site of its pages may write the clipboard once his
-   * input reached it, as a site's copy button does in a person's browser.
-   * The grant is by site: in Chrome's kept profile it covers that site in
-   * every browser of the profile until `revokeAsks`. A page's own copy command
-   * is not held back by it.
+   * until `revokeAsks`, the page's copy commands run and a site of the page
+   * may write the clipboard once the captain's input reached it, as a site's
+   * copy button does in a person's browser. Until then, the page's guard
+   * refuses both. The write grant is by site: in Chrome's kept profile it
+   * covers that site in every browser of the profile until `revokeAsks`, and
+   * the guard still refuses a write in a page this was not called on.
    */
   allowCopies: () => void;
   /**
@@ -751,6 +769,13 @@ export type HostCapabilities = {
      * a display. Absent where there always is one.
      */
     screen?: () => Promise<boolean>;
+    /**
+     * Why this computer's own desktop is out of the system confirmation's
+     * reach, read from logind without a prompt (`SecretsDesktop`): only
+     * Linux composes it, and it answers undefined where the desktop is
+     * local or logind cannot say.
+     */
+    desktop?: () => Promise<SecretsDesktop | undefined>;
     recovery?: HostSecretsRecovery;
     /**
      * The private clipboard writer Copy value uses (docs/secrets.md, "Copying

@@ -2,8 +2,8 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { expect, it, vi } from "vitest";
-import { codeChecksFailure } from "../scripts/batch-stop.mjs";
-import { loadYamlFile, workflowValue } from "./helpers/releaseWorkflows.ts";
+import { codeChecksFailure, cut, watch } from "../scripts/batch-stop.mjs";
+import { loadYamlFile, workflowString, workflowValue } from "./helpers/releaseWorkflows.ts";
 import { scratchDir } from "./helpers/scratchDirs";
 
 /**
@@ -159,13 +159,36 @@ it("fails the stopped batch with one error line naming the code checks' failed s
   ) as Parameters<typeof codeChecksFailure>[0];
   const [step, ...rest] = batchJobs.stopped!.steps;
   expect(rest).toEqual([]);
-  const failed = workflowValue(step!.env!.FAILED!, {
-    needs: { watch: { outputs: { failed: codeChecksFailure(sizeCheckRun) } } },
-  }) as string;
-  const ran = runStep(step!, { FAILED: failed });
+  // The step's environment from the watch's outputs. That run's stops
+  // cancelled nineteen checks, each still running when the watch stopped.
+  const stepEnv = (running: string) =>
+    Object.fromEntries(
+      Object.entries(step!.env!).map(([key, value]) => [
+        key,
+        String(
+          workflowValue(value, {
+            needs: {
+              watch: {
+                outputs: { stop: "code-checks", failed: codeChecksFailure(sizeCheckRun), running },
+              },
+            },
+          }),
+        ),
+      ]),
+    );
+  const cancelled = sizeCheckRun.filter((job) => job.conclusion === "cancelled");
+  expect(cancelled).toHaveLength(19);
+  const ran = runStep(step!, stepEnv(String(cancelled.length)));
   expect(ran.status).toBe(1);
   expect(ran.stdout).toBe(
     '::error title=The code checks failed::Code checks and build (Linux) failed at "Run pnpm check". Their own error lines say why; the batch stopped its other checks, which show as cancelled.\n',
+  );
+  // INF-6177: with no check left running for the stops, nothing shows as
+  // cancelled, and the line says so.
+  const idle = runStep(step!, stepEnv("0"));
+  expect(idle.status).toBe(1);
+  expect(idle.stdout).toBe(
+    '::error title=The code checks failed::Code checks and build (Linux) failed at "Run pnpm check". Their own error lines say why; no other check was left running to stop.\n',
   );
   // A watch that named nothing still leaves a reason.
   expect(runStep(step!, { FAILED: "" }).stdout).toMatch(
@@ -174,18 +197,98 @@ it("fails the stopped batch with one error line naming the code checks' failed s
 });
 
 it("fails the batch a confirm stopped with one error line naming the confirm and its files", () => {
-  // PR #1790's batch: the watch's words for its first confirm that failed again.
+  // PR #1790's batch: the watch's words for its first confirm that failed
+  // again, when its Mac desktop journeys and Windows build still ran.
   const [step] = batchJobs.stopped!.steps;
-  const ran = runStep(step!, {
-    STOP: "confirm",
-    FAILED:
-      "Confirm failed Integration tests (Linux; group 1/2) failed again on tests/gitlabMergeReview.test.ts src/core/core.projects.test.ts src/core/placed/placedSignIns.test.ts",
-  });
+  const FAILED =
+    "Confirm failed Integration tests (Linux; group 1/2) failed again on tests/gitlabMergeReview.test.ts src/core/core.projects.test.ts src/core/placed/placedSignIns.test.ts";
+  const ran = runStep(step!, { STOP: "confirm", FAILED, RUNNING: "2" });
   expect(ran.status).toBe(1);
   expect(ran.stdout).toBe(
     "::error title=A confirm failed again::Confirm failed Integration tests (Linux; group 1/2) failed again on tests/gitlabMergeReview.test.ts src/core/core.projects.test.ts src/core/placed/placedSignIns.test.ts. Its own error lines say why; the batch stopped its Mac and Windows checks, which show as cancelled, while the Linux lanes finish.\n",
   );
+  // INF-6177: once every Mac and Windows check ended, nothing shows as
+  // cancelled, and the line says so.
+  const idle = runStep(step!, { STOP: "confirm", FAILED, RUNNING: "0" });
+  expect(idle.status).toBe(1);
+  expect(idle.stdout).toBe(
+    "::error title=A confirm failed again::Confirm failed Integration tests (Linux; group 1/2) failed again on tests/gitlabMergeReview.test.ts src/core/core.projects.test.ts src/core/placed/placedSignIns.test.ts. Its own error lines say why; no Mac or Windows check was left running to stop.\n",
+  );
   expect(runStep(step!, { STOP: "confirm", FAILED: "" }).stdout).toMatch(
     /^::error title=A confirm failed again::A confirm failed again\. /,
+  );
+});
+
+// INF-6177: the alpha cut from main run 30 failed at its last running job,
+// and the watch's error line still said its other jobs showed as cancelled.
+// Each case runs the watch with the cut's rule on the reading that found a
+// cut's failure, as GitHub listed the run's jobs (tests/cut-stop.test.ts
+// owns when that reading comes), then the watch's own naming step on what
+// it wrote.
+it("says a stopped cut's other jobs show as cancelled only when the watch's reading left one for the stops", async () => {
+  type RecordedJob = {
+    name: string;
+    created_at: string;
+    started_at: string;
+    completed_at: string | null;
+    conclusion: string | null;
+  };
+  const watcher = (
+    loadYamlFile(".github/workflows/release.yml") as { jobs: Record<string, { steps: Step[] }> }
+  ).jobs.watch!;
+  const [, fail] = watcher.steps;
+  const named = async (file: string, time: string) => {
+    const run = JSON.parse(
+      readFileSync(new URL(`./fixtures/batch-stop/${file}`, import.meta.url), "utf8"),
+    ) as RecordedJob[];
+    const reading = run
+      .filter((job) => job.created_at <= time)
+      .map((job) => {
+        const ended = job.completed_at !== null && job.completed_at <= time;
+        return {
+          name: job.name,
+          status: ended ? "completed" : job.started_at <= time ? "in_progress" : "queued",
+          conclusion: ended ? job.conclusion : null,
+          completed_at: ended ? job.completed_at : null,
+        };
+      });
+    const outputs: Record<string, string> = {};
+    await watch({
+      github: {
+        rest: { actions: { listJobsForWorkflowRun: "jobs" } },
+        paginate: async () => reading,
+      },
+      context: { repo: { owner: "infinitary-labs", repo: "infinitary-apps" }, runId: 1 },
+      core: {
+        setOutput: (name: string, value: string) => {
+          outputs[name] = value;
+        },
+        notice: () => {},
+        warning: () => {},
+      },
+      everySeconds: 0,
+      rule: cut,
+    });
+    return runStep(
+      fail!,
+      Object.fromEntries(
+        Object.entries(fail!.env!).map(([key, value]) => [
+          key,
+          workflowString(value, { steps: { watch: { outputs } } }),
+        ]),
+      ),
+    );
+  };
+  // Run 19's Linux journey group failed with its signing and Mac journeys still running.
+  const run19 = await named("alpha-run-19.json", "2026-11-21T12:13:30Z");
+  expect(run19.status).toBe(1);
+  expect(run19.stdout).toBe(
+    "::error title=Stopped the cut::Stopped the cut after App journeys (Linux; serial group 2/3) failed. Its own error lines say why; the cut stopped its other jobs, which show as cancelled.\n",
+  );
+  // Run 30's Windows check failed after every other job had ended.
+  const run30 = await named("alpha-run-30.json", "2026-11-23T00:20:28Z");
+  expect(run30.status).toBe(1);
+  expect(run30.stdout).toBe(
+    "::error title=Stopped the cut::Stopped the cut after Install and run the Windows app (fresh Windows 11) failed. Its own error lines say why; no other job was left running to stop.\n",
   );
 });

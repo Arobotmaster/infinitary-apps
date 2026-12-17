@@ -7,7 +7,7 @@ source:
   "#add-a-computer":
     "4c6a82734bedff90"
   "#control-your-first-mate-from-another-computer":
-    "ad2a81c593365b72"
+    "c2534d300cf2cdb3"
   "#keep-several-first-mates":
     "c68466f31df2f3f3"
   "#rename-a-computer":
@@ -25,7 +25,7 @@ source:
   "#files-on-another-computer":
     "d6e1536f63b7c2d1"
   "#move-your-first-mate":
-    "1135aea5a1ce72de"
+    "9784686e5f63c0e8"
   "#keep-a-copy-on-another-computer":
     "99f32f246ccf2f87"
   "#take-over":
@@ -102,7 +102,7 @@ Du kannst auch vom anderen Computer aus beitreten: Wähl beim ersten Start **Üb
 ## Deinen ersten Offizier von einem anderen Computer steuern {#control-your-first-mate-from-another-computer}
 
 Sobald ein Computer beigetreten ist, zeigt Infinitary dort deinen ersten Offizier.
-Oben im Fenster steht „Du steuerst deinen ersten Offizier auf“ und der Name dieses Computers.
+Oben im Fenster steht der Name dieses Computers hinter einem Punkt; bleib mit dem Zeiger auf dem Punkt, oder erreiche ihn mit Tab, um zu lesen, dass dieser Computer gesteuert wird.
 Deine Karten, Aufgaben und Unterhaltung bleiben auf dem Computer, auf dem dein erster Offizier lebt.
 
 Jeder Computer behält sein eigenes Erscheinungsbild, seine eigene Tastatur und seine eigenen Panels.
@@ -235,9 +235,14 @@ Wenn du eine andere Adresse für den Computer kennst, etwa einen weitergeleitete
 Antwortet der neue Computer dort, versuchen deine Geräte diese Adresse nach dem Umzug zuerst.
 Auf einem Mac, auf dem macOS Infinitary dein lokales Netzwerk nicht nutzen lässt, sagt die Liste das und nennt, wo du es erlaubst: Systemeinstellungen › Datenschutz & Sicherheit › Lokales Netzwerk.
 Deine anderen verbundenen Computer, Fenster und Telefone wählen sie ebenfalls an, jedes über sein eigenes integriertes Tailscale, wenn es an ist, und die Liste nennt die, die ihn erreicht haben; eines, das es nicht konnte, steht als Warnung mit jeder Adresse da, die es versucht hat, und **Jetzt umziehen** geht trotzdem, da du deinen ersten Offizier nach dem Umzug vielleicht auf anderem Weg erreichst.
+Die Liste bietet auch **Den ersten Offizier bei der Anmeldung auf Mac mini starten** an, mit dem Namen dieses Computers, und das ist an, solange du das Häkchen nicht entfernst.
+Wenn dein erster Offizier ankommt, steht unter Aktivität, ob er dort bei der Anmeldung startet; ändern kannst du das später mit **Bei Anmeldung starten** unter Einstellungen → **Allgemein** auf diesem Computer.
 Sobald er dort läuft, kann dieser Computer deinen ersten Offizier steuern und ausführen.
 Der Computer, den er verlassen hat, übernimmt weiter Arbeit und lässt **Kann deinen ersten Offizier steuern** und **Kann deinen ersten Offizier ausführen** eingeschaltet, außer du hast einen davon ausgeschaltet, um den Umzug zu starten.
-Deine [Geheimnisse](/de/secrets/#when-your-first-mate-moves) kommen mit, sobald du auf dem Computer bestätigst, den er verlässt, und du meldest dich dort erneut bei deinen Abos an.
+Er behält die Abos und anderen Anmeldungen, die dein erster Offizier dort hatte, und übernimmt so Arbeit, ohne dass du dich erneut anmelden musst.
+Deine [Geheimnisse](/de/secrets/#when-your-first-mate-moves) kommen mit, sobald du auf dem Computer bestätigst, den er verlässt, und du meldest dich dort nur bei den Abos erneut an, die ihm fehlen.
+Was dieser Computer schon für dich ausgeführt hat, gehört dann deinem ersten Offizier: seine Abos, seine anderen Anmeldungen und seine Aufgaben, sodass er ein Computer in deiner Liste bleibt.
+Ist dein erster Offizier mit einer früheren Version dorthin umgezogen, tut er dasselbe beim ersten Start nach einem Update, und Aktivität sagt es einmal; gelingt es nicht, sagt es die Zeile dieses Computers unter Einstellungen → **Geräte**, seine Arbeit läuft weiter wie bisher, und dein erster Offizier versucht es nach seinem nächsten Update erneut.
 Fehlt einem Computer der Speicherplatz, den der Umzug braucht, bittet **Platz zum Freigeben suchen** unter dieser Zeile deinen ersten Offizier, dort nachzusehen; seine Karte listet, was weg kann, und nichts wird gelöscht, solange du es nicht auswählst.
 
 ## Eine Kopie auf einem anderen Computer behalten {#keep-a-copy-on-another-computer}

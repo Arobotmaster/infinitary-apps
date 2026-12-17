@@ -991,7 +991,7 @@ async function combineOutside(
 /**
  * The merge commit that carries an outside pull request: the batch so far
  * as its first parent and the approved head as its second, with the crew's
- * checked title and story words and a trailer naming the pull request. It is
+ * authored subject and body and a trailer naming the pull request. It is
  * written under the name of the person whose click approved it, read from
  * the project folder's own git settings, as the host's own merge commits
  * carry their merger's; the app's name where none is set.
@@ -1006,7 +1006,9 @@ async function outsideMerge(
 ): Promise<string> {
   const { name, email } = await resolveCommitName(repoDir);
   const trailer = `${OUTSIDE_PULL_REQUEST_TRAILER}: ${change.fork}#${change.number}`;
-  const words = [change.title, change.body.trim(), trailer].filter(Boolean).join("\n\n");
+  const words = [change.squashSubject ?? change.title, change.body, trailer]
+    .filter(Boolean)
+    .join("\n\n");
   return git(repoDir, ["commit-tree", tree, "-p", parent, "-p", change.head, "-m", `${words}\n`], {
     env: {
       GIT_AUTHOR_NAME: name,
@@ -1039,7 +1041,8 @@ async function commit(
     : (await git(repoDir, ["log", "-1", "--format=%an%n%ae", change.head])).split("\n");
   const date = `${Math.floor(at / 1000)} +0000`;
   const words = withCredit(change.body, creditTrailer(credit));
-  const message = words ? `${change.title}\n\n${words}\n` : change.title;
+  const subject = change.squashSubject ?? change.title;
+  const message = words ? `${subject}\n\n${words}\n` : subject;
   return git(repoDir, ["commit-tree", tree, "-p", parent, "-m", message], {
     env: {
       GIT_AUTHOR_NAME: name,
@@ -1202,7 +1205,7 @@ export async function missingCredit(input: {
     const squashed =
       read !== undefined &&
       (read[0] ?? "").split(" ").length === 1 &&
-      !input.members.some((member) => member.title === read[1]);
+      !input.members.some((member) => (member.squashSubject ?? member.title) === read[1]);
     for (const member of credited) {
       const sha = squashed ? squash : input.landed.get(member.taskId);
       if (!sha || !(await readable(input.repoDir, sha))) continue;
@@ -1428,7 +1431,7 @@ async function matchRewritten(
   for (const [index, member] of members.entries()) {
     const sha = rewritten[index] as string;
     const subject = await git(repoDir, ["log", "-1", "--format=%s", sha]);
-    if (subject === member.title) found.set(member.taskId, sha);
+    if (subject === (member.squashSubject ?? member.title)) found.set(member.taskId, sha);
   }
   return found;
 }

@@ -107,7 +107,7 @@ jobs:
         with:
           repository: kunchenguid/app-review-submit
           # The same tool commit app-store.yml pins.
-          ref: 131cfcf9b5e6292bea9ff03f6eb4a69231997ca8
+          ref: 2401a8d129e207867aae9bb39c0e313eccdff21b
           path: .app-review-submit
           ssh-key: ${{ secrets.APP_REVIEW_SUBMIT_DEPLOY_KEY }}
           persist-credentials: false

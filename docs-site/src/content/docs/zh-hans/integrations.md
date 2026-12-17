@@ -1,17 +1,17 @@
 ---
 source:
   start:
-    "2a45f040d3491b41"
+    "81e781a2166fb061"
   "#where-integrations-live":
-    "9267803a718b9a80"
+    "d14ffdb898f6a1da"
   "#github-gitlab-github-enterprise-and-bitbucket":
-    "aaf85f26d19f3420"
+    "b04272ea2607adcb"
   "#google-gmail-calendar-drive-docs-and-sheets":
     "c18e5e1e9d926033"
   "#mcp-servers":
     "c0484ebbf4f55513"
   "#on-a-computer-your-organization-manages":
-    "f9ae5a5fa215678d"
+    "ce24689b954296dc"
   "#a-server-that-asks-you-to-sign-in":
     "1a7eba7bde140bc3"
   "#slack":
@@ -23,7 +23,7 @@ source:
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
-    "f9bc5aa28ccae671"
+    "6291c4b87bb99d59"
   "#the-infinitary-command":
     "00ddff5c32438108"
   "#private-sites":
@@ -38,16 +38,21 @@ description: 连接 GitHub、GitLab、Bitbucket、Google 和 MCP 服务器，让
 每一项都以你的身份登录。
 你的大副、船员、自动化和面板都以同样的方式访问它，使用同一个登录、遵守同样的规则。
 
-<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="设置中的“集成”部分：一个已连接的 Notes 服务器，它的每个读取操作和更改操作都设为“询问你”，旁边的开关已打开；下方是添加 GitHub、Google、MCP 服务器、Notion、Linear、Bitbucket、GitLab 或 GitHub Enterprise 的按钮，已关闭的 Infinitary 命令，以及空的“私有站点”列表。" width="1180" height="709" />
-<img class="picture-light" src="/pictures/integrations-light.webp" alt="设置中的“集成”部分：一个已连接的 Notes 服务器，它的每个读取操作和更改操作都设为“询问你”，旁边的开关已打开；下方是添加 GitHub、Google、MCP 服务器、Notion、Linear、Bitbucket、GitLab 或 GitHub Enterprise 的按钮，已关闭的 Infinitary 命令，以及空的“私有站点”列表。" width="1180" height="709" />
+<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="设置中的“集成”部分：“项目托管处”里有这台电脑的一组，包含一个 GitHub 登录、它的“提交身份”一行，以及添加 GitHub Enterprise、GitLab 或 Bitbucket 的按钮；接着是另一台电脑的一组，带有它自己的 GitHub 登录；然后是“连接”，其中有一个在这台电脑上运行的 Notes 服务器，以及添加 Google、MCP 服务器、Notion、Linear、Atlassian 或 Slack 的按钮。" width="1100" height="665" />
+<img class="picture-light" src="/pictures/integrations-light.webp" alt="设置中的“集成”部分：“项目托管处”里有这台电脑的一组，包含一个 GitHub 登录、它的“提交身份”一行，以及添加 GitHub Enterprise、GitLab 或 Bitbucket 的按钮；接着是另一台电脑的一组，带有它自己的 GitHub 登录；然后是“连接”，其中有一个在这台电脑上运行的 Notes 服务器，以及添加 Google、MCP 服务器、Notion、Linear、Atlassian 或 Slack 的按钮。" width="1100" height="665" />
 
 ## 集成在哪里 {#where-integrations-live}
 
 打开“**设置**”，然后打开“**集成**”。
 你也可以在命令搜索中搜索“**打开集成**”。
 
+这个标签页有两个列表。
+“**项目托管处**”为你的每台电脑各设一组，大副的电脑排在最前。
+每组显示那台电脑在 GitHub、GitLab、GitHub Enterprise 或 Bitbucket 上的登录，每个登录下方是“**提交身份**”：新的任务提交在那里使用的姓名和电子邮箱。
+“**连接**”包含你的大副和船员能访问的其他所有东西，来自每一台电脑。
+
 每一行是一个连接。
-它显示连接的名称、它以谁的身份登录或运行的是什么，以及它有多少个操作已打开。
+它显示连接的名称、它以谁的身份登录或在哪里运行，以及它有多少个操作已打开。
 打开一行即可查看它的操作，以及它能通知你的自动化什么。
 
 行末的菜单包含：
@@ -57,7 +62,7 @@ description: 连接 GitHub、GitLab、Bitbucket、Google 和 MCP 服务器，让
 - “**编辑命令**”，仅适用于本地 MCP 服务器。
 - “**退出登录并移除**”，MCP 服务器则为“**移除**”。
 
-列表下方的按钮用于连接新的东西，例如“**GitHub**”“**Google**”或“**MCP 服务器**”。
+每组下方和“**连接**”下方的按钮用于连接新的东西，例如“**GitHub**”“**Google**”或“**MCP 服务器**”。
 你也可以让大副去连接某个东西。
 登录始终由你本人完成，因此大副会给你送来一张卡片，用来打开这个标签页。
 
@@ -78,7 +83,7 @@ Infinitary 如何用它克隆项目和提交改动，请参阅[项目](/zh-hans/
 大副和船员在任务本身的工作之外，在那里查找信息或执行操作时，用的就是它们。
 任务的分支、拉取请求、检查和合并则遵循你项目的设置。
 
-如果另一台电脑在为你运行工作，它自己用于在那里克隆和推送的 GitHub 登录也会在这里占一行。
+如果另一台电脑在为你运行工作，它在这里有自己的一组，其中有它自己用于在那里克隆和推送的 GitHub 登录。
 请参阅[你的其他电脑](/zh-hans/your-other-computers/)。
 
 退出 GitHub 登录后，私有仓库的克隆和拉取请求都会停止，直到你重新登录。
@@ -199,6 +204,12 @@ Infinitary 会保留已保存的密钥，检查新程序的操作，并在新程
 这台电脑上的其他地址，例如 `http://[::1]:3000/mcp`、`http://127.0.0.2:3000/mcp` 或 `http://localhost/mcp`，会被拒绝，表单会说明原因。
 你之前用这类地址添加的服务器会保留在列表中并处于暂停状态，直到你移除它或你的组织取消限制。
 同样的限制也适用于这台电脑上的登录页面。
+
+你的组织还可以只允许部分 MCP 服务器，并阻止它们的部分工具。
+这也适用于通过 MCP 服务器连接的 Notion、Linear、Atlassian、Slack 和 Google。
+不被允许的服务器无法添加，你之前添加的服务器会显示 **已被你的组织阻止** 且不会启动，它的密钥和登录会保留，直到你移除它或你的组织允许它。
+被阻止的工具仍列在其服务器的操作中，标有 **已被你的组织阻止**，船员无法调用它。
+这时 **设置**、**通用** 会在 **由你的组织设置** 下列出 **允许的 MCP 服务器** 和 **已阻止的 MCP 工具**。
 
 ### 要求你登录的服务器 {#a-server-that-asks-you-to-sign-in}
 
@@ -325,7 +336,7 @@ Infinitary 把应用的密钥保存在[机密](/zh-hans/secrets/)中，“**重�
 有些连接会在某件事发生时发出通知，自动化可以等待这类通知。
 打开的一行会列出这些通知，并标记为“**通知**”。
 
-- GitHub：在你指定的仓库中，“**工作流运行失败**”和“**工作流运行结束**”，以及该仓库中“**发布了新版本**”（从你指定的版本起，或任何新版本）。
+- GitHub：在你指定的仓库中，“**工作流运行失败**”、“**工作流运行结束**”和“**工作流运行成功**”，以及该仓库中“**发布了新版本**”（从你指定的版本起，或任何新版本）。
 - Gmail：“**收到邮件**”。
 - Calendar：“**日历日程有变化**”。
 - 提供此功能的 MCP 服务器：“**资源已更改**”。

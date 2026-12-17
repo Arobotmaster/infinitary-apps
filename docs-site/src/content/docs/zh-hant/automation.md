@@ -13,7 +13,7 @@ source:
   "#pause-change-or-delete":
     "efd7220e4a5e77e2"
   "#automations-from-a-projects-files":
-    "6d32cdeb12e0cfbb"
+    "ae4b4e5a2b0796f5"
   "#when-infinitary-is-closed":
     "75c517d6a88b9a2d"
   "#history":
@@ -111,16 +111,11 @@ description: 給大副一段會依排程或在某件事發生時執行的提示�
 
 ## 來自專案檔案的自動化 {#automations-from-a-projects-files}
 
-專案可以把自動化和程式碼放在一起，放在儲存庫最上層的 `.infinitary` 資料夾裡。
+專案可以把自動化和程式碼放在一起，放在存放庫最上層的 `.infinitary` 資料夾裡。
 每個自動化是 `.infinitary/rules` 裡的兩個檔案：一個寫著名稱和執行時間的 `.json` 檔案，一個寫著提示詞的 `.md` 檔案。
-Infinitary 從專案的預設分支讀取它們，並在 **設定 → 自動化** 裡列出，同時註明來自哪個檔案和哪個版本。
-
-- 來自專案檔案的新自動化以草稿開始，只有你開啟後才會執行。
-- 要變更名稱、時間或提示詞，請在預設分支上修改它的檔案。
-  **設定** 會顯示它們，但不能在那裡編輯。
-- 你自己合併的變更會立即生效。
-  其他變更會等待：自動化會顯示 **之前**、**之後** 和 **套用**，並繼續執行你核准過的內容，直到你選擇 **套用**。
-- Infinitary 無法使用的檔案會在 **設定 → 專案** 的專案頁面上列出，它宣告的自動化會保留上次套用的版本。
+Infinitary 從專案的預設分支讀取它們，並在這裡以草稿列出，只有你開啟後才會執行。
+要變更其中一個，請修改它的檔案：不是你親自合併的變更會在自動化頁面上等待 **套用**。
+範例、所有排程類型及其限制，請看 [專案檔案](/zh-hant/project-files/#automations)。
 
 ## Infinitary 關閉時 {#when-infinitary-is-closed}
 

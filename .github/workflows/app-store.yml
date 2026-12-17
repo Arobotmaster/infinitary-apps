@@ -45,8 +45,9 @@ concurrency:
 
 env:
   # kunchenguid/app-review-submit, with the optional variable handoff, no What's New written or checked on a first release,
-  # which App Store Connect refuses there, and a rejected or withdrawn version that takes a new build under the same number.
-  APP_REVIEW_SUBMIT_COMMIT: 131cfcf9b5e6292bea9ff03f6eb4a69231997ca8
+  # which App Store Connect refuses there, a rejected or withdrawn version that takes a new build under the same number,
+  # and a journal search that lists only issues labelled automation, so it holds past 1,000 issues and pull requests.
+  APP_REVIEW_SUBMIT_COMMIT: 2401a8d129e207867aae9bb39c0e313eccdff21b
 
 jobs:
   prepare:

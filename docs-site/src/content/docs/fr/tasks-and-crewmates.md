@@ -5,13 +5,13 @@ source:
   "#where-a-task-stands":
     "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "b439081ad954bb46"
+    "ebf508fa38b04a21"
   "#the-task-board":
     "3e251e34b174a872"
   "#a-tasks-card":
     "4364e2928c2d27d5"
   "#a-task-split-into-parts":
-    "c785bee0ef72aedb"
+    "9be64c333b17ce3a"
   "#tags":
     "6bed00f97966b8f6"
   "#steering-a-crewmate":
@@ -91,6 +91,11 @@ Par exemple, une tâche de la réserve sur cet ordinateur affiche <svg class="ta
 Une tâche découpée en parties liste ses parties en dessous.
 Dès que l’une de ses parties démarre, la tâche se range sous En cours, avec ses parties ouvertes en dessous.
 Une tâche en attente y garde la marque En attente, tandis qu’une tâche de la réserve dont les parties font le travail prend la marque de sa partie ouverte la plus urgente, comme En attente de vous pendant que la carte d’une partie attend.
+Cela inclut le travail ouvert sous une partie terminée, comme les réalisations d’un plan fermé comme répondu.
+
+Une tâche avec des parties indique combien de tâches sous elle sont terminées, par exemple 4/9, à tous les niveaux : ses parties, les parties de celles-ci, et ainsi de suite.
+Appuyez sur ce nombre pour replier la tâche : une barre apparaît alors sous son titre, avec un segment pour chacune de ces tâches, d’abord les terminées, puis celles au travail en orange, celles qui vous attendent en bleu et les autres en contour.
+Posez le pointeur sur un segment pour lire le résumé de cette tâche, et cliquez dessus pour l’ouvrir.
 
 Tant qu'une tâche est ouverte ou en cours, une priorité urgente, haute ou basse ajoute une marque à côté de sa marque d'état : <svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5 8 4.5 12 8.5 M4 12.5 8 8.5 12 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Urgente**, <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10 8 6 12 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Haute**, <svg class="task-mark task-mark-dim" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 8 10 12 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Basse**.
 Une tâche de priorité normale n'en montre aucune.
@@ -153,6 +158,7 @@ Pour ouvrir la carte d’une partie, cliquez dessus, ou atteignez-la au clavier 
 
 Une tâche de votre réserve dont les parties font le travail ne vous demande jamais son propre **Démarrer**.
 Le haut de son onglet **Infos** dit plutôt ce qu’attendent ses parties, par exemple « Sa dernière partie attend que vous appuyiez sur Démarrer », et la tâche se ferme d’elle-même une fois ses parties closes.
+Il compte aussi le travail ouvert sous une partie terminée, comme les réalisations d’un plan clos comme répondu.
 
 Quand vous approuvez un plan de deux parties ou plus qui ne se trouve sous aucune autre tâche, ses parties sont classées sous le plan lui-même.
 Le plan reste fermé comme répondu, et l’épingler garde ses parties ouvertes ensemble sous lui dans **Épinglées**.

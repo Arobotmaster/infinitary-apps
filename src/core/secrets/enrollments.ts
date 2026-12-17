@@ -2,6 +2,7 @@ import { HOME } from "@shared/deviceNames";
 import * as m from "@shared/i18n/messages.generated";
 import {
   SECRET_DEVICE_WORDS,
+  SECRET_ENROLL_CARD,
   type SecretApprovals,
   type SecretEnrollInput,
   type SecretsView,
@@ -96,8 +97,21 @@ export class SecretEnrollments {
       this.offeredFrom.delete(device);
       this.labels.delete(`enroll-${device}`);
       this.host.drop(`enroll-${device}`);
-      this.host.withdraw(`card-secrets-enroll-${device}`, SECRET_DEVICE_WORDS.cancelled);
+      this.host.withdraw(`${SECRET_ENROLL_CARD}${device}`, SECRET_DEVICE_WORDS.cancelled);
     }
+  }
+
+  /**
+   * A code card an earlier run of Infinitary left on the stack: the asking
+   * and the passes behind it ended with that run, so its Confirm and allow
+   * would save nothing. It comes down as Secrets starts, and turning the
+   * switch on again asks the device to offer its key anew.
+   */
+  endEarlier(card: string): void {
+    if (!card.startsWith(SECRET_ENROLL_CARD)) return;
+    // A card this run raised holds a pass it can still spend.
+    if (this.host.offering(`enroll-${card.slice(SECRET_ENROLL_CARD.length)}`)) return;
+    this.host.withdraw(card, SECRET_DEVICE_WORDS.restarted);
   }
 
   /** Paired devices on their way to approving: a key's card is up, or the home waits for the key. */
@@ -105,7 +119,7 @@ export class SecretEnrollments {
     const comparing = new Map(
       [...this.offeredFrom]
         .filter(([device]) => this.host.offering(`enroll-${device}`))
-        .map(([device, paired]) => [paired, `card-secrets-enroll-${device}`]),
+        .map(([device, paired]) => [paired, `${SECRET_ENROLL_CARD}${device}`]),
     );
     return [
       ...[...comparing].map(([paired, card]) => ({ paired, state: "comparing" as const, card })),

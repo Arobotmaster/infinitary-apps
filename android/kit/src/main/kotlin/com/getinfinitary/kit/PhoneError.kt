@@ -14,4 +14,10 @@ sealed class PhoneError(private val words: () -> String) : Exception() {
     data object Unconfirmed : PhoneError({ PhoneMessages.`phoneJoinUnconfirmed`() })
 
     class Refused(val reason: String) : PhoneError({ reason })
+
+    /** A kept approval key this phone refuses to sign with. */
+    data object UnusableApproval : PhoneError({ PhoneMessages.`phoneApprovalUnusable`() })
+
+    /** A kept approval record the phone reads but cannot use, which only the person's Set up approvals again replaces. */
+    class DamagedApproval(val damage: ApprovalKey.Damage) : PhoneError({ PhoneMessages.`phoneApprovalDamaged`() })
 }

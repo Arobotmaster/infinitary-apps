@@ -14,7 +14,7 @@ import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
 import { EMPTY_BATCH_RECORD } from "../../src/shared/batches";
 import { scratchDir } from "../helpers/scratchDirs";
 import { panelBody } from "./frames";
-import { seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
+import { hostRepo, seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
 import { launchApp, SHORT_TICK } from "./launch";
 import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
@@ -55,6 +55,8 @@ const DROPPED_SAMPLE = DELIVERY_WORDS["dependency-closed"](
 /** The closed dependency's steer for dropped work it waited on, after its name, from their owner. */
 const DROPPED_WAIT = DROPPED_SAMPLE.slice(DROPPED_SAMPLE.indexOf(`${TITLE}"`) + TITLE.length + 1);
 
+const ORIGIN = "https://github.com/o/meterlab.git";
+
 type Chain = Awaited<ReturnType<typeof startChain>>;
 
 /**
@@ -70,13 +72,7 @@ async function startChain(prefix: string, paused: boolean) {
       .toString()
       .trim();
   const github = await startGitHubStub();
-  github.headOf((branch) => git("rev-parse", `refs/heads/${branch}`));
-  github.onPutIn((sha) => {
-    git("merge", "--ff-only", sha);
-  });
-  github.onBranchDelete((branch) => {
-    git("branch", "-D", branch);
-  });
+  const hosted = hostRepo(github, repoDir, ORIGIN);
   github.setChecks(PASSED);
   github.setOpenedChecks(RUNNING);
   seedGitHubSignIn(userDataDir);
@@ -86,7 +82,7 @@ async function startChain(prefix: string, paused: boolean) {
     path: repoDir,
     name: "meterlab",
     setupKind: "clone",
-    origin: "https://github.com/o/meterlab.git",
+    origin: ORIGIN,
     runsOn: null,
     delivery: "queue-pr",
     rigor: "quick",
@@ -165,6 +161,7 @@ async function startChain(prefix: string, paused: boolean) {
       launched,
       github,
       git,
+      hosted,
       repoDir,
       page,
       cardTitles,
@@ -226,6 +223,7 @@ test("a chained part follows the newer approved version of the part under it", a
     const {
       github,
       git,
+      hosted,
       repoDir,
       page,
       cardTitles,
@@ -254,6 +252,7 @@ test("a chained part follows the newer approved version of the part under it", a
     writeFileSync(join(repoDir, "dial.txt"), "dial\n");
     git("add", "dial.txt");
     git("commit", "-m", "chore: add the dial");
+    git("push", "--quiet", "origin", "main");
     await page.evaluate(([id, words]) => window.infinitary.task.steer(id, words), [
       first,
       `${BRING_FIRST_UP_TO_DATE}, ${CHANGE_FIRST_WORK}`,
@@ -302,15 +301,15 @@ test("a chained part follows the newer approved version of the part under it", a
         timeout: 180_000,
       })
       .toEqual(["merged", "merged", "merged"]);
-    expect(git("log", "--format=%s", "-4", "main").split("\n")).toEqual([
+    expect(hosted("log", "--format=%s", "-4", "main").split("\n")).toEqual([
       chainTitle("third"),
       chainTitle("second"),
       chainTitle("first"),
       "chore: add the dial",
     ]);
-    expect(git("show", "--name-only", "--format=", "main")).toBe("third.txt");
-    expect(git("show", "--name-only", "--format=", "main~1")).toBe("second.txt");
-    expect(git("show", "--name-only", "--format=", "main~2")).toBe("first.txt");
+    expect(hosted("show", "--name-only", "--format=", "main")).toBe("third.txt");
+    expect(hosted("show", "--name-only", "--format=", "main~1")).toBe("second.txt");
+    expect(hosted("show", "--name-only", "--format=", "main~2")).toBe("first.txt");
   });
 });
 
@@ -323,6 +322,7 @@ test("three approved parts merge without rewriting the child on a pure parent re
       const {
         page,
         git,
+        hosted,
         repoDir,
         approve,
         approvedAt,
@@ -354,6 +354,7 @@ test("three approved parts merge without rewriting the child on a pure parent re
       writeFileSync(join(repoDir, "dial.txt"), "dial\n");
       git("add", "dial.txt");
       git("commit", "-m", "chore: add the dial");
+      git("push", "--quiet", "origin", "main");
       await page.evaluate(([id, text]) => window.infinitary.task.steer(id, text), [
         first,
         BRING_FIRST_UP_TO_DATE,
@@ -388,7 +389,7 @@ test("three approved parts merge without rewriting the child on a pure parent re
           timeout: 180_000,
         })
         .toEqual(["merged", "merged", "merged"]);
-      expect(git("log", "--format=%s", "-4", "main").split("\n")).toEqual([
+      expect(hosted("log", "--format=%s", "-4", "main").split("\n")).toEqual([
         chainTitle("third"),
         chainTitle("second"),
         chainTitle("first"),

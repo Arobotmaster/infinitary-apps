@@ -1200,7 +1200,8 @@ describe("the Secrets command's disposable operation proof", () => {
       const res = await shell(granted, [c.verb, ...c.argv], {}, c.command);
       expect(res.exitCode, `${c.command} ${c.verb}: ${res.stdout}`).toBe(0);
       expect(calls, `${c.command} ${c.verb}`).toEqual([{ tool: c.tool, params: c.expected }]);
-      expect(res.stdout).toContain("help[");
+      // A success that answers its call points at no help (INF-13056's forgiving-calls part).
+      expect(res.stdout, `${c.command} ${c.verb}`).not.toContain("--help");
     }
 
     // Bare home view returns task state as TOON with help lines.

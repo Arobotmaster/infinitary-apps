@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "unrelated-work-off-taken-back-message",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Reverting a message leaves your first mate's unrelated work alone",
+      "body": "When you revert your last message, your first mate now undoes only what that message started. Work it did in the same turn for something else stays as it is, and no longer counts as its answer to your message. Before, it could be asked to stop or drop that unrelated work too.",
+      "noPicture": "This changes which work a message counts as its own, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

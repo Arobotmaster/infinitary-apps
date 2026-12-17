@@ -10,8 +10,8 @@ type Held = Pick<CardNotice, "kind" | "cardId">;
  * computer sends"). A moment goes at once when nobody is; otherwise it waits
  * until the last word that someone is there ends, then each goes as its own
  * push, oldest first, in its card's words at that time. A held moment whose
- * card was seen or left the stage is dropped, and every one while the
- * Notifications switch is off. Held moments live in memory only.
+ * card was seen or left the stage is dropped. Held moments live in memory
+ * only.
  */
 export class PhoneHold {
   private held: Held[] = [];
@@ -21,7 +21,6 @@ export class PhoneHold {
     private readonly options: {
       someoneHere: () => boolean;
       send: (notice: CardNotice) => void;
-      switchedOn: () => boolean;
       /** The card's words for `kind` now (`noticeFor`). */
       words: (card: Card, kind: CardNotice["kind"]) => CardNotice;
       /** Whether a phone no longer needs a card's notice (`withdrawable`). */
@@ -47,16 +46,10 @@ export class PhoneHold {
     this.drop();
   }
 
-  /** The Notifications switch changed. */
-  switched(): void {
-    this.drop();
-  }
-
   /** The last word that someone is at a computer ended. */
   left(): void {
     const held = this.held;
     this.held = [];
-    if (!this.options.switchedOn()) return;
     for (const { kind, cardId } of held) {
       const card = this.cards.get(cardId);
       if (card && !this.options.done(card)) this.options.send(this.options.words(card, kind));
@@ -64,10 +57,6 @@ export class PhoneHold {
   }
 
   private drop(): void {
-    if (!this.options.switchedOn()) {
-      this.held = [];
-      return;
-    }
     this.held = this.held.filter((held) => !this.options.done(this.cards.get(held.cardId)));
   }
 }

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "eval-gate-real-cost",
+      "reason": "The developer comparison of an evaluated crewmate's tools with its task commands lets both write card files as real sessions do and reads output and list-price cost beside input; no app behavior changes."
+    }
+  ]
+}

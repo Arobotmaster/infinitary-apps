@@ -50,7 +50,9 @@ const emptyLeaks = (): RunLeaks => ({ entries: [], programs: [], unreadable: [] 
 /** Reuses the task-close reader and birth-checked stop, but a finished run owns its children too. */
 async function endPrograms(root: string, excludeFolders: string[] = []): Promise<RunLeaks> {
   // Node's build scripts also import ownerAlive. Load the core only in a
-  // runner, whose resolver knows the core's shared-module aliases.
+  // runner, whose resolver knows the core's shared-module aliases. An e2e
+  // run's teardown compiles all this reaches, so none of it reaches the
+  // message catalog (src/shared/resourceReadTimeout.ts).
   const { findFolderHolders, endHolder } = await import("../../src/core/placed/folderHolders.ts");
   const leaked = emptyLeaks();
   const reading = await findFolderHolders([root, ...readScratchFolders(root)], {

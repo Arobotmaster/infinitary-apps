@@ -17,6 +17,7 @@ import {
 import type { Said } from "@shared/i18n/said";
 import type { RepoView } from "@shared/repos";
 import type { Forge } from "../forge";
+import type { BatchesOptions } from "./batches";
 import type { Combined, pushBatch } from "./combine";
 import {
   clearMemberRefusal,
@@ -436,7 +437,7 @@ export function recordHeldRefusals(
  */
 export function reconcileCurrentApprovals(
   owner: Pick<HeldAnswersOwner, "now" | "taskNote" | "settle" | "repairRefused"> & {
-    approved: (taskId: string, head: string, repo: RepoView) => boolean | "former-address";
+    approved: BatchesOptions["approved"];
     leftLine?: (left: LinePlace) => void;
     addressMoved: (change: BatchChange, reason: string) => void;
   },
@@ -448,6 +449,7 @@ export function reconcileCurrentApprovals(
   const toSettle: string[] = [];
   for (const entry of [...record.line, ...(record.open?.members ?? [])]) {
     const approved = owner.approved(entry.taskId, entry.head, repo);
+    if (approved === "checking") continue;
     const isHeldMember =
       heldOpen?.members.some((m) => m.taskId === entry.taskId && m.head === entry.head) &&
       !next.repairSet?.sentBack.includes(entry.taskId);

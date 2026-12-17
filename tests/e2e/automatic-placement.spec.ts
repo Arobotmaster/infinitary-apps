@@ -12,9 +12,9 @@ import * as m from "../../src/shared/i18n/messages.generated";
 import {
   AUTOMATIC_COMPUTER,
   PLACEMENT_DEMANDS,
-  PLACEMENT_WAIT,
   placementNamedModelWait,
   placementWait,
+  UNCOMPARED_WAIT,
 } from "../../src/shared/placement";
 import type { TaskDetail } from "../../src/shared/tasks";
 import { scratchDir } from "../helpers/scratchDirs";
@@ -89,7 +89,7 @@ const UNREAD_WAITS = (["resources-unknown", "resources-stale"] as const).map(
 
 /** No comparison yet: none has run, or this computer had no current reading for it. */
 function uncompared(state: string): boolean {
-  return state === PLACEMENT_WAIT || UNREAD_WAITS.includes(state);
+  return state === UNCOMPARED_WAIT.words || UNREAD_WAITS.includes(state);
 }
 
 /** Keep both successful and failed CI runs' observed task and sampler states. */
@@ -116,7 +116,7 @@ async function placementState(detail: () => Promise<TaskDetail>): Promise<string
   const task = await detail();
   if (task.startedAt !== null) return "started";
   const words = task.runsOn?.reason;
-  return words ?? PLACEMENT_WAIT;
+  return words ?? UNCOMPARED_WAIT.words;
 }
 
 /**
@@ -133,11 +133,11 @@ async function startsAfterCpuRelease(
     .poll(
       async () => {
         state = await placementState(detail);
-        return uncompared(state) ? PLACEMENT_WAIT : state;
+        return uncompared(state) ? UNCOMPARED_WAIT.words : state;
       },
       { timeout: 90_000 },
     )
-    .not.toBe(PLACEMENT_WAIT);
+    .not.toBe(UNCOMPARED_WAIT.words);
   const waiting = await detail();
   // Kept before the wait's words are checked, so a run that also waited for
   // memory keeps the reading that made it wait (INF-4891).
@@ -597,7 +597,7 @@ test("a task in an Automatic project naming a model no computer serves waits, an
     const waiting = await detail();
     expect(waiting).toMatchObject({ status: "open", startedAt: null });
     expect(waiting.placement).toBeUndefined();
-    expect(waiting.runsOn?.reason).toBe(placementNamedModelWait(named));
+    expect(waiting.runsOn?.reason).toBe(placementNamedModelWait(named).words);
   } finally {
     if (id)
       await test.info().attach("task.json", {

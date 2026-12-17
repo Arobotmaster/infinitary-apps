@@ -27,6 +27,7 @@ import {
   checkClaudeClient,
   claudeClientIssueReason,
   claudeClientIssueText,
+  LOGIN_IDLE_MS,
   LOGIN_TIMEOUT_MS,
   NO_BROWSER,
   pasteCodeLink,
@@ -263,6 +264,8 @@ export type ClaudeAuthBackendOptions = {
    * absent, nothing is recorded.
    */
   renewalRecord?: string;
+  /** How long a started `claude auth login` may go without printing its link; production `LOGIN_IDLE_MS`. */
+  loginIdleMs?: number;
 };
 
 export class ClaudeAuthBackend implements AccountBackend {
@@ -276,6 +279,7 @@ export class ClaudeAuthBackend implements AccountBackend {
   private readonly readAccess: () => Promise<ClaudeAccessRead>;
   private readonly usageRead: NonNullable<ClaudeAuthBackendOptions["usageRead"]>;
   private readonly renewalRecord: ClaudeRenewalRecord | undefined;
+  private readonly loginIdleMs: number;
 
   constructor(options: ClaudeAuthBackendOptions = {}) {
     const keychain = options.keychain ?? absentKeychain;
@@ -295,6 +299,7 @@ export class ClaudeAuthBackend implements AccountBackend {
       ((dir, readOptions) => readClaudeStore(dir, { ...readOptions, keychain }));
     this.configDir = options.configDir ?? defaultClaudeConfigDir;
     this.pasteCode = options.pasteCode ?? false;
+    this.loginIdleMs = options.loginIdleMs ?? LOGIN_IDLE_MS;
     this.readAccess =
       options.access ??
       (options.readStore || options.available ? async () => ({}) : () => readClaudeAccess());
@@ -358,6 +363,14 @@ export class ClaudeAuthBackend implements AccountBackend {
     if (request.type !== "oauth") {
       throw new Error("A Claude subscription signs in through Claude, not with a key.");
     }
+    // The first step goes before anything that can wait, so the screen
+    // leaves "Connecting" at once and offers Cancel while the checks run.
+    request.bridge.notify({
+      providerId: request.providerId,
+      accountId: request.accountId,
+      kind: "progress",
+      message: m.accountsClaudeChecking(),
+    });
     // No client, no account: the sentence says what to do (F14). An
     // existing machine login changes nothing here - nothing could run it.
     const issue = claudeClientIssueText(await this.client());
@@ -387,6 +400,8 @@ export class ClaudeAuthBackend implements AccountBackend {
 
   /** The vendor's own sign-in into `dir`: a pasted code where work runs, else the browser here. */
   private signInto(request: AccountLoginRequest, dir: string, fresh: boolean): Promise<void> {
+    // A Cancel pressed during the checks before it has no run to stop yet.
+    if (request.bridge.signal?.aborted) return Promise.reject(new Error("Sign in cancelled"));
     return this.pasteCode
       ? this.loginWithPastedCode(request, dir, fresh)
       : this.loginWithBrowser(request, dir, fresh);
@@ -599,6 +614,7 @@ export class ClaudeAuthBackend implements AccountBackend {
           message: "Opening Claude in your browser to sign in...",
         });
         let ran: Awaited<ReturnType<RunClaude>>;
+        const silent = this.silentLimit(() => asked, stopped);
         try {
           ran = await this.run(["auth", "login", "--claudeai"], dir, {
             timeoutMs: left,
@@ -640,6 +656,8 @@ export class ClaudeAuthBackend implements AccountBackend {
           // not the thrown timer, says whether this sign-in finished.
           if (await this.newLogin(dir, decision.before)) return { kind: "signed_in" };
           throw caught;
+        } finally {
+          clearTimeout(silent);
         }
         // The store is the authority, not the exit code, and not the page the
         // vendor showed. A failed exchange still redirects there.
@@ -659,6 +677,20 @@ export class ClaudeAuthBackend implements AccountBackend {
       bridge.signal?.removeEventListener("abort", stop);
       stop();
     }
+  }
+
+  /**
+   * The vendor's login prints its link as soon as it starts. One that has
+   * printed none within `loginIdleMs` is stopped through its paste, with
+   * words, rather than left to the five-minute limit.
+   */
+  private silentLimit(
+    asked: () => boolean,
+    stopped: (reason: unknown) => void,
+  ): ReturnType<typeof setTimeout> {
+    return setTimeout(() => {
+      if (!asked()) stopped(new Error(m.accountsClaudeLoginSilent()));
+    }, this.loginIdleMs);
   }
 
   /** The machine login is already here: say so, and do not open a browser. */
@@ -705,6 +737,7 @@ export class ClaudeAuthBackend implements AccountBackend {
           : await this.loginDecision(dir, true);
         if (decision.kind !== "login") return decision;
         let ran: Awaited<ReturnType<RunClaude>>;
+        const silent = this.silentLimit(() => asked, stopped);
         try {
           ran = await this.run(["auth", "login", "--claudeai"], dir, {
             timeoutMs: LOGIN_TIMEOUT_MS,
@@ -738,6 +771,8 @@ export class ClaudeAuthBackend implements AccountBackend {
         } catch (caught) {
           if (await this.newLogin(dir, decision.before)) return { kind: "signed_in" };
           throw caught;
+        } finally {
+          clearTimeout(silent);
         }
         return (await this.newLogin(dir, decision.before, ran.code))
           ? { kind: "signed_in" }

@@ -114,10 +114,12 @@ const windowEnded = (opened: LaunchedApp) =>
  * command for good, forgetting its background so nothing starts it again;
  * the command leaves the window a grant of a Mac of the new home at its
  * next number and starts this computer's work for it; the window starts
- * over and opens as a window of the new home, and the computer that runs
- * work follows. Data: a scratch home with the agent file Start at login
- * keeps while it is off. Completion signal: the window's Remote control
- * reads in reach of the new home, and the work mode reads in reach of it.
+ * over and opens as a window of the new home, and the work mode that ran
+ * on the new home's computer ends once the first mate took its work over
+ * (docs/devices.md, "The work already there"). Data: a scratch home with
+ * the agent file Start at login keeps while it is off. Completion signal:
+ * the window's Remote control reads in reach of the new home, and the work
+ * mode's run ended as stopped.
  * Platform prerequisites: none beyond the command's own (Xvfb on Linux).
  * Shared resources: a loopback port for each launch and the work mode, each claimed.
  */
@@ -164,8 +166,13 @@ test("a first mate started by a command moves from the window beside it: the com
     expect(existsSync(join(proDir, "moved-away"))).toBe(true);
   });
 
-  await test.step("the window opens as a window of the new home, and the work computer follows it", async () => {
+  await test.step("the window opens as a window of the new home, and the work mode there ended", async () => {
     if (!mini) throw new Error("The work mode never started the first mate.");
+    // The work mode's own run ends once the first mate took its work over.
+    let ended: string | undefined;
+    void home.run.ended.then((how) => {
+      ended = how;
+    });
     await mini;
     const again = await launchApp({
       userDataDir: proDir,
@@ -177,7 +184,7 @@ test("a first mate started by a command moves from the window beside it: the com
       "in-reach",
       { timeout: 90_000 },
     );
-    await expect.poll(() => home.run.state().contact, { timeout: 90_000 }).toBe("in-reach");
+    await expect.poll(() => ended, { timeout: 90_000 }).toBe("stopped");
     await openDevices(again.page);
     await expect(again.page.locator('[data-device-row="this-mac"]')).toContainText(
       m.settingsDevicesLivesThere(),

@@ -965,12 +965,15 @@ export class CrewBrief {
 
   /**
    * How runbooks serve this task, as its crewmate's open read them from the
-   * task's policy (`disablePersonalResources` and `runbooks`,
-   * docs/managed-policy.md), so a policy notice adds nothing its dispatch
+   * task's policy (`disablePersonalResources`, `runbooks` and its
+   * computer's `allowedInstallSources`, docs/managed-policy.md), so a policy notice adds nothing its dispatch
    * kept out.
    */
   private runbookServing(taskId: string): CrewServing {
-    return crewServing(this.options.policyOf?.(taskId) ?? NO_POLICY);
+    return crewServing(
+      this.options.policyOf?.(taskId) ?? NO_POLICY,
+      this.options.computerPolicyOf?.(taskId),
+    );
   }
 
   /**

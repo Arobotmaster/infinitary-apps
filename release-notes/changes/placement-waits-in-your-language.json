@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "placement-waits-in-your-language",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "Why a task waits for a computer now reads in your language",
+      "body": "When a task on Automatic waits for a computer with room, for the model you named, or for room set aside for other tasks that are starting, its row in the Tasks panel, its line in Activity and the Computer choice row in its details now say why in the language you chose in Settings, and so does your phone. A wait that lists each computer's own reasons still reads in English.",
+      "picture": {
+        "dark": "placement-waits-in-your-language-dark.webp",
+        "light": "placement-waits-in-your-language-light.webp",
+        "alt": "The Tasks panel in German: a queued task's row says, in German, that it waits for a compatible computer with free processing capacity to start, and since when"
+      },
+      "noDocsSite": "The docs site does not quote a task's wait, and Settings' Language section already says some parts still show English, which stays true.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

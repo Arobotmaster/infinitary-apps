@@ -20,6 +20,7 @@
   "projectFilesFaultsTitle": "أخطاء في ملفات المشروع عند الإيداع {commit}",
   "projectFilesHeldRule": "تحتفظ القاعدة {rule} بآخر نسخة طُبّقت.",
   "projectFilesHeldSettings": "تحتفظ الإعدادات بآخر نسخة طُبّقت.",
+  "projectFilesLearnMore": "اعرف المزيد",
   "projectFilesMergeAdd": "الدمج يضيف القاعدة {rule} وهي متوقفة.",
   "projectFilesMergeBoth": "الدمج يغيّر موجّه القاعدة {rule} واسمها أو أوقاتها.",
   "projectFilesMergeChecksOff": "الدمج يوقف طلب فحوصات طلبات السحب لهذا المستودع.",

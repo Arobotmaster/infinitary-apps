@@ -25,13 +25,34 @@
 
 <h3 align="center">Your own AI studio.</h3>
 
-https://github.com/user-attachments/assets/f15c3a82-bd19-441c-b503-4f00987e46d9
+[English](README.md) · [العربية](README.ar.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-Hant.md)
 
 Run agents at extreme velocity. The endgame harness for the most ambitious minds.
 
+<table>
+  <tr>
+    <td>
+      <a href="https://youtu.be/qAfbI1Y8hzk">Watch the coding session on YouTube</a><br />
+      Two hours of real work with Infinitary.
+    </td>
+    <td>
+      <a href="https://youtu.be/qAfbI1Y8hzk"><img src="https://i.ytimg.com/vi/qAfbI1Y8hzk/maxresdefault.jpg" alt="Watch the coding session on YouTube" width="240" /></a>
+    </td>
+  </tr>
+</table>
+
 Infinitary is a free, open source desktop app for macOS, Linux and Windows. You tell one first mate what you want, by typing or by holding a key and speaking. It plans the work and hands each task to a crewmate, an AI agent that does that one task in its own working copy. The work comes back to you as cards: a decision to make, or a result to see.
 
-**No sessions to babysit. No walls of text. No diffs to review. No vendor lock-in.**
+Works with the AI you already pay for: Claude, Codex (ChatGPT), Grok, Copilot, Kimi Code, OpenRouter, Amazon Bedrock or a custom API.
+
+**[Download for macOS](https://getinfinitary.com/downloads/#macos)** · **[Linux](https://getinfinitary.com/downloads/#linux)** · **[Windows (experimental)](https://getinfinitary.com/downloads/#windows)** · **[iPhone and iPad](https://apps.apple.com/app/infinitary/id6838484382)**
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="resources/readme/studio-dark.webp" />
+    <img src="resources/readme/studio-light.webp" alt="The full Infinitary window shows a merge card with a before-and-after comparison and two other tasks in progress" width="800" />
+  </picture>
+</p>
 
 ## No sessions to babysit.
 
@@ -51,10 +72,10 @@ Infinitary is a free, open source desktop app for macOS, Linux and Windows. You 
 
 ## And more
 
-- **Intelligent model routing.** - Use the full power of every AI model you have. Infinitary gives each task the right model.
-- **Subconscious thinking.** - System One models such as Jev is a first-class primitive in Infinitary, facilitating quick and efficient decision making while your bigger models think the hard things through.
-- **Automate repetitive work.** - Give your chores to your first mate and watch it get done. It runs the schedules you set, answers research questions on a card and drives a web page while you watch.
-- **Make it personal.** - Tell your first mate to make [custom widgets](https://docs.getinfinitary.com/panels/) that turn Infinitary into exactly what you need. Tell it how you like work done, and it keeps that as memory for every task after.
+- **Intelligent model routing.** Use the full power of every AI model you have. Infinitary gives each task the right model.
+- **Subconscious thinking.** System One models such as Jev make the quick decisions while your bigger models think the hard things through.
+- **Automate repetitive work.** Give your chores to your first mate and watch it get done. It runs the schedules you set, answers research questions on a card and drives a web page while you watch.
+- **Make it personal.** Tell your first mate to make [custom widgets](https://docs.getinfinitary.com/panels/) that turn Infinitary into exactly what you need. Tell it how you like work done, and it keeps that as memory for every task after.
 
 Watch each of these at [getinfinitary.com](https://getinfinitary.com).
 
@@ -111,3 +132,13 @@ Pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the Contrib
 ## License
 
 Infinitary Labs, Inc. licenses its own code and documentation under the [MIT License](LICENSE). [NOTICE](NOTICE) identifies separately licensed components and credits.
+
+## Star history
+
+<a href="https://www.star-history.com/?repos=infinitary-labs%2Finfinitary-apps&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=infinitary-labs/infinitary-apps&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=infinitary-labs/infinitary-apps&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=infinitary-labs/infinitary-apps&type=date&legend=top-left" />
+ </picture>
+</a>

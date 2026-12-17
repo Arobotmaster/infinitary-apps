@@ -150,6 +150,7 @@ describe("the window's Take over on a Windows PC", () => {
           asked.push(`password: ${reason}`);
           return answers.password;
         },
+        passwordSet: async () => undefined,
       },
     );
     return { asked, authentication };

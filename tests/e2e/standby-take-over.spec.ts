@@ -42,7 +42,9 @@ import { pressKey } from "./windowKeys";
  * mini's copy; the captain presses Take over by keys and confirms, with a
  * stand-in for Touch ID. Mac Studio brings in Mac mini's newer copy first,
  * starts the first mate as the app on its own folder at the address it
- * said, with the next number, and its own work follows it there. Mac mini
+ * said, with the next number, and hands its own work to that first mate,
+ * whose run of its work mode then ends (docs/devices.md, "The work already
+ * there"). Mac mini
  * runs on this same computer and dials the home at loopback, where a
  * computer never follows another address (`src/core/helper/homePlace.ts`),
  * so a separate computer following the copy's address is
@@ -52,7 +54,8 @@ import { pressKey } from "./windowKeys";
  * which shows that it stepped down and what never reached Mac Studio.
  *
  * Promised result: the window's own Take over, confirmed, makes Mac Studio
- * home number 2 holding Mac mini's newer copy, which its own work follows;
+ * home number 2 holding Mac mini's newer copy, with its own work handed to
+ * the first mate there and its work mode ended;
  * the old home, started again, ends its own process with no click, keeps a
  * window's grant to Mac Studio at number 2 with its record set aside, and
  * its window controls the new home in reach and reads Stepped down under
@@ -286,7 +289,7 @@ test("a copy's window takes over once the home is gone, bringing in the newer co
     apps.splice(apps.indexOf(studioWindow), 1);
   });
 
-  await test.step("Mac Studio is home 2, holding Mac mini's newer copy, and its own work follows it", async () => {
+  await test.step("Mac Studio is home 2, holding Mac mini's newer copy, and its own work went to that first mate", async () => {
     expect(readHomeNumber(join(studioRoot, "devices"))).toBe(2);
     const record = readTakeOver(studioRoot);
     expect(record).toMatchObject({
@@ -296,7 +299,13 @@ test("a copy's window takes over once the home is gone, bringing in the newer co
     });
     if (!studio) throw new Error("The work mode never started the first mate.");
     const home = await studio;
-    await expect.poll(() => studioRun.state().contact, { timeout: 90_000 }).toBe("in-reach");
+    // Its work mode's run ends once the first mate there took its work over
+    // (docs/devices.md, "The work already there"), so Mac Studio is one device.
+    let ended: string | undefined;
+    void studioRun.ended.then((how) => {
+      ended = how;
+    });
+    await expect.poll(() => ended, { timeout: 90_000 }).toBe("stopped");
     // The first mate there knows Mac Studio as itself, never as a copy of its own.
     const list = await home.page.evaluate(() => window.infinitary.devices.standby.list());
     expect(list.standbys.map((each) => each.deviceId)).not.toContain(deviceId);

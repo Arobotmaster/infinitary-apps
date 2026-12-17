@@ -75,6 +75,36 @@
         <decimal value="0" />
       </disabledValue>
     </policy>
+    <policy name="DisablePersonalResources" class="Both" displayName="$(string.DisablePersonalResources)" explainText="$(string.DisablePersonalResources_Explain)" key="Software\Policies\Infinitary" valueName="disablePersonalResources">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DisableClaudePluginSkills" class="Both" displayName="$(string.DisableClaudePluginSkills)" explainText="$(string.DisableClaudePluginSkills_Explain)" key="Software\Policies\Infinitary" valueName="disableClaudePluginSkills">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DisableRepositorySkills" class="Both" displayName="$(string.DisableRepositorySkills)" explainText="$(string.DisableRepositorySkills_Explain)" key="Software\Policies\Infinitary" valueName="disableRepositorySkills">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
     <policy name="AllowedApprovalModes" class="Both" displayName="$(string.AllowedApprovalModes)" explainText="$(string.AllowedApprovalModes_Explain)" presentation="$(presentation.AllowedApprovalModes)" key="Software\Policies\Infinitary">
       <parentCategory ref="Infinitary" />
       <supportedOn ref="SUPPORTED_INFINITARY" />
@@ -100,6 +130,37 @@
       </elements>
     </policy>
     <policy name="AllowManagedHooksOnly" class="Both" displayName="$(string.AllowManagedHooksOnly)" explainText="$(string.AllowManagedHooksOnly_Explain)" key="Software\Policies\Infinitary" valueName="allowManagedHooksOnly">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="AllowedMcpServers" class="Both" displayName="$(string.AllowedMcpServers)" explainText="$(string.AllowedMcpServers_Explain)" presentation="$(presentation.AllowedMcpServers)" key="Software\Policies\Infinitary">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <elements>
+        <list id="AllowedMcpServers_Entries" key="Software\Policies\Infinitary\allowedMcpServers" valuePrefix="" />
+      </elements>
+    </policy>
+    <policy name="DeniedMcpTools" class="Both" displayName="$(string.DeniedMcpTools)" explainText="$(string.DeniedMcpTools_Explain)" presentation="$(presentation.DeniedMcpTools)" key="Software\Policies\Infinitary">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <elements>
+        <list id="DeniedMcpTools_Entries" key="Software\Policies\Infinitary\deniedMcpTools" valuePrefix="" />
+      </elements>
+    </policy>
+    <policy name="AllowedInstallSources" class="Both" displayName="$(string.AllowedInstallSources)" explainText="$(string.AllowedInstallSources_Explain)" presentation="$(presentation.AllowedInstallSources)" key="Software\Policies\Infinitary">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <elements>
+        <list id="AllowedInstallSources_Entries" key="Software\Policies\Infinitary\allowedInstallSources" valuePrefix="" />
+      </elements>
+    </policy>
+    <policy name="RestrictLoopbackMcp" class="Both" displayName="$(string.RestrictLoopbackMcp)" explainText="$(string.RestrictLoopbackMcp_Explain)" key="Software\Policies\Infinitary" valueName="restrictLoopbackMcp">
       <parentCategory ref="Infinitary" />
       <supportedOn ref="SUPPORTED_INFINITARY" />
       <enabledValue>

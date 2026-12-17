@@ -7,6 +7,7 @@ import type { AutomationOrigin } from "../tasks/taskOrigin";
 import { TaskService } from "../tasks/taskService";
 import { withAskAttribution } from "./askAttribution";
 import { AskCapture, type TurnOrigin } from "./askCapture";
+import { creditedAsks } from "./takeBack";
 
 // INF-2010: unrelated work in the same turn must not acquire the captain's
 // prototype request. Exercise the shared action boundary, not text matching.
@@ -321,6 +322,108 @@ describe("a filing's one source", () => {
                   expect(attached, label).toBe(true);
               }
       expect(cases).toBe(768);
+    } finally {
+      db.close();
+    }
+  });
+});
+
+// INF-8248's rule, from the goal "a first mate tool call that sets ask_id to
+// "" is saved in no captain message's delivery record": an action is saved
+// for the messages its ask_id names; for none when it gives ask_id "", or an
+// origin and no ask_id; and for every message the turn read only when it
+// names neither. The take-back gate counts a call for the same messages,
+// except a list-form ask_id, which INF-14119 owns. Checked in every
+// combination of three tools, up to two read messages, one run or one card
+// choice read, six ask_id forms and four origin forms.
+describe("the messages an action's delivery is saved for", () => {
+  const run: TurnOrigin = {
+    origin: { kind: "automation", ruleId: "91e2cfe0", name: "Outside intake", run: 1277 },
+    refs: ["91e2cfe0", "91e2cfe0#1277"],
+  };
+  const click: TurnOrigin = {
+    origin: {
+      kind: "chose",
+      cardId: "card-intake-plan",
+      card: "Plan the meter's wake-up check",
+      choice: "Start it",
+    },
+    refs: ["card-intake-plan"],
+  };
+
+  it("credits only the named messages, none for an empty ask_id or a lone origin, and every read one otherwise", async () => {
+    const db = openInMemoryDatabase();
+    const tasks = new TaskService({ db, strict: true });
+    let sources: TurnOrigin[] = [];
+    const capture = new AskCapture(tasks, undefined, () => sources);
+    const first = capture.open({ text: "where are we on the phone layout?" });
+    const second = capture.open({ text: "and the tablet one?" });
+    let cases = 0;
+    const ran = { empty: 0, loneOrigin: 0, omitted: 0, named: 0 };
+    let refused = 0;
+    try {
+      for (const name of ["emit_card", "create_task", "settle_task"])
+        for (const read of [[], [first.id], [first.id, second.id]])
+          for (const held of [[], [run], [click]])
+            for (const asks of ["omitted", "empty", "first", "second", "list", "both"] as const)
+              for (const origin of [undefined, "", "91e2cfe0#1277", "card-intake-plan"]) {
+                cases += 1;
+                sources = held;
+                const readSet = new Set(read);
+                capture.select(read.at(-1));
+                let credited: readonly string[] | undefined;
+                const tool = withAskAttribution(
+                  boundTool({
+                    name,
+                    label: "Act",
+                    description: "Act on the turn",
+                    parameters: Type.Object({}),
+                    run: async () => {
+                      credited = capture.credited(readSet);
+                      return { text: "done" };
+                    },
+                  }),
+                  capture,
+                  (id) => readSet.has(id),
+                );
+                const askId = {
+                  omitted: undefined,
+                  empty: "",
+                  first: first.id,
+                  second: second.id,
+                  list: [first.id],
+                  both: [first.id, second.id],
+                }[asks];
+                const params = {
+                  ...(askId !== undefined ? { ask_id: askId } : {}),
+                  ...(origin !== undefined ? { origin } : {}),
+                };
+                // A refusal throws before any promise exists, so only try
+                // catches it; a refused call saves nothing and is skipped.
+                try {
+                  await tool.run(params);
+                } catch {
+                  refused += 1;
+                }
+                const label = `${name}, read ${read.length} message(s), held ${held.map(({ refs }) => refs[0]).join("+") || "nothing"}, ask_id ${asks}, origin ${origin}`;
+                if (credited === undefined) continue;
+                const named = Array.isArray(askId) ? askId : askId ? [askId] : [];
+                const expected =
+                  named.length > 0 ? named : asks === "empty" || origin ? [] : [...readSet];
+                expect(credited, label).toEqual(expected);
+                if (!Array.isArray(askId))
+                  expect(creditedAsks(params, readSet), label).toEqual(credited);
+                if (read.length === 0) continue;
+                if (named.length > 0) ran.named += 1;
+                else if (asks === "empty") ran.empty += 1;
+                else if (origin) ran.loneOrigin += 1;
+                else ran.omitted += 1;
+              }
+      expect(cases).toBe(648);
+      // Each way of naming ran with a message read, and some calls were
+      // refused, so neither the record nor the refusals went unchecked.
+      for (const [way, count] of Object.entries(ran)) expect(count, way).toBeGreaterThan(0);
+      expect(refused).toBeGreaterThan(0);
     } finally {
       db.close();
     }

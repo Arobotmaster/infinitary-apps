@@ -877,12 +877,14 @@ export function summaryOf(
 /**
  * How far a task's parts are along (INF-3823's plan, direction B, the
  * captain's choice "Every task filed under it, reviews and dropped ones
- * included, as the app counts today"): every task filed under it, finished
- * or dropped ones counted as finished, from the row's own counts. Null on a
- * task with no parts.
+ * included, as the app counts today"): every task filed under it at any
+ * depth (INF-13436's plan, the captain's choice "Count and bar read the
+ * whole tree"), finished or dropped ones counted as finished, from the
+ * row's own counts - its tree's where the host sent them, its direct parts'
+ * otherwise. Null on a task with no parts.
  */
 export function partsCountOf(task: PanelTaskRow): { closed: number; total: number } | null {
-  const { closed, total } = task.children;
+  const { closed, total } = task.children.tree ?? task.children;
   return total > 0 ? { closed, total } : null;
 }
 
@@ -917,24 +919,81 @@ export type PartSegment = {
 };
 
 /**
- * A collapsed parent's bar: one segment per part, the finished ones first,
- * in the order they closed, then each open part in its order - waiting on
- * you, working now, or not finished. The board lists every open task, so a
- * part the board does not hold is finished; a count the board cannot match
- * reads not finished. Each segment names its part (INF-4147's plan,
- * direction B), so a rest on it opens that part's summary: a finished part
- * from the row's `closedIds`, an open one from the board; a segment with no
- * name to give (an older home's finished parts, or padding) names none.
+ * The closed tasks the board holds under each task, by parent: the parents
+ * of live work, each list in the order they closed, as the host's
+ * `closedIds` lists them.
+ */
+const closedPartsByBoard = new WeakMap<PanelTaskBoard, ReadonlyMap<string, PanelTaskRow[]>>();
+
+function closedPartsOf(board: PanelTaskBoard): ReadonlyMap<string, PanelTaskRow[]> {
+  let parts = closedPartsByBoard.get(board);
+  if (!parts) {
+    const next = new Map<string, PanelTaskRow[]>();
+    for (const task of board.tasks) {
+      if (task.parentId === null || (task.status !== "done" && task.status !== "dropped")) continue;
+      const list = next.get(task.parentId) ?? [];
+      list.push(task);
+      next.set(task.parentId, list);
+    }
+    for (const list of next.values())
+      list.sort((a, b) => (a.closedAt ?? 0) - (b.closedAt ?? 0) || a.createdAt - b.createdAt);
+    parts = next;
+    closedPartsByBoard.set(board, parts);
+  }
+  return parts;
+}
+
+/**
+ * The open tasks under a task at any depth, in the order the bar draws
+ * them: each open part by priority then age, followed by the open tasks
+ * under it, then the open tasks under each finished part the board holds,
+ * in the order those parts closed. The board holds every parent of live
+ * work, so no open task under the task is missed.
+ */
+function openTreeOf(board: PanelTaskBoard, task: PanelTaskRow): PanelTaskRow[] {
+  const open = openPartsOf(board);
+  const closed = closedPartsOf(board);
+  const listed: PanelTaskRow[] = [];
+  // A row met twice would be a loop of parents, which the graph refuses to write.
+  const seen = new Set<string>([task.id]);
+  const walk = (id: string) => {
+    for (const part of [...(open.get(id) ?? []), ...(closed.get(id) ?? [])]) {
+      if (seen.has(part.id)) continue;
+      seen.add(part.id);
+      if (part.status !== "done" && part.status !== "dropped") listed.push(part);
+      walk(part.id);
+    }
+  };
+  walk(task.id);
+  return listed;
+}
+
+/**
+ * A collapsed parent's bar: one segment per task its count reads
+ * (`partsCountOf`), the finished ones first, in the order they closed, then
+ * each open one in its order - waiting on you, working now, or not
+ * finished. With the host's tree counts the bar reads every task under it
+ * at any depth, so work under a finished part shows (INF-13436's plan, the
+ * captain's choice "Count and bar read the whole tree"), each open task in
+ * `openTreeOf`'s order; without them, its direct parts. The board lists
+ * every open task, so a task the board does not hold is finished; a count
+ * the board cannot match reads not finished. Each segment names its task
+ * (INF-4147's plan, direction B), so a rest on it opens that task's
+ * summary: a finished one from the row's `closedIds`, an open one from the
+ * board; a segment with no name to give (an older home's finished parts,
+ * or padding) names none.
  */
 export function partsBarOf(board: PanelTaskBoard, task: PanelTaskRow): PartSegment[] {
   const count = partsCountOf(task);
   if (!count) return [];
-  const closedIds = task.children.closedIds ?? [];
+  const { tree } = task.children;
+  const closedIds = tree?.closedIds ?? task.children.closedIds ?? [];
   const bar: PartSegment[] = Array.from({ length: count.closed }, (_, index) => ({
     state: "done" as const,
     id: closedIds[index] ?? null,
   }));
-  for (const part of openPartsOf(board).get(task.id) ?? []) {
+  const open = tree ? openTreeOf(board, task) : (openPartsOf(board).get(task.id) ?? []);
+  for (const part of open) {
     if (bar.length >= count.total) break;
     const group = nowGroupOf(part);
     const state = group === "waiting" ? "waiting" : group === "working" ? "working" : "rest";

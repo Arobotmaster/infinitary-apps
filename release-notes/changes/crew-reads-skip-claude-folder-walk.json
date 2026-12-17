@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "crew-reads-skip-claude-folder-walk",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "The app pauses less when crewmates look up tasks that ran on Claude",
+      "body": "When a crewmate or the app looked up a task that ran on Claude and its conversation file was no longer where Claude keeps it, as after Claude clears old conversations, the app searched every folder Claude keeps for your projects, and paused while it searched. It did this again on every lookup of that task, and with thousands of folders each search could take a noticeable moment. The app now searches once, in the background, and remembers what it found.",
+      "noPicture": "Nothing on screen changes: the app pauses less often while crewmates look up older tasks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

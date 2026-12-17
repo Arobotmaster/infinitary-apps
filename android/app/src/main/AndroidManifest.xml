@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- The phone's pairing and pin live in no backup: a restored phone joins again with its own key.
@@ -15,14 +16,21 @@
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/no_backup"
+        android:icon="@mipmap/ic_launcher"
         android:label="Infinitary"
         android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:theme="@style/Theme.Infinitary">
+        <!-- Google Play's adaptive rules: the window fills any display, split screen and free-form included, and a turn, a fold
+             or a resize changes the window without making it again, so the card, its scroll, the draft, typed text, the
+             keyboard and playback stay (docs/android.md, "Tablets and foldables"). A new language or theme still makes it
+             again. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -34,8 +42,23 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="infinitary" android:host="join" />
             </intent-filter>
+            <!-- The three app shortcuts a press and hold on the app's icon offers (docs/android.md, "App shortcuts"). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
-        <!-- An opened card file's copy, lent to the system viewer or share sheet with a read grant (docs/android.md, "Files on a card"). -->
+        <!-- The app shortcuts' panel: its own task, kept out of Recents, so it draws over the app in use and closes back
+             to it. Never shown over the lock screen. It keeps itself through a turn or a keyboard so a send is never lost
+             to a remade window. -->
+        <activity
+            android:name=".ShortcutActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.Infinitary.Panel"
+            android:windowSoftInputMode="adjustResize|stateVisible"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|fontScale|density|locale|layoutDirection" />
+        <!-- An opened card file's copy, lent to the system viewer or share sheet with a read grant (docs/android.md, "Files on a card"),
+             and the picture Take photo lends the system camera to write (docs/android.md, "Home"). -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.cardfiles"
@@ -45,6 +68,35 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/card_files" />
         </provider>
+
+        <!-- Card alerts (docs/android.md, "Card alerts"): FCM starts only once the person turns alerts on, and no
+             Analytics is in the app; these say so to Firebase before it reads anything else. -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_deactivated" android:value="true" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="cards" />
+        <service
+            android:name=".CardAlertService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".CardAlertResync"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- The home screen widget (docs/android.md, "The home screen widget"). -->
+        <receiver
+            android:name=".InfinitaryWidgetReceiver"
+            android:exported="true"
+            android:label="Infinitary">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/glance_widget" />
+        </receiver>
     </application>
 
 </manifest>

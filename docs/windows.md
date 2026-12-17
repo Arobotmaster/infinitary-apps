@@ -43,6 +43,13 @@ A failed step says what failed, installs nothing further, and offers to try agai
 A run of the app with no window (`docs/run.md`) has nobody to ask, so it ends with the reason, and a run from source keeps Pi's own lookup.
 Moving to a newer Git for Windows changes the version, file, address, SHA-256 and size together, each read from the release's own page.
 
+## Windows PowerShell
+
+The app runs its own scripts in Windows' own PowerShell, found by its path under the system folder, never by the search path (`windowsPowerShell`, `src/core/storage/ownerOnly.ts`): a data folder's access lists, the Git for Windows installer's signature, an update's hand-over and a reset's restart, a Windows PC's own copy, its Task Scheduler lookup, its network browsing and announcing, its firewall reading and an administrator's policy.
+Each starts with its module path pinned to that PowerShell's own modules folder (`windowsPowerShellEnv`), since every script uses only modules Windows ships.
+PowerShell 7 hands every program it starts a module path that names its own module folders first, and Windows PowerShell started with that path loads PowerShell 7's copies of the modules both ship, of which the Security module, holding `Get-Acl` and `Get-AuthenticodeSignature`, does not load; so without the pin an app started from a PowerShell 7 terminal would refuse its data folder with "Infinitary could not check this folder" and could not check Git for Windows' installer.
+A step that runs in the person's terminal gets no module path instead, so Windows PowerShell builds its own there, the person's own module folders included (`docs/required-actions.md`, "A step that runs in your terminal").
+
 ## Antigravity
 
 Infinitary finds an installed Antigravity (`agy.exe`) on Windows by checking `%LOCALAPPDATA%\agy\bin` first — where Antigravity's `install.ps1` puts it — then the search path (`src/core/antigravity/agyExecutable.ts`), so installing Antigravity while the app or a work computer's runner is running enables it without a restart (`docs/antigravity-client.md`, "Finding and starting the program").
@@ -53,11 +60,13 @@ Every start of `agy.exe` passes `windowsHide: true` (`acpConnection.ts`, `antigr
 Infinitary at its first launch on a Windows PC joins a first mate on a Mac, a Linux computer or another Windows PC by a pasted link or by that computer's address (`docs/view.md`, "Joining"), and both controls it and runs its work, as a Mac that joined by its window does (`systemRunsWork` in `src/shared/devices.ts`).
 Its work runs while its person is signed in to Windows, started by their own Task Scheduler with no administrator (`docs/helper.md`, "In the background").
 A second Windows account on a Windows home runs that home's work too, by a line for PowerShell (`docs/devices.md`, "Joining by a command").
-Its home sends it no update, so its row on Settings -> Devices says to install the newer Infinitary on that PC.
-Its window names a newer version of its own copy and installs nothing, since the installer would end the work it runs mid-run (`docs/alpha.md`, "Updates on Windows").
+Its home updates its work over the connection, which keeps a copy of Infinitary of its own under `%LOCALAPPDATA%`, apart from the installed app (`docs/helper.md`, "A Windows PC's own copy"; `docs/devices.md`, "Updating a Windows PC"); a PC from before that change is sent no update, and its row on Settings -> Devices says to install the newer Infinitary there.
+Once its work keeps that copy, its window follows the home's version through the installer while nobody uses it, which leaves the copy running; before that it installs nothing, since the installer would end the work it runs mid-run (`docs/alpha.md`, "Updates on Windows").
 It says who it is by its user's security identifier, which Windows' own `whoami` reads, since a Windows user has no number (`docs/devices.md`, "Joining").
-Windows refuses to replace a file another program holds open, as one may the moment the file appears, so a join that knows the home's name already, as the window's work setup does, puts the grant the PC keeps (`home.json`) in place with that name in one write (`JoinedHome.join`, `src/core/devices/joinedHome.ts`), and a join keeps the home's name and where the PC runs, heard in its one welcome, in one write too (`JoinedHome.heard`).
-A command's join still puts the grant in place, or a changed address on it, before its dial hears the home, and a run keeps the addresses, the name and where it runs from one welcome each in a write of its own, so each of those writes can still meet a program holding the file.
+Windows refuses to replace a file another program holds open, as one may the moment the file appears, so a join that knows the home's name already, as the window's work setup does, puts the grant the PC keeps (`home.json`) in place with that name in one write (`JoinedHome.join`, `src/core/devices/joinedHome.ts`).
+A command's join holds the grant in memory through its one dial and then puts it in place with what the home's welcome said, its name and where the PC runs, in one write too, as it keeps a changed address with them when it finds its home again (`docs/helper.md`, "Joining").
+A run keeps what each welcome said - the address the home answered at with the others it offers, its name and where the PC runs - in one write as well, and says the system's reason when that write is refused, works on with what it heard and tries again at the next welcome (`docs/helper.md`, "Running").
+The window that controls the home keeps each welcome's addresses and the home's name in its own record (`userData/joined/home.json`) in one write too, logs the system's reason when that write is refused, and tries again at the next welcome, which tells all of it again (`ViewBackend`, `src/main/view/viewBackend.ts`).
 It finds its home again through Windows' own network browsing, made through Windows PowerShell (`src/core/devices/windowsDnsSd.ts`), and joins by an address with Windows' own SSH (`ssh.exe`), by the person's key alone.
 A Windows home reads Windows Defender Firewall's policy and, where it keeps devices out, Settings -> Devices shows the one line to run in PowerShell as an administrator (`docs/devices.md`, "A home's firewall").
 
@@ -82,6 +91,7 @@ Adding Windows to that set is a major change to the published contract that brea
 Secrets work on Windows as on a Mac or Linux computer (`docs/secrets.md`): the installed app on the person's own data folder offers Settings -> Secrets and the crew's `infinitary-secrets-axi`.
 The root and the rules' head live in Windows Credential Manager, for this person on this PC alone, under `Infinitary Secrets/root` and `Infinitary Secrets/authority-head`, which Credential Manager lists under Windows Credentials.
 Each allow is confirmed with Windows Hello, or with the person's Windows password where Hello is off.
+Where Hello is off and the account has no password, that dialog can confirm nobody: once the person presses OK there with nothing typed, Settings and the card say to set a password until the app quits or one is set (`docs/secrets.md`, "On a computer that cannot confirm you").
 A Windows PC whose window controls a first mate elsewhere can approve that home's Secrets uses with a key Windows Hello holds, set up on the home under Settings -> Devices; where Windows Hello is not set up it keeps no key, never takes the Windows password instead, and the home's row says to set Windows Hello up (`docs/secrets.md`, "Remote decisions").
 A crewmate's approved program runs as an `.exe` in place, or as a script whose `#!` line names Git Bash's own `sh` or `bash` or a program on the search path.
 
@@ -94,12 +104,15 @@ A Windows PC that keeps a copy offers Take over while the home is out of reach, 
 
 ## The checks
 
-`windows.yml` has two jobs, and a third on request ("The update check" below).
+`windows.yml` has three jobs, and a fourth on request ("The update check" below).
 `build` runs on GitHub's hosted `windows-2025`: the unsigned installer reads no secret, and a public project's hosted minutes cost nothing, so the PC's cores stay for the fresh Windows 11 check.
 Setting `vars.WINDOWS_RUNNER` to a place of the project's own, a fresh standard account on the PC removed when the job ends, pins the build back there; `hosted` always takes the hosted machine.
 It installs, builds and packages the installer and the zip of the same app folder, unpacks the zip with Windows' own `tar.exe` and asks its `Infinitary.exe` for `work version`, keeps both on the run with their `SHA256SUMS` as the `windows-installer` artifact (a request keeps them as `windows-installer-<key>`, "Named journeys" below), and hands both lines of `SHA256SUMS` to a calling workflow as the `sums` output; only a release's upload job publishes them.
-After the build it runs `src/core/policy/readPolicy.registry.integration.test.ts`, which reads a policy from the machine's real registry (`docs/managed-policy.md`); `scripts/windows-paths.ts` counts each test file a `vitest run` step names as the check's own, so a change to it runs the Windows check.
-Both jobs first unpack Git for Windows' portable build, pinned by its SHA-256, and put it first on their own steps' search path, so the job's bash, git and curl are that release's: the places' own Git 2.45.2 has a curl that refuses a plain download (exit 43), and the fresh machine has no Git.
+Beside the build, on the same Windows, `tests` runs the Windows-only tests, so the fresh Windows 11 check starts once the installer is built; a failed test still fails the workflow, and so its caller's Windows check, and a batch's or a cut's stop cancels it with the build.
+It runs `src/core/policy/readPolicy.registry.integration.test.ts`, which reads a policy from the machine's real registry (`docs/managed-policy.md`), `src/core/hooks/hookRunner.integration.test.ts`, which runs hooks whose program is missing under the real `cmd.exe` ([hooks](hooks.md), "Where it runs"), and `src/core/integrations/providers/mcp/windowsRuns.integration.test.ts`, which starts MCP servers from Runs lines written as a person on Windows writes them ([integrations](integrations.md), "MCP servers"); `scripts/windows-paths.ts` counts each test file a `vitest run` step names as the check's own, so a change to it runs the Windows check.
+It also runs `src/core/terminalStep/wrapper.integration.test.ts`, a terminal step's PowerShell wrapper under the real Windows PowerShell ([required actions](required-actions.md), "A step that runs in your terminal"), and `src/core/helper/updateTrial.windows.integration.test.ts`, which runs a Windows PC's own copy under the real Windows: the update's PowerShell watcher in every order of the trial's actors, a copy unpacked by `tar.exe` into an owner-only folder, and a script started outside the program that asked (`docs/helper.md`, "A Windows PC's own copy").
+And it runs `src/main/windowsPowerShell.integration.test.ts`, which reads a data folder's access list and an installer's signature through the app's own Windows PowerShell calls with the module path PowerShell 7 hands its children ("Windows PowerShell" above).
+Every job first unpacks Git for Windows' portable build, pinned by its SHA-256, and put it first on their own steps' search path, so the job's bash, git and curl are that release's: the places' own Git 2.45.2 has a curl that refuses a plain download (exit 43), and the fresh machine has no Git.
 Each job's checkout then waits while GitHub refuses the job's token and checks out once more, as every checkout a release reaches does (`docs/testing.md`, "GitHub refusing a job's token"); the wait runs in that Git Bash, in the PowerShell job too.
 The project's composite actions are bash, which that Git Bash runs; the pnpm action writes a `.cmd` shim beside each sh one on Windows, so PowerShell steps find `pnpm` too.
 Each job takes those actions, and the Electron zip reader the build runs, from a sparse checkout of the workflow's own commit in `.release-tooling`, and runs them against the source: a stable's source is its alpha's commit, which may predate an action the workflow uses (`tests/release-workflows-windows-actions.test.ts`).
@@ -181,7 +194,7 @@ An outside contributor's pull request that reaches Windows-relevant files builds
 ### Named journeys
 
 A request may name the journeys it runs (`journeys`): the file names under `tests/windows` without `.spec.ts`, such as `installed-windows`, separated by spaces or commas.
-An empty `journeys` runs every journey the check job runs, as a batch and a release always do, since neither passes it; the update check's journey runs in its own job and is not one of them.
+An empty `journeys` runs every journey the check job runs, as a batch and a release always do, since neither passes it; the update check's journeys, `windows-update` and `windows-work-copy`, run in its own job and are not among them, and a request naming either fails before anything is built, as one the check job does not run.
 `build` reads the names first (`scripts/windows-journeys.ts`), and a name that is no journey fails the run before anything is built.
 `check` then runs a job for each named journey, and each job only its journey's steps; `tests/windows-journeys.test.ts` holds every journey file to a step guarded that way.
 Such a run is a diagnostic, never a change's proof: the batch's own run of the whole check is.
@@ -216,7 +229,7 @@ The builds file that lists Windows is the one download storage serves at `feeds/
 
 A request with `update_check` checks the app's own update (`docs/alpha.md`, "Updates on Windows") on the clean machine instead of the installer check.
 It runs only on request: nothing a batch or an alpha runs asks for it.
-`build` first points the checkout's release source at the machine's own feed, `https://localhost:8443/` (`scripts/windows-update-source.ts`, `tests/windows/updateVersions.ts`), builds once, and packages two unsigned test versions per channel from that one build, telling them apart only by their version: `0.0.1-alpha.1` and `0.0.1-alpha.2` for alpha, `0.0.1` and `0.0.2` for stable.
+`build` first points the checkout's release source at the machine's own feed, `https://localhost:8443/` (`scripts/windows-update-source.ts`, `tests/windows/updateVersions.ts`), builds once, and packages two unsigned test versions per channel from that one build, each as its installer and its zip, telling them apart only by their version: `0.0.1-alpha.1` and `0.0.1-alpha.2` for alpha, `0.0.1` and `0.0.2` for stable.
 Their release source names no published place, so nothing they find or download comes from a real release, and they stay on the run as the installer does.
 `update` is a matrix of one fresh machine per channel and round (`rounds`, as for `check`), set up as `check`'s is; it installs the channel's older version as a double-click does and runs `tests/windows/windows-update.spec.ts`.
 Every round takes the same test installers, which the run built once or took from an earlier run ("Reusing the test versions" below).
@@ -239,6 +252,18 @@ It checks, in order:
 
 A second test runs the hand-over itself (`windowsHandOverScript`) for the ways back the journey cannot reach, with a program it compiles standing in for the installer (recording its arguments and exiting as told) and a data folder of its own, with a space and an apostrophe in its name, opened with `--user-data-dir`, beside a window of the installed copy it opens on another folder, which every step finds still running: a disposable process still running after a wait shortened to seconds gets nothing installed, its channel marker put back and the copy opened on that folder once the process ends; a finished update runs the installer without `--force-run`, ends that folder's window and opens the copy there again; and an installer that stops beside a copy that starts but never shows a window, or a copy without its app, and a finished installer for the person's own folder that opens no window, each get the message naming the download page, which opens once the message is answered.
 It stops every process it started when it ends, and keeps the hand-overs' error output.
+
+Then `tests/windows/windows-work-copy.spec.ts` runs on the version the update left installed, for a Windows PC's own copy (`docs/helper.md`, "A Windows PC's own copy").
+The PC joins a home standing in for another Windows account with the Devices line, typed yes and all, so its work runs the installed app through Task Scheduler, while the installed app's window holds words not yet sent.
+The journey serves that version's zip, and a zip whose `Infinitary.exe` is Windows' own `whoami.exe`, which exits at start, over HTTPS with a certificate of its own made and trusted as the update journey's is, and the home's download order then:
+
+1. keeps the version's zip as the work's first copy under `%LOCALAPPDATA%\InfinitaryWork`, owner-only, with the entry registered again to start it and `installed.json` naming it, and once the copy reached the home its trial ends and what was set aside goes;
+2. keeps the copy that exits at start, which never reaches the home: after the trial's wait of three minutes the watcher puts the entry and `installed.json` back on the first copy, starts it and takes the new folder away, and the next hello says the update failed;
+3. leaves the work's copy running through the installed version's installer, run silently as the window's follow runs it;
+4. removes the PC, which takes the entry away, ends the work's run and takes every copy away, the running copy's folder once its run ended.
+
+The window and its unsent words go on through the first two.
+When it ends the journey takes away anything a failed step left, the certificate and the trust setting.
 
 When it ends it takes back the certificate and puts `NODE_USE_SYSTEM_CA` back as it was, and a change it could not take back fails a journey that otherwise passed.
 Its pictures and readings go to the `windows-update-evidence-<channel>` artifact, with `-round-N` after it when the run has more than one round.

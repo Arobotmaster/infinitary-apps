@@ -41,7 +41,7 @@ import {
  * contract"). That is the promise of "build from the app's own components".
  *
  * The stage's own furniture (CardStack, ResponseCard, SubscriptionCard,
- * VoiceInput) is deliberately absent: it is exported because the library is
+ * VoiceInput and the message boxes' WaitingPictures) is deliberately absent: it is exported because the library is
  * one barrel, it is not panel material, and it does not fit a rail.
  * `personalFixtures.test.tsx` pins that list so a NEW component cannot be
  * quietly left out of the check.
@@ -54,6 +54,7 @@ export const STAGE_ONLY_EXPORTS: readonly string[] = [
   "ResponseCard",
   "SubscriptionCard",
   "VoiceInput",
+  "WaitingPictures",
 ];
 
 /**

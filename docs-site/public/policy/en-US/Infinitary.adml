@@ -38,6 +38,18 @@ Disabled or Not configured: this policy turns nothing off, and each person choos
       <string id="DisableUsageConnection_Explain">Enabled: no usage reporting connection can be added or edited in Infinitary's Settings, and a saved one sends nothing, while Remove is still offered. It applies on the computer that keeps the first mate. A company reporting setup in Claude Code's managed settings is not this connection and keeps reporting.
 
 Disabled or Not configured: this policy turns nothing off.</string>
+      <string id="DisablePersonalResources">Turn off a person's own instructions, skills and runbooks</string>
+      <string id="DisablePersonalResources_Explain">Enabled: Infinitary's crewmates get none of the person's own global instructions and skills, and none of their own runbooks, copies of built-in runbooks included. A built-in runbook a copy replaced is used in its place, and copying a built-in runbook is refused. A computer that runs work under this policy reads none of the person's resources. It applies from each task's next start.
+
+Disabled or Not configured: this policy turns nothing off, and each person chooses in Settings.</string>
+      <string id="DisableClaudePluginSkills">Turn off Claude Code plugin skills</string>
+      <string id="DisableClaudePluginSkills_Explain">Enabled: Infinitary's crewmates get no skills from the Claude Code plugins the person turned on. It applies from each task's next start.
+
+Disabled or Not configured: this policy turns nothing off.</string>
+      <string id="DisableRepositorySkills">Turn off project skills</string>
+      <string id="DisableRepositorySkills_Explain">Enabled: Infinitary's crewmates get no skills from a project's own folders, on every model. The project's AGENTS.md, or its CLAUDE.md where it has none, still loads, and so do the runbooks Infinitary serves. Antigravity loads a project's own skills by itself, so no crewmate starts on an Antigravity model; Claude models and the other providers' models still run. It applies from each task's next start.
+
+Disabled or Not configured: this policy turns nothing off.</string>
       <string id="AllowedApprovalModes">Limit the crew's approval modes</string>
       <string id="AllowedApprovalModes_Explain">Enabled: a person may pick only the approval modes you list for their crew in Infinitary's Settings, General, Crew actions. List one mode a line:
 
@@ -78,6 +90,38 @@ Disabled or Not configured: this policy sets no hook.</string>
       <string id="AllowManagedHooksOnly_Explain">Enabled: only the hooks your organization sets run. Each person's own hooks and their projects' hooks stop running, and Hooks in Infinitary's Settings reads Off and cannot be changed. The person's hooks run again once this policy lifts.
 
 Disabled or Not configured: each person's own hooks run as they turned them on, after your organization's.</string>
+      <string id="AllowedMcpServers">Allow only some MCP servers</string>
+      <string id="AllowedMcpServers_Explain">Enabled: only the MCP servers you list run, Slack, Google's services and the Notion, Linear and Atlassian picks included. Write each entry as its JSON text on a line of its own, in the shape of Claude Code's managed settings:
+
+{"serverUrl":"https://mcp.slack.com/mcp"}
+{"serverUrl":"https://*mcp.googleapis.com/*"}
+{"serverCommand":["npx","-y","@modelcontextprotocol/server-memory"]}
+
+A serverUrl entry is an address in which * stands for any run of characters; its scheme, host, port and path are matched apart. A serverCommand entry is the program and its arguments, matched exactly. A server the list leaves out cannot be added, and one added earlier stops and shows Blocked by your organization. When other places also set the list, a server runs only when every list names it. An empty list allows none, and so does a place that cannot be read.
+
+Disabled or Not configured: this policy limits nothing.</string>
+      <string id="DeniedMcpTools">Block some MCP tools</string>
+      <string id="DeniedMcpTools_Explain">Enabled: the crew cannot call the tools you list on the servers each entry names. Write each entry as its JSON text on a line of its own, with the server named as in Allow only some MCP servers and the tools as a list, where * stands for any run of characters:
+
+{"serverUrl":"https://mcp.notion.com/*","tools":["delete_*"]}
+
+A tool any policy blocks is blocked.
+
+Disabled or Not configured: this policy blocks no tool.</string>
+      <string id="AllowedInstallSources">Allow runbooks and panels only from some places</string>
+      <string id="AllowedInstallSources_Explain">Enabled: Infinitary's first mate adds a runbook or panel only from the places you list. Write one place a line:
+
+folder:C:\Company\Runbooks allows that folder and everything inside it.
+git:github.com/example-org allows git addresses on that host under that path, over https or ssh.
+npm:@example-org allows npm packages in that scope, or one package by its exact name, from npm's own registry. Add your own registry's https address after a space to use it whatever the person's npm settings say.
+
+Infinitary checks the place before it fetches anything, and again when the person adds it. A runbook or panel added earlier from a place the list leaves out stops working and shows Blocked by your organization with Remove. Built-in runbooks keep working. When other places also set the list, a source must match an entry in every one. An empty list allows no place, and so does a place that cannot be read.
+
+Disabled or Not configured: this policy limits nothing.</string>
+      <string id="RestrictLoopbackMcp">Limit MCP servers on this computer to localhost</string>
+      <string id="RestrictLoopbackMcp_Explain">Enabled: an MCP server on this computer is reached only at an address written with localhost or 127.0.0.1 and a port from 1024 to 65535, such as http://localhost:3000/mcp. Any other address on this computer, such as [::1], another 127 address, 0.0.0.0, another name for this computer, an address with no port or a port below 1024, is refused before anything connects, and a server added earlier at one stays listed but does not start. A sign-in page on this computer is held to the same rule. A server Infinitary starts as a program has no address, so this policy leaves it alone.
+
+Disabled or Not configured: this policy limits nothing.</string>
       <string id="PolicyAddress">Read the policy from an address</string>
       <string id="PolicyAddress_Explain">Enabled: Infinitary also reads a policy signed with your own key from an HTTPS address, at its start and again every refresh interval, and applies it beside these policies. The strictest value of every source wins.
 
@@ -108,6 +152,15 @@ Disabled or Not configured: no address is read, and the other Infinitary policie
         <textBox refId="Hooks_Json">
           <label>Hooks as JSON text</label>
         </textBox>
+      </presentation>
+      <presentation id="AllowedMcpServers">
+        <listBox refId="AllowedMcpServers_Entries">Servers to allow, one JSON entry a line</listBox>
+      </presentation>
+      <presentation id="DeniedMcpTools">
+        <listBox refId="DeniedMcpTools_Entries">Tools to block, one JSON entry a line</listBox>
+      </presentation>
+      <presentation id="AllowedInstallSources">
+        <listBox refId="AllowedInstallSources_Entries">Places to allow, one a line</listBox>
       </presentation>
       <presentation id="PolicyAddress">
         <textBox refId="PolicyAddress_Address">

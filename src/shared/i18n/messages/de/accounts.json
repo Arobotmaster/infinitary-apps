@@ -48,7 +48,9 @@
   "accountsArrivalAway": "{computer} ist außer Reichweite. Die Anmeldung beginnt, sobald es wieder da ist.",
   "accountsArrivalReconnecting": "{computer} verbindet sich neu. Die Anmeldung beginnt, sobald es wieder da ist.",
   "accountsClaudeAlreadyConnected": "Dieses Claude-Konto ist bereits verbunden. Um ein weiteres hinzuzufügen, melde dich bei einem anderen Claude-Konto an.",
+  "accountsClaudeChecking": "Claude Code wird geprüft...",
   "accountsClaudeInstallFirst": "zuerst Claude Code installieren",
+  "accountsClaudeLoginSilent": "Claude Code hat seine Anmeldeseite nicht innerhalb einer halben Minute geöffnet, daher wurde die Anmeldung beendet. Aktualisiere Claude Code und versuch es dann noch einmal.",
   "accountsClaudeLoginUnfinished": "Claude konnte sich nicht anmelden. Prüf die Internetverbindung auf {here} und versuch es dann noch einmal.",
   "accountsClaudeLoginUnreadable": "Infinitary konnte die Claude-Anmeldung auf {here} nicht lesen und hat deshalb keine neue Anmeldung darüber gestartet. Versuch es noch einmal – wenn es weiter passiert, beende Infinitary und öffne es über das Dock.",
   "accountsClaudeLoginUnreadableReopen": "Infinitary konnte die Claude-Anmeldung auf {here} nicht lesen und hat deshalb keine neue Anmeldung darüber gestartet. Versuch es noch einmal – wenn es weiter passiert, beende Infinitary und öffne es erneut.",
@@ -423,5 +425,6 @@
   },
   "accountsSavedResetUsedAutoChecking": "Infinitary hat einen gespeicherten Reset von {account} eingelöst, damit wartende Arbeit weitergeht. Es prüft das Kontingent erneut.",
   "accountsSavedResetUsedChecking": "Einen gespeicherten Reset von {account} eingelöst. Infinitary prüft sein Kontingent erneut.",
+  "accountsSignInNoAnswer": "{name} hat nicht innerhalb einer Minute geantwortet, daher hat die Anmeldung nie begonnen. Versuch es noch einmal.",
   "accountsUseSavedResetsSignInFirst": "Codex ist noch nicht bei {account} angemeldet, daher bleibt „Gespeicherte Resets selbst einlösen“ aus. Schalte es in den Einstellungen bei der Zeile des Kontos ein, um Codex anzumelden."
 }

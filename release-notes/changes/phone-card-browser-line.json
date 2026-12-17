@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "phone-card-browser-line",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A card's browser line no longer stays blank on iPhone and iPad",
+      "body": "On iPhone and iPad, a card with a crewmate's browser names the page's site and who is driving beside its button. While the app was still connecting to your computer, that line could stay blank until the crewmate's task next changed. The app now reads it again once it has reached your computer, so the line fills in.",
+      "noPicture": "The line looks as it does whenever it loads; the fix is that it no longer stays blank after the app connects.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

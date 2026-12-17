@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
-import { chmodSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Card } from "@shared/cards";
 import { secretBringRows } from "@shared/secretBring";
+import { SECRETS_WORDS } from "@shared/secrets";
 import { decode } from "@toon-format/toon";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { channelFixture, shell } from "../../../tests/helpers/axiChannelFixture";
 import { bundleAxiProcess } from "../../../tests/helpers/axiProcessBundle";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
@@ -19,7 +20,13 @@ import {
   SECRETS_ELSEWHERE_HELP,
 } from "../secrets/commandWords";
 import { ProtectedSecrets } from "../secrets/protected";
-import { type Injection, SECRETS_COMMAND, SecretRequests } from "../secrets/requests";
+import {
+  type EndedUseReceipt,
+  type Injection,
+  SECRETS_COMMAND,
+  SecretRequests,
+} from "../secrets/requests";
+import { SecretsSettings } from "../secrets/settings";
 
 const { openChannel } = channelFixture(bundleAxiProcess);
 
@@ -369,6 +376,125 @@ describe("the Secrets command's disposable operation proof", () => {
     const said = outputs.join("\n");
     expect(said).not.toContain(marker);
     expect(said).not.toContain(Buffer.from(marker).toString("base64"));
+  });
+
+  // Intent: INF-13729's finding 3, which the captain chose to build: "The
+  // crew's check and its answer to inject say the script runs from a private
+  // copy, and files saved beside it are removed. Those answers say how to keep
+  // them: name an absolute output folder as an argument. The receipt says how
+  // many files the run left in its private folder, and that they were
+  // removed." The Secrets owner and controller are the real ones and the
+  // script is a real /bin/sh run; custody and the confirmation are stand-ins.
+  it("says where a run's files go before it runs, counts the removed ones after, across a restart, and stays silent for a run in place", {
+    timeout: 30_000,
+  }, async () => {
+    const project = realpathSync(scratchDir("infinitary-axi-files-"));
+    const script = join(project, "stills.sh");
+    writeFileSync(
+      script,
+      'out="${1:-$(dirname "$0")}"\nfor n in 1 2 3; do echo "$IMAGE_KEY" > "$out/still-$n.png"; done\n',
+    );
+    const output = realpathSync(scratchDir("infinitary-axi-files-kept-"));
+    const custody = disposableCustody();
+    const dir = scratchDir("infinitary-axi-files-store-");
+    const cards: Omit<Card, "author" | "priority" | "status" | "createdAt">[] = [];
+    const ended = new Map<string, EndedUseReceipt>();
+    const open = () =>
+      new SecretsSettings({
+        open: (initialize) =>
+          ProtectedSecrets.open({
+            dir,
+            custody,
+            initialize,
+            environment: () => ({ PATH: "/usr/bin:/bin" }),
+            authentication: { available: async () => true, confirm: async () => true },
+          }),
+        raise: (card) => {
+          cards.push(card);
+        },
+        withdraw: () => {},
+        settled: (_task, receipt) => {
+          ended.set(receipt.request, receipt);
+        },
+        changed: () => {},
+        taskTitle: () => "Make the stills",
+      });
+    const settings = open();
+    await settings.put({
+      ref: "image-key",
+      label: "Image key",
+      value: "invented-image-key",
+      expectedVersion: 0,
+      expectedRevision: null,
+      environment: "",
+    });
+    const channel = await openChannel();
+    const grant = channel.grant("stills", { secrets: settings.commandFor({ task: "stills" }) });
+    const run = async (args: string[], at = grant) =>
+      decode((await shell(at, args, {}, SECRETS_COMMAND)).stdout) as {
+        check?: { decision: string };
+        receipt?: { request: string; state: string; filesRemoved?: number };
+        help?: string;
+      };
+    const env = ["--env", '{"IMAGE_KEY":"image-key"}'];
+    const inject = (id: string, ...argv: string[]) =>
+      run(["inject", ...env, "--reason", "Make the stills", "--id", id, "--", ...argv]);
+    const press = async (label: string) => {
+      const effect = cards.at(-1)?.actions.find((action) => action.label === label)?.effect;
+      if (effect?.kind !== "host" || effect.op !== "secrets-decision" || !effect.arg)
+        throw new Error(`No trusted action labelled ${label}.`);
+      await settings.decide(effect.arg);
+    };
+    const settle = (request = "") =>
+      vi.waitFor(() => expect(ended.has(request)).toBe(true), { timeout: 10_000 });
+    const before =
+      "The script and file arguments run from private copies, and their folder is removed when the run ends, with every file saved beside them. To keep files, name an absolute output folder as an argument and have the script write its files there.";
+
+    const checked = await run(["check", ...env, "--", "/bin/sh", script]);
+    expect(checked.check?.decision).toBe("ask");
+    expect(checked.help).toContain(before);
+    const lost = await inject("lost", "/bin/sh", script);
+    expect(lost.receipt?.state).toBe("waiting");
+    expect(lost.help).toContain(before);
+    expect(lost.help).toContain("cancel it and inject it again");
+    await press(SECRETS_WORDS.once);
+    await settle(lost.receipt?.request);
+    const counted = {
+      receipt: { state: "completed", exitCode: 0, filesRemoved: 3 },
+      help: "3 files the run left in its private folder were removed when it ended. To keep files, name an absolute output folder as an argument and have the script write its files there.",
+    };
+    expect(await run(["status", lost.receipt?.request ?? ""])).toMatchObject(counted);
+    expect(ended.get(lost.receipt?.request ?? "")).toMatchObject({ filesRemoved: 3 });
+    // The app starts again: the durable receipt still says what went.
+    const restarted = channel.grant("stills-again", {
+      secrets: open().commandFor({ task: "stills" }),
+    });
+    expect(await run(["status", lost.receipt?.request ?? ""], restarted)).toMatchObject(counted);
+
+    // As the words say: an absolute output folder keeps the files, and nothing is counted.
+    const kept = await inject("kept", "/bin/sh", script, output);
+    await press(SECRETS_WORDS.task);
+    await settle(kept.receipt?.request);
+    expect(readdirSync(output).sort()).toEqual(["still-1.png", "still-2.png", "still-3.png"]);
+    const after = await run(["status", kept.receipt?.request ?? ""]);
+    expect(after).toEqual({
+      receipt: { request: kept.receipt?.request, state: "completed", exitCode: 0 },
+    });
+
+    // The task's allowance runs the script where it is, so its files stay and neither answer warns.
+    const covered = await run(["check", ...env, "--", "/bin/sh", script]);
+    expect(covered.check?.decision).toBe("allow");
+    expect(covered.help).not.toContain("private copies");
+    const inPlace = await inject("in-place", "/bin/sh", script);
+    expect(inPlace).not.toHaveProperty("help");
+    await settle(inPlace.receipt?.request);
+    expect(ended.get(inPlace.receipt?.request ?? "")).not.toHaveProperty("filesRemoved");
+    expect(readdirSync(project).sort()).toEqual([
+      "still-1.png",
+      "still-2.png",
+      "still-3.png",
+      "stills.sh",
+    ]);
   });
 
   it("gives a task on another computer the catalog alone: list and show answer, every use is unavailable", async () => {

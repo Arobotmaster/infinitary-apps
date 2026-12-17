@@ -61,6 +61,7 @@ export function startHomeDecisions(options: {
     taskId: string,
     piProviderId: string,
   ) => string | undefined | Promise<string | undefined>;
+  mergeUseOff?: () => void;
   recordUsage: NonNullable<DecisionModelsOptions["recordUsage"]>;
   onNote: (text: string) => void;
 }): { decisions: DecisionModels; moveKeys: () => Promise<void> } {
@@ -106,6 +107,7 @@ export function startHomeDecisions(options: {
     [OPENCODE_GO_PROVIDER_ID]: standIns.openCodeGoDecisionsBaseUrl,
   };
   const decisions = new DecisionModels({
+    mergeUseOff: options.mergeUseOff,
     settings,
     keys,
     adapted: adaptedDecisionModel,

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { savedScope } from "@shared/placeFacts";
 import type { IntegrationAsk, IntegrationScope, WriteAsk, WriteAskOutcome } from "@shared/writeAsk";
 import type { IntegrationAskStore } from "./askStore";
 import type {
@@ -148,7 +149,7 @@ export function askOf(call: AskedCall): IntegrationAsk {
     ...(call.reason !== undefined ? { reason: call.reason } : {}),
     input: JSON.stringify(input),
     // A reader's card offers no Allow for the rest of this task.
-    ...(call.scope ? { scope: call.scope } : {}),
+    ...(call.scope ? { scope: savedScope(call.scope) } : {}),
     ...(call.always ? { always: call.always } : {}),
     at: call.now(),
   };

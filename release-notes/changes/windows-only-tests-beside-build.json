@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-only-tests-beside-build",
+      "reason": "The project's own Windows check runs its Windows-only tests in a job beside the installer build, so its fresh Windows 11 check starts sooner; it changes only how the project is checked, not the app."
+    }
+  ]
+}

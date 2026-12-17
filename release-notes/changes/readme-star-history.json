@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "readme-star-history",
+      "reason": "The project's README ends with a star history chart; only the repository's page changes, nothing in the app."
+    }
+  ]
+}

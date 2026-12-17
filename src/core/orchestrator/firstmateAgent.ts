@@ -18,7 +18,7 @@ import {
 } from "@shared/servedFrame";
 import type { TakeBackResult } from "@shared/takeBack";
 import { AttachmentUnavailableError, keepImages, loadImages } from "../attachments";
-import { withAppToolWords } from "../axi/appToolWords";
+import { withSeatWords } from "../axi/appToolWords";
 import type { CaptainInputPlace } from "../devices/captainPlaces";
 import type { CoreDispatch } from "../dispatcher";
 import type { MessageFile } from "../overflow";
@@ -56,7 +56,7 @@ import {
 export type { FirstmateTurn } from "./firstmateTurn";
 
 import { unstepped } from "../freeze/passSteps";
-import { FIRSTMATE_FAILURE_CARD_ID } from "./hostCards";
+import { FIRSTMATE_FAILURE_CARD_ID, FIRSTMATE_SIGN_IN_CARD_ID } from "./hostCards";
 import type { LocalOrchestratorSeat } from "./localOrchestrator";
 import type { ProjectFilter } from "./projectFilter";
 import { replyLine, replyWords, startedReply } from "./replyLine";
@@ -141,6 +141,10 @@ type TurnPayload =
       tagSuggestion?: TagSuggestionFacts;
       /** Where the captain wrote from (docs/devices.md, "Where the captain is"); absent with one computer. */
       captainPlace?: CaptainInputPlace;
+      /** Spoken on a call (docs/live-voice.md); set only by the call's bridge. */
+      spoken?: true;
+      /** Hears the message's id once it is saved, before anything else runs. */
+      onAsk?: (askId: string) => void;
     };
 
 export class FirstmateAgent {
@@ -289,10 +293,11 @@ export class FirstmateAgent {
     this.sourceRead = new SourceFactsRead(options.selfSourceFactsAsync, options.selfSourceStamp);
     this.seat = new FirstmateSeat(options, {
       running: () => this.running,
-      tools: (answerWhole) => buildFirstmateTools(this.toolHost(), answerWhole),
-      sequences: () => this.context.servedSequences(),
+      tools: (answerWhole, writingModel) =>
+        buildFirstmateTools(this.toolHost(), answerWhole, writingModel),
+      sequences: () => this.inWords(() => this.context.servedSequences()),
       contextChanged: () => this.context.delivery.reset(),
-      onSessionEvent: (event) => this.events.onSessionEvent(event),
+      onSessionEvent: (event) => this.inWords(() => this.events.onSessionEvent(event)),
       drain: () => this.drainInbox(),
     });
     this.decisions = new DecisionCapture(options.tasks);
@@ -528,7 +533,11 @@ export class FirstmateAgent {
    * `kept` is the copies of the turn's pictures a reply under a card already
    * made (`CardActions.replyToCard`), never anything a view sent.
    */
-  async converse(turn: TurnPayload, kept?: AttachmentRef[]): Promise<void> {
+  converse(turn: TurnPayload, kept?: AttachmentRef[]): Promise<void> {
+    return this.inWords(() => this.converseInWords(turn, kept));
+  }
+
+  private async converseInWords(turn: TurnPayload, kept?: AttachmentRef[]): Promise<void> {
     const text = typeof turn === "string" ? turn : (turn.text ?? "");
     const images = typeof turn === "string" || !turn.images?.length ? undefined : turn.images;
     const visibleCardId =
@@ -573,7 +582,9 @@ export class FirstmateAgent {
       ...(typeof turn !== "string" && turn.retryOf ? { retryOf: turn.retryOf } : {}),
       ...(typedUnder ? { typedUnder } : {}),
       ...(correctionOf ? { correctionOf } : {}),
+      ...(typeof turn !== "string" && turn.spoken ? { spoken: true as const } : {}),
     });
+    if (typeof turn !== "string") turn.onAsk?.(ask.id);
     // The feed line is the receipt: fire before session work so submit
     // is visible even when Firstmate is already mid-turn (steer path).
     this.options.broadcastEvent(receiptOf(ask));
@@ -654,7 +665,16 @@ export class FirstmateAgent {
     // Only the first pictures ride to the model; the words say how many more came.
     const riding = images ? ridingAndMore(images).riding : undefined;
     const userBody = renderWake(
-      captainTurn(trimmed, false, attachments, undefined, ask.through, tagSuggestion),
+      captainTurn(
+        trimmed,
+        false,
+        attachments,
+        undefined,
+        ask.through,
+        tagSuggestion,
+        undefined,
+        ask.spoken,
+      ),
     );
     const userSegment: ServedSegmentInput = { kind: "user", body: userBody, origin: "captain" };
     const captainOnly = (context: string): ServedInput => ({
@@ -823,10 +843,19 @@ export class FirstmateAgent {
     tagSuggestion,
     place,
   }: AcceptedSteer): number {
-    const through = askId ? this.options.tasks.capture.getAsk(askId)?.through : undefined;
+    const saved = askId ? this.options.tasks.capture.getAsk(askId) : undefined;
     return this.options.inbox.enqueue(
       FIRSTMATE_RECIPIENT,
-      captainTurn(words, false, attachments, askId, through, tagSuggestion, place),
+      captainTurn(
+        words,
+        false,
+        attachments,
+        askId,
+        saved?.through,
+        tagSuggestion,
+        place,
+        saved?.spoken,
+      ),
       captainTurnRef(aboutCardId),
       "captain",
     );
@@ -1124,6 +1153,11 @@ export class FirstmateAgent {
     });
   }
 
+  /** Whether any of the captain's messages was spoken on a call (`captain_asks.spoken`). */
+  private anySpoken(askIds: readonly string[]): boolean {
+    return askIds.some((id) => this.options.tasks.capture.getAsk(id)?.spoken === true);
+  }
+
   /**
    * Every word of the captain's the turn read - messages, clicks' labels and
    * other acts of theirs - for the digest a seat move carries.
@@ -1173,7 +1207,7 @@ export class FirstmateAgent {
     // earlier one names what the work answers, never who asked it now, so an
     // action naming only earlier ones resolves as one naming no message.
     const held = named?.messages.filter((id) => messages.includes(id)) ?? [];
-    if (held.length > 0) return messageAuthority(this.wordsOf(held));
+    if (held.length > 0) return messageAuthority(this.wordsOf(held), this.anySpoken(held));
     if (named?.origin) {
       const read = reads.find((entry) => entry.turnOrigin === named.origin);
       return read ? sourceAuthority(read.source) : NO_AUTHORITY;
@@ -1187,7 +1221,10 @@ export class FirstmateAgent {
       }
       const current = this.asks.current()?.id;
       const latest = current && messages.includes(current) ? current : messages.at(-1);
-      return messageAuthority(this.wordsOf(latest ? [latest] : []));
+      return messageAuthority(
+        this.wordsOf(latest ? [latest] : []),
+        latest ? this.anySpoken([latest]) : false,
+      );
     }
     const unnamed = unnamedAuthority(others);
     if (!("refused" in unnamed)) return unnamed;
@@ -1266,7 +1303,12 @@ export class FirstmateAgent {
     );
   }
 
-  /** The first mate's turn: its text and its tools' answers always name the app's tools as tools. */
+  /** Runs `work` so the text it writes names the app's tools as the attached seat holds them. */
+  private inWords<T>(work: () => T): T {
+    return withSeatWords(() => this.seat.commands, work);
+  }
+
+  /** The first mate's turn: its text and its tools' answers name the app's tools as its seat holds them. */
   private runTurn(
     session: ModelSession,
     input: ServedInput,
@@ -1274,9 +1316,7 @@ export class FirstmateAgent {
     images?: Array<{ mimeType: string; data: string }>,
     inboxRows?: { id: number; attempts: number }[],
   ): Promise<void> {
-    return withAppToolWords("tools", () =>
-      this.turnInWords(session, input, thinkingLevel, images, inboxRows),
-    );
+    return this.inWords(() => this.turnInWords(session, input, thinkingLevel, images, inboxRows));
   }
 
   private async turnInWords(
@@ -1448,6 +1488,8 @@ export class FirstmateAgent {
         FIRSTMATE_FAILURE_CARD_ID,
         "recovered",
       );
+      // A turn that ended clean was served, so whatever sign-in a failed one asked for is back.
+      this.options.supervisor.cards.hostCards.clearAuthDecisionCard(FIRSTMATE_SIGN_IN_CARD_ID);
     }
     this.takeBacks.beforeFloor();
     // The capture floor (P1): whatever no tool attached lands now - on

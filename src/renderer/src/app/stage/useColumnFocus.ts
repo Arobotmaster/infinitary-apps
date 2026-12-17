@@ -75,10 +75,10 @@ export function useColumnBand(band: ColumnBand): CenterView | null {
 }
 
 /**
- * A column asked to take the keyboard (`focusColumn`): the card's takes it
- * through the card focus request, which also restores a maximized card; the
- * list's and the conversation's here, once `restore` has restored a maximized
- * card over them, as Esc restores it.
+ * A column asked to take the keyboard (`focusColumn`) restores a maximized
+ * card first, as Esc does; then the card's takes the keyboard through the
+ * card focus request, the list's and the conversation's here. A card focus
+ * request alone never restores a card (`CardLayer`).
  */
 export function useColumnFocusRequest(
   maximized: boolean,
@@ -92,15 +92,12 @@ export function useColumnFocusRequest(
   const columnFocused = useRef(useShellStore.getState().columnFocus.seq);
   useLayoutEffect(() => {
     if (columnFocus.seq === columnFocused.current) return;
-    if (columnFocus.view === "stack") {
-      columnFocused.current = columnFocus.seq;
-      return;
-    }
     if (maximized) {
       restore();
       return;
     }
     columnFocused.current = columnFocus.seq;
+    if (columnFocus.view === "stack") return;
     const root = columnFocus.view === "list" ? listColumn.current : conversationColumn.current;
     if (!root) return;
     const start = columnStart(root);

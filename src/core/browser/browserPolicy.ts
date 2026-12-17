@@ -1,4 +1,14 @@
+import { type BrowserRules, NO_BROWSER_RULES } from "@shared/browserRules";
 import * as m from "@shared/i18n/messages.generated";
+import type { TaskBrowsersOptions } from "./taskBrowserOptions";
+
+export function browserRules(options: TaskBrowsersOptions): BrowserRules {
+  try {
+    return options.rules?.() ?? NO_BROWSER_RULES;
+  } catch {
+    return { blocked: ["*"], allowed: [], headers: [], downloadsOff: true, httpLocked: true };
+  }
+}
 
 export function browserPolicyRefusal() {
   // i18n-exempt: the task command's answer is served to a model.

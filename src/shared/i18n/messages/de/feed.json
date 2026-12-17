@@ -1,4 +1,7 @@
 {
+  "feedAddRefusedNowhere": "„{title}“ konnte nicht hinzugefügt werden: Die Richtlinie deiner Organisation erlaubt Leitfäden und Panels von nirgendwo.",
+  "feedAddRefusedSources": "„{title}“ konnte nicht hinzugefügt werden: Die Richtlinie deiner Organisation erlaubt Leitfäden und Panels nur von {entries}.",
+  "feedAddRefusedUnreadable": "„{title}“ konnte nicht hinzugefügt werden: Eine Quelle der Richtlinie deiner Organisation ließ sich nicht lesen, daher lässt sich kein Leitfaden und kein Panel von irgendwo hinzufügen.",
   "feedAmbientMusicOff": "{who}Ambient-Musik aus, Lautstärke {volume} %, Stil {style}",
   "feedAmbientMusicOffThere": "{who}Ambient-Musik aus, Lautstärke {volume} %, Stil {style} auf {computer}",
   "feedAmbientMusicOn": "{who}Ambient-Musik an, Lautstärke {volume} %, Stil {style}",
@@ -39,6 +42,7 @@
   "feedBatchQueuedHost": "{project}: Der Host des Projekts hat {label} in die Merge-Warteschlange des Hauptbranchs aufgenommen. Er wird dort zusammengeführt, sobald die Überprüfungen der Warteschlange erfolgreich sind.",
   "feedBatchRetried": "{project}: {label} wurde neu zusammengestellt, und seine Überprüfungen laufen erneut.",
   "feedBatchSentBack": "{project}: „{title}“ wurde aus seinem Bündel zurückgeschickt: {reason}",
+  "feedBatchStoryTooLong": "{project}: {label} ist ohne die Geschichte von {titles} offen: Sie ist länger, als eine Beschreibung oder ein Kommentar dort fasst, wo das Projekt liegt, daher kann das Bündel sie nicht mitnehmen.",
   "feedBatchTrial": "{project}: {label} führt seine Überprüfungen mit der angekündigten Korrektur aus, bevor die Korrektur bestätigt ist. Wird die Korrektur in dieser Version bestätigt und bestehen diese Überprüfungen, wird der Stapel so zusammengeführt, wie er ist.",
   "feedBatchTrialFailed": "{project}: {label} bleibt angehalten, weil diese Überprüfungen mit der angekündigten Korrektur fehlgeschlagen sind: {checks}. Das Crewmitglied der Korrektur repariert sie in einer neuen Version.",
   "feedBatchTrialFailedUnnamed": "{project}: {label} bleibt angehalten, weil seine Überprüfungen mit der angekündigten Korrektur fehlgeschlagen sind. Das Crewmitglied der Korrektur repariert sie in einer neuen Version.",
@@ -155,6 +159,8 @@
   "feedRunsOnFromHere": "{name} läuft jetzt {where}. Seine nächste Aufgabe startet dort; die {here} laufende endet {here}.",
   "feedRunsOnHere": "{name} läuft jetzt auf {computer}. Seine nächste Aufgabe startet {here}.",
   "feedRunsOnThere": "{name} läuft jetzt {where}. Seine nächste Aufgabe startet dort; eine bereits laufende endet dort, wo sie begonnen hat.",
+  "feedServerReason": "{line} · Der Server meldete: {reason}",
+  "feedSignedOff": "Sein Crewmitglied hat die Antwort abgeschlossen, als du darunter geantwortet hast",
   "feedStarted": "Gestartet",
   "feedStopped": "Gestoppt",
   "feedTagCheckFinished": {

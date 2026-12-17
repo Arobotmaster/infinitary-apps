@@ -90,7 +90,10 @@ function HeaderButton({ panel, button }: { panel: HeaderButtonsPanel; button: Pa
  * What a header button does, the same from its click and from the command
  * that presses it: its card at the front, or an ask into the panel, which
  * comes out of its collapse first so its body is there to hear it, and
- * hears how the press came (`via`).
+ * hears how the press came (`via`). The panel comes into sight too: a shown
+ * card that folds the docks gives up what folds them (`askPanelRoom`), or
+ * what the ask opens, such as the Tasks search, would stand on a rail out of
+ * sight, and the focus it takes would go to the main message.
  */
 export function pressHeaderButton(
   panelId: string,
@@ -110,6 +113,7 @@ export function pressPanelAsk(panelId: string, ask: string, via: PanelAskVia): v
   const s = useShellStore.getState();
   if (s.view !== "home") s.setView("home");
   if (railStore.isCollapsed(panelId)) railStore.toggleCollapsed(panelId);
+  s.askPanelRoom();
   pushPanelAsk(panelId, ask, via);
 }
 

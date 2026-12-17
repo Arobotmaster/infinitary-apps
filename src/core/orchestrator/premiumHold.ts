@@ -100,9 +100,9 @@ export function heldForPremium(
   const placement = before.placement;
   if (placement?.reservation === "pending" && !placement.preparationStarted)
     core.options.tasks.placement.releasePlacement(taskId, placement.snapshot.orderId, "ended");
-  core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait.words, wait.said);
+  core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait);
   if (before.shape?.placement_wait?.words === wait.words)
-    core.options.tasks.placement.setPlacementWait(taskId, before.shape.placement_wait);
+    core.options.tasks.placement.setPlacementWait(taskId, wait);
   else core.placement.sayAutomaticWait(before, wait);
   core.facts.broadcastCrewCounts();
   return true;

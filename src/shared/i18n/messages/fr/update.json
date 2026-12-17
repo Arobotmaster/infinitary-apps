@@ -9,6 +9,7 @@
   "updateDownloadUnreachable": "Infinitary n’a pas pu accéder au téléchargement. Vérifiez votre connexion et réessayez.",
   "updateInstallerNoStart": "Le programme d’installation n’a pas pu démarrer ; rien n’a donc été installé.",
   "updateLinuxInstallerNeeds": "L’installateur du système s’est arrêté, donc rien n’a changé. Il n’a pas pu installer ce dont cette version a besoin : {needs}.",
+  "updateMacNotStaged": "La mise à jour a été téléchargée, mais elle n’a pas pu être préparée pour remplacer cette copie : rien n’a changé. Réessayez, ou téléchargez l’image disque depuis la page des versions.",
   "updateNotFollowed": "Cette app ne suit plus cette version : rien n’a été installé.",
   "updateNotInstalled": "La mise à jour n’a pas pu être installée : rien n’a changé.",
   "updatePasswordFreeAsk": "Désormais, installer les mises à jour sans mot de passe",

@@ -1,17 +1,17 @@
 ---
 source:
   start:
-    "2a45f040d3491b41"
+    "81e781a2166fb061"
   "#where-integrations-live":
-    "9267803a718b9a80"
+    "d14ffdb898f6a1da"
   "#github-gitlab-github-enterprise-and-bitbucket":
-    "aaf85f26d19f3420"
+    "b04272ea2607adcb"
   "#google-gmail-calendar-drive-docs-and-sheets":
     "c18e5e1e9d926033"
   "#mcp-servers":
     "c0484ebbf4f55513"
   "#on-a-computer-your-organization-manages":
-    "f9ae5a5fa215678d"
+    "ce24689b954296dc"
   "#a-server-that-asks-you-to-sign-in":
     "1a7eba7bde140bc3"
   "#slack":
@@ -23,7 +23,7 @@ source:
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
-    "f9bc5aa28ccae671"
+    "6291c4b87bb99d59"
   "#the-infinitary-command":
     "00ddff5c32438108"
   "#private-sites":
@@ -38,16 +38,21 @@ Una integración es una conexión con algo fuera de tus proyectos, como GitHub, 
 Cada una tiene la sesión iniciada como tú.
 Tu primer oficial, tu tripulación, tus automatizaciones y tus paneles la alcanzan de la misma forma, con el mismo inicio de sesión y las mismas reglas.
 
-<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="Configuración, sección Integraciones: un servidor Notes conectado con cada una de sus lecturas y su cambio en Asks you junto a un interruptor activado, luego botones para agregar GitHub, Google, un servidor MCP, Notion, Linear, Bitbucket, GitLab o GitHub Enterprise, el comando Infinitary desactivado y una lista Private sites vacía." width="1180" height="709" />
-<img class="picture-light" src="/pictures/integrations-light.webp" alt="Configuración, sección Integraciones: un servidor Notes conectado con cada una de sus lecturas y su cambio en Asks you junto a un interruptor activado, luego botones para agregar GitHub, Google, un servidor MCP, Notion, Linear, Bitbucket, GitLab o GitHub Enterprise, el comando Infinitary desactivado y una lista Private sites vacía." width="1180" height="709" />
+<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="Configuración, sección Integraciones: Donde se alojan tus proyectos, con el grupo de esta computadora, que tiene un inicio de sesión de GitHub, su fila Confirma como y botones para agregar GitHub Enterprise, GitLab o Bitbucket, luego el grupo de otra computadora con su propio inicio de sesión de GitHub, y luego Conexiones con un servidor Notes que se ejecuta en esta computadora y botones para agregar Google, un servidor MCP, Notion, Linear, Atlassian o Slack." width="1100" height="665" />
+<img class="picture-light" src="/pictures/integrations-light.webp" alt="Configuración, sección Integraciones: Donde se alojan tus proyectos, con el grupo de esta computadora, que tiene un inicio de sesión de GitHub, su fila Confirma como y botones para agregar GitHub Enterprise, GitLab o Bitbucket, luego el grupo de otra computadora con su propio inicio de sesión de GitHub, y luego Conexiones con un servidor Notes que se ejecuta en esta computadora y botones para agregar Google, un servidor MCP, Notion, Linear, Atlassian o Slack." width="1100" height="665" />
 
 ## Dónde viven las integraciones {#where-integrations-live}
 
 Abre **Configuración** y luego **Integraciones**.
 También puedes buscar **Abrir Integraciones** en la búsqueda de comandos.
 
+La pestaña tiene dos listas.
+**Donde se alojan tus proyectos** tiene un grupo por cada una de tus computadoras, primero la computadora de tu primer oficial.
+Cada grupo muestra los inicios de sesión de esa computadora en GitHub, GitLab, GitHub Enterprise o Bitbucket y, debajo de cada inicio de sesión, **Confirma como**: el nombre y el correo que llevan ahí las nuevas confirmaciones de las tareas.
+**Conexiones** tiene todo lo demás que alcanzan tu primer oficial y tu tripulación, desde cada computadora.
+
 Cada fila es una conexión.
-Muestra el nombre de la conexión, como quién tiene la sesión iniciada o qué ejecuta, y cuántas de sus acciones están activadas.
+Muestra el nombre de la conexión, como quién tiene la sesión iniciada o dónde se ejecuta, y cuántas de sus acciones están activadas.
 Abre una fila para ver sus acciones, y lo que puede avisar a tus automatizaciones.
 
 El menú al final de una fila tiene:
@@ -57,7 +62,7 @@ El menú al final de una fila tiene:
 - **Editar comando**, disponible para un servidor MCP local.
 - **Cerrar sesión y quitar**, o **Quitar** para un servidor MCP.
 
-Los botones debajo de la lista conectan algo nuevo, como **GitHub**, **Google** o **Servidor MCP**.
+Los botones debajo de cada grupo y debajo de **Conexiones** conectan algo nuevo, como **GitHub**, **Google** o **Servidor MCP**.
 También puedes pedirle a tu primer oficial que conecte algo.
 Un inicio de sesión siempre te corresponde a ti, así que tu primer oficial te trae una tarjeta que abre esta pestaña.
 
@@ -78,7 +83,7 @@ Cada fila tiene dos acciones: una que lee y otra que cambia algo, como **Cambiar
 Son las que usan tu primer oficial y tu tripulación para consultar cosas o actuar ahí más allá del trabajo propio de una tarea.
 La rama de una tarea, su solicitud de incorporación de cambios, sus comprobaciones y su fusión siguen en cambio los ajustes de tu proyecto.
 
-Si otra computadora hace trabajo para ti, su propio inicio de sesión de GitHub, para clonar e insertar ahí, también tiene una fila aquí.
+Si otra computadora hace trabajo para ti, tiene aquí su propio grupo, con su propio inicio de sesión de GitHub para clonar e insertar ahí.
 Consulta [Tus otras computadoras](/es/your-other-computers/).
 
 Cerrar sesión en GitHub detiene los clones privados y las solicitudes de incorporación de cambios hasta que vuelvas a iniciar sesión.
@@ -199,6 +204,12 @@ Tu organización puede limitar los servidores MCP de esta computadora a `localho
 Otra dirección en esta computadora, como `http://[::1]:3000/mcp`, `http://127.0.0.2:3000/mcp` o `http://localhost/mcp`, se rechaza, y el formulario dice por qué.
 Un servidor que agregaste antes en una dirección así sigue en la lista, detenido, hasta que lo quites o tu organización levante el límite.
 El mismo límite se aplica a una página de inicio de sesión en esta computadora.
+
+Tu organización también puede permitir solo algunos servidores MCP y bloquear algunas de sus herramientas.
+Esto incluye Notion, Linear, Atlassian, Slack y Google, que se conectan mediante servidores MCP.
+Un servidor que no permite no se puede agregar, y uno que agregaste antes muestra **Bloqueado por tu organización** y no se inicia, conservando sus claves y su inicio de sesión, hasta que lo quites o tu organización lo permita.
+Una herramienta bloqueada sigue en la lista de acciones de su servidor, marcada **Bloqueado por tu organización**, y la tripulación no puede llamarla.
+**Configuración**, **General** muestra entonces **Servidores MCP permitidos** y **Herramientas MCP bloqueadas** en **Establecido por tu organización**.
 
 ### Un servidor que te pide iniciar sesión {#a-server-that-asks-you-to-sign-in}
 
@@ -325,7 +336,7 @@ Cualquier otra dirección espera como una fila en la tarjeta, «¿Abrir páginas
 Algunas conexiones avisan cuando pasa algo, y una automatización puede esperarlo.
 Una fila abierta los enumera marcados como **avisa**.
 
-- GitHub: **Falla una ejecución de un flujo de trabajo** y **Termina una ejecución de un flujo de trabajo**, en un repositorio que nombras, y **Se publica una versión** en él, desde una versión que nombras o cualquier nueva.
+- GitHub: **Falla una ejecución de un flujo de trabajo**, **Termina una ejecución de un flujo de trabajo** y **Una ejecución de un flujo de trabajo tiene éxito**, en un repositorio que nombras, y **Se publica una versión** en él, desde una versión que nombras o cualquier nueva.
 - Gmail: **Llega un mensaje**.
 - Calendar: **Cambia un evento del calendario**.
 - Un servidor MCP que lo ofrezca: **Cambió un recurso**.

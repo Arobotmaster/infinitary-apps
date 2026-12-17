@@ -51,12 +51,29 @@ export function programFiles(
   return [bare, ...endings.map((ending) => `${bare}${ending.toLowerCase()}`)];
 }
 
-/** Whether program `name` is on the search path, as `programFiles` names its files. */
-export function onSearchPath(name: string, env: NodeJS.ProcessEnv, platform: string): boolean {
+/** Every file program `name` may be on the search path, in the order a lookup tries them. */
+function searchPathFiles(name: string, env: NodeJS.ProcessEnv, platform: string): string[] {
   return (env.PATH ?? "")
     .split(platform === "win32" ? win32.delimiter : posix.delimiter)
     .filter(Boolean)
-    .some((dir) => programFiles(dir, name, env, platform).some(isExecutable));
+    .flatMap((dir) => programFiles(dir, name, env, platform));
+}
+
+/** Whether program `name` is on the search path, as `programFiles` names its files. */
+export function onSearchPath(name: string, env: NodeJS.ProcessEnv, platform: string): boolean {
+  return searchPathFiles(name, env, platform).some(isExecutable);
+}
+
+/** `onSearchPath` without holding the thread while each file is checked. */
+export async function onSearchPathLater(
+  name: string,
+  env: NodeJS.ProcessEnv,
+  platform: string,
+): Promise<boolean> {
+  for (const file of searchPathFiles(name, env, platform)) {
+    if (await isExecutableLater(file)) return true;
+  }
+  return false;
 }
 
 export function findOnPath(name: string, env: NodeJS.ProcessEnv): string | undefined {

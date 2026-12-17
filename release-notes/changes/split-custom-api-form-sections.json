@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-custom-api-form-sections",
+      "reason": "Internal refactor: header and model editing move into separate form modules without changing what people see or do."
+    }
+  ]
+}

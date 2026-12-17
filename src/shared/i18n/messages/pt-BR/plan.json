@@ -30,5 +30,11 @@
   "planStepAsksAfter": "Pergunta a você quando {need}",
   "planStepAsksAfterAll": "Pergunta a você quando tudo isto acontecer:",
   "planStepAsksAtApproval": "Pergunta a você quando você aprovar este plano",
+  "planStepAtApproval": "Pergunta a você quando você aprovar",
+  "planStepAtApprovalAfterWork": "Pergunta a você quando você aprovar e o trabalho que ele espera estiver concluído",
+  "planStepCardUpAfterWork": "O cartão próprio dele aparece quando o trabalho que ele espera estiver concluído",
+  "planStepCardUpNow": "O cartão próprio dele já está à vista",
+  "planStepClosed": "Já foi encerrado, então não pergunta de novo",
+  "planStepCommand": "O comando que ele executa",
   "planStepYou": "Você"
 }

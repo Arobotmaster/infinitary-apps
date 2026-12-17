@@ -132,7 +132,7 @@ Not now, an unanswered offer, or rewording a waiting reply after `skip`, `welcom
 
 The first step of each round is an ordinary read-only crewmate with a shell titled "Outside intake list" (`internal_step` true, "The rule").
 It decides which items the round owes a look from GitHub's metadata alone, numbers, times, logins, author associations, labels and comment counts, and never reads an item's words.
-It reads only through `infinitary-forge-axi read` in its shell, each read naming its `fields` and saved straight to a file in its temporary folder (`> FILE`), and never prints a saved file; `scripts/intake/owed-items.mjs` reads the files and prints only item numbers and counts.
+It reads GitHub only through `infinitary-forge-axi read` in its shell, each read naming its `fields` and saved straight to a file in its temporary folder (`> FILE`), and never prints a saved file; `scripts/intake/owed-items.mjs` reads the files and prints only item numbers and counts.
 It saves these, each read writing its page's path on this project's own `/repos` path, never the next-page path GitHub gives, which names the repository by its number:
 
 | File | Read | Fields |
@@ -148,8 +148,11 @@ SINCE is the brief's "Previous round started:" time; on "none today", the day's 
 `check-file-flag.yml` runs once on each push to a pull request, so its runs date each version.
 `owed-items.mjs logins --dir DIR` names each login whose author association could hold write access and whose permission is not yet saved, and `batches` refuses while any is missing, so whether an account can write is always GitHub's collaborator permission ("What a round lists").
 
-It then reads the open "Outside intake drafts to send" and "Outside intake asks" follow-ups, "Outside intake picks" task and "Send outside intake drafts" task with `tasks`, and takes from each goal's first line, `Items:` and their numbers, the items already in flight, which this round leaves alone.
-It runs `node scripts/intake/owed-items.mjs batches --dir DIR --since "PREVIOUS ROUND STARTED" --in-flight NUMBERS`, which applies "What a round lists" and prints the owed items in batches of at most 20, items with no crew reply first, oldest filed first, then the rest, with how many it left out and why.
+It then saves the task record's answers that name the items already in flight, which this round leaves alone.
+They are the live tasks titled exactly "Outside intake drafts to send" or "Outside intake asks", the drafts and asks follow-ups, whose goal's first line, `Items:`, gives their numbers, and "Outside intake picks" or "Send outside intake drafts", whose goal names by key the follow-ups it took; those follow-ups' `Items:` lines stay in flight while that task is live, though the follow-ups closed.
+`node scripts/intake/owed-items.mjs in-flight --dir DIR` prints each `infinitary-task-axi tasks` read still to save, with its file: each title's list with `--status live`, since an idle task is live but not `open`, the next pages a list names, and each of those tasks' goals.
+The list step saves each read straight to its file, as it saves GitHub's, and runs `in-flight` again until it prints how many items are in flight; a live task it names as holding no `Items:` line the list step reads itself, and passes the item numbers that goal names with `--in-flight`.
+It runs `node scripts/intake/owed-items.mjs batches --dir DIR --since "PREVIOUS ROUND STARTED"`, with `--in-flight NUMBERS` for any it read by hand, which refuses while a task record read is missing, leaves out the items in flight, applies "What a round lists" and prints the owed items in batches of at most 20, items with no crew reply first, oldest filed first, then the rest, with how many it left out and why.
 It also runs `node scripts/intake/rule-text.mjs --check --saved "SAVED RULE"` with the brief's "Saved rule:" line, and when it answers a mismatch its report says that the saved rule differs from main's.
 Its report gives the batches by their numbers alone, each on one line, the counts the script printed and the reads it used; a refusing script or a failed read is named in its report, and it reports no batch rather than a guess.
 
@@ -169,7 +172,7 @@ The digest holds, for each listed item:
 - problem, version, steps, and what was seen against what was expected, in the reader's own words;
 - any error text as a quoted literal;
 - each measurement, named measured or estimated;
-- for a pull request: newest version (full commit id), required statuses, counted lines (without generated files or translations), file paths, check files, waiting or failed runs by id, the failed-check note (`<!-- failed-checks ... -->`), the issues it says it closes, whether its author allows edits by maintainers (`maintainer_can_modify`), and its reading of `STRATEGY.md` with evidence from the change;
+- for a pull request: newest version (full commit id), the state of its two required statuses, "Contributor License Agreement" and "PR raised with Infinitary's Careful review", from that version's commit status (`/repos/{owner}/{repo}/commits/{sha}/status`), never from a check run ("What a round reads"), counted lines (without generated files or translations), file paths, check files, waiting or failed runs by id, the failed-check note (`<!-- failed-checks ... -->`), the issues it says it closes, whether its author allows edits by maintainers (`maintainer_can_modify`), and its reading of `STRATEGY.md` with evidence from the change;
 - odd signs from "What is odd" that only the item's words show.
 
 It also counts the reads it used and names any item of its batch it could not read, which a later round lists again.
@@ -295,8 +298,9 @@ Everything comes through `github_read` on this project's own paths, fenced as da
 
 - **An issue**: its body, its labels and its newest 20 comments.
   A `/feedback` issue's body ends with the app's diagnostics and a hidden mark; they help find the cause, and a public reply never quotes them.
-- **A pull request**: first the commit statuses on its newest version, "Contributor License Agreement" and "PR raised with Infinitary's Careful review".
-  While either is missing or failing the round skips it unread, because that check already told its author what to do.
+- **A pull request**: first the commit statuses on its newest version, "Contributor License Agreement" and "PR raised with Infinitary's Careful review", read from `/repos/{owner}/{repo}/commits/{sha}/status` with the fields `statuses.context` and `statuses.state`.
+  Each status's `state` alone says whether it passes: the check runs of `contributor-agreement.yml` and `careful-review-check.yml`, which set the two statuses, conclude `success` after setting a `failure` status just as after a `success` one, so the round never takes either status from a check run's name or conclusion.
+  While either status is missing or failing the round skips it unread, because that check already told its author what to do.
   Once both pass it reads the description, the file list and the changes (`/pulls/{number}/files`), up to the size limit ("Which pull requests reach the review"); a larger one is asked to split, or to settle the change in an issue first.
   A file whose changes GitHub does not show in full counts as unread, so the round asks for a split.
   It also reads the runs and check results on the newest version, to know whether runs wait for approval, any check failed, or every check passed.

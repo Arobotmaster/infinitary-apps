@@ -9,6 +9,7 @@
   "updateDownloadUnreachable": "O Infinitary não conseguiu acessar o download. Verifique sua conexão e tente de novo.",
   "updateInstallerNoStart": "O instalador não conseguiu iniciar, então nada foi instalado.",
   "updateLinuxInstallerNeeds": "O instalador do sistema parou, então nada mudou. Ele não conseguiu instalar o que esta versão precisa: {needs}.",
+  "updateMacNotStaged": "A atualização foi baixada, mas não foi possível prepará-la para substituir esta cópia, então nada mudou. Tente de novo ou baixe a imagem de disco na página de versões.",
   "updateNotFollowed": "Este app não segue mais essa versão, então nada foi instalado.",
   "updateNotInstalled": "Não foi possível instalar a atualização, então nada mudou.",
   "updatePasswordFreeAsk": "A partir de agora, instalar atualizações sem senha",

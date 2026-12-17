@@ -8,6 +8,7 @@ import {
   INTEGRATION_ASK_WORDS,
   integrationApprovalLabel,
 } from "@shared/integrations";
+import { placeOf } from "@shared/placeFacts";
 import type { IntegrationAsk } from "@shared/writeAsk";
 import { WHOLE_ACTION } from "../integrations/scopes";
 import { escapeCardText } from "./cardText";
@@ -95,26 +96,26 @@ export function integrationAheadCard(
 }
 
 function removes(ask: IntegrationAsk): boolean {
-  return ask.scope?.forge?.removes === true;
+  return placeOf(ask.scope)?.removes === true;
 }
 
 /**
  * What one row's yes covers, in the words its card's task yes uses, its
- * project or path in mono. A row whose scope is not a forge place names its
+ * container or path in mono. A row whose scope declares no place names its
  * action and the scope's own words.
  */
 function aheadLine(ask: IntegrationAsk): string {
   const text = escapeCardText;
   const scope = ask.scope;
-  const forge = scope?.forge;
+  const place = placeOf(scope);
   const mono = (value: string) => `<span class="inf-mono">${text(value)}</span>`;
-  if (forge?.project && forge.size === "changes")
-    return withMono((project) => m.integrationsPlaceChanges({ project }), forge.project);
-  if (forge?.project && forge.size === "removals")
-    return withMono((project) => m.integrationsPlaceRemovals({ project }), forge.project);
-  if (forge?.project && forge.size === "project")
-    return `${text(forge.removes ? INTEGRATION_ASK_WORDS.removeProject : INTEGRATION_ASK_WORDS.changeProject)} ${mono(forge.project)}`;
-  if (forge) return withMono(AHEAD_CARD_WORDS.exact, forge.path);
+  if (place?.container && place.size === "changes")
+    return withMono((project) => m.integrationsPlaceChanges({ project }), place.container);
+  if (place?.container && place.size === "removals")
+    return withMono((project) => m.integrationsPlaceRemovals({ project }), place.container);
+  if (place?.container && place.size === "container")
+    return `${text(place.removes ? INTEGRATION_ASK_WORDS.removeProject : INTEGRATION_ASK_WORDS.changeProject)} ${mono(place.container)}`;
+  if (place) return withMono(AHEAD_CARD_WORDS.exact, place.path);
   const label = text(ask.label ?? ask.action);
   if (!scope || (scope.key === WHOLE_ACTION.key && scope.words === WHOLE_ACTION.words))
     return `${label}: ${text(INTEGRATION_ASK_WORDS.taskWhole)}`;

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-steps-and-parts",
+      "reason": "On Android, merge and plan cards show the steps only the person can take and the crew's steps after the merge, and cards gain the iPhone's risk sheet, browser, asked and revised lines, thread links and Take photo; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

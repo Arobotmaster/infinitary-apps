@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-reach-another-address",
+      "reason": "Gives the Android app the iPhone's move reach check and Reach it at another address on Your computer; no Android build is released to anyone until the Play release workflow lands, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

@@ -152,6 +152,17 @@ class PhoneSampleHome(now: Long = System.currentTimeMillis(), private val wall: 
         return true
     }
 
+    /**
+     * What the home screen widget would show of the sample, in the phone's language: the picker's preview draws it, so a
+     * person sees the widget's shape before joining a computer. The sample itself writes no record.
+     */
+    fun glance(): PhoneGlance = synchronized(lock) {
+        PhoneGlance.of(
+            PhoneGlance.Computer(mac.pin, mac.name), PhoneBoard.read(board()), cards.map { PhoneCard.read(JsonObject(it)) },
+            at = wall().toDouble(), colors = null,
+        )
+    }
+
     private fun board() = PhoneJson.obj(
         "seq" to JsonPrimitive(boardSeq), "tasks" to JsonArray(tasks.map(::JsonObject)), "links" to JsonArray(emptyList()),
         "projects" to JsonArray(listOf(PhoneJson.obj(
@@ -246,6 +257,7 @@ class PhoneSampleSocket internal constructor(private val home: PhoneSampleHome) 
 
     // The session's silence watch counts a pong it has not seen before as hearing the computer. The sample is on this
     // phone and always answers, as the iPhone's sample answers each ping at once, so every look finds one more pong.
+    override val pings: Int get() = looked
     override val pongs: Int get() = ++looked
 
     override val closeCode: Int? get() = null

@@ -92,8 +92,9 @@ export type PanelReadName =
 
 /**
  * Physical-system observations, not task limits or available scheduling capacity.
- * A panel sees installed memory, the one memory-used figure and Mac pressure.
- * It does not see the raw counts, so it cannot compute its own RAM used.
+ * A panel sees CPU, network rates, connection RTT, installed memory, the one
+ * memory-used figure and Mac pressure. It does not see the raw memory counts,
+ * so it cannot compute its own RAM used.
  * Unknown never means zero usage. A missing figure is unknown, never zero.
  * Ages come from the home's receiver, not a computer's wall clock.
  * Live readings stay in memory and are not history.
@@ -109,6 +110,16 @@ export type PanelComputerResourceReading =
         epoch: string;
         sequence: number;
         sampleMs: number;
+        network?:
+          | {
+              status: "sampled";
+              scope: "host-uplink" | "namespace-default-route" | "guest-default-route";
+              sampleMs: number;
+              ageMs: number;
+              rxBytesPerSecond: number;
+              txBytesPerSecond: number;
+            }
+          | { status: "unknown"; reason: "missing" | "stale" | "unavailable" | "unsupported" };
         cpu: { logicalCpus: number; idleFraction: number };
         memory: {
           totalBytes: number;
@@ -135,6 +146,10 @@ export type PanelComputerResources = {
     computerId: string | null;
     label: string;
     reading: PanelComputerResourceReading;
+    connectionRtt?:
+      | { status: "fresh"; ms: number; ageMs: number }
+      | { status: "stale"; ageMs: number }
+      | { status: "unknown"; reason: "missing" | "out-of-reach" };
   }[];
 };
 
@@ -241,6 +256,11 @@ export type PanelTaskRow = {
   firstmate?: "assigned" | "handed";
   kind: "work" | "question" | "decision" | "operation";
   title: string;
+  /**
+   * Its name in at most three words, as its title's author wrote it. Absent when none was written,
+   * and on an older home: the title's first three words stand in for it.
+   */
+  shortTitle?: string;
   goal: string | null;
   /** 0 urgent .. 3 low. */
   priority: number;
@@ -284,8 +304,16 @@ export type PanelTaskRow = {
    * state. Absent while it is not pinned, and on an older home.
    */
   pinnedAt?: number;
-  /** Its parts: how many, how many are closed, and the closed ones' ids in the order they closed, oldest first (absent on an older home). */
-  children: { total: number; closed: number; closedIds?: string[] };
+  /**
+   * Its parts: how many, how many are closed, and the closed ones' ids in the order they closed, oldest first (absent on an older home).
+   * `tree` counts every task under it at any depth the same way, on a board row one of whose parts has parts of its own.
+   */
+  children: {
+    total: number;
+    closed: number;
+    closedIds?: string[];
+    tree?: { total: number; closed: number; closedIds: string[] };
+  };
   /** Reachable shown ready decision, null on hidden/working/closed tasks. */
   waitingCardId: string | null;
   /** A saved marked answer waits for the captain’s Done, even after it is read. */
@@ -683,7 +711,10 @@ export type PanelSettingValues = {
   font: { fonts: { app?: string; reading?: string; code?: string } };
   "window-wash": { strength: number };
   "window-size": { size: number };
+  /** Whether the crew labels show at all, whatever they show. */
   "crew-model-names": { visible: boolean };
+  /** What each crewmate's label in the crew animation shows: its model, its task's key, its task's short title, or nothing. */
+  "crew-labels": { label: "model" | "key" | "short" | "off" };
   /** Whether the ambient music is on, paused by the captain, its style and its volume in percent. */
   "ambient-music": { on: boolean; paused: boolean; style: string; volume: number };
   notifications: { enabled: boolean };
@@ -1181,6 +1212,7 @@ export type PanelChangeSetting =
   | "copy-stop"
   | "cost-limit"
   | "crew-grouping"
+  | "crew-labels"
   | "crew-model-names"
   | "crew-reasoning"
   | "crew-slots"

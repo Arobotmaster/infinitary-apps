@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-scene-reads-animation-setting",
+      "reason": "On Android, the crew scene reads the system's animation setting itself, so it no longer stands still with animations on in an app process that read the old setting before its first window opened; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

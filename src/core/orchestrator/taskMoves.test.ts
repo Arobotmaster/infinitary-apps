@@ -22,6 +22,7 @@ import type { WorkShape } from "@shared/routingPolicy";
 import { describe, expect, it, vi } from "vitest";
 import {
   catalogLessRouter,
+  type FakeCrewmate,
   fakeCrewmate,
   fakeCrewTimersEachTest,
   intentOf,
@@ -456,6 +457,31 @@ describe("a started task's move", () => {
     expect(h.supervisor.moves.eligibility.moveWouldWaitFor("t1")).toEqual([]);
   });
 
+  // #1112: a review that passed but stays open waits for something else than its reading.
+  it("says what a passed independent review still waits for: its live validation read, or the first mate's answer", async () => {
+    const h = await withComputers();
+    started(h, "t1");
+    seedTask(h.tasks, {
+      id: "r1",
+      title: "Review the meter fix",
+      parentId: "t1",
+      status: "idle",
+      shape: { kind: "review" },
+    });
+    const head = "4f1c2a9b8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b";
+    h.tasks.delivery.recordChangeEvidence("r1", { headSha: head, passedHead: head });
+    expect(h.supervisor.moves.eligibility.moveWouldWaitFor("t1")).toEqual([
+      "its independent review reads its live validation",
+    ]);
+    h.tasks.turns.recordReport("r1", {
+      text: "The code is clean.",
+      declared: { needsFirstmate: "The pass is in; please also look at the header." },
+    });
+    expect(h.supervisor.moves.eligibility.moveWouldWaitFor("t1")).toEqual([
+      "your first mate answers its independent review",
+    ]);
+  });
+
   it("shows no move on a started task when no other computer runs work", async () => {
     const h = setup(fakeCrewmate());
     const record = seedTask(h.tasks, {
@@ -881,5 +907,68 @@ describe("CrewSupervisor", () => {
       "firstmate",
       "your first mate switched it from claude-fable-5 to gpt-6.1-sol on Codex",
     ]);
+  });
+});
+
+/**
+ * INF-13042 (INF-13035's plan, part 1): a task the work service on this
+ * computer handed to the first mate arriving here reopens from its own
+ * conversation file, and only a file that cannot be read here opens a new one.
+ */
+describe("a task this computer's work service handed over", () => {
+  const resumes = (spec: SessionSpec | undefined) =>
+    spec?.shape.turns === "rolling" ? spec.shape.record.resume !== undefined : false;
+  async function handedOver(open: (spec: SessionSpec) => Promise<FakeCrewmate>) {
+    const machines = {
+      ...computers().machines,
+      placeOf: (id: string) => ({ label: NAMES[id], where: `on ${NAMES[id]}`, who: NAMES[id] }),
+    } as CrewMachines;
+    const h = setup(fakeCrewmate(), { machines, open });
+    const repo = seedProject(h.db, {
+      ...{ id: "meter", name: "meter", setupKind: "init" },
+      path: join(h.paths.fleetDir, "meter"),
+    });
+    started({ ...h, repo, moveIn: vi.fn() }, "t1");
+    h.tasks.placement.setComputerMove(
+      "t1",
+      move({ from: MINI, to: RUNS_ON_THIS_MAC, phase: "retiring", preparing: true, joined: true }),
+    );
+    await h.supervisor.moves.driveComputerMoves();
+    const notices = () =>
+      h.inbox.pending("t1").filter((row) => row.facts?.kind === "work-handed-over");
+    return { h, notices };
+  }
+
+  it("reopens from its own file, telling its crewmate once", async () => {
+    const reopened = fakeCrewmate();
+    const { h, notices } = await handedOver(async () => reopened);
+    await vi.waitFor(() => expect(h.tasks.get("t1")?.shape?.computer_move).toBeUndefined());
+    expect(h.sessions.open).toHaveBeenCalledTimes(1);
+    expect(resumes(h.sessionSpecs[0])).toBe(true);
+    // Its working copy is the one its dependencies were installed in.
+    expect(h.workspace.installDependencies).not.toHaveBeenCalled();
+    expect(notices().map((row) => row.facts)).toEqual([
+      { kind: "work-handed-over", running: false },
+    ]);
+    expect(reopened.promptCalls).toHaveLength(0);
+  });
+
+  it("opens a new conversation told what changed when its file cannot reopen here", async () => {
+    const reopened = fakeCrewmate();
+    const { h, notices } = await handedOver(async (spec) => {
+      if (resumes(spec)) throw new Error("This conversation's file cannot be read here.");
+      return reopened;
+    });
+    await vi.waitFor(() => expect(h.tasks.get("t1")?.shape?.computer_move?.restartFrom).toBe("t1"));
+    await h.supervisor.moves.driveComputerMoves();
+    await vi.waitFor(() => expect(h.tasks.get("t1")?.shape?.computer_move).toBeUndefined());
+    expect(resumes(h.sessionSpecs.at(-1))).toBe(false);
+    // Its next turn opens told why its conversation is new.
+    await h.supervisor.steer.steerCrewmate("t1", "Check the header too.");
+    await vi.waitFor(() => expect(reopened.promptCalls).toHaveLength(1));
+    expect(reopened.promptCalls[0]).toContain(
+      "your first mate moved to this computer, the computer your task already ran on",
+    );
+    expect(notices()).toEqual([]);
   });
 });

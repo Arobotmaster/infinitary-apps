@@ -5,13 +5,13 @@ source:
   "#where-a-task-stands":
     "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "b439081ad954bb46"
+    "ebf508fa38b04a21"
   "#the-task-board":
     "3e251e34b174a872"
   "#a-tasks-card":
     "4364e2928c2d27d5"
   "#a-task-split-into-parts":
-    "c785bee0ef72aedb"
+    "9be64c333b17ce3a"
   "#tags":
     "6bed00f97966b8f6"
   "#steering-a-crewmate":
@@ -91,6 +91,11 @@ Por ejemplo, una tarea Pendiente en esa computadora muestra <svg class="task-mar
 Una tarea dividida en partes enumera sus partes debajo.
 Cuando una de sus partes empieza, la tarea aparece en Trabajando, con sus partes abiertas debajo.
 Una tarea en cola conserva ahí la marca de En cola, mientras que una tarea de Pendientes cuyas partes hacen el trabajo toma la marca de su parte abierta más urgente, como Esperándote mientras la tarjeta de una parte espera.
+Eso incluye el trabajo abierto bajo una parte terminada, como las construcciones de un plan que se cerró como respondido.
+
+Una tarea con partes muestra cuántas tareas bajo ella están terminadas, como 4/9, en todos los niveles: sus partes, las partes de estas, y así sucesivamente.
+Pulsa ese número para contraer la tarea: bajo su título aparece entonces una barra con un segmento por cada una de esas tareas, primero las terminadas, luego las que trabajan en naranja, las que te esperan en azul y el resto como contornos.
+Deja el puntero sobre un segmento para leer el resumen de esa tarea, y haz clic en él para abrirla.
 
 Mientras una tarea está abierta o en curso, una prioridad urgente, alta o baja añade una marca junto a su marca de estado: <svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5 8 4.5 12 8.5 M4 12.5 8 8.5 12 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Urgente**, <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10 8 6 12 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Alta**, <svg class="task-mark task-mark-dim" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 8 10 12 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Baja**.
 Una tarea con prioridad normal no muestra ninguna.
@@ -153,6 +158,7 @@ Para abrir la tarjeta de una parte, haz clic en ella, o llega a ella con el tecl
 
 Una tarea de tus pendientes cuyas partes hacen el trabajo nunca te pide su propio **Iniciar**.
 En su lugar, lo alto de su pestaña **Info** dice qué esperan sus partes, como «Su última parte espera que presiones Iniciar», y la tarea se cierra sola cuando se cierran sus partes.
+También cuenta el trabajo abierto bajo una parte terminada, como las compilaciones de un plan que se cerró como respondido.
 
 Cuando apruebas un plan de dos o más partes que no está bajo ninguna otra tarea, sus partes se archivan bajo el propio plan.
 El plan sigue cerrado como respondido, y al fijarlo sus partes abiertas quedan juntas debajo de él en **Fijadas**.

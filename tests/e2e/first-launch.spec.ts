@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { STANDARD_PLACEHOLDER } from "@shared/firstRun";
+import * as m from "@shared/i18n/messages.generated";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import {
   STAGE_GREETING_STARTERS,
@@ -253,7 +253,7 @@ test("fresh key setup shows the stage greeting without inference, restores it, a
   await promptInput(launched.page).press("Enter");
   await expect(launched.page.locator("[data-stage-greeting]")).toHaveCount(0);
   await expect(
-    launched.page.getByPlaceholder(hintOnThisComputer(STANDARD_PLACEHOLDER)),
+    launched.page.getByPlaceholder(hintOnThisComputer(m.shellPromptVoice)),
   ).toBeVisible();
   await expect.poll(() => mockProvider.requestBodies().length).toBeGreaterThan(0);
   expect(mockProvider.requestBodies()[0]).toContain(STAGE_GREETING_TITLE);
@@ -452,7 +452,7 @@ test("a Mac with only Claude: connecting it on the stage closes the gate, and th
         { timeout: 45_000 },
       )
       .toBeGreaterThan(0);
-    await expect(page.getByPlaceholder(hintOnThisComputer(STANDARD_PLACEHOLDER))).toBeVisible({
+    await expect(page.getByPlaceholder(hintOnThisComputer(m.shellPromptVoice))).toBeVisible({
       timeout: 10_000,
     });
     // Request delivery and an idle input can precede the card broadcast.

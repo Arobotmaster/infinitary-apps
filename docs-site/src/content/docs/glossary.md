@@ -85,7 +85,7 @@ See [Your other computers](/your-other-computers/#the-computer-where-your-first-
 ### Controlling
 
 What another computer you added does while Infinitary is open there: it shows your first mate from the computer where it lives.
-The top of its window reads "Controlling your first mate on" and that computer's name.
+The top of its window shows that computer's name after a dot; rest on the dot, or reach it with Tab, to read "Controlling" and that name.
 See [Your other computers](/your-other-computers/#control-your-first-mate-from-another-computer).
 
 ### Copy of your first mate
@@ -220,6 +220,12 @@ See [The crew's browser](/the-crews-browser/#private-sites).
 What your crew works on: one repository, or several that belong together.
 Every task belongs to a project.
 See [Projects](/projects/).
+
+### Project files
+
+The `.infinitary` folder at the top of a repository, with settings and automations everyone who works on it shares.
+Infinitary reads it from the default branch, and a new automation from it waits for you to turn it on.
+See [Project files](/project-files/).
 
 ### Pull request
 

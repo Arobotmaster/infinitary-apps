@@ -20,9 +20,11 @@ export const batchChangeSchema = z.object({
   head: z.string(),
   /** The kept approval that put this version in line, not a later approval at the same head. */
   approval: z.string().optional(),
-  /** The change's checked title: its commit's subject in a batch. */
+  /** The change's presentation title. */
   title: z.string(),
-  /** The commit's body: the story's What changed and any breaking footer. */
+  /** Absent for a change whose commit carries its presentation title. */
+  squashSubject: z.string().optional(),
+  /** The commit body, distinct from the pull request description. */
   body: z.string(),
   /** When it was approved (epoch ms): the line's order. */
   at: z.number(),
@@ -1046,9 +1048,9 @@ export function creditTrailer(credit: BatchCredit | undefined, everyone = false)
  * footer.
  */
 export function withCredit(words: string, trailer: string): string {
-  const trimmed = words.trim();
-  if (!trailer) return trimmed;
-  return trimmed ? `${trimmed}\n\n${trailer}` : trailer;
+  if (!trailer || !words) return words || trailer;
+  const separator = words.endsWith("\n\n") ? "" : words.endsWith("\n") ? "\n" : "\n\n";
+  return `${words}${separator}${trailer}`;
 }
 
 /**

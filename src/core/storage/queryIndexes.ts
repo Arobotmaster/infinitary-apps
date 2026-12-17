@@ -11,10 +11,12 @@ import { RUN_EVENT, RUN_NUMBER, RUN_RULE } from "./runTasks";
 
 export { hasQueryIndex, indexedBy };
 
+import { savedWorkNote } from "./savedWork";
 import { UNFILED_CHAIN, UNRESOLVED_SEND } from "./taskDeliveryStore";
 import { COMPACTION_CANDIDATE } from "./taskEventCompaction";
-import { ORIGIN_EVENT, STOP_LINE } from "./taskEventStore";
+import { ORIGIN_EVENT } from "./taskEventStore";
 import { EVERY_STATUS, MISSING_INVARIANTS } from "./taskInvariants";
+import { STOP_LINE } from "./taskStopLine";
 
 /**
  * The tables optional query indexes span, paired with the column whose pages
@@ -133,6 +135,10 @@ const OBSOLETE_QUERY_INDEXES = ["task_contracts_issue"] as const;
  * Both name their index with `INDEXED BY`: without them each read walked
  * every kept run, and a run's columns sit after its long prompt, so the
  * walk read every prompt from disk (INF-11576).
+ * The saved-work indexes hold only the notes naming a commit a closed
+ * task's work was saved as and the tasks that left a copy on another
+ * computer, which each launch reads to name again a save whose ref is gone
+ * (`savedWorkPage`), instead of every event of the record.
  *
  * `openCheckedDatabase(..., { deferQueryIndexes: true })` leaves missing or
  * changed indexes for `schedulePendingQueryIndexes` after the core runs, so
@@ -287,6 +293,11 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
       AND CASE WHEN json_valid(data_json) THEN json_extract(data_json, '$.leftoversUnresolved') END = 1`,
   },
   {
+    name: "task_events_saved_work",
+    table: "task_events",
+    sql: `CREATE INDEX task_events_saved_work ON task_events (id) WHERE ${savedWorkNote()}`,
+  },
+  {
     name: "task_permissions_unresolved_send",
     table: "task_permissions",
     sql: `CREATE INDEX task_permissions_unresolved_send ON task_permissions ((${UNRESOLVED_SEND}), task_id) WHERE (${UNRESOLVED_SEND}) = 1`,
@@ -386,6 +397,11 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     table: "task_placement_requests",
     sql: "CREATE INDEX task_placement_requests_side_effect ON task_placement_requests (json_type(value_json, '$.side_effect'))",
   },
+  {
+    name: "task_placement_requests_away_copies",
+    table: "task_placement_requests",
+    sql: "CREATE INDEX task_placement_requests_away_copies ON task_placement_requests (json_type(value_json, '$.away_copies'))",
+  },
 ];
 
 function normalizeIndexSql(sql: string): string {
@@ -458,6 +474,8 @@ export type SchedulePendingQueryIndexesOptions = {
   /** Reads a table in chunks in a separate read-only process so pages are warm before `CREATE INDEX`. */
   warmTable?: (table: WarmableTable, afterRowid: number, limit: number) => Promise<number | null>;
   log?: (line: string) => void;
+  /** Every index that could be built is: a read that names one may run. Never called once cancelled. */
+  ready?: () => void;
 };
 
 /**
@@ -469,10 +487,11 @@ export type SchedulePendingQueryIndexesOptions = {
 export function schedulePendingQueryIndexes(
   options: SchedulePendingQueryIndexesOptions,
 ): () => void {
-  const { db, warmTable, log } = options;
+  const { db, warmTable, log, ready } = options;
   const pending = options.pending ?? findPendingQueryIndexes(db);
   if (pending.create.length === 0 && pending.drop.length === 0) {
     clearPendingQueryIndexes(db);
+    ready?.();
     return () => {};
   }
 
@@ -544,6 +563,7 @@ export function schedulePendingQueryIndexes(
       const warmPart = warmed ? `warmed ${warmMs} ms, ` : "";
       log?.(`[start] deferred query indexes (${built.join(", ")}): ${warmPart}built ${buildMs} ms`);
     }
+    ready?.();
   })();
 
   return () => {

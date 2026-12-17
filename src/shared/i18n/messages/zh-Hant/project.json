@@ -20,6 +20,7 @@
   "projectFilesFaultsTitle": "專案檔案在提交 {commit} 中有問題",
   "projectFilesHeldRule": "規則「{rule}」保留上次套用的版本。",
   "projectFilesHeldSettings": "設定保留上次套用的版本。",
+  "projectFilesLearnMore": "瞭解更多",
   "projectFilesMergeAdd": "合併會新增規則「{rule}」，並維持關閉。",
   "projectFilesMergeBoth": "合併會變更規則「{rule}」的提示詞及其名稱或時間。",
   "projectFilesMergeChecksOff": "合併後，此存放庫不再要求 pull request 檢查。",

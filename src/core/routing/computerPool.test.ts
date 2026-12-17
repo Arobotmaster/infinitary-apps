@@ -8,6 +8,7 @@ import { effectiveFromProvider } from "../quota/catalog";
 import {
   actualComputerPool as actualPoolBy,
   computerBoardModels,
+  computerServedSpeed,
   computerPool as poolBy,
 } from "./computerPool";
 import { route } from "./routingEngine";
@@ -612,4 +613,47 @@ it("carries the executing computer's backend reasoning choices without inventing
     [],
   );
   expect(rows[0]?.models[0]?.reasoningCapabilities).toEqual(capabilities);
+});
+
+// INF-13274's approved plan, part 2, step 3: under "replies", the Models
+// board shows the speed a Grok reply last served, newest across accounts,
+// including a work computer's account for a model this Mac also offers.
+it("reads a work computer's fresh served speed, whether or not this Mac offers the model", () => {
+  const now = Date.now();
+  const grokThere = (servedSpeedAt: number) => ({
+    deviceId: "there",
+    name: "Other Mac",
+    onThisMac: false,
+    reach: "in-reach" as const,
+    user: "captain",
+    signIns: {
+      accounts: [account("other", "xai")],
+      providers: [],
+      quota: null,
+      served: [
+        {
+          accountId: "other",
+          models: [
+            { provider: "xai", id: "grok-4.7", servedSpeed: "fast" as const, servedSpeedAt },
+          ],
+        },
+      ],
+    },
+  });
+  const fresh = grokThere(now - 60_000);
+  expect(computerBoardModels([fresh], [])[0]?.models[0]?.servedSpeed).toEqual({
+    speed: "fast",
+    at: now - 60_000,
+  });
+  expect(computerBoardModels([fresh], [{ models: [{ provider: "xai", id: "grok-4.7" }] }])).toEqual(
+    [],
+  );
+  expect(computerServedSpeed([fresh], { provider: "xai", id: "grok-4.7" })).toEqual({
+    speed: "fast",
+    at: now - 60_000,
+  });
+  expect(computerServedSpeed([fresh], { provider: "xai", id: "grok-4.6" })).toBeUndefined();
+  const dayOld = grokThere(now - 24 * 60 * 60 * 1000 - 1);
+  expect(computerServedSpeed([dayOld], { provider: "xai", id: "grok-4.7" })).toBeUndefined();
+  expect(computerBoardModels([dayOld], [])[0]?.models[0]?.servedSpeed).toBeUndefined();
 });

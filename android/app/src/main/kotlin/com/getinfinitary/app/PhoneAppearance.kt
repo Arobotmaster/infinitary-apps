@@ -6,6 +6,7 @@ import com.getinfinitary.kit.PhoneLook as LookChoice
 import com.getinfinitary.kit.PhoneOwnTheme
 import com.getinfinitary.kit.PhoneOwnThemes
 import com.getinfinitary.kit.PhoneSaved
+import com.getinfinitary.kit.PhoneSwipeToDecide
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +34,15 @@ class PhoneAppearance(private val saved: PhoneSaved) {
     private val _ownThemes = MutableStateFlow(PhoneOwnThemes.together(lists))
     /** Every kept computer's own themes together, as Yours lists them. */
     val ownThemes: StateFlow<List<PhoneOwnTheme>> = _ownThemes.asStateFlow()
+
+    private val _swipeToDecide = MutableStateFlow(PhoneSwipeToDecide.saved(saved))
+    /** Swipe to decide (docs/android.md, "Swipe to decide"): off until turned on, kept on this phone alone. */
+    val swipeToDecide: StateFlow<Boolean> = _swipeToDecide.asStateFlow()
+
+    fun swipeToDecide(on: Boolean) {
+        _swipeToDecide.value = on
+        PhoneSwipeToDecide.save(on, saved)
+    }
 
     fun choose(look: LookChoice) {
         _look.value = look

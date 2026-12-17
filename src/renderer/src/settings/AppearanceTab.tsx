@@ -1,5 +1,6 @@
 import { HERE } from "@shared/deviceNames";
 import { currentLanguage } from "@shared/i18n/current";
+import { formatNumber } from "@shared/i18n/format";
 import { ownLanguageName, SOURCE_LANGUAGE } from "@shared/i18n/languages";
 import { loadLanguage } from "@shared/i18n/load";
 import * as m from "@shared/i18n/messages.generated";
@@ -13,6 +14,7 @@ import { useCommandKeys } from "../app/keyHints";
 import { notePickerChange, takePickerFocus, windowDefaultLanguage } from "../app/language";
 import { useProjectFocus } from "../app/projectFocus";
 import { useShellStore } from "../app/store";
+import { CREW_NAMES_UP_TO } from "../character/crew/orbitalPlanes";
 import { Button, GroupedPills, Switch } from "../design";
 import { thisDesktop } from "../design/core/desktop";
 import { isView } from "../devices/viewWords";
@@ -162,8 +164,8 @@ export function AppearanceTab() {
   const setWashStrength = useShellStore((s) => s.setWashStrength);
   const sideBySideViews = useShellStore((s) => s.sideBySideViews);
   const setSideBySideViews = useShellStore((s) => s.setSideBySideViews);
-  const showCrewModelNames = useShellStore((s) => s.showCrewModelNames);
-  const setShowCrewModelNames = useShellStore((s) => s.setShowCrewModelNames);
+  const crewLabels = useShellStore((s) => s.crewLabels);
+  const setCrewLabels = useShellStore((s) => s.setCrewLabels);
   const crewGrouping = useShellStore((s) => s.crewGrouping);
   const setCrewGrouping = useShellStore((s) => s.setCrewGrouping);
   // Grouping by project matters to someone with two projects or more, so the
@@ -256,15 +258,24 @@ export function AppearanceTab() {
           }
         />
         <SettingRow
-          id="crew-model-names"
-          error={errorFor("showCrewModelNames")}
-          title={m.settingsAppearanceCrewModelNames()}
-          description={m.settingsAppearanceCrewModelNamesDescription()}
+          id="crew-labels"
+          error={errorFor("crewLabels")}
+          title={m.settingsAppearanceCrewLabels()}
+          description={m.settingsAppearanceCrewLabelsDescription({
+            count: formatNumber(CREW_NAMES_UP_TO),
+          })}
           control={
-            <Switch
-              checked={showCrewModelNames}
-              aria-label={m.settingsAppearanceCrewModelNames()}
-              onChange={setShowCrewModelNames}
+            <GroupedPills
+              name={m.settingsAppearanceCrewLabels()}
+              htmlName="crew-labels"
+              value={crewLabels}
+              options={[
+                { value: "model", label: m.settingsAppearanceCrewLabelsModel() },
+                { value: "key", label: m.settingsAppearanceCrewLabelsKey() },
+                { value: "short", label: m.settingsAppearanceCrewLabelsShort() },
+                { value: "off", label: m.settingsAppearanceCrewLabelsOff() },
+              ]}
+              onChange={setCrewLabels}
             />
           }
         />

@@ -1,7 +1,7 @@
 ---
 source:
   start:
-    "bbf3e56dc9f5cee8"
+    "996347c04e756ac3"
   "#what-you-can-turn-off":
     "76b616b8e61f2914"
   "#allow-only-some-kinds-of-remote-connection":
@@ -14,8 +14,22 @@ source:
     "e5a1fb566fedc593"
   "#run-your-organizations-hooks":
     "b8d462f8e5666041"
+  "#allow-only-some-mcp-servers":
+    "43eda37d3572713d"
+  "#the-addresses-of-infinitarys-own-mcp-connections":
+    "4c5abda72eb12768"
+  "#mcp-servers-on-this-computer":
+    "b192c7f15c4bcc97"
+  "#turn-off-skills-and-the-persons-own-resources":
+    "5fe18e9916fc6466"
+  "#limit-what-the-crews-browser-opens":
+    "4f28b2714f8f4613"
+  "#keep-sign-ins-to-your-organizations-accounts":
+    "e0c30b9396bd948f"
+  "#allow-runbooks-and-panels-only-from-places-you-choose":
+    "b9786bafc9b58378"
   "#download-the-samples":
-    "056a924464d3f6ae"
+    "08f91a2323145966"
   "#where-the-policy-lives":
     "02e77818291fbab3"
   "#on-a-mac":
@@ -33,9 +47,9 @@ source:
   "#how-each-computer-reads-it":
     "191d5d4a4676b70b"
   "#what-people-see-on-a-managed-computer":
-    "98a4862b3e42bdd3"
-  "#what-the-switches-leave-out":
-    "526cad75fc76f61d"
+    "d2f56843eb094f5c"
+  "#what-the-keys-leave-out":
+    "cd605f70e0780c4b"
   "#send-usage-errors-and-an-audit-log-to-your-collector":
     "f8a79c67f5187092"
   "#the-managed-settings-file":
@@ -57,9 +71,9 @@ source:
   "#carry-over-a-claude-code-or-codex-policy":
     "574e2da20251fd52"
   "#what-claude-code-and-antigravity-still-enforce":
-    "b094e23cbe728d2f"
+    "906c4068edf75cdb"
 title: 組織で Infinitary を管理する
-description: 管理者向け。管理するコンピューターで、乗組員のブラウザ、リモートアクセス、診断、各自の使用量レポートを、Mac のプロファイル、Windows のグループ ポリシー、またはポリシーファイルでオフにし、ほかのデバイスがコンピューターを操作する前に許可を求め、乗組員が自分だけで行える範囲を制限し、乗組員の各操作の前に自分のフックを実行し、使用量、エラー、監査ログを自分のコレクターに送ります。
+description: 管理者向け。管理するコンピューターで、乗組員のブラウザ、リモートアクセス、診断、各自の使用量レポートを、Mac のプロファイル、Windows のグループ ポリシー、またはポリシーファイルでオフにし、乗組員のブラウザが開くサイトとサインインするアカウントを制限し、ほかのデバイスがコンピューターを操作する前に許可を求め、乗組員が自分だけで行える範囲を制限し、乗組員の各操作の前に自分のフックを実行し、乗組員が接続する MCP サーバー、読み込むスキル、ランブックとパネルの追加元を制限し、使用量、エラー、監査ログを自分のコレクターに送ります。
 ---
 
 このページは、Infinitary が動くコンピューターの管理者向けです。
@@ -207,15 +221,187 @@ Claude では、Claude Code 自身の管理対象設定にもあるフックは 
 各サンプルに両方のキーが含まれています。Mac のプロファイルでは、それらを囲むコメントの 2 行を削除します。Windows では **Run your organization's hooks**（組織のフックを実行する）を有効にしてフックを 1 行の JSON テキストとして入力し、**Run only your organization's hooks**（組織のフックだけを実行する）も有効にします。ファイルの場合は `hooks.json` を `managed-policy.d` に追加します。
 サンプルのコマンドは、インストールしたプログラムのパスに置き換えてください。そこにプログラムが置かれるまで、サンプルのフックはすべてのシェルコマンドを止めます。
 
+## 一部の MCP サーバーだけを許可する {#allow-only-some-mcp-servers}
+
+`allowedMcpServers` は実行してよい MCP サーバーを、`deniedMcpTools` はそのサーバーで乗組員が呼び出せないツールを、Claude Code の管理設定と同じエントリーの形で並べます。
+エントリーはサーバーを `serverUrl`（`*` が任意の文字列を表すアドレス）か、`serverCommand`（実行されるとおりのプログラムと引数）で指定します。
+`serverUrl` はスキーム、ホスト、ポート、パスを別々に照合するため、ホストの `*` がパスにまで及ぶことはなく、ホストの大文字小文字や `:443` のように書いた既定のポートは結果を変えません。
+パスのないパターンはそのサーバー上のすべてのパスに、ポートのないパターンはスキームの既定のポートだけに当てはまるため、任意のポートには `:*` と書きます。`*` のように `://` のないパターンはアドレス全体と照合され、その `*` はパスにまで及びます。
+
+```json
+{
+  "allowedMcpServers": [
+    { "serverUrl": "https://mcp.notion.com/*" },
+    { "serverUrl": "https://*.googleapis.com/*" },
+    { "serverCommand": ["npx", "-y", "@modelcontextprotocol/server-memory"] }
+  ],
+  "deniedMcpTools": [
+    { "serverUrl": "https://mcp.example.com/*", "tools": ["delete_page"] }
+  ]
+}
+```
+
+複数の場所が `allowedMcpServers` を設定したときは、すべての一覧に含まれるサーバーだけが実行されます。空の一覧はどのサーバーも許可せず、読み取れない場所も同じです。
+どこかの場所が拒否したツールは拒否されます。
+ツール名にも `*` を使えるので、`delete_*` は名前が `delete_` で始まるすべてのツールを拒否します。
+Notion、Linear、Atlassian、Slack、Google のサービスも MCP サーバーを通じて接続し、`https://mcp.slack.com/mcp` や `https://gmailmcp.googleapis.com/mcp/v1` のようなアドレスで照合されます。
+`allowedMcpServers` が設定されている間は、`PATH` や、ほかのコードを読み込む変数（`NODE_OPTIONS`、`LD_PRELOAD`、`DYLD_INSERT_LIBRARIES` など）を設定するコマンドは拒否されます。これにより、一覧にあるコマンドはそのプログラム自身だけを実行します。
+一覧にないサーバーは追加できず、以前に追加したサーバーは停止して **組織がブロック中** と表示されます。キーとサインインは、本人が削除するかあなたが許可するまで保持されます。
+一覧が Google のサービスをどれも許可しないとき、Google の行は **組織がブロック中** と表示され、サインインは保持されます。一部を許可している間は、それ以外のサービスへのクルーの操作が拒否されます。
+Windows では、各エントリーを JSON テキストとして 1 行ずつ書きます（例: `{"serverUrl":"https://mcp.notion.com/*"}`）。
+Infinitary が読むのはこれらのキーだけです。Claude Code の管理設定にある `allowedMcpServers` と `deniedMcpServers` は Claude Code を制限するもので、Infinitary は制限しません。
+各サンプルには両方の一覧が入っています。Mac のプロファイルでは、それらを囲むコメントの 2 行を削除します（各エントリーは `<array>` の中の `<dict>` です）。Windows では **Allow only some MCP servers** と **Block some MCP tools** を有効にします。ファイルの場合は `mcp-servers.json` を `managed-policy.d` に追加します。
+サンプルのエントリーは自分のものに置き換えてください。置き換えるまで、一覧はそこに書かれたサーバーだけを許可します。
+
+### Infinitary 自身の MCP 接続のアドレス {#the-addresses-of-infinitarys-own-mcp-connections}
+
+Slack、Google のサービス、設定で選べる Notion、Linear、Atlassian は次のアドレスで接続するので、一覧はエントリーがそのアドレスに一致するときにだけ、それぞれを許可します。
+
+| 接続 | アドレス |
+| --- | --- |
+| Slack | `https://mcp.slack.com/mcp` |
+| Gmail | `https://gmailmcp.googleapis.com/mcp/v1` |
+| Google Calendar | `https://calendarmcp.googleapis.com/mcp/v1` |
+| Google Drive | `https://drivemcp.googleapis.com/mcp/v1` |
+| Google Docs | `https://docsmcp.googleapis.com/mcp/v1` |
+| Google Sheets | `https://sheetsmcp.googleapis.com/mcp/v1` |
+| Notion | `https://mcp.notion.com/mcp` |
+| Linear | `https://mcp.linear.app/mcp` |
+| Atlassian | `https://mcp.atlassian.com/v2/mcp` |
+
+`https://*mcp.googleapis.com/*` は Google の 5 つのサービスすべてに一致し、それ以外の Google のアドレスには一致しません。
+Drive のない Google のサインインが接続するのは Gmail と Calendar だけで、一覧がそのどちらかを許可している間は、その行は使えるままです。
+
+### このコンピューター上の MCP サーバー {#mcp-servers-on-this-computer}
+
+`restrictLoopbackMcp` を `true` にすると、このコンピューター上の MCP サーバーは、`http://localhost:3000/mcp` のように `localhost` または `127.0.0.1` と 1024 から 65535 までのポートで書いたアドレスに限られます。
+このコンピューターのアドレスをそれ以外の書き方で書いたものは、接続する前に拒否されます。`[::1]`、ほかの `127.` のアドレス、`0.0.0.0`、このコンピューターの別名、ポートのないアドレス、1024 未満のポートがこれにあたります。
+以前にそうしたアドレスで追加したサーバーは **削除** とともに一覧に残りますが起動せず、すでに実行中のものは停止します。本人が削除するか、キーがなくなるまでこの状態が続きます。
+サーバーが示す、このコンピューター上のサインインページにも同じルールが適用されます。
+Infinitary がプログラムとして起動するサーバーはアドレスで接続しないので、このキーの影響を受けません。それを制限するのは `allowedMcpServers` です。
+サインインの戻り先など、このコンピューター上で Infinitary 自身が待ち受けるものは MCP サーバーではなく、そのまま残ります。
+
+## スキルと本人のリソースをオフにする {#turn-off-skills-and-the-persons-own-resources}
+
+乗組員がタスクとプロジェクトのコード以外に何を読み込むかは、さらに 3 つのスイッチで決まります。
+
+| キー | `true` でオフになるもの |
+| --- | --- |
+| `disablePersonalResources` | 本人の全体の指示とスキル、および本人のランブック（組み込みランブックのコピーを含む）。コピーで置き換えられていた組み込みランブックは再びその代わりに提供され、組み込みランブックのコピーは拒否されます。 |
+| `disableClaudePluginSkills` | 本人がオンにした Claude Code プラグインのスキル。 |
+| `disableRepositorySkills` | プロジェクト自身のフォルダーにあるスキル（どのモデルでも）。プロジェクトの `AGENTS.md`、それがない場合は `CLAUDE.md` は引き続き読み込まれ、Infinitary が提供するランブックも同様です。 |
+
+乗組員の会話はこれらのキーを開いたときに読み取るので、変更はタスクの次の開始から適用され、すでに開いている会話は読み取った内容のままです。
+タスクは実行されるすべてのコンピューターでこれらに従い、`disablePersonalResources` のもとで作業を実行するコンピューターは、一等航海士のコンピューターから送られたコピーも自分のものも含め、本人のリソースを一切読み込みません。
+Antigravity はプロジェクト自身のスキルを自分で読み込むので、`disableRepositorySkills` のもとでは Antigravity のモデルで乗組員は起動しません。Claude のモデルとほかのプロバイダーのモデルは引き続き動きます。
+プロジェクトのスキルを外せない古いバージョンで作業を実行するコンピューターは、`disableRepositorySkills` のもとではターンを引き受けず、そのタスクはそのコンピューターがアップデートされるまで待ちます。プラグインのスキルを外せない古いコンピューターには、本人のリソースは一切渡りません。
+
+## 乗組員のブラウザが開くものを制限する {#limit-what-the-crews-browser-opens}
+
+さらに 5 つのキーで、乗組員のブラウザをオフにせずに、それが動くコンピューターで制限できます。
+その人の別のコンピューターで動くタスクは、ほかのキーと同じく、これらのキーについても、そのコンピューターのポリシーと一等航海士がいるコンピューターのポリシーのうち厳しい方に従います。
+
+| キー | 働き |
+| --- | --- |
+| `browserBlockedUrls` | 乗組員のブラウザのどのページもフレームも開かないアドレスの一覧。 |
+| `browserAllowedUrls` | ページやフレームが開けるアドレスだけを挙げた一覧。両方の一覧に挙がっているアドレスはブロックされたままです。 |
+| `browserRequestHeaders` | 各ルールが挙げるアドレスへのすべてのリクエストに、ブラウザが追加するヘッダー。 |
+| `disableBrowserDownloads` | `true` にすると、Web サイトが提供するファイルをブラウザは一切保存しません。 |
+| `disableBrowserHttpOverride` | `true` にすると **http で開く** がなくなり、ブラウザは公開の Web サイトを素の http で開くことがありません。 |
+
+Chrome 用に管理している一覧をそのまま貼り付けられるよう、各アドレスは Chrome の `URLBlocklist` ポリシーと同じように書きます。
+
+- `example.com` は、そのサイトとその下のすべての名前を、どのスキームとパスでも対象にします。
+- `.example.com` のように先頭にドットを付けると、`example.com` そのものだけが対象です。
+- `https://*` はすべての https アドレスを、`*` はすべてのアドレスを対象にします。
+- `example.com:8443` はそのポートだけを、`example.com/admin` はそのパスとその下のすべてのパスを対象にします。
+
+`*.example.com` は Chrome と同じく何にも一致しないので、代わりに `example.com` と書きます。
+クエリ付きのアドレスや `file:` アドレスは、このバージョンが読み取らないものとして設定に一覧表示され、何にも一致しません。
+
+```json
+{
+  "browserBlockedUrls": ["example.com/admin", "files.example.net"],
+  "browserAllowedUrls": ["example.com", "github.com"],
+  "disableBrowserDownloads": true
+}
+```
+
+一覧は Chrome の一覧と同じく、ブラウザが開くページとフレームを判定します。ブロックされたアドレスからページが読み込む画像やスクリプトは、そのまま読み込まれます。
+複数の場所がブロック一覧を設定したときは、いずれかの場所が挙げたアドレスはすべてブロックされます。
+複数の場所が許可一覧を設定したときは、すべての場所が挙げているアドレスだけが許可されたままになるので、それぞれに同じ項目を書きます。
+許可一覧があると、開発サーバーやタスクが提供するプレビューなど、このコンピューター自身のページもブラウザで開けなくなります。それらを開けるようにするには、`localhost` と `127.0.0.1` を挙げます。
+Chrome は `*` の `URLBlocklist` と `URLAllowlist` の例外で設定されることがよくあります。ここではブロック一覧が挙げたアドレスはブロックされたままなので、その例外は `browserAllowedUrls` だけに書き、`browserBlockedUrls` には `*` を入れません。
+読み取れない場所があると、乗組員のブラウザはオフになります。
+
+### サインインを組織のアカウントに限る {#keep-sign-ins-to-your-organizations-accounts}
+
+いくつかのサインインサービスは、そこへのすべてのリクエストに組織のアカウントを指定するヘッダーが付いていると、ブラウザをその組織自身のアカウントに限定します。
+`browserRequestHeaders` の各ルールは、送り先のアドレス（`urls`、書き方は上と同じ）、ヘッダーの `name`、その `value` を持つオブジェクトです。
+
+```json
+{
+  "browserRequestHeaders": [
+    {
+      "urls": ["google.com"],
+      "name": "X-GoogApps-Allowed-Domains",
+      "value": "example.com,example.org"
+    }
+  ]
+}
+```
+
+| サービス | ヘッダーと値 | アドレス | ベンダーのページ |
+| --- | --- | --- | --- |
+| Microsoft Entra テナント制限 v2 | `sec-Restrict-Tenant-Access-Policy`: `<tenant ID>:<policy ID>` | `.login.microsoftonline.com`、`.login.microsoft.com`、`.login.windows.net`、`.login.live.com`、および Microsoft が挙げるそのほかのサインインホスト | [テナント制限 v2 を設定する](https://learn.microsoft.com/entra/external-id/tenant-restrictions-v2) |
+| Microsoft Entra テナント制限 v1 | `Restrict-Access-To-Tenants`: テナントのドメインまたは ID をコンマ区切りで、および `Restrict-Access-Context`: ディレクトリ ID | `.login.microsoftonline.com`、`.login.microsoft.com`、`.login.windows.net` | [テナントへのアクセスを制限する](https://learn.microsoft.com/entra/identity/enterprise-apps/tenant-restrictions) |
+| Google Workspace | `X-GoogApps-Allowed-Domains`: ドメインをコンマ区切りで | `google.com` | [個人アカウントへのアクセスをブロックする](https://knowledge.workspace.google.com/admin/security/block-access-to-consumer-accounts) |
+| Slack | `X-Slack-Allowed-Workspaces-Requester`: ワークスペースまたは組織の ID、および `X-Slack-Allowed-Workspaces`: 許可するワークスペースまたは組織の ID をコンマ区切りで | `slack.com` | [ネットワークで使う Slack ワークスペースを承認する](https://slack.com/help/articles/360024821873) |
+| Dropbox | Dropbox がネットワーク制御のためにチームに渡すヘッダーと値 | Dropbox が指定するアドレス | [ネットワーク制御](https://help.dropbox.com/security/network-control) |
+
+Dropbox のネットワーク制御はビジネス向けプランの機能で、Dropbox はヘッダーをページに載せずにチームごとに渡すので、ルールを書く前に両方を Dropbox に問い合わせてください。
+ヘッダーが 2 つ必要なサービスには、同じアドレスでルールを 2 つ書きます。
+
+すべての場所のルールが合算されます。
+2 つのルールが同じアドレスで 1 つのヘッダーに異なる値を与えると、どちらの値を送ってももう一方を緩めることになるので、ブラウザはそのアドレスで何も開かず、設定にそのヘッダーとアドレスが表示されます。
+`Host` や `Cookie` など一部のヘッダーはブラウザ自身が設定するので、そのどれかを指定したルールがあると、その場所は読み取れなくなります。
+
+Mac では各ルールを `<array>` の中の `<dict>` として、ファイルでは上のオブジェクトとして、Windows では Chrome のリストポリシーと同じく `browserRequestHeaders` サブキーの番号付きの値それぞれに 1 つのルールの JSON テキストとして、または JSON 配列全体を収めた 1 つの `REG_SZ` として書きます。
+ブロック一覧と許可一覧はほかの一覧と同じく、Mac では `<string>` 項目の `<array>` として、Windows では `REG_MULTI_SZ` か番号付きの値を持つサブキーとして書きます。
+
+## ランブックとパネルを選んだ場所からだけ許可する {#allow-runbooks-and-panels-only-from-places-you-choose}
+
+`allowedInstallSources` には、一等航海士がランブックやパネルを追加してよい場所だけを並べます。
+各エントリーは 1 行のテキストです。
+
+| エントリー | 許可するもの |
+| --- | --- |
+| `folder:/Library/Company/Runbooks` | そのフォルダーとその中のすべて。リンクはすべてたどって比べます。 |
+| `git:github.com/your-company` | そのホストのそのパスの下にある Git アドレス（https または ssh）。 |
+| `npm:@your-company` | そのスコープの npm パッケージ、または名前が完全に一致する 1 つのパッケージ。npm 自身のレジストリから取得します。 |
+| `npm:@your-company https://npm.example.com/` | 同じものを、あなたのレジストリから取得します。本人の npm 設定は関係しません。 |
+
+```json
+{ "allowedInstallSources": ["git:github.com/your-company", "npm:@your-company"] }
+```
+
+空のリストはどの場所も許可せず、読み取れない場所も何も許可しません。
+複数の場所がリストを設定しているときは、取得元がそれぞれのリストのエントリーに一致する必要があります。
+Infinitary は何かを取得する前に取得元を確認し、本人が **追加** を押したときにもう一度確認します。
+リストに含まれない場所から以前に追加したランブックやパネルは動かなくなり、設定に **組織によりブロックされています** と **削除** が表示されます。
+組み込みのランブックはそのまま動き、本人が作ったランブックやパネルも同じです。
+各サンプルにこの一覧が含まれています。Mac のプロファイルでは、一覧を囲むコメントの 2 行を削除します。Windows では **Allow runbooks and panels only from some places**（一部の場所からだけランブックとパネルを許可する）を有効にし、1 行に 1 つずつエントリーを入力します。ファイルの場合は `install-sources.json` を `managed-policy.d` に追加します。
+
 ## サンプルをダウンロードする {#download-the-samples}
 
-各サンプルは 5 つのスイッチをすべて `true` にし、**自動レビュー** と **先に確認** だけを許可し、各レビューリストに例のルールを 1 つずつ入れています。
+各サンプルは 9 つのスイッチを `true` にします。[オフにできるもの](#what-you-can-turn-off)の 4 つ、`requireLocalApproval`、`restrictLoopbackMcp`、[スキルと本人のリソースをオフにする](#turn-off-skills-and-the-persons-own-resources)の 3 つです。
+**自動レビュー** と **先に確認** だけを許可し、各レビューリストに例のルールを 1 つずつ入れています。
 その部分をオンのままにするにはキーを削除するかスイッチを `false` にし、例のルールは自分のルールに置き換えてください。
-各サンプルには組織のフックの例も入っていますが、それが実行するプログラムをインストールするまでは、ほかの部分と切り離されています（[組織のフックを実行する](#run-your-organizations-hooks)）。
+各サンプルには組織のフック、MCP サーバーの一覧、ランブックとパネルを追加してよい場所の一覧の例も入っていますが、自分のものを書くまでは、ほかの部分と切り離されています（[組織のフックを実行する](#run-your-organizations-hooks)、[一部の MCP サーバーだけを許可する](#allow-only-some-mcp-servers)、[ランブックとパネルを選んだ場所からだけ許可する](#allow-runbooks-and-panels-only-from-places-you-choose)）。
 
 - [Mac の構成プロファイル](/policy/infinitary.mobileconfig)（`infinitary.mobileconfig`）
 - [Windows の管理用テンプレート](/policy/Infinitary.admx)（`Infinitary.admx`）と[その英語の言語ファイル](/policy/en-US/Infinitary.adml)（`en-US/Infinitary.adml`）
-- [ポリシーファイル](/policy/managed-policy.json)（`managed-policy.json`）と、その `managed-policy.d` フォルダー用の[フックのファイル](/policy/managed-policy.d/hooks.json)、[ポリシーのアドレスのファイル](/policy/managed-policy.d/policy-address.json)、およびスマートフォンとほかのコンピューターでの作業を許可する[リモートアクセスの一覧のファイル](/policy/managed-policy.d/remote-access.json)
+- [ポリシーファイル](/policy/managed-policy.json)（`managed-policy.json`）と、その `managed-policy.d` フォルダー用の[フックのファイル](/policy/managed-policy.d/hooks.json)、[ポリシーのアドレスのファイル](/policy/managed-policy.d/policy-address.json)、スマートフォンとほかのコンピューターでの作業を許可する[リモートアクセスの一覧のファイル](/policy/managed-policy.d/remote-access.json)、[MCP サーバーの一覧のファイル](/policy/managed-policy.d/mcp-servers.json)、および[インストール元のファイル](/policy/managed-policy.d/install-sources.json)
 
 ## ポリシーの置き場所 {#where-the-policy-lives}
 
@@ -339,16 +525,24 @@ printf '{"policy":"%s","signature":"%s"}' "$(base64 < policy.json | tr -d '\n')"
   **組織による設定** には、許可されたモードと、各レビューリストにあるルールの数が表示されます。
 - フックが設定されているときは、設定 → **一般** の **フック** の **組織による設定** に、組織のフックが読み取り専用で一覧表示され、それぞれのコマンド、制限時間、設定元の場所、実行されるかどうかが示されます。
   組織のフックだけが許可されているときは、**フック** に **オフ** と、それを設定した場所が表示され、本人のフックはオンにすることも変更することもできません。
+- 追加するランブックとパネルが制限されているときは、**ランブックとパネルの入手元** の行にエントリーが並び、ブロックされたものには設定 → **ランブック**、または設定 → **一般** の **あなたのパネル** の下に **組織によりブロックされています** と表示されます。
+- MCP サーバーが制限されているときは、一覧にないサーバーは設定 → **連携** に **組織がブロック中** と表示され、ブロックされたツールもそのサーバーの操作の中で同じように示されます。
+  `restrictLoopbackMcp` が設定されているときは、**このコンピューター上の MCP サーバー** に **制限中** と表示され、MCP のフォームはアドレスを拒否する理由を示します。
+- スキルや本人のリソースがオフのときは、**組織による設定** の **全体の指示とスキル**、**Claude Code プラグインのスキル**、**プロジェクトのスキル** に **オフ** と表示され、設定 → **ランブック** の本人のランブックには、組織がオフにしたことが表示されます。
 
 一般のそのほかの項目は[設定](/ja/settings/#general)を、各部分が送るものは[コンピューターから送られるもの](/ja/what-leaves-your-computer/)を参照してください。
 
-## スイッチの対象外のもの {#what-the-switches-leave-out}
+## キーの対象外のもの {#what-the-keys-leave-out}
 
 - 乗組員のシェルは、Mac の `open` や Linux の `xdg-open` など、その人の既定のブラウザを開くコマンドを引き続き実行できます。
 - Claude 自身の Web 取得ツールと Web 検索ツール、乗組員のシェルが実行するネットワークコマンドは、乗組員のブラウザがオフでも動作します。
 - その人が開くリンクやサインインは、引き続きその人の既定のブラウザで開きます。
 - iPhone と iPad のアプリは独自のポリシーを読み取りません。リモートアクセスがオフのコンピューターは、ポリシーには触れずに、連絡がつかないと表示します。
 - リモートアクセスがオフでも、コンピューターは使用中の AI プロバイダーやプロジェクトのホストに引き続き接続し、アップデートも引き続き確認します。
+- `disableRepositorySkills` がオンでも、プロジェクトの `AGENTS.md` または `CLAUDE.md` はすべての乗組員にそのまま届き、乗組員のシェルはスキルのファイルを含め、プロジェクトのどのファイルも引き続き読み取れます。
+- `allowedMcpServers` と `deniedMcpTools` が制限するのは MCP 接続だけです。GitHub、GitLab、GitHub Enterprise、Bitbucket、Infinitary コマンドは MCP 接続ではなく、そのまま残ります。
+- 乗組員のシェルは、MCP クライアントやサーバー自身のプログラムを含め、承認モードが許すどのプログラムでも実行でき、MCP のキーはそれを把握しません。シェルが実行するものを制限するのは `allowedApprovalModes`、`autoReview`、`hooks` です。
+- Claude の乗組員は、ポリシーの内容にかかわらず、プロジェクトの `.mcp.json`、本人の claude.ai コネクター、本人の Claude Code プラグインの MCP サーバーを読み込みません。
 
 ## 使用量、エラー、監査ログをコレクターに送る {#send-usage-errors-and-an-audit-log-to-your-collector}
 
@@ -574,6 +768,7 @@ Infinitary がモデルを動かすプログラムのうち 2 つは、独自の
 
 - **Claude Code** は、すべての会話で管理対象設定を読み取ります。対象は、`deny` と `ask` のルール、フック、サンドボックス、MCP サーバーのリスト、オートモードの `autoMode` ルール、受け付ける権限モードです。
   Infinitary は、それらの設定が許可するモードだけを求めます。許可されていれば権限のバイパス、なければオートモード、それもなければ先に確認するモードで、このモードでは、読み取りと乗組員自身のコピー内での編集を除くすべての操作が、カードでのその人の承認を待ちます。
+  サーバーで管理する設定は、Claude Code の起動後に届くことがあります。その設定が権限のバイパスをオフにすると、乗組員の Claude Code はその設定が許可するモードに切り替わり、乗組員は作業を続けます。
   Claude Code が人の判断を待つ操作は、カードでその人が承認した後にだけ実行されます。
   Claude Code のポリシーがオートモードを強制している場合は、Claude 自身のレビュー担当が各操作を判断し、`autoReview` のルールはその `autoMode` 設定として渡され、Infinitary のレビュー担当には重ねて尋ねないので、2 つのレビューが重なることはありません。
   設定 → **一般** には、権限のバイパスをオフにする Claude Code のポリシーが表示され、Claude の乗組員がどのモードで作業するかが示されます。

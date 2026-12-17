@@ -6,12 +6,14 @@ import { leftBehindLine, moveOutOfReach } from "@shared/recordBar";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import type { ComputerMoveView, TaskView } from "@shared/tasks";
 import { takesNoNewWorkWords } from "@shared/workComputer";
+import { seatTool } from "../axi/appToolWords";
 import type { MoveRefusal } from "../placed/automaticPlacement";
 import type { TaskRecord } from "../storage/taskRecords";
 import { reviewOpen } from "../tasks/movingOffLine";
 import { TaskService } from "../tasks/taskService";
 import type { TaskRuntime } from "./crewRuntime";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
+import { readsBuilder } from "./reviewCopy";
 import { describeStatus } from "./settleService";
 
 /**
@@ -201,7 +203,9 @@ export class ComputerMoveEligibility {
     if (to === RUNS_ON_THIS_MAC) return eligible();
     const machines = this.options.machines;
     if (!machines?.computers().includes(to))
-      return { text: "No computer that runs work has that deviceId. Look with app_state." };
+      return {
+        text: `No computer that runs work has that deviceId. Look with ${seatTool("app_state")}.`,
+      };
     if (machines.takesNewWork?.(to) === false) return { text: takesNoNewWorkWords(name) };
     // Reach first: a computer out of reach has no version to read until it is back.
     if (machines.ready(to, record.id) !== true)
@@ -250,8 +254,34 @@ export class ComputerMoveEligibility {
       this.options.browsers?.withCaptain(record.id) === true
     )
       blockers.push("its browser is closed");
-    if (reviewOpen(this.options.tasks, record.id)) blockers.push("its independent review finishes");
+    if (reviewOpen(this.options.tasks, record.id)) blockers.push(...this.reviewWaits(record.id));
     return blockers;
+  }
+
+  /**
+   * What each open review of the task waits for before it closes (#1112):
+   * one still reading finishes; one whose last report asked the first mate
+   * waits for its answer; and a code pass kept for the proof read waits for
+   * the builder's live validation (docs/delivery-rigor.md, "A pass goes
+   * directly to the builder"), which the builder runs while its move waits.
+   */
+  private reviewWaits(taskId: string): string[] {
+    const waits = this.options.tasks.graph
+      .children(taskId)
+      .filter((child) => child.shape?.kind === "review" && !TaskService.isClosed(child))
+      .map((review) => {
+        if (!readsBuilder(review)) return REVIEW_FINISHES;
+        const runtime = this.host.runtime(review.id);
+        if (runtime && (runtime.turn.busy || runtime.session?.isStreaming() === true))
+          return REVIEW_FINISHES;
+        if (this.options.tasks.lastReportEntries(review.id).at(-1)?.declared.needsFirstmate)
+          return englishOf(said("crewmateMoveReviewAsksFirstmate"));
+        const assigned = review.delivery?.headSha;
+        if (assigned && review.delivery?.passedHead === assigned)
+          return englishOf(said("crewmateMoveReviewReadsValidation"));
+        return REVIEW_FINISHES;
+      });
+    return [...new Set(waits)];
   }
 
   pauseBlockers(taskId: string): string[] {
@@ -300,3 +330,6 @@ export class ComputerMoveEligibility {
 
 /** The pause blocker a settling merge names, off a computer in reach or out of it. */
 const MERGE_SETTLES = "its merge is settled";
+
+/** The pause blocker an open review names while it still reads the change. */
+const REVIEW_FINISHES = "its independent review finishes";

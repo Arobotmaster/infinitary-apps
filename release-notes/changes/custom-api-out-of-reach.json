@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "custom-api-out-of-reach",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A computer that is only out of reach no longer asks you to update it",
+      "body": "When you add or change a custom API, or change one of its accounts, on another computer while it is briefly out of reach, Settings now says that computer is out of reach and nothing was sent. Before, it told you to update Infinitary there even when both computers ran the same version, and Fetch from server showed a technical prefix before the sentence. Once the computer is back, press Fetch from server or Save again.",
+      "noPicture": "Only the words of an existing sentence under the custom API form change; a release review takes a picture if this becomes a highlight.",
+      "noDocsSite": "No docs site page describes what Settings says for a computer out of reach; the fix makes the existing sentence say the true reason.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

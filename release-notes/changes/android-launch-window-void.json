@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-launch-window-void",
+      "reason": "The Android app now opens on its own background color behind its icon from the first frame, light on a light phone and dark on a dark one, where it showed a dark gray window for a few seconds first; only internal test builds of the Android app exist yet, so nobody using Infinitary sees it."
+    }
+  ]
+}

@@ -32,8 +32,10 @@ import {
 import { unknownCloseCardRefusal } from "@shared/refusalList";
 import { SPENT_START_CARD_PREFIX } from "@shared/spentStartAnswer";
 import { shortTaskTitle } from "@shared/taskTitle";
+import { seatTool, seatWords } from "../axi/appToolWords";
 import { unstepped } from "../freeze/passSteps";
 import { decidedCardWidth } from "../pi/cardWidth";
+import type { WritingModel } from "../session/session";
 import type { EmittedCardInput } from "../session/tools";
 import type { CardResolution, DuplicateResult } from "../storage/cardStore";
 import type { SeenMergeAct } from "../storage/taskRecords";
@@ -57,6 +59,7 @@ import {
   type ThreadActivity,
   type ThreadOwed,
 } from "./cardThreads";
+import { costCardId } from "./costLimits";
 import { ENDED_STAYS, EndedCards } from "./endedCards";
 import { HostCardStack } from "./hostCardStack";
 import { withHostAnswerer } from "./hostCards";
@@ -437,9 +440,12 @@ export class CardService {
     });
     this.drop(card.id);
     if (ends) this.ended.hold(card.id, kept);
+    // Only a mark that ends the card (`ends`) is an ending of the app's own;
+    // any other `action` is one the card declared, whatever its spelling.
+    const how = ends ? (ends.settled ? "settled" : "signed-off") : "chose";
     const closedAnswer = this.resolutions.record(
       card,
-      action,
+      { how, action },
       by,
       answers,
       observation,
@@ -498,7 +504,11 @@ export class CardService {
     if (!card) return false;
     if (this.cards.has(card.id)) this.readNote(card, ANSWER_DONE_LABEL, submission, false);
     this.host.captainResponded?.(card, "close");
-    return this.resolutions.record(card, ANSWER_DONE_ACTION_ID, "captain");
+    return this.resolutions.record(
+      card,
+      { how: "answer-done", action: ANSWER_DONE_ACTION_ID },
+      "captain",
+    );
   }
 
   /** The shown task-less question a decision row waits on, for the record's Decline (INF-3108). */
@@ -804,8 +814,8 @@ export class CardService {
   }
 
   /** A card the Firstmate agent emits, its only user-facing output (`CardEmits`). */
-  addFirstmateCard(input: EmittedCardInput, written?: OwnCardWrite): string {
-    return this.emits.addFirstmateCard(input, written);
+  addFirstmateCard(input: EmittedCardInput, written?: OwnCardWrite, writer?: WritingModel): string {
+    return this.emits.addFirstmateCard(input, written, writer);
   }
 
   /** The id the host's own offer card for an `app_change` ask goes up under (`CardEmits`). */
@@ -901,7 +911,7 @@ export class CardService {
     if (!card) {
       if (this.host.cardStore.get(id)) throw new Error(`Card "${id}" is already closed.`);
       const open = this.cards.values();
-      throw new Error(unknownCloseCardRefusal(id, actor, open, FIRSTMATE_CARD_PREFIX));
+      throw new Error(seatWords(unknownCloseCardRefusal(id, actor, open, FIRSTMATE_CARD_PREFIX)));
     }
     if (actor.kind === "firstmate" && !card.id.startsWith(FIRSTMATE_CARD_PREFIX)) {
       // Retired with the close rule (cards-as-threads phase 1, captain's Q3
@@ -912,10 +922,21 @@ export class CardService {
       // The app's spent-start card takes the captain's words through its own action.
       if (card.author === "host" && card.id.startsWith(SPENT_START_CARD_PREFIX))
         throw new Error(
-          `Card "${id}" is not yours to close: it is the app's spent-start card, which goes by itself once its work starts or the allowance is back. To answer it from the captain's words, use app_change spent-start.`,
+          `Card "${id}" is not yours to close: it is the app's spent-start card, which goes by itself once its work starts or the allowance is back. To answer it from the captain's words, use ${seatTool("app_change")} spent-start.`,
         );
+      // The app's cost-limit card takes the captain's words through the limit itself.
+      if (card.author === "host" && card.taskId && card.id === costCardId(card.taskId))
+        throw new Error(
+          `Card "${id}" is not yours to close: it is the app's cost-limit card, which goes once the captain chooses on it or its hold lifts. To answer it from the captain's words, use ${seatTool("update_task")} cost_limit, or ${seatTool("update_task")} override with the cost-limit hold.`,
+        );
+      // Only a card that shows a Decline is ended by one (`appDeclineOf`); the
+      // app's own cards are attentions and never take one.
+      const declines =
+        appDeclineOf(card) !== undefined || card.actions.some((action) => action.declines);
       throw new Error(
-        `Card "${id}" is not yours to close: only its author withdraws it, and the captain ends a card with Decline or a choice. To pass the captain's words to its author, write on its thread with reply, or revise it under its full id with expected_revision; once its task has closed, tell the captain that Decline ends it.`,
+        declines
+          ? `Card "${id}" is not yours to close: only its author withdraws it, and the captain ends a card with Decline or a choice. To pass the captain's words to its author, write on its thread with reply, or revise it under its full id with expected_revision; once its task has closed, tell the captain that Decline ends it.`
+          : `Card "${id}" is not yours to close: only its author withdraws it, and the captain ends it with its own buttons; it has no Decline. To pass the captain's words to its author, write on its thread with reply, or revise it under its full id with expected_revision.`,
       );
     }
     if (actor.kind === "crewmate" && card.taskId !== actor.taskId) {
@@ -938,7 +959,13 @@ export class CardService {
     });
     this.drop(id);
     this.ended.hold(id, kept);
-    this.resolutions.record(card, "closed", actor.kind, undefined, observation);
+    this.resolutions.record(
+      card,
+      { how: "author-withdrawal", action: "closed" },
+      actor.kind,
+      undefined,
+      observation,
+    );
     this.scheduleBroadcast();
     const decision = card.actions.length > 0 ? ` ${WITHDRAWN_UNCHOSEN}` : "";
     return `Closed card "${card.title}" (${id}).${decision}${kept ? ` ${ENDED_STAYS}` : ""}`;
@@ -1179,6 +1206,15 @@ export class CardService {
     const { minimized: _aside, ...rest } = card;
     this.saveCard(rest);
     this.stage.hold(rest, { aside: true });
+  }
+
+  /**
+   * A crewmate's card held for its close-out reaches the stage now, as its
+   * idle close-out would release it: a card the app's refused merge gave
+   * back after its crewmate's turn ended, when no close-out is coming.
+   */
+  releaseHeld(cardId: string): void {
+    this.releases.shown(cardId);
   }
 
   /** Publish a newly reopened card before asking either the local or paired view to focus it. */

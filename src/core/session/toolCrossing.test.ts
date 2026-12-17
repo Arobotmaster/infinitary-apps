@@ -69,6 +69,42 @@ describe("a crewmate tool on a computer that runs work", () => {
     expect(heard).toEqual([followup]);
   });
 
+  // INF-13224's plan, part task-short-title: a follow-up or program filed on a
+  // computer that runs work keeps the short title its crewmate wrote.
+  it("brings a follow-up's and a program's short title to the home", async () => {
+    const heard: unknown[] = [];
+    const { computer } = crossing(
+      {
+        onFollowup: (input) => {
+          heard.push(input);
+          return "Filed INF-9121.";
+        },
+        onStartProgram: (input) => {
+          heard.push(input);
+          return "Started program INF-9122.";
+        },
+      },
+      EVERY_CHANGE,
+    );
+    const followup = {
+      title: "Name the meter's unit in its label",
+      shortTitle: "Meter unit",
+      goal: "The meter's label names its unit.",
+      why: "The label shows a bare number.",
+    };
+    const program = {
+      title: "Cap each renderer",
+      shortTitle: "Renderer caps",
+      goal: "Cap the result each renderer draws at 4 KiB.",
+      script: 'return await task("Cap the meter.");',
+      bound: 1,
+    };
+
+    expect(await computer.onFollowup?.(followup)).toBe("Filed INF-9121.");
+    expect(await computer.onStartProgram?.(program)).toBe("Started program INF-9122.");
+    expect(heard).toEqual([followup, program]);
+  });
+
   // The coverage check (`PlacedToolFieldCoverage`) found report's waits_on
   // dropped the same way: the home took the report with no wait recorded.
   it("brings a report's waits_on to the home's report", async () => {

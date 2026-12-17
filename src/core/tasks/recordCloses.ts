@@ -1,4 +1,5 @@
 import type { DropEffects } from "@shared/tasks";
+import { seatTool } from "../axi/appToolWords";
 import type { TaskEventActor } from "../storage/taskEventStore";
 import type {
   TaskClosedReason,
@@ -135,7 +136,9 @@ export class RecordCloses {
           ? {
               data: {
                 ...(closingSentence ? { closingSentence } : {}),
-                ...(replacement ? { replacedBy: replacement.id } : {}),
+                ...(replacement
+                  ? { replacedBy: replacement.id, carriedBy: keyOrId(replacement) }
+                  : {}),
               },
             }
           : {}),
@@ -191,7 +194,7 @@ export class RecordCloses {
         action.state !== "checked"
       )
         throw new TaskGraphRefusal(
-          "A step closes as done only on the captain’s confirmation or a supported Infinitary check. To take it down, use update_task drop with a reason and replaced_by if another task carries its work.",
+          `A step closes as done only on the captain’s confirmation or a supported Infinitary check. To take it down, use ${seatTool("update_task")} drop with a reason and replaced_by if another task carries its work.`,
         );
       const closedPolicies = this.tasks.policiesOf(record);
       // A closed task's writes that were never sent can no longer be (FI3-1571):
@@ -221,6 +224,7 @@ export class RecordCloses {
           state: "cancelled",
           completedAt: at,
           cancelledReason: input.text ?? input.reason,
+          ...(typeof input.data?.carriedBy === "string" ? { carriedBy: input.data.carriedBy } : {}),
         };
       }
       // A closed task never runs, so the room its start set aside ends with

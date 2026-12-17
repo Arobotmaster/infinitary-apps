@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ANTIGRAVITY_PROVIDER_ID, ANTIGRAVITY_SIGN_IN_WARNING } from "./antigravity.ts";
+import { type CrewSpeed, SPEED_NAMES } from "./crewSpeed.ts";
 
 /**
  * The offered provider catalog: Codex, xAI, Claude, Kimi Code, GitHub
@@ -167,6 +168,54 @@ export type ProviderCatalogEntry = {
    * it instead of opening the task's browser.
    */
   crewSearch: CrewSearch | null;
+  /**
+   * The faster crew speeds the provider sells on the same model and account
+   * (docs/model-lists.md, "Crew speed"); absent, its models run Standard only.
+   */
+  speedOffer?: SpeedOffer;
+};
+
+/**
+ * What one provider sells as crew speed. Every place that offers, saves,
+ * sends or explains a speed reads this, so a provider is a row here, never
+ * a branch of its own.
+ */
+export type SpeedOffer = {
+  /** The faster speeds, in menu order; Standard is always there and never listed. */
+  speeds: readonly Exclude<CrewSpeed, "standard">[];
+  /** The request's `service_tier` value for each speed the provider has. */
+  tiers: Partial<Record<CrewSpeed, string>> & { standard: string };
+  /**
+   * Where an account's speeds come from: `list`, the speeds its model list
+   * advertises (fresh for 24 hours); `replies`, every model offers them and
+   * each reply names the tier it served, kept as the last served speed.
+   */
+  availability: "list" | "replies";
+  /**
+   * How the provider refuses a tier before any output: `stream-code`, an
+   * error event whose code names the tier; `http-body`, a 4xx answer whose
+   * body names `service_tier`. Either may retry once at Standard.
+   */
+  refusal: "stream-code" | "http-body";
+  /**
+   * Pi's listed-price estimate stays on a faster reply only where it prices
+   * what the provider charges: Codex subscription acceleration draws
+   * allowance Pi cannot price, while Grok bills Fast at 2x its token rate,
+   * as Pi's estimate does.
+   */
+  keepsCostEstimate: boolean;
+  /** The cost line served to the first mate, in English; the window reads `costMessage`. */
+  costLine: string;
+  /** The same cost in a few words, for a tool parameter's description. */
+  costBrief: string;
+  /** Which catalog message the Models panel shows as this provider's cost line. */
+  costMessage: "codex" | "grok";
+  /**
+   * The contract change a computer that runs work must list before it sends
+   * this provider's speed (`src/shared/contract-changes/`); absent, the
+   * crew speed settings change of 5.2 is enough.
+   */
+  since?: "grok-crew-speed";
 };
 
 /**
@@ -212,6 +261,18 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
     // The app's own tool on the Codex backend's search (`createWebSearchTool`,
     // src/core/pi/codexSearch.ts; INF-10079's plan, part 2).
     crewSearch: { tool: "web_search" }, // i18n-exempt: a tool's own name
+    speedOffer: {
+      speeds: ["fast", "ultrafast"],
+      tiers: { standard: "default", fast: "priority", ultrafast: "ultrafast" },
+      availability: "list",
+      refusal: "stream-code",
+      keepsCostEstimate: false,
+      // i18n-exempt: served to the first mate; the window reads settingsSpeedCostCodex.
+      costLine:
+        "Codex Ultrafast uses 8× plan allowance or 6× purchased credits; Fast uses 2.5× allowance or 2× credits.",
+      costBrief: "Ultrafast 8× allowance/6× credits", // i18n-exempt: served to the first mate
+      costMessage: "codex",
+    },
   },
   {
     id: "xai",
@@ -221,6 +282,22 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
     roles: ["firstmate", "crewmate"],
     accountMode: "spread",
     crewSearch: null,
+    // xAI priority processing on the same model (INF-13274's plan; measured
+    // on a Grok subscription in INF-13278): every listed model served it,
+    // the model list names no tiers, and each reply names the tier served.
+    speedOffer: {
+      speeds: ["fast"],
+      tiers: { standard: "default", fast: "priority" },
+      availability: "replies",
+      refusal: "http-body",
+      keepsCostEstimate: true,
+      // i18n-exempt: served to the first mate; the window reads settingsSpeedCostGrok.
+      costLine:
+        "Grok Fast costs 2× the token rate; on a Grok subscription it can draw about 6× the weekly credits of Standard on Grok 4.5 to 4.7, and 2× on other models.",
+      costBrief: "2× token rate, about 6× subscription credits on Grok 4.5-4.7", // i18n-exempt: served to the first mate
+      costMessage: "grok",
+      since: "grok-crew-speed",
+    },
   },
   {
     id: CLAUDE_PROVIDER_ID,
@@ -468,6 +545,28 @@ export function crewSearchFor(
         : undefined
       : PROVIDER_CATALOG.find((candidate) => candidate.backend === backend);
   return entry?.crewSearch ?? null;
+}
+
+/**
+ * Each provider's faster speeds and cost, for served text, such as "Codex:
+ * Fast, Ultrafast. <its cost line>". `brief` gives the few-word form.
+ */
+export function speedOffersLine(brief = false): string {
+  return PROVIDER_CATALOG.flatMap((entry) => {
+    const offer = entry.speedOffer;
+    if (!offer) return [];
+    const speeds = offer.speeds.map((speed) => SPEED_NAMES[speed]).join(brief ? "/" : ", ");
+    return [
+      brief
+        ? `${entry.name} ${speeds} (${offer.costBrief})`
+        : `${entry.name}: ${speeds}. ${offer.costLine}`,
+    ];
+  }).join(brief ? "; " : " ");
+}
+
+/** The provider's crew speed offer, or undefined when its models run Standard only. */
+export function speedOfferFor(providerId: string): SpeedOffer | undefined {
+  return catalogEntry(providerId)?.speedOffer;
 }
 
 export function backendForProvider(id: string): BackendId {

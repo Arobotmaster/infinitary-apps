@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-part-work-kept",
+      "reason": "Internal: a phone check of every part keeps each part's counted work with its run, joined from its jobs when it was dealt into them, on the project's own test machines; nothing in the app changes."
+    }
+  ]
+}

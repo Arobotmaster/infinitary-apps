@@ -24,6 +24,7 @@ import {
   type PreparedRecipient,
   prepareRecipient,
   type RecipientFacts,
+  runsFromPrivateCopy,
   type WorkingCopy,
 } from "./recipient";
 import {
@@ -596,10 +597,10 @@ export class ProtectedSecrets implements SecretsBackend {
     if (forTask && !covered) this.forTaskRecords.set(request, versions);
 
     let recorded = false;
-    const end = async (state: Ended) => {
+    const end = async (state: Ended, removed: { filesRemoved?: number } = {}) => {
       if (recorded) return;
       recorded = true;
-      await ready.journal.append({ kind: "ended", request, state }).catch(() => {});
+      await ready.journal.append({ kind: "ended", request, state, ...removed }).catch(() => {});
     };
     // A waiting use is bound to its own facts only (INF-7339's plan, piece 4,
     // the captain's answer): its secrets' records, checked in `current`, and
@@ -676,17 +677,23 @@ export class ProtectedSecrets implements SecretsBackend {
             await end("unavailable");
             return { state: "unavailable" };
           }
-          if (launched === "failed" || "signal" in launched) {
+          if (launched === "failed") {
             await end("unknown");
             return { state: "unknown" };
           }
+          const removed =
+            launched.filesRemoved !== undefined ? { filesRemoved: launched.filesRemoved } : {};
+          if ("signal" in launched) {
+            await end("unknown", removed);
+            return { state: "unknown", ...removed };
+          }
           recorded = true;
           await ready.journal
-            .append({ kind: "completed", request, exitCode: launched.exitCode })
+            .append({ kind: "completed", request, exitCode: launched.exitCode, ...removed })
             .catch(() => {
               // The effect happened; the next open reads this use as unknown, which is honest.
             });
-          return { exitCode: launched.exitCode };
+          return { exitCode: launched.exitCode, ...removed };
         } finally {
           for (const value of Object.values(values)) value.fill(0);
         }
@@ -1163,10 +1170,10 @@ export class ProtectedSecrets implements SecretsBackend {
       const refs = entries.map((entry) => entry.ref);
       const saved = ready.authority.evaluate(refs, recipient.operations).effect;
       // A run the asking task's allowance covers answers allow, as its use runs with no card.
-      const decision =
-        saved === "ask" && this.allowanceFor(ready, asker, entries, recipient, undefined)
-          ? "allow"
-          : saved;
+      const covered =
+        saved === "ask" &&
+        this.allowanceFor(ready, asker, entries, recipient, undefined) !== undefined;
+      const decision = covered ? "allow" : saved;
       if (decision === "ask" && (await secretAllowsWhere(this)) === "nowhere")
         return { problem: "confirmation" };
       return {
@@ -1175,6 +1182,7 @@ export class ProtectedSecrets implements SecretsBackend {
         ...(facts.interpreter ? { interpreter: facts.interpreter.path } : {}),
         files: facts.inputs.map((file) => file.path),
         folder: facts.cwd,
+        ...(!covered && runsFromPrivateCopy(facts) ? { privateCopy: true as const } : {}),
       };
     } finally {
       await rm(runDir, { recursive: true, force: true });
@@ -1220,7 +1228,7 @@ export class ProtectedSecrets implements SecretsBackend {
       computer.inPlace &&
       this.allowanceFor(ready, asker, entries, { facts, operations }, computer.id)
     )
-      return { decision: "allow" };
+      return { decision: "allow", inPlace: true };
     return { decision };
   }
 
@@ -1319,6 +1327,15 @@ export class ProtectedSecrets implements SecretsBackend {
   async canConfirm(): Promise<boolean> {
     try {
       return (await this.options.authentication?.available()) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Whether it cannot because this person's account has no password (`FreshAuthentication.lacksPassword`). */
+  async lacksPassword(): Promise<boolean> {
+    try {
+      return (await this.options.authentication?.lacksPassword?.()) === true;
     } catch {
       return false;
     }

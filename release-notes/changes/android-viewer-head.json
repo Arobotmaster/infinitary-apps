@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-viewer-head",
+      "reason": "On Android, a picture, recording, diagram, log or risk title stays whole and clear of Done at every text size and in every language, going under Done when the two do not fit on one line, and a recording's sheet scrolls so an upright recording's Play can be reached; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

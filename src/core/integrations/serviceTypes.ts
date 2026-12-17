@@ -1,5 +1,7 @@
 import type { AuditBody } from "@shared/auditEvents";
 import type { IntegrationsView } from "@shared/integrations";
+import type { McpPolicy } from "@shared/mcpPolicy";
+import type { OpenTaskAllowances } from "../yeses/integrationYeses";
 import type { AheadAnswer } from "./askAhead";
 import type { IntegrationAskStore } from "./askStore";
 import type {
@@ -12,7 +14,6 @@ import type {
 } from "./binding";
 import type { InsideJobModels } from "./insideJob";
 import type { IntegrationSettingsStore } from "./store";
-import type { OpenTaskAllowances } from "./yeses";
 
 /**
  * The shapes `IntegrationsService` (`service.ts`) is built with and answers
@@ -23,6 +24,13 @@ import type { OpenTaskAllowances } from "./yeses";
 export type IntegrationsServiceOptions = {
   bindings: readonly IntegrationBinding[];
   store: IntegrationSettingsStore;
+  /**
+   * The administrator's MCP limits a caller's call is held to
+   * (docs/managed-policy.md, "MCP servers"): a task's are its effective
+   * policy, the strictest of its home's and its computer's; every other
+   * caller's, and what Settings and the lists show, the home's own.
+   */
+  mcpPolicy?: (caller?: IntegrationCaller) => McpPolicy;
   /**
    * Each call that reached a rule's decision, for the organization's audit
    * stream (docs/audit-stream.md): who called, what let it run, and how it

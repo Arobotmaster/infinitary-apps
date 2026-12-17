@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "phone-card-browser-line-whole",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A card's browser line is no longer cut short on iPhone",
+      "body": "On iPhone, a card with a crewmate's browser cut the line that names the page's site and who is driving, often partway through the site. The line now shows in full, with its button underneath.",
+      "picture": {
+        "dark": "phone-card-browser-line-whole-dark.webp",
+        "light": "phone-card-browser-line-whole-light.webp",
+        "alt": "Part of a card on an iPhone: its browser line reads charts.example.org, nobody is driving, with the Open browser button under it."
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

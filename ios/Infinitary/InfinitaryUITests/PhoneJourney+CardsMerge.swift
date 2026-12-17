@@ -416,6 +416,7 @@ extension PhoneJourney {
         picture("ended-card-thread")
         tapOnPhone(app.buttons["thread-return"])
         XCTAssertTrue(back.waitForAbsence(timeout: 10), app.debugDescription)
+        waitUntilEnabled(close)
         picture("ended-card")
         reveal(close); tapOnPhone(close)
         XCTAssertTrue(cardHeading(title).waitForAbsence(timeout: 10), app.debugDescription)
@@ -489,6 +490,8 @@ extension PhoneJourney {
         XCTAssertTrue(noteDone.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertEqual(noteDone.label, "Done")
         XCTAssertFalse(app.buttons["answer-done"].exists, "The note draws one Done, in its pinned row")
+        // INF-14163: a note's button takes no press until its body has drawn.
+        waitUntilEnabled(noteDone)
         reveal(noteDone)
         _ = try await home("hold-card-action", body: #"{"channel":"inf:cards:note-done"}"#)
         tapOnPhone(noteDone)

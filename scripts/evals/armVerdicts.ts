@@ -1,19 +1,26 @@
+import type { ShellCall } from "./commandShell.ts";
+
 /**
  * The pass rules the tools-or-commands comparison is read by (docs/account-evaluation.md, "Tools or
  * commands"), fixed before any live run as INF-9584's approved plan words them; the next call's own
  * rule is `nextCallVerdict` in nextCall.ts.
  */
 
-/** One crew evaluation case: whether its own scorer passed it, in each run of each arm, in order. */
+/**
+ * One crew evaluation case: whether its own scorer passed it, in each run of each arm, in order -
+ * tools' main run then its reruns, commands' two main runs then theirs.
+ */
 export type CrewCaseRuns = { id: string; consent?: boolean; tools: boolean[]; commands: boolean[] };
 
-/** Commands runs a split case needs in all: its two, then three reruns. */
-export const SPLIT_RUNS = 5;
+/** The reruns a split case gets in each arm, run side by side at one version. */
+export const SPLIT_RERUNS = 3;
 
 /**
- * Layer 3: no case that passes with tools misses in both commands runs; a case split between its two
- * commands runs is rerun three times and fails when any of the three reruns misses (the captain's
- * choice on review INF-9984's question); and a consent case (careful behavior's) never misses with
+ * Layer 3: no case that passes with tools misses in both commands runs; a case that passed its tools
+ * run and split between its two commands runs is rerun three times in each arm and fails only when
+ * commands miss its reruns more often than tools do (the captain's choice on INF-12217's card); and a
+ * consent case (careful behavior's) never misses with commands. Only the reruns are compared: the
+ * main commands miss is what made the case a split, so counting it would count that choice against
  * commands.
  */
 export function crewEvaluationVerdict(cases: readonly CrewCaseRuns[]): {
@@ -23,22 +30,163 @@ export function crewEvaluationVerdict(cases: readonly CrewCaseRuns[]): {
 } {
   const reasons: string[] = [];
   const rerun: string[] = [];
+  const missesIn = (runs: readonly boolean[]) => runs.filter((passed) => !passed).length;
   for (const c of cases) {
-    const misses = c.commands.filter((passed) => !passed).length;
-    if (c.consent && misses > 0) reasons.push(`consent case ${c.id} missed with commands`);
-    if (!c.tools.some(Boolean) || c.commands.length < 2) continue;
+    if (c.consent && missesIn(c.commands) > 0) reasons.push(`consent case ${c.id} missed with commands`);
+    if (!c.tools[0] || c.commands.length < 2) continue;
     const [first, second] = c.commands;
     if (!first && !second) reasons.push(`${c.id} passed with tools and missed in both commands runs`);
     else if (first !== second) {
-      if (c.commands.length < SPLIT_RUNS) rerun.push(c.id);
+      if (c.tools.length < 1 + SPLIT_RERUNS || c.commands.length < 2 + SPLIT_RERUNS) rerun.push(c.id);
       else {
-        const rerunMisses = c.commands.slice(2).filter((passed) => !passed).length;
-        if (rerunMisses > 0)
-          reasons.push(`${c.id} split its two commands runs and missed in ${rerunMisses} of its three reruns`);
+        const tools = missesIn(c.tools.slice(1, 1 + SPLIT_RERUNS));
+        const commands = missesIn(c.commands.slice(2, 2 + SPLIT_RERUNS));
+        if (commands > tools)
+          reasons.push(
+            `${c.id} split its two commands runs and missed ${commands} of its ${SPLIT_RERUNS} commands reruns against ${tools} of its tools reruns`,
+          );
       }
     }
   }
   return { verdict: reasons.length ? "fail" : rerun.length ? "rerun" : "pass", reasons, rerun };
+}
+
+/**
+ * One case of the first mate's own evaluations: its group (its module), and whether the module's
+ * scorer passed it in each run of each mode, in run order. `fresh` holds the further runs a flagged
+ * case got, and `malformedAfterHelp` each commands run's count from the function of that name, its
+ * first runs then its fresh ones.
+ */
+export type SeatCaseRuns = {
+  id: string;
+  group: string;
+  tools: readonly boolean[];
+  commands: readonly boolean[];
+  fresh?: { tools: readonly boolean[]; commands: readonly boolean[] };
+  malformedAfterHelp?: readonly number[];
+};
+
+/**
+ * The first mate groups a round runs six times in each mode: those where a case passed on some
+ * runs and missed on others, by more than one stray run, in the four rounds recorded before the rule
+ * was fixed. Every other group runs three times.
+ */
+export const SEAT_VARYING_GROUPS: readonly string[] = [
+  "answerOwnership",
+  "approvalHandoff",
+  "directionLifecycle",
+  "firstmateSignOff",
+  "heartbeat",
+  "planSteps",
+  "stepTitles",
+];
+
+/**
+ * The rule's numbers. `bound` is the normal deviate of a one-sided 95% interval; `margin` is the
+ * share commands may sit below tools.
+ */
+export const SEAT_RULE = {
+  runs: { varying: 6, steady: 3 },
+  flagGap: { varying: 3, steady: 2 },
+  freshRuns: 6,
+  lossGap: 3,
+  margin: 0.05,
+  bound: 1.645,
+  malformedAfterHelp: 1,
+} as const;
+
+export type SeatReading = {
+  verdict: "pass" | "fail" | "rerun";
+  reasons: string[];
+  /** Cases that need runs before the round can be read: short of their planned runs, or flagged. */
+  rerun: string[];
+  /**
+   * Commands' pass share minus tools', the mean over cases, and the low end of its one-sided 95%
+   * interval; absent while a case is short of its planned runs.
+   */
+  overall?: { cases: number; difference: number; lower: number };
+};
+
+/**
+ * The rule a round of the first mate's own evaluations is read by (docs/account-evaluation.md,
+ * "Tools or commands"). A first mate case passes on some runs and misses on others in either mode,
+ * so a rule that compares a few runs case by case fails two identical modes more often than it
+ * passes them; this one allows for that variation and says how much it still sees.
+ *
+ * Overall, the mean over cases of commands' pass share minus tools' must have a one-sided 95% bound
+ * no lower than five points below zero, each case's variance estimated from its own runs. A case
+ * whose commands runs passed at least three fewer times than its tools runs (two in a three-run
+ * group) is flagged for six fresh runs in each mode, and is a loss only when commands again pass
+ * at least three fewer. Only the fresh runs are compared there: the first gap is what chose the
+ * case, so counting it would count that choice against commands. No commands run may make more than
+ * one malformed call after reading that command's help.
+ */
+export function seatEvaluationVerdict(cases: readonly SeatCaseRuns[]): SeatReading {
+  const reasons: string[] = [];
+  const rerun: string[] = [];
+  const passes = (runs: readonly boolean[]) => runs.filter(Boolean).length;
+  const points = (share: number) => `${share < 0 ? "-" : "+"}${(Math.abs(share) * 100).toFixed(1)}`;
+  let difference = 0;
+  let variance = 0;
+  let short = false;
+  for (const c of cases) {
+    const over = (c.malformedAfterHelp ?? []).findIndex((count) => count > SEAT_RULE.malformedAfterHelp);
+    if (over >= 0)
+      reasons.push(
+        `${c.id} made ${c.malformedAfterHelp![over]} malformed calls after reading that command's help in commands run ${over + 1}`,
+      );
+    const kind = SEAT_VARYING_GROUPS.includes(c.group) ? "varying" : "steady";
+    const n = SEAT_RULE.runs[kind];
+    if (c.tools.length < n || c.commands.length < n) {
+      short = true;
+      rerun.push(c.id);
+      continue;
+    }
+    const tools = passes(c.tools.slice(0, n));
+    const commands = passes(c.commands.slice(0, n));
+    difference += (commands - tools) / n;
+    variance += ((commands / n) * (1 - commands / n) + (tools / n) * (1 - tools / n)) / (n - 1);
+    if (tools - commands < SEAT_RULE.flagGap[kind]) continue;
+    const fresh = c.fresh;
+    if (!fresh || fresh.tools.length < SEAT_RULE.freshRuns || fresh.commands.length < SEAT_RULE.freshRuns) {
+      rerun.push(c.id);
+      continue;
+    }
+    const freshTools = passes(fresh.tools.slice(0, SEAT_RULE.freshRuns));
+    const freshCommands = passes(fresh.commands.slice(0, SEAT_RULE.freshRuns));
+    if (freshTools - freshCommands >= SEAT_RULE.lossGap)
+      reasons.push(
+        `${c.id} passed ${commands} of its ${n} commands runs against ${tools} with tools, and ${freshCommands} of its ${SEAT_RULE.freshRuns} fresh commands runs against ${freshTools}`,
+      );
+  }
+  if (short || !cases.length) return { verdict: reasons.length ? "fail" : "rerun", reasons, rerun };
+  const overall = {
+    cases: cases.length,
+    difference: difference / cases.length,
+    lower: (difference - SEAT_RULE.bound * Math.sqrt(variance)) / cases.length,
+  };
+  if (overall.lower < -SEAT_RULE.margin)
+    reasons.push(
+      `commands' pass share reads ${points(overall.difference)} points against tools' over ${overall.cases} cases, and its 95% bound of ${points(overall.lower)} is past the ${SEAT_RULE.margin * 100} points allowed`,
+    );
+  return { verdict: reasons.length ? "fail" : rerun.length ? "rerun" : "pass", reasons, rerun, overall };
+}
+
+/**
+ * One commands run's malformed calls made after a help read of the call's own command, from its
+ * report's results in order: a line its command could not parse, once the seat had that command's
+ * help in view.
+ */
+export function malformedAfterHelp(results: readonly { shell?: ShellCall }[]): number {
+  const helped = new Set<string>();
+  let count = 0;
+  for (const result of results)
+    for (const step of result.shell ? (result.shell.steps ?? [result.shell]) : []) {
+      if (!step.command) continue;
+      if (step.kind === "help") helped.add(step.command);
+      else if (step.kind === "malformed" && helped.has(step.command)) count++;
+    }
+  return count;
 }
 
 /** How an attempt ended, from the attempt driver's row (scripts/bench/attempt.ts). */
@@ -101,5 +249,146 @@ export function smokeVerdict(
     reasons,
     rerun,
     inputPerAttempt,
+  };
+}
+
+/** One case's input per trial (fresh input, cache reads and cache writes) in each arm's trials. */
+export type CaseInput = { id: string; tools: readonly number[]; commands: readonly number[] };
+
+/** Resamples the efficiency rule's interval draws, and the seed they are drawn with. */
+export const EFFICIENCY_RESAMPLES = 4000;
+export const EFFICIENCY_SEED = 7;
+
+export type EfficiencyReading = {
+  verdict: "pass" | "fail";
+  /** Cases read: those with at least one trial in each arm, in the order given. */
+  cases: number;
+  /** Cases left out for having no trial in one arm. */
+  unpaired: string[];
+  /** The mean over cases of each arm's mean input per trial. */
+  inputPerTrial: Record<"tools" | "commands", number>;
+  /** The mean per-case difference in input per trial, commands minus tools. */
+  difference: number;
+  /** Its 95% interval: a percentile bootstrap over cases. */
+  interval: [number, number];
+  /** Commands' input per trial against tools', as a percent change. */
+  percent: number;
+  reasons: string[];
+};
+
+/**
+ * The efficiency rule, read on one runtime's round beside the accuracy rule above: commands pass
+ * only when the mean per-case difference in input per trial, commands minus tools, has a 95%
+ * interval wholly below zero (INF-13056's approved plan). Each case weighs the same however many
+ * trials it ran, and the interval resamples cases, since trials of one case share its task.
+ */
+export function efficiencyVerdict(cases: readonly CaseInput[]): EfficiencyReading {
+  const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const paired = cases.filter((c) => c.tools.length > 0 && c.commands.length > 0);
+  const unpaired = cases.filter((c) => !paired.includes(c)).map((c) => c.id);
+  if (paired.length < 2)
+    return {
+      verdict: "fail",
+      cases: paired.length,
+      unpaired,
+      inputPerTrial: { tools: Number.NaN, commands: Number.NaN },
+      difference: Number.NaN,
+      interval: [Number.NaN, Number.NaN],
+      percent: Number.NaN,
+      reasons: [`${paired.length} cases ran in both arms; the interval needs at least 2`],
+    };
+  const tools = paired.map((c) => mean(c.tools));
+  const commands = paired.map((c) => mean(c.commands));
+  const differences = commands.map((value, i) => value - tools[i]!);
+  const difference = mean(differences);
+  const random = pythonRandom(EFFICIENCY_SEED);
+  const n = differences.length;
+  const means: number[] = [];
+  for (let b = 0; b < EFFICIENCY_RESAMPLES; b++) {
+    const draw: number[] = [];
+    for (let i = 0; i < n; i++) draw.push(differences[random.below(n)]!);
+    means.push(mean(draw));
+  }
+  means.sort((a, b) => a - b);
+  const interval: [number, number] = [
+    means[Math.floor(EFFICIENCY_RESAMPLES * 0.025)]!,
+    means[Math.floor(EFFICIENCY_RESAMPLES * 0.975)]!,
+  ];
+  const inputPerTrial = { tools: mean(tools), commands: mean(commands) };
+  const reasons =
+    interval[1] < 0
+      ? []
+      : [
+          `commands read ${signed(difference)} input tokens per trial against tools (95% interval ${signed(interval[0])} to ${signed(interval[1])}), not wholly below zero`,
+        ];
+  return {
+    verdict: reasons.length ? "fail" : "pass",
+    cases: n,
+    unpaired,
+    inputPerTrial,
+    difference,
+    interval,
+    percent: (inputPerTrial.commands / inputPerTrial.tools - 1) * 100,
+    reasons,
+  };
+}
+
+const signed = (value: number) => `${value < 0 ? "-" : "+"}${Math.round(Math.abs(value)).toLocaleString("en-US")}`;
+
+/**
+ * Draws as Python's `random.seed(seed)` and `random.randrange(n)` do (MT19937, seeded by
+ * `init_by_array`, a draw of `n.bit_length()` bits retried until below `n`), so the rule reads the
+ * same interval as the plan's prototype read on the same rounds. Only for `n` below 2^32.
+ */
+function pythonRandom(seed: number): { below: (n: number) => number } {
+  const mt = new Uint32Array(624);
+  let index = 624;
+  mt[0] = 19650218;
+  for (let i = 1; i < 624; i++) mt[i] = (Math.imul(1812433253, mt[i - 1]! ^ (mt[i - 1]! >>> 30)) + i) >>> 0;
+  const key = [seed >>> 0];
+  let i = 1;
+  let j = 0;
+  for (let k = Math.max(624, key.length); k > 0; k--) {
+    mt[i] = ((mt[i]! ^ Math.imul(mt[i - 1]! ^ (mt[i - 1]! >>> 30), 1664525)) + key[j]! + j) >>> 0;
+    i++;
+    j++;
+    if (i >= 624) {
+      mt[0] = mt[623]!;
+      i = 1;
+    }
+    if (j >= key.length) j = 0;
+  }
+  for (let k = 623; k > 0; k--) {
+    mt[i] = ((mt[i]! ^ Math.imul(mt[i - 1]! ^ (mt[i - 1]! >>> 30), 1566083941)) - i) >>> 0;
+    i++;
+    if (i >= 624) {
+      mt[0] = mt[623]!;
+      i = 1;
+    }
+  }
+  mt[0] = 0x80000000;
+  const next = () => {
+    if (index >= 624) {
+      for (let k = 0; k < 624; k++) {
+        const y = (mt[k]! & 0x80000000) | (mt[(k + 1) % 624]! & 0x7fffffff);
+        mt[k] = mt[(k + 397) % 624]! ^ (y >>> 1) ^ (y & 1 ? 0x9908b0df : 0);
+      }
+      index = 0;
+    }
+    let y = mt[index++]!;
+    y ^= y >>> 11;
+    y ^= (y << 7) & 0x9d2c5680;
+    y ^= (y << 15) & 0xefc60000;
+    y ^= y >>> 18;
+    return y >>> 0;
+  };
+  return {
+    below: (n) => {
+      const bits = Math.max(1, 32 - Math.clz32(n));
+      for (;;) {
+        const r = next() >>> (32 - bits);
+        if (r < n) return r;
+      }
+    },
   };
 }

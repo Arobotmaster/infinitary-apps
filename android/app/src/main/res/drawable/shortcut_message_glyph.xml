@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Message your first mate's mark, a speech bubble, in the dark palette's accent on the app icon's tile; a 108dp layer, drawn inside the 72dp a mask shows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M42,38 H66 A6,6 0 0 1 72,44 V58 A6,6 0 0 1 66,64 H51 L42,71 V64 A6,6 0 0 1 36,58 V44 A6,6 0 0 1 42,38 Z"
+        android:strokeColor="#FF7FDCFF"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

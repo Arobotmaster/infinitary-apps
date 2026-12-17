@@ -133,11 +133,7 @@ export function createSourceUpdateChecker(options: SourceUpdateOptions): UpdateC
       .trim()
       .split(/\s+/)
       .map(Number);
-    // Without git's optional index lock, so a commit the person makes meanwhile never fails on it.
-    const edited =
-      (
-        await git(["--no-optional-locks", "status", "--porcelain", "--untracked-files=no"])
-      ).trim() !== "";
+    const edited = (await git(["status", "--porcelain", "--untracked-files=no"])).trim() !== "";
     const remoteUrl = (await quiet(["remote", "get-url", remote])) ?? "";
     return {
       kind: "following",

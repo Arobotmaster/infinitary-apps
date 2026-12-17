@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "move-warns-first-mate-sign-in",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Moving your first mate warns when it would stop answering for want of a sign-in",
+      "body": "When the computer you move your first mate to holds none of the subscriptions it runs on, the list before Move now says your first mate cannot answer there until you sign in, and offers to sign in there first. The card saying a provider needs you to sign in now goes away as soon as your first mate answers again.",
+      "picture": {
+        "dark": "move-warns-first-mate-sign-in-dark.webp",
+        "light": "move-warns-first-mate-sign-in-light.webp",
+        "alt": "The list before moving the first mate to Mac mini, with an orange line saying it cannot answer there until you sign in to Codex, and a Sign in to Codex there button"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

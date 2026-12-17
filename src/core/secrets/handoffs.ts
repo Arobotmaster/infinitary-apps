@@ -8,8 +8,8 @@ import { SECRET_REQUEST_LIFETIME_MS } from "./requests";
  * start that failed, or values it lost before starting.
  */
 export type ElsewhereEnd =
-  | { exitCode: number }
-  | { signal: string }
+  | { exitCode: number; filesRemoved?: number }
+  | { signal: string; filesRemoved?: number }
   | { outcome: "changed" | "undeliverable" | "failed" | "lost" };
 
 /** What a take answers: the values once, or why there are none to give. */

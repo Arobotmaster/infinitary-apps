@@ -14,6 +14,7 @@ import {
   type PlacementWait,
   placementFactsAnswerSchema,
   placementNamedModelWait,
+  placementPickedWait,
   placementReason,
   placementWait,
   publishedSystems,
@@ -297,7 +298,7 @@ export class AutomaticPlacement {
           namesOffering(preview.named?.model ?? "", committed);
         if (preview?.named && (!preview.named.served || swapped))
           return {
-            wait: { kind: "model", words: placementNamedModelWait(preview.named.model) },
+            wait: placementNamedModelWait(preview.named.model),
             namedUnserved: preview.named.model,
           } satisfies AutomaticWait;
         // Only the home starts on its runtime default when routing names no model.
@@ -436,6 +437,7 @@ export class AutomaticPlacement {
           tools: valid ? read.facts.tools : {},
           projectAccess: valid ? read.facts.projectAccess : "unknown",
           ...(valid && read.facts.projectSignIn ? { projectSignIn: read.facts.projectSignIn } : {}),
+          ...(valid && read.facts.projectUnanswered ? { projectUnanswered: true } : {}),
           resources: live.computers.find((row) => row.computerId === computer.computerId)
             ?.reading ?? { status: "unknown", reason: "missing" },
           model,
@@ -475,6 +477,7 @@ export class AutomaticPlacement {
             candidate.physicalComputerId = null;
             candidate.projectAccess = "unknown";
             delete candidate.projectSignIn;
+            delete candidate.projectUnanswered;
             candidate.model = null;
           }
         }
@@ -517,16 +520,10 @@ export class AutomaticPlacement {
           ...(chosen ? { took: nameOf(chosen.computerId) } : {}),
         }));
         if (!chosen && decision.picked === "wait" && pick) {
-          const name = nameOf(pick.computerId);
           const away =
             !this.options.work.inReach(pick.computerId ?? "") && pick.computerId !== null;
           wait = {
-            wait: {
-              kind: away ? "other" : "room",
-              words: away
-                ? `Waiting for ${name} to come back: the decision model picked it, reading your standing directions. Existing work stays where it started.`
-                : `Waiting for room on ${name}: the decision model picked it, reading your standing directions. Existing work stays where it started.`,
-            },
+            wait: placementPickedWait(nameOf(pick.computerId), away),
             ...(leftOut.length ? { leftOut } : {}),
           };
           return undefined;

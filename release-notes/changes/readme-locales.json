@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "readme-locales",
+      "reason": "Only the repository README and its translations and screenshots change. The app works as before."
+    }
+  ]
+}

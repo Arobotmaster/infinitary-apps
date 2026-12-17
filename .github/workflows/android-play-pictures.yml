@@ -1,0 +1,127 @@
+name: Android Play listing pictures
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+      trigger:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    name: ${{ inputs.trigger }} · Build the Play picture app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          cache-read-only: true
+      - name: Give a refused download minutes to recover
+        env:
+          MAX_TENTATIVES: 7
+          INITIAL_BACKOFF_MS: 5000
+        run: |
+          home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$home"
+          printf 'systemProp.org.gradle.internal.repository.%s\n' \
+            "max.tentatives=$MAX_TENTATIVES" "initial.backoff=$INITIAL_BACKOFF_MS" >> "$home/gradle.properties"
+      - uses: ./.github/actions/android-tailscale
+      - name: Build the app and sample capture driver
+        working-directory: android
+        run: |
+          ./gradlew --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
+          mkdir -p "$RUNNER_TEMP/play-apks"
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/play-apks"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: play-picture-app
+          path: ${{ runner.temp }}/play-apks
+          retention-days: 1
+          if-no-files-found: error
+  capture:
+    name: ${{ inputs.trigger }} · Capture ${{ matrix.profile }} Play pictures
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [medium_phone, medium_tablet, foldable_1_1, foldable_4_3]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: play-picture-app
+          path: ${{ runner.temp }}/play-apks
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install Google's Android CLI with the Play profiles
+        run: |
+          version=1.1.17205650
+          package="$RUNNER_TEMP/android-cli.deb"
+          curl -fsSL --retry 3 \
+            "https://dl.google.com/android/cli/latest/debian/pool/main/a/android-cli/android-cli_${version}_amd64.deb" -o "$package"
+          echo "393800a0d3ad1d1620bc7a3a8396a42df35cb8061c89aec6105f71934f28183c  $package" | sha256sum --check
+          dpkg-deb -x "$package" "$RUNNER_TEMP/play-cli"
+          echo "$RUNNER_TEMP/play-cli/usr/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Capture and export the localized sample
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          android --version
+          android sdk update emulator
+          bash scripts/android-play-capture.sh "$PROFILE" "$RUNNER_TEMP/play-pictures"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: play-sample-${{ matrix.profile }}
+          path: ${{ runner.temp }}/play-pictures
+          retention-days: 3
+          if-no-files-found: warn
+  listing:
+    name: ${{ inputs.trigger }} · Check and keep the Play listing
+    needs: capture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: play-sample-*
+          merge-multiple: true
+          path: packaging/play-store
+      - name: Check the localized words and all 180 pictures
+        run: node scripts/android-release.ts check-listing packaging/play-store --move
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: play-store-listing
+          path: packaging/play-store/listings
+          retention-days: 14
+          if-no-files-found: error

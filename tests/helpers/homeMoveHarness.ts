@@ -8,7 +8,12 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HomeMoveOrderChannel, HomeMoveProgress } from "@shared/homeMove";
 import { vi } from "vitest";
-import { HOME_ARRIVING_DIR, IncomingHomeMove } from "../../src/core/homeMove/arriving";
+import {
+  type HandOverHost,
+  HOME_ARRIVING_DIR,
+  type HomeAtLogin,
+  IncomingHomeMove,
+} from "../../src/core/homeMove/arriving";
 import {
   type HomeHandOver,
   OutgoingHomeMove,
@@ -83,13 +88,17 @@ export function destination(
   startHome?: (signal?: AbortSignal) => Promise<boolean>,
   free: () => number = () => ROOMY,
   remoteAccessSignal?: () => AbortSignal,
+  /** The work service whose work the arrive hands over, given the destination's data folder. */
+  handOver?: (homeData: string) => HandOverHost,
+  /** Start at login there, given its data folder and home folder; absent, it can set none. */
+  homeAtLogin?: (homeData: string, homeDir: string) => HomeAtLogin,
 ) {
   const root = scratchDir("infinitary-home-move-new-");
   const homeData = join(root, "data");
   const homeDir = join(root, "home");
   mkdirSync(join(homeData, "work"), { recursive: true });
   const started: string[] = [];
-  const incomingAt = (start = startHome) =>
+  const incomingAt = (start = startHome, atLogin = homeAtLogin) =>
     new IncomingHomeMove({
       homeData,
       remoteAccessSignal,
@@ -107,6 +116,8 @@ export function destination(
           started.push(homeData);
           return true;
         }),
+      ...(handOver ? { handOver: handOver(homeData) } : {}),
+      ...(atLogin ? { homeAtLogin: atLogin(homeData, homeDir) } : {}),
       log: () => {},
     });
   return { root, homeData, homeDir, incoming: incomingAt(), incomingAt, started } as {

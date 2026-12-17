@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-alert-tap-shows-its-card",
+      "reason": "On Android, tapping a card's alert after other cards came while the app was away now turns Home's row to that card instead of sometimes leaving it on the card it showed before; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

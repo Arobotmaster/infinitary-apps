@@ -1,4 +1,14 @@
 {
+  "automationDaysEveryDay": "每天",
+  "automationDaysFridays": "每周五",
+  "automationDaysMondays": "每周一",
+  "automationDaysSaturdays": "每周六",
+  "automationDaysSundays": "每周日",
+  "automationDaysThursdays": "每周四",
+  "automationDaysTuesdays": "每周二",
+  "automationDaysWednesdays": "每周三",
+  "automationDaysWeekdays": "工作日",
+  "automationDaysWeekends": "周末",
   "automationEventsSkipped": "已跳过的事件",
   "automationKeptOffer": "自动化现在会以“{choice}”答复“{offer}”，不出卡片 - {rule}",
   "automationLooksFailing": "自 {since} 起，每次查看新事件都失败了，因此大副收不到任何新内容。一旦查看成功，它会自动恢复运行。",
@@ -20,6 +30,7 @@
     "plural": "count",
     "other": "{count} 个已暂停"
   },
+  "automationPanelUnreadable": "目前无法读取你的自动化。",
   "automationPanelUnreadableSummary": "无法读取",
   "automationRunAlsoSkipped": "已跳过 {count} 个",
   "automationRunFound": "发现：{words}",
@@ -29,8 +40,25 @@
   },
   "automationRunSkippedState": "已跳过",
   "automationScreenedNote": "未发送给你的大副：决定模型认为这些事件明显不符合此自动化的“仅当”条件。",
+  "automationStateCompleted": "已完成",
+  "automationStateDraft": "草稿",
+  "automationStateEnabled": "运行中",
   "automationStateFailing": "失败中",
+  "automationStatePaused": "已暂停",
   "automationWaitsFor": "仅当",
   "automationWaitsForNote": "你的大副只会处理符合此条件的事件。在设置中开启事件筛选时，明显不符合此条件的事件不会交给你的大副，但仍列在此自动化的记录中。",
-  "automationWaitsForPlaceholder": "每个事件"
+  "automationWaitsForPlaceholder": "每个事件",
+  "automationWhenDaily": "每天 {times}",
+  "automationWhenEventUnknown": "当前未连接的集成中发生某事时",
+  "automationWhenEveryHour": "每小时",
+  "automationWhenEveryHours": {
+    "plural": "count",
+    "other": "每 {count} 小时"
+  },
+  "automationWhenEveryMinutes": {
+    "plural": "count",
+    "other": "每 {count} 分钟"
+  },
+  "automationWhenOnce": "一次，{date}",
+  "automationWhenWeekly": "{days} {times}"
 }

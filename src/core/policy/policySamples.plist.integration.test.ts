@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import {
   SAMPLE_ADDRESS,
   SAMPLE_HOOKS,
+  SAMPLE_INSTALL_SOURCES,
+  SAMPLE_MCP,
   SAMPLE_SIGNING_KEY,
   SAMPLE_VALUES,
   SAMPLES,
@@ -16,8 +18,9 @@ import { POLICY_DOMAIN, policyPlacesFor, readLocalPolicy, systemPolicyIo } from 
 // configuration profile the docs site serves, read through the policy
 // reader as macOS leaves it once installed - its settings payload's keys in
 // the domain's managed preferences file - with the Mac's own plutil, as
-// shipped and with its policy address note, or its organization hooks note,
-// opened as the guide tells an administrator to. Listed in
+// shipped and with one of its notes - the policy address, the organization
+// hooks, the MCP servers or the install sources - opened as the guide tells
+// an administrator to. Listed in
 // scripts/mac-unit-tests.ts: only a Mac has plutil.
 
 const PROFILE = join(SAMPLES, "infinitary.mobileconfig");
@@ -101,5 +104,48 @@ describe.runIf(process.platform === "darwin")("the sample Mac configuration prof
       sources.map(({ state, values, unknownKeys }) => ({ state, values, unknownKeys })),
     ).toEqual([{ state: "read", values: { ...SAMPLE_VALUES, ...SAMPLE_HOOKS }, unknownKeys: [] }]);
     expect(addresses).toEqual([]);
+  });
+
+  it("limits MCP servers and blocks their tools once its MCP servers note is opened", async () => {
+    const { sources, addresses } = await readInstalled(
+      openedProfile("MCP servers", "End of the MCP servers note. -->"),
+    );
+    expect(
+      sources.map(({ state, values, unknownKeys, unknownValues }) => ({
+        state,
+        values,
+        unknownKeys,
+        unknownValues,
+      })),
+    ).toEqual([
+      {
+        state: "read",
+        values: { ...SAMPLE_VALUES, ...SAMPLE_MCP },
+        unknownKeys: [],
+        unknownValues: [],
+      },
+    ]);
+    expect(addresses).toEqual([]);
+  });
+
+  it("limits where runbooks and panels are added from once its install sources note is opened", async () => {
+    const { sources } = await readInstalled(
+      openedProfile("Install sources", "End of the install sources note. -->"),
+    );
+    expect(
+      sources.map(({ state, values, unknownKeys, unknownValues }) => ({
+        state,
+        values,
+        unknownKeys,
+        unknownValues,
+      })),
+    ).toEqual([
+      {
+        state: "read",
+        values: { ...SAMPLE_VALUES, ...SAMPLE_INSTALL_SOURCES },
+        unknownKeys: [],
+        unknownValues: [],
+      },
+    ]);
   });
 });

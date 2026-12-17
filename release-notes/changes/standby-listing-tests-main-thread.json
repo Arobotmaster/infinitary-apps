@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "standby-listing-tests-main-thread",
+      "reason": "Test-only: the standby listing tests now check that listing the record, looking it over and reading a full copy's size measure none of its files on the main thread, with no race against the record's thread; nothing in the app changes."
+    }
+  ]
+}

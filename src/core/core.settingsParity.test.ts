@@ -1290,7 +1290,7 @@ describe("the first mate's Settings actions, driven through the whole core", () 
         evidence: "Tokens on the laptop.",
         computer: "Laptop",
       });
-      expect(unknown.text).toContain("No Mac that controls this one is named Laptop");
+      expect(unknown.text).toContain("No computer that controls this one is named Laptop");
 
       // Its own Settings switch to a light theme after the first mate read its look:
       // the first mate's change of the usage unit keeps that edit, and its one

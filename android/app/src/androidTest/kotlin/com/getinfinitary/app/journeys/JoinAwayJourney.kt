@@ -54,7 +54,7 @@ class JoinAwayJourney : Journey() {
 
         // Leave asks first, and Keep it leaves the join as it was.
         tap(By.res("settings-button"))
-        tap(By.res("settings-computer"))
+        tapSettingsRow("settings-computer")
         tap(By.res("computer-leave"))
         seeText("Keep it")
         tap(By.text("Keep it"))
@@ -68,7 +68,7 @@ class JoinAwayJourney : Journey() {
         // A computer that cannot answer must not keep the phone joined forever: Forget replaces Leave.
         home("offline")
         tap(By.res("settings-button"))
-        tap(By.res("settings-computer"))
+        tapSettingsRow("settings-computer")
         seeText("Forget", OUT_OF_REACH_MS)
         tap(By.res("computer-leave"))
         seeText("Keep it")

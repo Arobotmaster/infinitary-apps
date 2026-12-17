@@ -177,7 +177,7 @@ export function FirstMateLine() {
   return (
     <FirstMateSwitcher view={view}>
       {isView(thisMac) && !shown?.own ? (
-        <RemoteControlLineView mac={thisMac} catchUp={catchUp} />
+        <RemoteControlLineView mac={thisMac} catchUp={catchUp} inControl />
       ) : (
         <OwnLine name={shown?.name ?? ""} />
       )}
@@ -185,12 +185,11 @@ export function FirstMateLine() {
   );
 }
 
-/** This computer's own first mate, shown: "Your first mate on Mac mini". */
+/** This computer's own first mate, shown: its name, its dot saying "Your first mate on Mac mini". */
 function OwnLine({ name }: { name: string }) {
   return (
     <div className="fm-remote-line" data-first-mate-own="">
       <StatusDot tone="ok" label={m.devicesFirstMatesLineOwnNamed({ name })} />
-      <span className="fm-remote-lead">{m.devicesFirstMatesLineOwn()}</span>
       <span className="fm-remote-name">{name}</span>
     </div>
   );

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "fetch-left-over-git-locks",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Tasks start from a project's newest version again after an interrupted git run",
+      "body": "An interrupted git run in a project's folder could leave an empty file beside one of its branches. Every later read of that branch failed, so tasks kept starting from an older version of it. Infinitary now removes such a file once it is an hour old and reads the branch again.",
+      "noPicture": "Nothing on screen changes: the project's branch is read behind the window.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

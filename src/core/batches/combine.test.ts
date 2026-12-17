@@ -33,7 +33,7 @@ vi.setConfig({ testTimeout: 10_000 });
 
 // Intent: the captain's approved plan for batches of their own, piece 1: the app combines
 // the whole line at home, in approval order, onto the freshly fetched default branch, one
-// commit per change with the change's checked title as its subject; a change that does
+// commit per change with the authored squash subject; a change that does
 // not combine is left out and the rest go on; each member's receipt names its own commit.
 
 const EXPORT = {
@@ -81,7 +81,7 @@ function goesSilent(at: Host, after: number): () => boolean {
 describe("combining approved changes at home", () => {
   it("writes one commit per change, in approval order, onto the default branch", async () => {
     const at = host();
-    const parser = change(at, PARSER);
+    const parser = { ...change(at, PARSER), squashSubject: "APP-42 Correct the parser" };
     const exported = change(at, EXPORT);
     const before = run(at.home, "status", "--porcelain=v2", "--branch");
 
@@ -100,7 +100,7 @@ describe("combining approved changes at home", () => {
     expect(run(at.home, "rev-list", "--parents", "-n", "1", first)).toBe(`${first} ${result.base}`);
     expect(run(at.home, "rev-list", "--parents", "-n", "1", second)).toBe(`${second} ${first}`);
     expect(run(at.home, "log", "-1", "--format=%B", first)).toBe(
-      `${PARSER.title}\n\n${PARSER.body}`,
+      `APP-42 Correct the parser\n\n${PARSER.body}`,
     );
     expect(run(at.home, "log", "-1", "--format=%s%n%an", second)).toBe(
       `${EXPORT.title}\nGrace Crew`,

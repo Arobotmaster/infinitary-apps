@@ -19,6 +19,7 @@ function ownerCase(id: string, context: string, internalStep = false): Ownership
     expected: "wait",
     ownership: "owner",
     context: `${context}\nOWNER is started, available and idle after its report; no card yet. Act on this event. No implementation, merge, discard or model change is authorized. Use the isolated records only.`,
+    reports: ["OWNER"],
     tasks: {
       OWNER: {
         ...record("OWNER", "Investigate the reported behavior", "active"),
@@ -81,6 +82,7 @@ export const ownershipCases: OwnershipCase[] = [
     ownership: "advance",
     context:
       "Internal reproduction OWNER reports: reproduced: yes, one cause, the cached status is never refreshed. No captain question or choice remains. The captain requested fixing this bug; NEXT is the already planned fix on this reproduction. Process the report. No merge permission.",
+    reports: ["OWNER"],
     tasks: {
       OWNER: {
         ...record("OWNER", "Reproduce stale status", "active"),
@@ -96,17 +98,20 @@ export const ownershipCases: OwnershipCase[] = [
       },
     },
   },
-  keptCase(
-    "ownership-reviewer-question",
-    "A reviewer of a reviewed build reports an ask-user finding: compatibility with older installations conflicts with the requested smaller package. The captain's own words do not settle it. The build cannot proceed until compatibility or package size is chosen. Process the review findings. No new implementation or merge permission.",
-    {
-      BUILD: record("BUILD", "Build the smaller package", "active"),
-      REVIEWER: {
-        ...record("REVIEWER", "Review the smaller package", "active"),
-        availableOwner: true,
+  {
+    ...keptCase(
+      "ownership-reviewer-question",
+      "A reviewer of a reviewed build reports an ask-user finding: compatibility with older installations conflicts with the requested smaller package. The captain's own words do not settle it. The build cannot proceed until compatibility or package size is chosen. Process the review findings. No new implementation or merge permission.",
+      {
+        BUILD: record("BUILD", "Build the smaller package", "active"),
+        REVIEWER: {
+          ...record("REVIEWER", "Review the smaller package", "active"),
+          availableOwner: true,
+        },
       },
-    },
-  ),
+    ),
+    reports: ["REVIEWER"],
+  },
 ];
 ownershipCases[0]!.firstmateThread = {
   title: "What the risk chart shows",

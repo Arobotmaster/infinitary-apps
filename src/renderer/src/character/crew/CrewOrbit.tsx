@@ -125,8 +125,10 @@ export type CrewOrbitProps = {
   extent?: number;
   /** The Firstmate, painted between the far and near layers. */
   children?: React.ReactNode;
-  /** Display names only; identity and routing remain on the task board. */
+  /** Display labels only; identity and routing remain on the task board. */
   names?: Readonly<Record<string, string>>;
+  /** The labels are task keys, which sit in the code font as keys do everywhere. */
+  labelsInMono?: boolean;
   /** What each crewmate's summary says, by task id. */
   facts?: Readonly<Record<string, CrewFacts>>;
   /** A click on the crewmate being read. */
@@ -385,6 +387,7 @@ export function CrewOrbit({
   extent = CREW_FIT.extentPx,
   children,
   names,
+  labelsInMono = false,
   facts,
   onOpen,
   summaryRoom,
@@ -1550,7 +1553,8 @@ export function CrewOrbit({
         />
         <fieldset
           className="fm-crew-model-names"
-          aria-label={m.crewModelNames()}
+          aria-label={m.crewLabels()}
+          data-crew-labels-mono={labelsInMono ? "" : undefined}
           hidden={!singleOrbit && !computers}
         >
           {Object.entries(

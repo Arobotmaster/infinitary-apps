@@ -1,0 +1,15 @@
+{
+  "reproduce": "Najpierw odtwórz",
+  "plan": "Najpierw zaplanuj",
+  "legend": "Kiedy je uruchomić",
+  "alwaysReproduce": "Od teraz dodawaj do backlogu w ten sposób każdy błąd, który reguła „{rule}” każe odtworzyć, bez karty",
+  "alwaysPlan": "Od teraz dodawaj do backlogu w ten sposób każdy pomysł, który reguła „{rule}” każe zaplanować, bez karty",
+  "start": "Uruchom teraz",
+  "later": "Zachowaj na później",
+  "skip": "Nie dodawaj do backlogu",
+  "welcome": "Zachęć do pull requesta",
+  "startHelp": "Dodaje zadanie do backlogu i uruchamia je, gdy zatwierdzisz tę kartę.",
+  "laterHelp": "Dodaje zadanie do backlogu bez uruchamiania.",
+  "skipHelp": "Niczego nie dodaje do backlogu.",
+  "welcomeHelp": "Niczego nie dodaje do backlogu; członek załogi prosi o zgodę na odpowiedź, że pull request jest mile widziany, tak jak robi to projekt."
+}

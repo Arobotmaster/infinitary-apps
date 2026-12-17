@@ -8,7 +8,7 @@ export const voiceDownloadProgressSchema = z.object({
   fileIndex: z.number(),
   /** How many files needed downloading this run. */
   fileCount: z.number(),
-  /** Overall fraction across all files this run, 0..1. */
+  /** Share of this run's bytes received, 0..1, counted against the missing files' pinned sizes. */
   fraction: z.number(),
 });
 export type VoiceDownloadProgress = z.infer<typeof voiceDownloadProgressSchema>;

@@ -29,6 +29,21 @@ const CASES: WordsCases<FirstmateOutageWakeKind> = {
       words:
         '[fm-op] crewmate 61\'s turn on task 479823ee "Restructure the wakes file" failed at the provider: 529 overloaded_error. Nothing was set aside: the host keeps its guidance and retries it on its own, backing off to every 15 minutes, so do not resend it. You will hear when it answers again, and if it is still failing in 15 minutes. You can still steer or interrupt it.',
     },
+    {
+      // Outside issue #1393: the first mate reads what a custom connection's server objected to.
+      name: "with the server's reason",
+      wake: {
+        facts: {
+          kind: "outage-failed",
+          task: TASK,
+          crewmate: "crewmate 61",
+          error: "The server refused the request (400)",
+          serverReason: "The block is bound to a different conversation.",
+        },
+      },
+      words:
+        '[fm-op] crewmate 61\'s turn on task 479823ee "Restructure the wakes file" failed at the provider: The server refused the request (400). The server\'s reason: "The block is bound to a different conversation.". Nothing was set aside: the host keeps its guidance and retries it on its own, backing off to every 15 minutes, so do not resend it. You will hear when it answers again, and if it is still failing in 15 minutes. You can still steer or interrupt it.',
+    },
   ],
   "outage-still-down": [
     {
@@ -107,6 +122,24 @@ const CASES: WordsCases<FirstmateOutageWakeKind> = {
       },
       words:
         '[fm-op] crewmate 61 on task 479823ee "Restructure the wakes file" is stuck at its provider: the provider refused its request the same way 4 times in a row since 2026-11-11T00:55:00.000Z: Bad Request. The host stopped retrying and keeps its guidance; nothing is lost. Answer it one way: steer_crewmate with new words; update_task task INF-3570 unstick restart, to continue in a fresh conversation from its brief and record. If the answer meets the same refusal, you hear at once. Until you answer it counts as idle.',
+    },
+    {
+      // Outside issue #1393: the stuck wake quotes what the server objected to.
+      name: "with the server's reason",
+      wake: {
+        facts: {
+          kind: "provider-stuck",
+          task: TASK,
+          crewmate: "crewmate 61",
+          key: "INF-3570",
+          error: "The server refused the request (400)",
+          serverReason: "The block is bound to a different conversation.",
+          since: Date.UTC(2026, 10, 11, 0, 55),
+          refusals: 3,
+        },
+      },
+      words:
+        '[fm-op] crewmate 61 on task 479823ee "Restructure the wakes file" is stuck at its provider: the provider refused its request the same way 3 times in a row since 2026-11-11T00:55:00.000Z: The server refused the request (400). The server\'s reason: "The block is bound to a different conversation.". The host stopped retrying and keeps its guidance; nothing is lost. Answer it one way: steer_crewmate with new words; update_task task INF-3570 unstick restart, to continue in a fresh conversation from its brief and record. If the answer meets the same refusal, you hear at once. Until you answer it counts as idle.',
     },
   ],
   "crash-held": [

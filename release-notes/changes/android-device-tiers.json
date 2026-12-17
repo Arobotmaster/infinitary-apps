@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-device-tiers",
+      "reason": "The Android check now runs on five emulator shapes and logs the crew scene's frames; it changes how the project checks the Android app, and nothing a person sees."
+    }
+  ]
+}

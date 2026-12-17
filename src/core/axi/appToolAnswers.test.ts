@@ -638,8 +638,9 @@ describe("appToolAnswers AXI output shaping", () => {
     expect(writeDecoded.retryAfterSeconds).toBe(30);
     expect(writeDecoded.note).toBe("Dispatched.");
     expect(writeDecoded.watch).toBe(noWakeText);
-    // Must not contradict the no-wake notice by telling the crewmate to wait for a wake.
-    expect((writeDecoded.help as string[]).join(" ")).not.toContain("wait for the run wake");
+    // Must not contradict the no-wake notice by telling the crewmate to wait for a wake:
+    // a write that answered carries no help line at all.
+    expect(writeDecoded.help).toBeUndefined();
   });
 
   it("shapes download_artifact, knowledge from renderSearch, and note_progress from savedPlanText preserving its instruction", () => {
@@ -682,7 +683,7 @@ describe("appToolAnswers AXI output shaping", () => {
       "Noted on your task's timeline.",
     ).decoded;
     expect(plainProgress.noted).toBe(true);
-    expect(Array.isArray(plainProgress.help)).toBe(true);
+    expect(plainProgress.help).toBeUndefined();
 
     // Built from real savedPlanText; keeps the trailing instruction in help.
     const now = 1_796_500_000_000;

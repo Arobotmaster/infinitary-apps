@@ -11,6 +11,7 @@ import { GRADES_BUDGETS } from "./budgets";
 import { firstmateIdleReadings, layoutReadings } from "./journeyHelperPages";
 import { processorShare } from "./loadClock";
 import { pageGuardCopies } from "./pageGuardCopies";
+import { pageGuardHolds } from "./pageGuardHolds";
 
 /**
  * What a browser test asks of the page that holds it, beyond the runner's
@@ -261,6 +262,25 @@ const clickInFrame: BrowserCommand<
 };
 
 /**
+ * The browser's own mouse pressed on the middle of the element `selector`
+ * finds in the test's own page, and held there until `releaseMouse`, so
+ * whatever the page draws between a press and its release can be read.
+ */
+const pressMouseOn: BrowserCommand<[selector: string]> = async (context, selector) => {
+  const target = (await context.frame()).locator(selector).first();
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  if (!box) throw new Error(`${selector} is not drawn`);
+  await context.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await context.page.mouse.down();
+};
+
+/** The release of the press `pressMouseOn` holds, where the pointer went down. */
+const releaseMouse: BrowserCommand<[]> = async ({ page }) => {
+  await page.mouse.up();
+};
+
+/**
  * Clears every cookie of the page's browser context, as a fresh window
  * profile has none; a page cannot reach a cookie its script may not read.
  */
@@ -402,12 +422,15 @@ export const browserCommands = {
   clickWordsInFrame,
   wordGesturesInFrame,
   clickInFrame,
+  pressMouseOn,
+  releaseMouse,
   clearCookies,
   collectGarbage,
   seededHome,
   layoutReadings,
   firstmateIdleReadings,
   pageGuardCopies,
+  pageGuardHolds,
   loadReading,
   holdCommandProcess,
   holdBootLine,

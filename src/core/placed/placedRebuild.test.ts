@@ -141,10 +141,10 @@ describe("a placed task whose builder rebuilt its work on a new branch", () => {
     // bundles home, moves, remade copies and close read as the task's branch.
     expect(await git(clone, ["config", "--get", `branch.${REBUILT}.infinitaryTask`])).toBe("t-rb");
     await expect(git(clone, ["config", "--get", `branch.${old}.infinitaryTask`])).rejects.toThrow();
+    expect(said(api.requests[asked + 3])).toContain(`Opened the pushed branch ${REBUILT}`);
     // The rebuilt branch, not the old one, came home and went up under its own name.
     expect(await git(project.home, ["rev-parse", `refs/heads/${REBUILT}`])).toBe(tip);
     expect(await git(project.origin, ["rev-parse", `refs/heads/${REBUILT}`])).toBe(tip);
-    expect(said(api.requests[asked + 3])).toContain(`Opened the pushed branch ${REBUILT}`);
 
     // Closing the task removes its branch there, the rebuilt one; the old one stays, unmarked.
     await home.supervisor.sessions.interruptCrewmate("t-rb", "cancel");
@@ -266,6 +266,9 @@ describe("a placed task whose builder rebuilt its work on a new branch", () => {
     expect(await git(project.home, ["config", "--get", `branch.${REBUILT}.infinitaryTask`])).toBe(
       "t-rbb",
     );
+    await expect(
+      git(project.home, ["config", "--get", `branch.${old}.infinitaryTask`]),
+    ).rejects.toThrow();
     expect(await git(project.origin, ["rev-parse", `refs/heads/${old}`])).toBe(oldTip);
   });
 });

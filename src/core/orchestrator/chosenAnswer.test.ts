@@ -6,6 +6,7 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { CardStore } from "../storage/cardStore";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import { seedTask } from "../tasks/seedTask";
+import { taskFeedLine } from "../tasks/taskFeed";
 import { TaskService } from "../tasks/taskService";
 import { RepoRegistry } from "../workspace/repoRegistry";
 import { WorkspaceService } from "../workspace/workspaceService";
@@ -14,13 +15,28 @@ import { askEndingOf } from "./askEnding";
 import { CardService } from "./cardService";
 import { createSettleOwners } from "./settleOwners";
 
+/** The answer the crewmate puts on the stack: INF-2235's answering+asking plan. */
+type AnswerCard = Pick<Card, "id" | "title" | "body" | "actions"> & { asking?: true };
+
+const PLAN_ANSWER: AnswerCard = {
+  id: "reading-style-plan",
+  title: "A reading-style plan with a separate rights assessment",
+  body: '<p>The plan separates reading style from rights assessment.</p><input type="hidden" name="settings" value="separate-rights">',
+  asking: true,
+  actions: [
+    { id: "start", label: "Start the next step", default: true },
+    { id: "defer", label: "Save and defer" },
+    { id: "abandon", label: "Abandon" },
+  ],
+};
+
 /**
  * INF-2242's approved plan, replaying INF-2235's answering+asking choice.
  * The real resolution, acceptance, closure, handoff and sweep owners share
  * one database. No model runtime, worktree, signing or external service is
  * needed to observe this bookkeeping boundary.
  */
-function fixture() {
+function fixture(answer: AnswerCard = PLAN_ANSWER) {
   const db = freshDatabase();
   let clock = 1_000;
   const now = () => clock;
@@ -44,7 +60,8 @@ function fixture() {
       tasks,
       cardStore,
       syncCaptainGate: () => {},
-      closeAnsweredTask: (card, action, by) => settle.declared.closeAnsweredTask(card, action, by),
+      closeAnsweredTask: (card, resolved, by) =>
+        settle.declared.closeAnsweredTask(card, resolved, by),
       captainResponded: (card, response, action) => ending.captainResponded(card, response, action),
       settleFacts: () => undefined,
       followupNotice: () => undefined,
@@ -92,22 +109,7 @@ function fixture() {
   tasks.capture.closeAsk("reading-style", "closed");
   tasks.capture.setAskDelivery("reading-style", "covered");
   clock += 1_000;
-  const id = cards.emitCrewmateCard(
-    "reading",
-    {
-      id: "reading-style-plan",
-      title: "A reading-style plan with a separate rights assessment",
-      body: '<p>The plan separates reading style from rights assessment.</p><input type="hidden" name="settings" value="separate-rights">',
-      answering: true,
-      asking: true,
-      actions: [
-        { id: "start", label: "Start the next step", default: true },
-        { id: "defer", label: "Save and defer" },
-        { id: "abandon", label: "Abandon" },
-      ],
-    },
-    "model",
-  );
+  const id = cards.emitCrewmateCard("reading", { ...answer, answering: true }, "model");
   cards.closeOut({ kind: "crewmate", taskId: "reading" }, "report");
   return { db, tasks, inbox, cardStore, cards, ending, settle, makeCards, id };
 }
@@ -180,7 +182,9 @@ describe("choosing a delivered answer", () => {
       const acceptedAt = restartedTasks.capture.getAsk("reading-style")?.acceptedAt;
       const handoff = handoffs();
       expect(restored.get(card.id)).toBeUndefined();
-      expect(settle.declared.closeAnsweredTask(card, action, "captain")).toBe(false);
+      expect(settle.declared.closeAnsweredTask(card, { how: "chose", action }, "captain")).toBe(
+        false,
+      );
       expect(restartedTasks.capture.getAsk("reading-style")?.acceptedAt).toBe(acceptedAt);
       expect(handoffs()).toHaveLength(1);
       inbox.ack(inbox.pending(FIRSTMATE_RECIPIENT).map((row) => row.id));
@@ -243,6 +247,59 @@ describe("choosing a delivered answer", () => {
         }),
       }),
     ]);
+    cards.dispose();
+  });
+});
+
+/**
+ * INF-5555's answer, which its crewmate signed off under the captain's
+ * question (INF-5563): the close read "chose \"Done\"" by the captain, Activity
+ * said they chose Done, and the first mate was woken as if they had clicked.
+ * The card was an answering note with no actions, so the captain never had a
+ * Done to press; the close names the crewmate's sign-off.
+ */
+const SIGNED_OFF_ANSWER: AnswerCard = {
+  id: "carried-over",
+  title: "All 11 held changes carried over; none merged yet, none lost",
+  body: "<p>Yes, all 11 held changes were carried over.</p>",
+  actions: [],
+};
+
+describe("signing a delivered answer off", () => {
+  it("closes the task as the crewmate's sign-off, never as the captain choosing Done", async () => {
+    const { tasks, inbox, cards, settle, id } = fixture(SIGNED_OFF_ANSWER);
+    let closing: Promise<void> | undefined;
+    const closeTask = settle.closing.closeTask.bind(settle.closing);
+    vi.spyOn(settle.closing, "closeTask").mockImplementation((...args) => {
+      closing = closeTask(...args);
+      return closing;
+    });
+    const asked = cards.addMessage(
+      id,
+      "captain",
+      "ok, i don't need to do anything special, right?",
+    ).id;
+    const receipt = cards.replyFromCrewmate("reading", {
+      cardId: id,
+      text: "Right, nothing special from you.",
+      answersMessage: asked,
+      signsOff: true,
+    });
+    expect(receipt).toContain("your task closes as answered");
+    await closing;
+    const record = tasks.get("reading");
+    expect(record).toMatchObject({ status: "done", closedReason: "answered" });
+    const close = tasks
+      .timeline("reading")
+      .find((event) => event.data?.status === "done" && event.data?.reason === "answered");
+    expect(close).toMatchObject({ actor: "crewmate", text: "signed off under the answer" });
+    expect(close?.data?.choice).toBeUndefined();
+    if (!record || !close) throw new Error("the answer task did not close");
+    expect(taskFeedLine(record, close)?.text).toBe(
+      "Its crewmate signed the answer off under your reply",
+    );
+    // Done on a saved answer wakes no one; neither does its crewmate's sign-off.
+    expect(inbox.pending(FIRSTMATE_RECIPIENT)).toEqual([]);
     cards.dispose();
   });
 });

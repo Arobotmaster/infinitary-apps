@@ -63,6 +63,24 @@ export async function regionShot(region: Locator, path?: string): Promise<Buffer
 }
 
 /**
+ * `regionShot` cut off just above `below`, a part inside the region: for a
+ * row whose last line names this run's own scratch folder, which a picture
+ * meant for a public story leaves out.
+ */
+export async function regionShotAbove(
+  region: Locator,
+  below: Locator,
+  path?: string,
+): Promise<Buffer> {
+  await readyRegion(region);
+  const box = await region.boundingBox();
+  const cut = await below.boundingBox();
+  if (!box?.width || !box.height || !cut)
+    throw new Error("The region is not on screen or has no size");
+  return saved(await clipShot(region.page(), { ...box, height: cut.y - box.y }, "allow"), path);
+}
+
+/**
  * Photograph the whole window at any Size, at the window's own resolution,
  * with the caret hidden (`drawnWindow`); motion keeps playing. Playwright's
  * own `page.screenshot` hands Chromium the page's size in page pixels, which

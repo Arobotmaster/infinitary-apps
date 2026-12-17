@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { actionSignature } from "../yeses/integrationYeses";
 import type { IntegrationActionSpec, IntegrationConnection } from "./binding";
 import { reconcileRows, replaceCommand } from "./connectionRows";
 import { IntegrationSettingsStore } from "./store";
-import { actionSignature } from "./yeses";
 
 it("keeps the original grant off a replacement across recovery, as required for an in-place MCP edit", () => {
   const key = "NOTES_KEY={secret:studio-notes-key}";

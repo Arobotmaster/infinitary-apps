@@ -1,10 +1,6 @@
 import type { Page } from "@playwright/test";
-import { type DictationKey, dictationKeyCap, dictationKeyLabel } from "@shared/dictation";
-import {
-  FIRST_RUN_PLACEHOLDER,
-  FIRST_RUN_PLACEHOLDER_SHORT,
-  withDictationKey,
-} from "@shared/firstRun";
+import { type DictationKey, dictationKeyCap } from "@shared/dictation";
+import * as m from "@shared/i18n/messages.generated";
 import { THIS_DESKTOP } from "./desktop";
 
 /**
@@ -19,14 +15,12 @@ export function dictationCap(key: DictationKey = DICTATION_KEY): string {
   return dictationKeyCap(key, THIS_DESKTOP.keys);
 }
 
-/** A dictation key in a sentence on this computer: "right ⌥" on a Mac, "right Ctrl" on Linux. */
-export function dictationWords(key: DictationKey = DICTATION_KEY): string {
-  return dictationKeyLabel(key, THIS_DESKTOP.keys);
-}
+/** A hint that names the dictation key by its cap, as the input words it (`inputPlaceholder`). */
+type KeyHint = (input: { key: string }) => string;
 
-/** An input hint as this computer shows it, naming its dictation key (`withDictationKey`). */
-export function hintOnThisComputer(hint: string, key: DictationKey = DICTATION_KEY): string {
-  return withDictationKey(hint, dictationWords(key));
+/** An input hint as this computer shows it, naming its dictation key: `m.shellPromptVoice`, say. */
+export function hintOnThisComputer(hint: KeyHint, key: DictationKey = DICTATION_KEY): string {
+  return hint({ key: dictationCap(key) });
 }
 
 /**
@@ -36,7 +30,7 @@ export function hintOnThisComputer(hint: string, key: DictationKey = DICTATION_K
  * default window.
  */
 export function firstRunHintOnThisComputer(key: DictationKey = DICTATION_KEY): RegExp {
-  const forms = [FIRST_RUN_PLACEHOLDER, FIRST_RUN_PLACEHOLDER_SHORT].map((hint) =>
+  const forms = [m.shellPromptFirstTaskVoice, m.shellPromptFirstTaskVoiceShort].map((hint) =>
     hintOnThisComputer(hint, key).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
   );
   return new RegExp(`^(?:${forms.join("|")})$`);

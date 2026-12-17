@@ -10,8 +10,8 @@ import androidx.compose.ui.unit.dp
 
 /** The Lucide symbols the app draws, as the design skill names them: 24-unit strokes, 2 wide, round caps and joins. */
 object PhoneIcons {
-    private fun lucide(name: String, vararg paths: String): ImageVector {
-        val builder = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+    private fun lucide(name: String, vararg paths: String, mirrored: Boolean = false): ImageVector {
+        val builder = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = mirrored)
         for (path in paths) {
             builder.addPath(
                 pathData = addPathNodes(path), fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = 2f,
@@ -27,16 +27,31 @@ object PhoneIcons {
         "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2",
     )
     val chevronRight = lucide("chevron-right", "m9 18 6-6-6-6")
+    /** Point at's outline pointer, the Mac's own (`AnnotationControls.tsx`). */
+    val pointer = lucide("mouse-pointer", "m4 4 7.07 17 2.51-7.39L21 11.07 4 4z")
     val chevronLeft = lucide("chevron-left", "m15 18-6-6 6-6")
     val settings = lucide("settings-2", "M20 7h-9", "M14 17H5", "M20 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0z", "M10 7a3 3 0 1 1-6 0a3 3 0 1 1 6 0z")
     val minus = lucide("minus", "M5 12h14")
     val plus = lucide("plus", "M5 12h14", "M12 5v14")
+    val plug = lucide("plug", "M12 22v-5", "M9 8V2", "M15 8V2", "M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z")
     val send = lucide("arrow-up", "m5 12 7-7 7 7", "M12 19V5")
+    // Lucide has no keyboard-down symbol: its keyboard, shortened to leave room under it for its chevron-down, stands in
+    // for the iPhone's keyboard.chevron.compact.down.
+    val keyboardDown = lucide(
+        "keyboard-down", "M4 2h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z",
+        "M6 6h.01", "M10 6h.01", "M14 6h.01", "M18 6h.01", "M8 11h8", "m8 19 4 3 4-3",
+    )
     val play = lucide("play", "M6 3l14 9-14 9V3z")
     val pause = lucide("pause", "M6 4h4v16H6z", "M14 4h4v16h-4z")
     val replay = lucide("rotate-ccw", "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5")
     val computer = lucide("monitor", "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M8 21h8", "M12 17v4")
     val close = lucide("x", "M18 6 6 18", "m6 6 12 12")
+    val undo = lucide("undo-2", "M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11")
+    val pencil = lucide(
+        "pencil",
+        "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
+        "m15 5 4 4",
+    )
     val at = lucide("at-sign", "M16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0z", "M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8")
     val copy = lucide(
         "copy", "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z",
@@ -53,6 +68,8 @@ object PhoneIcons {
         "file-text", "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", "M14 2v4a2 2 0 0 0 2 2h4", "M10 9H8", "M16 13H8", "M16 17H8",
     )
     val square = lucide("square", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z")
+    val phone = lucide("smartphone", "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z", "M12 18h.01")
+    val squareCheck = lucide("square-check", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "m9 12 2 2 4-4")
     val chevronDown = lucide("chevron-down", "m6 9 6 6 6-6")
     val chevronUp = lucide("chevron-up", "m18 15-6-6-6 6")
     val pin = lucide("pin", "M12 17v5", "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z")
@@ -69,6 +86,10 @@ object PhoneIcons {
     val activity = lucide("activity", "M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2")
     val panels = lucide("panels-top-left", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M3 9h18", "M9 21V9")
     val open = lucide("maximize-2", "M15 3h6v6", "M9 21H3v-6", "M21 3l-7 7", "M3 21l7-7")
+    val restore = lucide("minimize-2", "m14 10 7-7", "M20 10h-6V4", "m3 21 7-7", "M4 14h6v6")
+    // The panel stands on the leading side, so a right-to-left language draws these two from the right.
+    val panelClose = lucide("panel-left-close", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M9 3v18", "m16 15-3-3 3-3", mirrored = true)
+    val panelOpen = lucide("panel-left-open", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M9 3v18", "m14 9 3 3-3 3", mirrored = true)
     val list = lucide("list", "M3 12h.01", "M3 18h.01", "M3 6h.01", "M8 12h13", "M8 18h13", "M8 6h13")
     val clock = lucide("clock", "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0z", "M12 6v6l4 2")
     val chart = lucide("chart-column", "M3 3v16a2 2 0 0 0 2 2h16", "M18 17V9", "M13 17V5", "M8 17v-3")

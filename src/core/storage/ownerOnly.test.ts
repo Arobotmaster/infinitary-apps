@@ -1,6 +1,7 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { POWERSHELL_7_MODULE_PATH } from "../../../tests/fixtures/powershell7ModulePath";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import {
   dataFolderRefusal,
@@ -21,6 +22,7 @@ import {
   ownerOnlyVerdict,
   PRIVATE_TEMP_DIR,
   readAccessList,
+  windowsPowerShellEnv,
 } from "./ownerOnly";
 
 // The piece of the Windows plan this serves: every private folder the app
@@ -58,18 +60,25 @@ function windows(
   {
     printed = (path: string) => path,
     failsPartWay = [],
+    user = USER,
+    local,
   }: {
     /** How the path comes back in the answer. */
     printed?: (path: string) => string;
     /** Folders whose list is set but whose hand-down to the files fails. */
     failsPartWay?: readonly string[];
+    /** The account the run answers as. */
+    user?: string;
+    /** The numbers the run answers for the PC's own names, which it also prints them as. */
+    local?: Record<string, string>;
   } = {},
 ): { run: AccessRun; asks: AccessAsk[]; folders: Record<string, string> } {
   const asks: AccessAsk[] = [];
   const run: AccessRun = async (ask) => {
     asks.push(ask);
     const answer: AccessAnswer = {
-      user: USER,
+      user,
+      ...(local ? { local } : {}),
       set: ask.set.map((set) => {
         if (refuses.includes(set.path))
           return {
@@ -77,7 +86,10 @@ function windows(
             error: "Attempted to perform an unauthorized operation.",
           };
         const owner = /^O:[^D]*/.exec(folders[set.path] ?? "")?.[0] ?? "";
-        folders[set.path] = `${owner}${set.sddl.replace(/^D:P/, "D:PAI")}`;
+        let stored = `${owner}${set.sddl.replace(/^D:P/, "D:PAI")}`;
+        for (const [name, number] of Object.entries(local ?? {}))
+          stored = stored.replaceAll(`;;;${number})`, `;;;${name})`);
+        folders[set.path] = stored;
         if (failsPartWay.includes(set.path))
           return {
             path: printed(set.path),
@@ -249,6 +261,45 @@ describe("keeping folders owner-only", () => {
     const again = await keepOwnerOnly([folder], pc.run);
     expect(again.kept).toEqual([{ kind: "owner-only", path: folder, changed: false }]);
     expect(pc.asks).toHaveLength(3);
+  });
+
+  // A hosted Windows Server runner signs in as the PC's built-in Administrator; Get-Acl read its
+  // temporary folder's list there with that account written as `LA` (account numbers replaced).
+  const ADMIN = "S-1-5-21-1004336348-1177238915-682003330-500";
+  const AS_BUILT_IN_ADMIN = `O:LAG:${GROUP}D:(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;FA;;;LA)`;
+
+  it("keeps a folder of the PC's built-in Administrator, which Windows writes by its own name", async () => {
+    const folder = join(scratchDir("fm-owner-only-"), "InfinitaryWork");
+    const pc = windows({ [folder]: AS_BUILT_IN_ADMIN }, [], {
+      user: ADMIN,
+      local: { LA: ADMIN, LG: "S-1-5-21-1004336348-1177238915-682003330-501" },
+    });
+    const first = await keepOwnerOnly([folder], pc.run);
+    expect(first.kept).toEqual([{ kind: "owner-only", path: folder, changed: true }]);
+    expect(pc.asks[1]?.set).toEqual([{ path: folder, sddl: `D:P(A;OICI;FA;;;${ADMIN})` }]);
+    expect(pc.folders[folder]).toBe(`O:LAG:${GROUP}D:PAI(A;OICI;FA;;;LA)`);
+
+    const again = await keepOwnerOnly([folder], pc.run);
+    expect(again.kept).toEqual([{ kind: "owner-only", path: folder, changed: false }]);
+  });
+
+  it("refuses a folder the built-in Administrator owns to another account", async () => {
+    const folder = join(scratchDir("fm-owner-only-"), "InfinitaryWork");
+    const pc = windows({ [folder]: AS_BUILT_IN_ADMIN }, [], {
+      local: { LA: "S-1-5-21-1004336348-1177238915-682003330-500" },
+    });
+    const { kept } = await keepOwnerOnly([folder], pc.run);
+    expect(kept).toEqual([{ kind: "unsafe", path: folder, why: "other-owner" }]);
+    expect(pc.asks.every((ask) => ask.set.length === 0)).toBe(true);
+  });
+
+  it("refuses a folder written by the PC's own name when Windows did not say whose it is", async () => {
+    const folder = join(scratchDir("fm-owner-only-"), "InfinitaryWork");
+    const pc = windows({ [folder]: AS_BUILT_IN_ADMIN }, [], {
+      user: "S-1-5-21-1004336348-1177238915-682003330-500",
+    });
+    const { kept } = await keepOwnerOnly([folder], pc.run);
+    expect(kept).toEqual([{ kind: "unsafe", path: folder, why: "other-owner" }]);
   });
 
   it("refuses a folder another account owns, without changing it", async () => {
@@ -453,5 +504,26 @@ describe("the data folder on Windows", () => {
     });
     expect(privacy).toEqual({ refused: null, temp: null });
     expect(asks).toEqual([]);
+  });
+});
+
+describe("the environment the app's own Windows PowerShell runs in", () => {
+  // An app started from a PowerShell 7 terminal inherits PowerShell 7's module path, with which
+  // Windows PowerShell cannot load Get-Acl (docs/windows.md, "Windows PowerShell").
+  it("pins the module path to that PowerShell's own modules folder and keeps the rest", () => {
+    expect(
+      windowsPowerShellEnv(
+        {
+          Path: "C:\\Windows\\System32",
+          SystemRoot: "C:\\Windows",
+          PSModulePath: POWERSHELL_7_MODULE_PATH,
+        },
+        "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      ),
+    ).toEqual({
+      Path: "C:\\Windows\\System32",
+      SystemRoot: "C:\\Windows",
+      PSModulePath: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\Modules",
+    });
   });
 });

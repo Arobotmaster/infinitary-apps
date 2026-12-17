@@ -7,6 +7,7 @@ import type { CrewSpeed } from "@shared/crewSpeed";
 import { computerForgeName } from "@shared/deviceSetup";
 import { hasChangeRequests } from "@shared/forge";
 import type { PlanChange } from "@shared/planParts";
+import { speedOfferFor } from "@shared/providers";
 import { compareSemver } from "@shared/semver";
 import type { ServedWakeOrigin } from "@shared/servedFrame";
 import {
@@ -22,6 +23,7 @@ import { crewmateToolsFor } from "../pi/crewmateTaskTools";
 import type { PlacedHost } from "../placed/crewMachines";
 import { CrewPrograms, ProgramRunner } from "../program/programRunner";
 import { JobEnds, memoryJobRows } from "../session/conversationRules";
+import type { WritingModel } from "../session/session";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import { bindTools, type EmittedCardInput } from "../session/tools";
 import type { DuplicateResult } from "../storage/cardStore";
@@ -60,6 +62,7 @@ import { TaskIntake } from "./intake";
 import { IntegrationAsks } from "./integrationAsks";
 import { oldestBoundJob } from "./jobWakes";
 import { mergeHold, standingAuthorization } from "./mergeAuthorization";
+import { MergeDirections } from "./mergeDirections";
 import { approvalOwner } from "./mergeIssuerWords";
 import {
   type PlanStartHost,
@@ -177,6 +180,7 @@ export class CrewSupervisor {
   readonly hostOps: HostOps;
   /** The crew's facts: crew status, the crew counts and the lane facts. */
   readonly facts: CrewFacts;
+  readonly mergeDirections?: MergeDirections;
   /** What a crewmate's session calls back into: its tools' hooks and its session events. */
   readonly toolHooks: CrewToolHooks;
   /** Every background job's end the crew waits on, and each Claude client's background tasks. */
@@ -209,6 +213,9 @@ export class CrewSupervisor {
   private ruleNotes: RuleNotes | undefined;
 
   constructor(private readonly options: CrewSupervisorOptions) {
+    this.mergeDirections = options.mergeDecision
+      ? new MergeDirections(options, options.mergeDecision)
+      : undefined;
     const now = options.now;
     this.now = now ? () => now() : () => Date.now();
     this.reviewReads = new ReviewReads({
@@ -361,6 +368,7 @@ export class CrewSupervisor {
       runtimes: () => this.tasks.values(),
       raiseCard: (card) => this.cards.put(card),
       takeDown: (id, resolution) => this.cards.takeDown(id, resolution),
+      openCards: () => this.cards.values(),
       sweepTaskLane: (taskId, at) => this.watch.sweepTaskLane(taskId, at),
       sweepGates: (at) => this.watch.sweepGates(at),
       moveToBacklog: (taskId, source) => this.hostOps.moveToBacklog(taskId, source),
@@ -395,8 +403,8 @@ export class CrewSupervisor {
         if (standingAuthorization(options.tasks.get(taskId)?.delivery)?.waiting?.on === "questions")
           this.settling.locks.retryWhenFree(taskId);
       },
-      closeAnsweredTask: (card, action, by, carried) =>
-        this.settling.declared.closeAnsweredTask(card, action, by, carried),
+      closeAnsweredTask: (card, resolved, by, carried) =>
+        this.settling.declared.closeAnsweredTask(card, resolved, by, carried),
       settleFacts: (taskId, part, target) => this.settleFacts.strip(taskId, part, target),
       mergeLabel: (card) => this.cardActions.merges.mergeLabel(card),
       mergeAnyway: (card) => this.cardActions.merges.mergeAnyway(card),
@@ -535,7 +543,6 @@ export class CrewSupervisor {
       ...(options.removeQueuedApproval
         ? { removeQueuedApproval: options.removeQueuedApproval }
         : {}),
-      ...(runbooks ? { namingRule: () => runbooks.naming() } : {}),
       ...(options.validateLocalStory ? { validateLocalStory: options.validateLocalStory } : {}),
       ...(options.mergeReview ? { mergeReview: options.mergeReview } : {}),
       keptStopped: (taskId, wake) => {
@@ -604,6 +611,10 @@ export class CrewSupervisor {
       deliverableOf,
       taskDelivery: (taskId) => this.facts.taskDelivery(taskId),
       taskAutonomy: (taskId) => this.facts.taskAutonomy(taskId),
+      mergeDecision: (record, review, head) => this.mergeDirections?.current(record, review, head),
+      ...(this.mergeDirections
+        ? { recheckMergeDecision: this.mergeDirections.recheck.bind(this.mergeDirections) }
+        : {}),
       resolveTaskRef: (ref, param) => this.intake.resolveTaskRef(ref, param),
       notifyOp: (wake, origin, ref) => this.hooks.notifyOp(wake, origin, ref),
       pokeInbox: () => this.hooks.pokeInbox?.(),
@@ -685,6 +696,7 @@ export class CrewSupervisor {
       heldModel: (deviceId, bucket) => this.starts.spent.held(deviceId, bucket),
     });
     this.crewmateCards = new CrewmateCards(options, {
+      mergeDirections: this.mergeDirections,
       now: this.now,
       cards: this.cards,
       settling: this.settling,
@@ -774,6 +786,7 @@ export class CrewSupervisor {
       broadcastCrewCounts: () => this.facts.broadcastCrewCounts(),
       sweepGates: (at) => this.watch.sweepGates(at),
       steer: (taskId, wake) => this.steer.steerInternal(taskId, wake, SUPERVISOR_STEER),
+      retireCards: (taskId, reason, options) => this.cards.retireTaskCards(taskId, reason, options),
     });
     this.programs = new ProgramRunner({
       tasks: options.tasks,
@@ -799,6 +812,7 @@ export class CrewSupervisor {
       tasks: options.tasks,
       inbox: options.inbox,
       stackDisposition: options.stackDisposition,
+      ...(options.batchStanding ? { batchStanding: options.batchStanding } : {}),
       batchOf: (repoId) => options.repos.get(repoId)?.batch,
       servesTurn: (taskId, now) => this.facts.servesTurn(taskId, now),
       runtime: (taskId) => this.tasks.get(taskId),
@@ -911,12 +925,21 @@ export class CrewSupervisor {
     });
   }
 
-  /** `CaptainOverrides.directionsChanged`, run from a hook or at start where a throw would be lost. */
+  /**
+   * `CaptainOverrides.directionsChanged`, and each kept approval a direction
+   * issued that asks its question again (`KeptMerge.directionsChanged`), run
+   * from a hook or at start where a throw would be lost.
+   */
   private directionsChanged(): void {
     try {
       this.overrides.directionsChanged();
     } catch (caught) {
       console.warn("[crew] overrides citing a direction could not be checked:", caught);
+    }
+    try {
+      this.settling.kept.directionsChanged();
+    } catch (caught) {
+      console.warn("[crew] approvals issued under a direction could not be checked:", caught);
     }
   }
 
@@ -956,7 +979,7 @@ export class CrewSupervisor {
     });
   }
 
-  addFirstmateCard(input: EmittedCardInput, written?: OwnCardWrite): string {
+  addFirstmateCard(input: EmittedCardInput, written?: OwnCardWrite, writer?: WritingModel): string {
     refuseStepWhen(input.requiredActions);
     if (input.requiredActions !== undefined) {
       const priorSource = input.id
@@ -976,6 +999,7 @@ export class CrewSupervisor {
     const id = this.cards.addFirstmateCard(
       gapQuestion ? { ...input, body: gapQuestion.body } : input,
       written,
+      writer,
     );
     const offer = this.cards.get(id);
     gapQuestion?.record(id, offer);
@@ -1355,12 +1379,14 @@ export class CrewSupervisor {
 
   noteUnsupportedSpeed(taskId: string, requested: CrewSpeed): void {
     const model = this.tasks.get(taskId)?.session?.modelRef();
-    if (requested !== "standard" && model && model.provider !== "openai-codex")
-      this.toolHooks.noteSpeed(taskId, model, {
-        requested,
-        sent: "standard",
-        reason: "this is not a Codex model",
-      });
+    if (requested === "standard" || !model) return;
+    const offer = speedOfferFor(model.provider);
+    if (offer?.speeds.includes(requested)) return;
+    this.toolHooks.noteSpeed(taskId, model, {
+      requested,
+      sent: "standard",
+      reason: "this model's provider does not offer that speed",
+    });
   }
 
   /**

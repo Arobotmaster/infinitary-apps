@@ -36,15 +36,13 @@ Noch kein Computer? Tippe auf Ein Beispiel ansehen, um die App mit erfundener Ar
 
 ## What's New
 
-- Schalte unter Einstellungen → Erscheinungsbild „Wischen zum Entscheiden“ ein, um Karten mit einem Wisch zu beantworten. Ein Lesezeichen nennt deine Wahl, bevor du loslässt, und mit „Rückgängig“ nimmst du einen Wisch 4 Sekunden lang zurück.
-- Schalte unter Einstellungen → Geräte „Tailscale in dieser App“ ein, um deinem Tailscale-Netzwerk ohne die Tailscale-App beizutreten, auch während ein anderes VPN aktiv ist.
-- Der neue Tab „Dateien“ einer Aufgabe sammelt jede Datei, jedes Bild, jede Aufnahme und jeden Tonclip ihrer Karten.
-- Ein Panel, das dir ein PDF oder ein Video zeigt, öffnet es jetzt auf deinem iPhone und iPad.
-- Füge ein kopiertes Bild in das Nachrichtenfeld, in die Antwort auf eine Karte oder in den Tab „Crewmitglied“ einer Aufgabe ein.
-- Wenn du dich auf ein Projekt konzentrierst, beschränkt sich jetzt auch deine Unterhaltung auf dieses Projekt.
-- Sind mehr als 48 Crewmitglieder gleichzeitig unterwegs, sammeln sie sich zu einer langsam drehenden Galaxie.
-- Die App spricht jetzt Russisch und Vietnamesisch und zeigt vietnamesische, polnische, tschechische und türkische Buchstaben in ihrer eigenen Schrift.
-- Lange Tabs „Crewmitglied“ öffnen sich sofort, und Aufgaben und Karten bleiben auch über eine langsame Verbindung schnell.
+- Die App und ihr Widget auf dem Home-Bildschirm öffnen sich wieder auf iPhone und iPad mit iOS 18 bis 25.
+- Eine Aufgabe hat jetzt den Tab „Zeitleiste“, der zeigt, wohin ihre Zeit ging: Arbeit, Prüfungen, Review, Warten auf dich und mehr.
+- Eine Plankarte, die bereit zur Freigabe ist, hat jetzt den Button „Kritik“: Ein unabhängiger Prüfer liest den Plan, und er wird überarbeitet, bevor du entscheidest.
+- Ist dein Computer nicht erreichbar, kannst du in den Einstellungen unter „Dein Computer“ eine andere Adresse für ihn ausprobieren.
+- Wenn du dich auf ein Projekt konzentrierst, lässt der Tab „Panels“ die Panels weg, die du auf andere Projekte festgelegt hast.
+- Deine Crew kann jetzt mit deinem kostenpflichtigen Codex-Abo oder deinem Grok-Abo Bilder erstellen, etwa Symbole und Illustrationen.
+- Ein Wisch über deine Karten dreht die Karte jetzt auch dann, wenn dein Telefon gerade beschäftigt ist.
 
 Manches davon braucht die neueste Version von Infinitary auf deinem Computer.
 

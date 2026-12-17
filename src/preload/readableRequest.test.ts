@@ -142,3 +142,26 @@ for (const [channel, operation] of settingsCases) {
     });
   });
 }
+
+// Outside report #508: Fetch from server showed Electron's wrapper around the address read's refusal.
+describe("inf:accounts:custom:address", () => {
+  const channel = "inf:accounts:custom:address";
+
+  it("shows the refusal sentence alone, without Electron's wrapper", async () => {
+    await expect(
+      readableRequest(channel, async () => {
+        throw new Error(
+          `Error invoking remote method '${channel}': Error: devbox is out of reach, so nothing was sent.`,
+        );
+      }),
+    ).rejects.toMatchObject({ message: "devbox is out of reach, so nothing was sent." });
+  });
+
+  it("falls back to Fetch's own failure words when no reason crossed", async () => {
+    await expect(
+      readableRequest(channel, async () => {
+        throw new Error(`Error invoking remote method '${channel}': Error: `);
+      }),
+    ).rejects.toMatchObject({ message: "Could not reach this server." });
+  });
+});

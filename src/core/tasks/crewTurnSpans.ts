@@ -1,13 +1,19 @@
+import { statSync } from "node:fs";
 import { userTextOf } from "@shared/servedFrame";
 import type { TaskTimeSpan } from "@shared/taskTime";
-import { CLIENT_INTERRUPT_NOTICE, timeOf } from "../storage/sessionReader";
+import { CLIENT_INTERRUPT_NOTICE, type FollowerRead, timeOf } from "../storage/sessionReader";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { FollowedSession } from "./crewTranscript";
 
 type JsonRecord = Record<string, unknown>;
 
-/** How many session files' turns are kept at once, the least recently read let go first. */
-const SPANS_KEPT_MAX = 64;
+/**
+ * How many session files' turns are kept at once, the least recently read let
+ * go first. Far more than the transcript reader's followers: a file's turns
+ * are a few numbers each, while its follower holds every entry, and a file
+ * whose turns were let go is parsed whole again at its next read.
+ */
+const SPANS_KEPT_MAX = 2048;
 
 /**
  * A crewmate's turns, read from the sessions the app keeps for its task
@@ -49,12 +55,16 @@ export function turnSpansOf(entries: readonly JsonRecord[]): TaskTimeSpan[] {
 
 /**
  * Every turn a task's crewmate took, across its kept sessions, oldest first.
- * The sessions come from the transcript reader's followers
+ * The sessions are read through the transcript reader's followers
  * (`CrewTranscripts.sessions`), so no second copy of their entries is held;
- * only each file's turns are kept, worked out again when its generation moves.
+ * only each file's turns are kept, with the inode and size its follower read
+ * them at. A file still at that inode and size is not read again, even after
+ * its follower was let go under the followers' cap; one that moved is read
+ * through its follower, which parses only the lines added while it is held,
+ * and its turns are worked out again when the follower's generation moved.
  */
 export class CrewTurnSpans {
-  private readonly kept = new Map<string, { generation: number; spans: TaskTimeSpan[] }>();
+  private readonly kept = new Map<string, KeptSpans>();
 
   constructor(private readonly sessions: (task: TaskRecord) => readonly FollowedSession[]) {}
 
@@ -64,15 +74,39 @@ export class CrewTurnSpans {
       .sort((a, b) => a.from - b.from);
   }
 
-  private read({ path, entries, generation }: FollowedSession): TaskTimeSpan[] {
-    let kept = this.kept.get(path);
-    if (kept) this.kept.delete(path);
-    if (!kept || kept.generation !== generation) kept = { generation, spans: turnSpansOf(entries) };
-    this.kept.set(path, kept);
+  private read(session: FollowedSession): TaskTimeSpan[] {
+    let kept = this.kept.get(session.path);
+    if (kept) this.kept.delete(session.path);
+    if (!kept || !sameFile(kept.file, fileAt(session.path))) {
+      const { entries, generation, file } = session.read();
+      kept =
+        kept?.generation === generation
+          ? { ...kept, file }
+          : { generation, file, spans: turnSpansOf(entries) };
+    }
+    this.kept.set(session.path, kept);
     if (this.kept.size > SPANS_KEPT_MAX) {
       const oldest = this.kept.keys().next().value;
       if (oldest !== undefined) this.kept.delete(oldest);
     }
     return kept.spans;
   }
+}
+
+type FileAt = FollowerRead["file"];
+
+type KeptSpans = { generation: number; file: FileAt; spans: TaskTimeSpan[] };
+
+function fileAt(path: string): FileAt {
+  try {
+    const { ino, size } = statSync(path);
+    return { ino, size };
+  } catch {
+    return null;
+  }
+}
+
+/** A file that could not be read is never the same, so its next read asks its follower again. */
+function sameFile(a: FileAt, b: FileAt): boolean {
+  return a !== null && b !== null && a.ino === b.ino && a.size === b.size;
 }

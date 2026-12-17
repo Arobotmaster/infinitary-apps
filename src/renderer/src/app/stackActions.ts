@@ -113,6 +113,18 @@ export type StackSlice = {
    */
   cardDrags: Record<string, number>;
   /**
+   * The entry shown when a panel was last asked into sight (`askPanelRoom`),
+   * until the card layer gives the docks back for it or lets it go: it is
+   * heard only over that entry, so a later card gives nothing up for it.
+   */
+  panelAskOver: string | null;
+  /**
+   * A panel's command or header button asked its panel into sight
+   * (docs/keyboard.md, "A panel's commands"): the shown entry gives up what
+   * folds the docks, where that brings them back (`panelsBack`).
+   */
+  askPanelRoom: () => void;
+  /**
    * In the list view, whether an entry is open in front of the list
    * (docs/renderer.md, "The list view"): window memory, read only there.
    */
@@ -523,6 +535,8 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
     letThroughFocus: null,
     cardsSeeded: false,
     cardDrags: {},
+    panelAskOver: null,
+    askPanelRoom: () => set((s) => ({ panelAskOver: shownEntry(s)?.id ?? null })),
     listOpen: false,
     conversation: null,
     viewMove: { seq: 0, to: "stack", motion: "slide" },

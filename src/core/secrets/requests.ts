@@ -27,14 +27,24 @@ export type UseState =
 /**
  * A use's receipt. `reason` says why an unavailable use asked nothing when
  * that is a typed fact: no allow can be carried out where Secrets is kept
- * (docs/secrets.md, "On a computer that cannot confirm you").
+ * (docs/secrets.md, "On a computer that cannot confirm you"). `filesRemoved`
+ * counts the files the run left in its private folder, removed with it
+ * (docs/secrets.md, "Files a run saves"); absent when it left none.
  */
 export type UseReceipt = {
   request: string;
   state: UseState;
   exitCode?: number;
+  filesRemoved?: number;
   reason?: UseRefused["refused"];
 };
+
+/**
+ * An inject's answer: its receipt, and `privateCopy` while a run that starts
+ * its script or file arguments from private copies waits or runs, so the asker
+ * hears where its files go before they are gone.
+ */
+export type InjectAnswer = UseReceipt & { privateCopy?: true };
 
 /** What the crew's pre-check reads: an injection's run, before it is asked with a reason. */
 export type UseCheckInput = Pick<Injection, "argv" | "env" | "cwd">;
@@ -59,7 +69,9 @@ export type UseCheckProblem =
  * The pre-check's answer: the failed check, or the checked run - the program
  * and interpreter by real path, the file arguments bound by content, the
  * working folder - and the saved decision it meets, so the crew knows whether
- * asking raises a card, runs at once or is refused. Never a value.
+ * asking raises a card, runs at once or is refused. `privateCopy` says the
+ * script or a file argument would run from a private copy, which a run its
+ * task's allowance covers does not. Never a value.
  */
 export type UseCheck =
   | { problem: UseCheckProblem }
@@ -69,6 +81,7 @@ export type UseCheck =
       interpreter?: string;
       files: string[];
       folder: string;
+      privateCopy?: true;
     };
 /**
  * A computer that runs work, where a use's program runs instead of here
@@ -102,10 +115,13 @@ export type ElsewhereUse = {
   ) => Promise<LaunchResult>;
 };
 
-/** A run elsewhere's pre-check on this side: the named secrets and the saved decision it meets. */
+/**
+ * A run elsewhere's pre-check on this side: the named secrets and the saved
+ * decision it meets; `inPlace` when the asking task's allowance covers it.
+ */
 export type ElsewhereCheck =
   | { problem: "secret" | "unavailable" }
-  | { decision: "never" | "ask" | "allow" };
+  | { decision: "never" | "ask" | "allow"; inPlace?: true };
 
 export type EndedUseReceipt = UseReceipt & {
   state: Exclude<UseState, "waiting" | "executing">;
@@ -134,9 +150,9 @@ export type PreparedUse = {
   execute: (
     launched?: () => void,
   ) => Promise<
-    | { exitCode: number }
+    | { exitCode: number; filesRemoved?: number }
     | { completed: true }
-    | { state: "invalidated" | "unavailable" | "unknown" }
+    | { state: "invalidated" | "unavailable" | "unknown"; filesRemoved?: number }
   >;
   /** Dispose snapshots and private output, recording how the use ended; failure makes the outcome unknown. */
   dispose: (ended: UseState) => Promise<void>;
@@ -632,7 +648,11 @@ export class SecretRequests {
             /* Observers cannot alter the effect's outcome. */
           }
         });
-        if ("state" in result) kept.receipt.state = result.state;
+        const removed =
+          "filesRemoved" in result && result.filesRemoved !== undefined
+            ? { filesRemoved: result.filesRemoved }
+            : {};
+        if ("state" in result) kept.receipt = { ...kept.receipt, state: result.state, ...removed };
         else if ("completed" in result)
           kept.receipt = { request: kept.receipt.request, state: "completed" };
         else if (!Number.isInteger(result.exitCode)) throw new Error("Invalid exit status.");
@@ -641,6 +661,7 @@ export class SecretRequests {
             request: kept.receipt.request,
             state: "completed",
             exitCode: result.exitCode,
+            ...removed,
           };
       }
     } catch {
@@ -662,7 +683,9 @@ export class SecretRequests {
     try {
       await prepared?.dispose(kept.receipt.state);
     } catch {
+      // Nothing says the private folder is gone, so no count of removed files stands.
       kept.receipt.state = "unknown";
+      delete kept.receipt.filesRemoved;
     } finally {
       kept.disposing = false;
     }
@@ -773,10 +796,8 @@ function controlVariable(name: string): boolean {
 }
 
 /** Closed command facade. Context is for organization only, never authority. */
-export type SecretsCommand = Pick<
-  SecretRequests,
-  "list" | "receipts" | "check" | "inject" | "cancel"
-> & {
+export type SecretsCommand = Pick<SecretRequests, "list" | "receipts" | "check" | "cancel"> & {
+  inject: (input: Injection) => Promise<InjectAnswer>;
   /** A lazy native owner may need to read its durable receipts before answering. */
   status: (request: string) => UseReceipt | undefined | Promise<UseReceipt | undefined>;
   /**

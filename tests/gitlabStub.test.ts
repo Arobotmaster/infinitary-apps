@@ -3,8 +3,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/risk";
 import { afterEach, describe, expect, it } from "vitest";
-import { presentationCommitMessage } from "../src/core/forge";
-import type { ForgeChange } from "../src/core/forge/forge";
+import type { ForgeChange, ForgeChecks } from "../src/core/forge/forge";
 import { GITLAB_PRIVATE_MEDIA_REFUSAL } from "../src/core/forge/providers/gitlab/attachments";
 import { readGitLabOpenChanges } from "../src/core/forge/providers/gitlab/changes";
 import { GitLabForge } from "../src/core/forge/providers/gitlab/gitlabForge";
@@ -24,9 +23,10 @@ import {
   gitlabMergedResultSha,
   startGitLabStub,
 } from "./e2e/gitlabStub";
+import { squashToken } from "./helpers/changePresentationsHarness";
 import { expectBytesEqual } from "./helpers/expectBytes";
-import { BUNDLED_NAMING } from "./helpers/namingRunbook";
 import { scratchDir } from "./helpers/scratchDirs";
+import { pickFrom, seededRandom } from "./helpers/seededRandom";
 
 /**
  * The GitLab stand-in the e2e journeys deliver through
@@ -63,10 +63,9 @@ async function forgeOver(host: string, heads: Record<string, string>) {
     GITLAB_STUB_PROJECT.slice(0, GITLAB_STUB_PROJECT.lastIndexOf("/")),
     GITLAB_STUB_PROJECT.slice(GITLAB_STUB_PROJECT.lastIndexOf("/") + 1),
   ];
-  // The app's forge reads its active naming runbook's rule; this is the bundled one, on by default.
   const forge = new GitLabForge(
     { kind: "gitlab", host, owner, name, dir: "/r" },
-    { token: async () => GITLAB_STUB_KEY, apiBaseUrl: stub.url, namingRule: () => BUNDLED_NAMING },
+    { token: async () => GITLAB_STUB_KEY, apiBaseUrl: stub.url },
   );
   return { gitlab: stub, forge };
 }
@@ -86,6 +85,76 @@ async function readingOf(
 
 const states = (items: { name: string; state: string }[]) =>
   items.map((item) => `${item.name}: ${item.state}`);
+
+const reading = (checks: ForgeChecks) => ({
+  checks: states(checks.items),
+  complete: checks.complete,
+});
+
+/** One passed pipeline of `kind` for each of `count` heads pushed before the merge request's own. */
+const earlierHeads = (count: number, kind: "branch" | "merge"): GitLabStubPipeline[] =>
+  Array.from({ length: count }, (_, index) => ({
+    kind,
+    status: "success",
+    head: sha(`earlier head ${index}`),
+  }));
+
+/** A pipeline the merge request's lists hold, and what the reading rule knows of it. */
+type PipelineShape = {
+  pipeline: GitLabStubPipeline;
+  ref: "branch" | "head" | "merge";
+  /** It ran for the head: on the head's commit, or on a merged result of it. */
+  speaks: boolean;
+  /** GitLab counts it toward its ref's status: no scan pipeline. */
+  own: boolean;
+};
+
+/**
+ * A pipeline as GitLab lists it for a merge request: on the branch, the request's head ref
+ * or its merged result, for its head with chance `speaking` or else one of a few earlier
+ * heads (a push, a reset or a run again at the same commit); on the branch, started by a
+ * push, a person, the API or a security policy scan. GitLab's request list leaves scan
+ * pipelines out, and a merged result's commit is never the head, so the project's list by
+ * head names none there either.
+ */
+function pipelineShape(next: () => number, speaking: number): PipelineShape {
+  const ref = pickFrom(next, ["branch", "head", "merge", "merge"] as const);
+  const speaks = next() < speaking;
+  const source =
+    ref === "branch"
+      ? pickFrom(next, ["push", "push", "web", "api", "security_orchestration_policy"])
+      : "merge_request_event";
+  return {
+    pipeline: {
+      kind: ref,
+      status: "success",
+      source,
+      ...(speaks ? {} : { head: sha(`earlier head ${Math.floor(next() * 3)}`) }),
+    },
+    ref,
+    speaks,
+    own: source !== "security_orchestration_policy",
+  };
+}
+
+/**
+ * What docs/forge.md's rule reads from `shapes`, listed oldest first as GitLab numbers them
+ * (#101 up): `counted` holds each pipeline that speaks for the head, less each own one that a
+ * later own one on its ref speaking for the head sets aside; `toOpen` counts the merged
+ * results not set aside, whose commits a reading must open to know which speak.
+ */
+function ruledReading(shapes: PipelineShape[]) {
+  const setAside = (shape: PipelineShape, index: number) =>
+    shape.own &&
+    shapes.slice(index + 1).some((later) => later.own && later.speaks && later.ref === shape.ref);
+  return {
+    counted: shapes.flatMap((shape, index) =>
+      shape.speaks && !setAside(shape, index) ? [101 + index] : [],
+    ),
+    toOpen: shapes.filter((shape, index) => shape.ref === "merge" && !setAside(shape, index))
+      .length,
+  };
+}
 
 describe.each(["gitlab.com", "gitlab.example.com"])(
   "the GitLab stand-in on %s, through the app's forge",
@@ -185,11 +254,20 @@ describe.each(["gitlab.com", "gitlab.example.com"])(
       expect(gitlab.merges()).toHaveLength(1);
     });
 
-    it("refuses a title the naming runbook refuses before asking GitLab to merge", async () => {
-      const { gitlab, forge } = await forgeOver(host, { [BRANCH]: sha("meter head") });
-      const change = await forge.openChange({ branch: BRANCH, title: "Meter fix", body: BODY });
-      await expect(forge.putIn(change, change.headSha, "squash")).rejects.toThrow(/Meter fix/);
+    it("keeps the supplied squash subject once the project's merge method is known", async () => {
+      const head = sha("meter head");
+      const { gitlab, forge } = await forgeOver(host, { [BRANCH]: head });
+      const opened = await forge.openChange({ branch: BRANCH, title: "Meter fix", body: BODY });
+      const change = { ...opened, squashSubject: "APP-42 Correct the meter timing" };
+      await expect(forge.putIn(change, head, undefined)).rejects.toThrow(
+        /no merge this project allows/,
+      );
       expect(gitlab.requests().filter((line) => line.endsWith("/merge"))).toEqual([]);
+      await forge.putIn(change, head, "squash");
+      expect(gitlab.merges()).toEqual([
+        { iid: 1, sha: head, squash: true, message: `APP-42 Correct the meter timing\n\n${BODY}` },
+      ]);
+      expect(gitlab.requestText(1)).toEqual({ title: "Meter fix", description: BODY });
     });
   },
 );
@@ -367,6 +445,145 @@ describe("pipelines read as checks on the merge request's head", () => {
     ]);
 
     expect(states(earlier.items)).toEqual(["pipeline #101 (branch): success", "test: success"]);
+  });
+
+  // A person who cancels a pipeline and runs it again at the same head (Run pipeline, the
+  // API, a push of the same commit) is answered by the new one, as a rerun is on GitHub.
+  it("lets the newest pipeline on a ref for the head stand for that ref, and for no other", async () => {
+    const rerun = await readingOf([
+      { status: "canceled", jobs: [{ name: "test", status: "canceled" }] },
+      { status: "success", source: "web" },
+    ]);
+
+    expect(states(rerun.items)).toEqual(["pipeline #102 (branch): success", "test: success"]);
+    const failedLater = await readingOf([
+      { status: "success" },
+      { status: "failed", source: "api", jobs: [{ name: "test", status: "failed" }] },
+    ]);
+
+    expect(states(failedLater.items)).toEqual(["pipeline #102 (branch): failure", "test: failure"]);
+    const mergedAgain = await readingOf([
+      { kind: "merge", status: "failed", jobs: [{ name: "test", status: "failed" }] },
+      { kind: "merge", status: "success" },
+    ]);
+
+    expect(states(mergedAgain.items)).toEqual([
+      "pipeline #102 (merged result): success",
+      "test: success",
+    ]);
+    const otherRef = await readingOf([
+      { status: "canceled", jobs: [{ name: "test", status: "canceled" }] },
+      { kind: "head", status: "success" },
+    ]);
+
+    expect(states(otherRef.items)).toEqual([
+      "pipeline #101 (branch): cancelled",
+      "test [branch]: cancelled",
+      "pipeline #102 (merge request): success",
+      "test [merge request]: success",
+    ]);
+  });
+
+  // GitLab leaves a scan pipeline out of its ref's status, so it neither answers for the
+  // ref's own pipeline nor is answered by it: each counts, whichever ran later.
+  it("counts a scan pipeline on the ref beside the ref's own pipeline", async () => {
+    const scannedLater = await readingOf([
+      { status: "failed", jobs: [{ name: "test", status: "failed" }] },
+      {
+        status: "success",
+        source: "security_orchestration_policy",
+        jobs: [{ name: "secret-detection", status: "success" }],
+      },
+    ]);
+
+    expect(states(scannedLater.items)).toEqual([
+      "pipeline #101 (branch): failure",
+      "test [branch]: failure",
+      "pipeline #102 (branch): success",
+      "secret-detection [branch]: success",
+    ]);
+    const scannedEarlier = await readingOf([
+      {
+        status: "failed",
+        source: "security_orchestration_policy",
+        jobs: [{ name: "secret-detection", status: "failed" }],
+      },
+      { status: "success" },
+    ]);
+
+    expect(states(scannedEarlier.items)).toEqual([
+      "pipeline #101 (branch): failure",
+      "secret-detection [branch]: failure",
+      "pipeline #102 (branch): success",
+      "test [branch]: success",
+    ]);
+  });
+
+  // INF-13724: a merge request pushed seven times, a pipeline for each head, read
+  // "reading incomplete" for good, though no pipeline for an earlier head needed reading.
+  it("reads the head's pipeline complete beside any number of pipelines for earlier heads", async () => {
+    const pushedSeven = await readingOf([...earlierHeads(7, "branch"), { status: "success" }]);
+
+    expect(reading(pushedSeven)).toEqual({
+      checks: ["pipeline #108 (branch): success", "test: success"],
+      complete: true,
+    });
+    const mergedSeven = await readingOf([
+      ...earlierHeads(7, "merge"),
+      { kind: "merge", status: "success" },
+    ]);
+
+    expect(reading(mergedSeven)).toEqual({
+      checks: ["pipeline #108 (merged result): success", "test: success"],
+      complete: true,
+    });
+  });
+
+  // A reading opens a bounded number of merged-result commits, newest first; the head's
+  // merged result behind more than it opens must not read green without it (INF-13724).
+  it("reads incomplete while the head's merged result lies past the commits a reading opens", async () => {
+    const buried = await readingOf([
+      { kind: "merge", status: "failed", jobs: [{ name: "test", status: "failed" }] },
+      ...earlierHeads(20, "merge"),
+    ]);
+
+    expect(reading(buried)).toEqual({ checks: [], complete: false });
+  });
+
+  // The rule docs/forge.md states for a GitLab reading (INF-13724): complete only when it
+  // counted exactly the pipelines that speak for the head, and incomplete only when a
+  // merged result of the merge request that might speak for the head went unopened.
+  it("reads complete unless a merged result that might speak for the head went unopened", async () => {
+    const head = sha("meter head");
+    const { gitlab, forge } = await forgeOver("gitlab.com", { [BRANCH]: head });
+    const change = await forge.openChange({ branch: BRANCH, title: TITLE, body: BODY });
+    const next = seededRandom(13724);
+    for (let run = 0; run < 300; run++) {
+      // Some lists hold few pipelines for the head, so merged results for earlier heads pile up.
+      const speaking = next() / 2;
+      const shapes = Array.from({ length: Math.floor(next() * 17) }, () =>
+        pipelineShape(next, speaking),
+      );
+      gitlab.setPipelines(shapes.map((shape) => shape.pipeline));
+      const before = gitlab.requests().length;
+
+      const checks = await forge.checks(change);
+
+      const opened = gitlab
+        .requests()
+        .slice(before)
+        .filter((line) => line.includes("/repository/commits/")).length;
+      const ruled = ruledReading(shapes);
+      const read = checks.items.filter((item) => item.summary).map((item) => item.run);
+      const story = JSON.stringify({ run, shapes: shapes.map((shape) => shape.pipeline) });
+      // Even an incomplete reading counts no pipeline the rule leaves out.
+      expect(
+        read.filter((id) => !ruled.counted.includes(id as number)),
+        story,
+      ).toEqual([]);
+      if (checks.complete) expect(read, story).toEqual(ruled.counted);
+      else expect(opened, story).toBeLessThan(ruled.toOpen);
+    }
   });
 
   it("relays an empty pipeline list without inventing a pending check (INF-1177)", async () => {
@@ -806,16 +1023,22 @@ describe("a saved story through the real GitLab forge and the stand-in", () => {
 
       const change = await at.forge.changeFor(STORY_BRANCH);
       if (!change) throw new Error("The merge request is not open");
+      const reading = await squashToken({ service: after, forge: at.forge }, change, TASK);
+      const writes = () => at.gitlab.requests().filter((line) => /^(POST|PUT|DELETE) /.test(line));
+      const beforeReconciliation = writes();
+      const subject = "APP-24 Carry the evidence";
+      const body = at.draft.whatChanged.join("\n\n");
+      await after.publish(TASK, second, at.forge, STORY_BRANCH, at.draft.title, "passed", {
+        squash: { reading, subject, body },
+      });
+      expect(writes()).toEqual(beforeReconciliation);
+      expect(at.gitlab.merges()).toEqual([]);
       const ready = await after.assertPublished(TASK, change, at.forge);
       await at.forge.putIn(ready, ready.headSha, "squash");
       expect(at.gitlab.merges()).toEqual([
-        {
-          iid: 1,
-          sha: HEAD,
-          squash: true,
-          message: `feat: carry the evidence\n\n${presentationCommitMessage({ whatChanged: at.draft.whatChanged, projectText: "Closes #24" }, BUNDLED_NAMING)}`,
-        },
+        { iid: 1, sha: HEAD, squash: true, message: `${subject}\n\n${body}` },
       ]);
+      expect(at.gitlab.descriptions().get(1)).toBe(description);
     } finally {
       at.db.close();
     }

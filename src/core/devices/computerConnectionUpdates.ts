@@ -156,6 +156,31 @@ export class ComputerConnectionUpdates {
     if (!runsThisApp && !(this.options.canSend?.(device) ?? false)) return refuse("cannot-send");
 
     this.host.updating.add(device.id);
+    // A Windows PC whose work keeps its own copy updates only to this
+    // version's published Windows zip (docs/devices.md, "Updating a Windows
+    // PC"): with none published, or the release downloads out of reach,
+    // nothing here can update it, so it is refused before its work is saved.
+    // Updating from before the lookup, so a second order while it waits is
+    // refused as busy.
+    const windows = device.system === "windows";
+    let windowsZip: UpdateDownload | null = null;
+    if (windows) {
+      const home = this.options.home?.app ?? "";
+      let first: string | undefined;
+      try {
+        windowsZip = (await this.options.download?.(device)) ?? null;
+        if (!windowsZip) first = m.devicesWindowsNoZip({ version: home });
+      } catch {
+        first = m.devicesWindowsZipUnreachable({ version: home });
+      }
+      if (first !== undefined) {
+        this.host.updating.delete(device.id);
+        return refused("failed", [
+          first,
+          m.devicesWindowsInstallThere({ device: label, version: home }),
+        ]);
+      }
+    }
     // Listening before it is asked, so its return is never missed.
     let sentBytes = false;
     let legacyPackage = false;
@@ -199,10 +224,14 @@ export class ComputerConnectionUpdates {
         say("updating", remoteLoginWords.starting(label), "info", { copy: { state: "starting" } });
       };
       // A Mac elsewhere that keeps its own copy downloads this Mac's
-      // published version itself first, when it takes that order.
-      const published = downloadsThere(device, version.contract)
-        ? ((await this.options.download?.(device)) ?? null)
-        : null;
+      // published version itself first, when it takes that order, as a
+      // Windows PC downloads the zip looked up above; one that could not is
+      // sent it by the update order.
+      const published =
+        windowsZip ??
+        (downloadsThere(device, version)
+          ? ((await this.options.download?.(device)) ?? null)
+          : null);
       if (this.runsThisVersion(device)) return this.ranThisVersion(device);
       let answer: WorkUpdateAnswer | undefined;
       if (published) {

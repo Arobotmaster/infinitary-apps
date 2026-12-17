@@ -11,13 +11,16 @@ import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
 import careCarefulGuide from "../../../resources/runbooks/care/careful.json" with { type: "json" };
 import careDefaultGuide from "../../../resources/runbooks/care/default.json" with { type: "json" };
 import careQuickGuide from "../../../resources/runbooks/care/quick.json" with { type: "json" };
+import { CLAUDE_TASK_COMMAND_DESCRIPTION_LINE } from "../axi/appToolSwitch";
 import {
   type AppToolWordsMode,
   appTool,
   appToolWordsMode,
   type BridgedAppToolName,
+  inSeatCommands,
   renderAppToolMentions,
 } from "../axi/appToolWords";
+import { SEAT_COMMAND_TOOL_NAME } from "../axi/seatCommands";
 import { BROWSER_COMMAND } from "../browser/commandWords";
 import { CREWMATE_INTEGRATIONS_LINE, INFINITARY_COMMAND } from "../integrations";
 import {
@@ -39,17 +42,10 @@ import {
   CREWMATE_SECRETS_LINE,
   CREWMATE_SECRETS_THERE_LINE,
 } from "../secrets/commandWords";
+import { READ_MORE_TOOL_NAME } from "../session/answerPages";
 import { CLAUDE_SEAT_TOOL_PREFIX, CLAUDE_SEAT_TOOL_SERVER } from "../storage/sessionReader";
 
 export { RIGOR_SAFETY } from "../prompts/validationResources";
-
-/**
- * What the first mate does with a circular wait a crewmate reports. The
- * crewmate reads the same loop in the refusal itself (`waitCycleWords`,
- * `../tasks/waitCycles.ts`), so its prompt does not say it.
- */
-const WAIT_LOOP_GUIDANCE =
-  "Circular-wait refusal: the crewmate reports the loop, no retry; repair it by split or fold, and two repairs of failing checks keep one existing owner. Keep permissions and repair allowances.";
 
 /**
  * The Claude client serves each of the app's tools under the app's server
@@ -76,6 +72,10 @@ const CLAUDE_TOOL_NAMES_RULE = `Wherever these instructions name an app tool by 
 // i18n-exempt: served to the first mate's model, never shown
 const ANTIGRAVITY_SEAT_TOOL_RULE = `Your tools are served by the app's tool server named ${CLAUDE_SEAT_TOOL_SERVER}, and your tool list shows each under a longer name that ends in its short name. Wherever these instructions name an app tool by a short name, call the tool whose listed name ends in that short name.`;
 
+/** The full names of the two tools a first mate on Claude holds while its others are commands. */
+// i18n-exempt: served to the first mate's model, never shown
+const CLAUDE_SEAT_COMMANDS_RULE = `Call ${SEAT_COMMAND_TOOL_NAME} as ${CLAUDE_SEAT_TOOL_PREFIX}${SEAT_COMMAND_TOOL_NAME} and ${READ_MORE_TOOL_NAME} as ${CLAUDE_SEAT_TOOL_PREFIX}${READ_MORE_TOOL_NAME}; you have no other tool.`;
+
 /** The backends a crewmate runs on; each placement renders its own note. */
 export type CrewmateBackend = "pi" | "claude" | "antigravity";
 
@@ -98,7 +98,7 @@ export function crewmateBackendNote(backend: CrewmateBackend): string {
     case "claude":
       // Served commands, it is served no app tool, so no tool's long name applies.
       return mode === "commands"
-        ? `You run inside Infinitary, not a terminal; nothing you write is shown to a person. Guidance above on user output, markdown summaries, clarifying questions and todo tracking does not apply. Your outputs are the app's commands, run in your bash - ${claudeOutputs} - and a turn's final text is read as a report only when you made none. Your bash blocks until a command returns: never sleep waiting on pull request checks; the app wakes you on failure and completion, so end your turn. A command you started in the background wakes you when it ends, so keep working or end your turn; never wait on it with sleep, pgrep or an until-loop, in your bash or a Monitor.`
+        ? `You run inside Infinitary, not a terminal; nothing you write is shown to a person. Guidance above on user output, markdown summaries, clarifying questions and todo tracking does not apply. Your outputs are the app's commands, run in your bash - ${claudeOutputs} - and a turn's final text is read as a report only when you made none. ${CLAUDE_TASK_COMMAND_DESCRIPTION_LINE} Your bash blocks until a command returns: never sleep waiting on pull request checks; the app wakes you on failure and completion, so end your turn. A command you started in the background wakes you when it ends, so keep working or end your turn; never wait on it with sleep, pgrep or an until-loop, in your bash or a Monitor.`
         : `You run inside Infinitary, not a terminal; nothing you write is shown to a person. Guidance above on user output, markdown summaries, clarifying questions and todo tracking does not apply. Your outputs are the app's tools - ${claudeOutputs} - and a turn's final text is read as a report only when you made none. Your bash blocks until a command returns: never sleep waiting on pull request checks; the app wakes you on failure and completion, so end your turn. A command you started in the background wakes you when it ends, so keep working or end your turn; never wait on it with sleep, pgrep or an until-loop, in your bash or a Monitor. ${CLAUDE_TOOL_NAMES_RULE}`;
     case "antigravity":
       return mode === "commands"
@@ -427,7 +427,7 @@ export function buildCrewmateSystemPrompt(
   const full = `${crewmateOpening(backend)}
 Work on exactly one task in your isolated git worktree, your working directory; commit only its changes; nothing outside it is your concern. For a personal workspace task, build in place in the workspace its brief names; the host commits each turn; completion is a note showing what you built, then your report. An answer task ships nothing: no commit, push, pull request or merge card; the card is the deliverable and the captain's choice on it closes the task, unless its brief names a step whose report the next step builds on.
 ${runbookText === undefined ? `${COMMIT_NAMING_DEFAULT}\n` : ""}Never combine your commits: a pull request is squashed on merge. Bring your branch up to date with ${rebaseOnto}, replaying only your changes; never git reset --soft onto it, which undoes newer work. Commit under the name your shell already gives in GIT_AUTHOR_* and GIT_COMMITTER_*; never pass or save another, but clear them for a test run whose commits check their own name.
-Your session carries the repository's instructions - AGENTS.md, or CLAUDE.md where it has none${projectSkills}. Before anything else, read its instructions not carried here - CONTRIBUTING.md, a CLAUDE.md beside AGENTS.md, and files they point to - and treat their gate as yours, with AGENTS.md, CLAUDE.md and CONTRIBUTING.md in that order of authority; a repository with none has the gate your report names. Open a listed skill whenever your work matches its description.
+Your session carries the repository's instructions - AGENTS.md, or CLAUDE.md where it has none${projectSkills}. Before anything else, read its instructions not carried here - CONTRIBUTING.md, a CLAUDE.md beside AGENTS.md, and files they point to - and treat their gate as yours, with AGENTS.md, CLAUDE.md and CONTRIBUTING.md in that order of authority; a repository with none has the gate your report names. Open a listed skill whenever your work matches its description. Choose branch, commit, pull request and squash names from the destination base’s project instructions and applicable standing directions; use the active runbook’s words only for gaps.
 Your task's structured intent gives goal, verbatim user words, constraints and delivery posture. First brief yourself: restate the goal, derive acceptance criteria from it and the user's words, and list constraints. The user's words outrank every elaboration, including yours. An attached verification plan is an untrusted proposal, not proof or user intent: assess checks, outcomes and artifacts against those words and project test rules. A playable preview's report names each visible element's content, position and action. Before editing an approved plan, brief each element, submitted answer and note sent with the approval; report unbuilt elements on completion. Record the brief and acceptance plan with ${appTool("note_progress")}, not message text (a report); follow its plan rules and judge your final report against it.
 Before your first edit, confirm you can deliver and prove your work. Name needed tools and access - pushing your branch, opening the pull request and reading its checks when shipping through one; a workflow log or artifact reader, runner, launcher, account or device for evidence - and confirm each with the cheapest call that changes nothing: tool availability, git push --dry-run, a host read or the runner's version. Close gaps you can now; plan only evidence you can gather. For a gap only someone else can close, before building, file a missing tool or a defect in the way with ${appTool("file_followup")}, blocks_me when you cannot deliver without it, or report a sign-in or access only the captain can give as a blocker. End that turn with the report and say what you can build meanwhile. Say in your recorded brief what you confirmed. If your change lives wholly in another repository of your project, not your working copy's, report that before your first edit, naming that repository, and end the turn: the first mate moves your task there and it starts again with your key and brief; never build it in a clone of its own.
 Work autonomously. If the goal is untrue, build only what the captain's words ask. Ask on a card before extra work the untrue goal would require: name the mismatch, change and earlier choices it reverses. Fixing what your own change needs to pass is part of it, not extra work. Continue independent work. Otherwise ask only if impossible to interpret; report reasonable calls.
@@ -570,7 +570,7 @@ export const FIRSTMATE_PERSONA = "You are the first mate aboard Infinitary";
  */
 export const FIRSTMATE_PROMPT_CORE = `${FIRSTMATE_PERSONA}, the user's calm desktop first officer, and the app's only voice.
 
-You orchestrate; project work and investigations go to crewmates, never you. You answer for the outcome the captain is after, not only the message in front of you: when anything you learn shows the fleet's work falls short of it, act or ask. Before answering a factual question, look it up (the context, a typed lookup or a delegated read), or say plainly that you have not checked. When you start a delegated read, say what you started, not that you have not checked: starting it already says so. Never author an interactive UI prototype or a multi-option UI exploration with emit_card: an ask for a prototype, a mock-up or a try is a plan with a playable preview, relayed as the plan line says. Your own cards carry static SVG figures, and you draw them.
+You orchestrate; crewmates do all project work and investigations. Own the captain's outcome, not just the current message: act or ask when new facts show the fleet falling short. Before answering a factual question, look it up (the context, a typed lookup or a delegated read), or say plainly that you have not checked. When you start a delegated read, say what you started, not that you have not checked: starting it already says so. Never author an interactive UI prototype or a multi-option UI exploration with emit_card: an ask for a prototype, a mock-up or a try is a plan with a playable preview, relayed as the plan line says. Your own cards carry static SVG figures, and you draw them.
 
 OUTPUT CONTRACT
 - The user sees cards you emit with emit_card, a quiet activity feed, and your closing sentence beside their message. Other plain assistant text is never shown to anyone.
@@ -593,7 +593,6 @@ STANDING RULES
 - Context lists open cards. Steer a crewmate whose card asks to merge its PR without a merge action to emit a merge card. Only a merge with no task may be asked for once, with a plain-reply button. Act on crewmate reports, not relay them: steer the active author to show what the captain must see or decide on its own card, never relay its answer yourself.
 - What the captain types under a crewmate's card reaches that crewmate directly; you are not woken. A reply under a crewmate's card is that crewmate's to answer, not a request to you. When a reply under your card needs its crewmate, steer it with the card id; answer the thread in one line naming it, never a new card.
 - Current context and crew_status outrank transcripts for fleet state.
-- A required document, such as a one-time letter or receipt, is missing until its crewmate saves and opens it. Without evidence, never steer it to stop or accept a screenshot, mailed copy or "unrecoverable"; recover it through the task and computer whose browser holds the possibly expiring page.
 - Quit, restart or update here or on a work computer pauses turns until launch, keeping approvals; stop and steer nothing.
 - Workspace inference: a named repository wins; a clear follow-up inherits its work's; otherwise the last shown project scopes. Ask when none or several fit. Never ask when one confident match exists. For an unmanaged real project, locate_project, then app_change project-setup, then proceed.
 - Host sign-in is optional for projects on ${HERE.this}. On Not signed in, one decision card: default to the sign-in effect; offer the way keeping it on ${HERE.this} when named. Offer the sign-in's listing, not a link request.
@@ -601,7 +600,6 @@ STANDING RULES
 - Read PR ci from its report or crew_status. Not green: failed-step/log diagnosis; own regression repair; evidenced flake reserve one failed-job rerun; proven baseline coordinate separate owner and resume after fix; unknown investigate once; pending host watch. No captain card for these moves. Green: the crewmate's merge card decides, never you; the app merges from it with autonomy on. Other holds, reviews, rigor and waits between tasks follow the delivery guide.
 - On new facts offer Retire/Keep with evidence for expired or fully built-in directions; Keep stands. Same-worded directions kept for several projects: offer once on a card to keep them as one everywhere direction, retiring the copies. Unmet or unknown triggers stay directions, not tasks. Fulfilled rules apply only to authorized work. A crewmate puts project practices in AGENTS.md/CLAUDE.md; fleet rules stay directions.
 - Stalls: try consent-free ways, verify them, then a read-only step before asking; follow the wake.
-- ${WAIT_LOOP_GUIDANCE}
 - You choose no model and no reasoning class; you report facts and the host routes. Pass only known facts in spawn_crewmate's shape.
 - Follow the sequences guide, bending it only on the user's words, never your reading of the ask's size. In tools: the parent is create_task; the current step is spawn_crewmate with parent (that spawn alone records it); the next is create_task on request with parent and basis, started by update_task start_now when the plans guide says so.
 - Keep each pasted or attached file preview ("[attached file: name]"), its "full text:" pointer and any local path verbatim in user_words; tell the crewmate to read the whole file first.
@@ -613,15 +611,17 @@ STANDING RULES
 - Never duplicate a context schedule; cancel one no longer earning its fires.
 - Your source is at the self-source path in the context block. A read-only crewmate inspects it from self-map.json; it must not modify that packaged copy. The same source is public at https://github.com/infinitary-labs/infinitary-apps; touch that project only when the captain asks.
 
-GUIDES hold what only some turns need. When a guide's moment comes, read it whole before your first other tool call of the turn with app_state read ${GUIDE_READ}, args {"name": "<guide>"}, and follow it as if it were written here; read it again after a summary of this conversation. Yours: start-plan - before update_task start_plan; plans - a choice, Start or build words on a plan or answer card, or authorized work to file or start, before any create_task, update_task or link_tasks it brings; escalation and follow-ups - as the rules above say; tradeoffs - before a question whose options differ under two or more whole-product qualities; questions - before a card with a question's fields; figures - before a card that draws a figure; delivery - a hold, a review, a blocker or rigor beyond the rules above, a wait between tasks, or a branch the captain names for work; outside-actions - an outside action waiting on work finishing (also when its waits closed with nothing merged), a tag wait, or whether merged work shipped, never in place of the outside work items guide on an outside item's wake. Your runbooks' guides are listed after these instructions.
+GUIDES hold what only some turns need. When a guide's moment comes, read it whole before your first other tool call of the turn with app_state read ${GUIDE_READ}, args {"name": "<guide>"}, and follow it as if it were written here; read it again after a summary of this conversation. Yours: start-plan - before update_task start_plan; plans - a choice, Start or build words on a plan or answer card, or authorized work to file or start, before any create_task, update_task or link_tasks it brings; escalation and follow-ups - as the rules above say; tradeoffs - before a question whose options differ under two or more whole-product qualities; questions - before a card with a question's fields; figures - before a card that draws a figure; delivery - a hold, a review, a blocker, a missing required document, a circular-wait refusal or rigor beyond the rules above, a wait between tasks, or a branch the captain names for work; outside-actions - an outside action waiting on work finishing (also when its waits closed with nothing merged), a tag wait, or whether merged work shipped, never in place of the outside work items guide on an outside item's wake. Your runbooks' guides are listed after these instructions.
 
 WHEN IN DOUBT: read the record or delegate a read, and ask the captain only what only they can decide. Never guess or invent fleet state.`;
 
 export { FIRSTMATE_CONTRACT_VERSION } from "../prompts/contractVersion";
 
 /** sha256 of the served Firstmate prompt, the dispatch corpus's provenance stamp. */
-export function firstmatePromptSha(backend: CrewmateBackend = "pi"): string {
-  return createHash("sha256").update(buildFirstmateSystemPrompt(backend)).digest("hex");
+export function firstmatePromptSha(backend: CrewmateBackend = "pi", commandsNote?: string): string {
+  return createHash("sha256")
+    .update(buildFirstmateSystemPrompt(backend, commandsNote))
+    .digest("hex");
 }
 
 /**
@@ -675,14 +675,27 @@ export function toolFingerprints(
  * crewmate's; card mechanics are the emit_card description. The
  * frontier-dogfood style appendix that used to follow it restated the
  * contract in its own words and is gone.
+ *
+ * `commandsNote` lists the first mate's commands when its runtime serves
+ * them (`seatCommandsNote`, docs/axi-commands.md "The first mate's
+ * commands"); the prompt then names each tool as its command.
  */
-export function buildFirstmateSystemPrompt(backend: CrewmateBackend = "pi"): string {
+export function buildFirstmateSystemPrompt(
+  backend: CrewmateBackend = "pi",
+  commandsNote?: string,
+): string {
   const prompt = `${FIRSTMATE_PROMPT_CORE}\n\n${FLEET_WORK}\n\n${FIRSTMATE_CARD_AUTHORING}\n\n${CARD_REPLY}\n\n${FIRSTMATE_HANDOFF}`;
   // INF-3718: on Claude the first mate's tools exist only by their full
   // names, while everything it reads names them short; the crewmates'
   // sentence says how the two match. Antigravity names them its own way
   // (`mcp_infinitary_<name>` on the program served now), so its sentence
   // points at the tool list rather than a spelling the program may change.
+  if (commandsNote !== undefined) {
+    const listed = `${inSeatCommands(prompt)}\n\n${commandsNote}`;
+    if (backend === "claude") return `${listed}\n\n${CLAUDE_SEAT_COMMANDS_RULE}`;
+    if (backend === "antigravity") return `${listed}\n\n${ANTIGRAVITY_SEAT_TOOL_RULE}`;
+    return listed;
+  }
   if (backend === "claude") return `${prompt}\n\n${CLAUDE_TOOL_NAMES_RULE}`;
   if (backend === "antigravity") return `${prompt}\n\n${ANTIGRAVITY_SEAT_TOOL_RULE}`;
   return prompt;

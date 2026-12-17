@@ -7,6 +7,7 @@ import {
   validSecretBring,
 } from "../secrets/bring";
 import {
+  type InjectAnswer,
   type Injection,
   SECRETS_COMMAND,
   type SecretReference,
@@ -30,7 +31,7 @@ export type SecretsAnswer = {
   secrets?: SecretReference[];
   secret?: SecretReference;
   requests?: UseReceipt[];
-  receipt?: UseReceipt;
+  receipt?: InjectAnswer;
   /** The crew's pre-check: the failed check, or the checked run and its saved decision. */
   check?: UseCheck;
   /** An ask to keep secrets: waiting, kept with references, not kept, unavailable (its help beside it), or withdrawn. */
@@ -43,7 +44,7 @@ export type SecretsAnswer = {
   unavailable?: true;
   /** The id a status read found no use, ask or bring by; its help says so. */
   unknown?: string;
-  /** Why a use is unavailable, or what a check means; host words, never a backend's. */
+  /** Why a use is unavailable, what a check means, or where a run's files go; host words, never a backend's. */
   help?: string;
 };
 export type SecretsReply = ChannelReply<SecretsAnswer>;

@@ -17,9 +17,10 @@ class StandInComputer(private val served: Map<String, JsonElement> = emptyMap())
     val inbox = Channel<String>(Channel.UNLIMITED)
     val sent = mutableListOf<JsonObject>()
     var cancelled: Int? = null
+    override var pings = 0
     override var pongs = 0
     override var closeCode: Int? = null
-    private var answered = 0
+    private val answered = mutableSetOf<Int?>()
 
     override fun send(text: String) {
         if (cancelled != null) throw PhoneSocketEnded(cancelled)
@@ -41,10 +42,10 @@ class StandInComputer(private val served: Map<String, JsonElement> = emptyMap())
         "laterChanges" to laterChanges,
     )
 
-    /** Answers every read the phone has out, as a computer holding `cards` does. */
-    fun answer(cards: JsonElement = home) {
-        val reads = invokes
-        for (read in reads.drop(answered)) {
+    /** Answers every read the phone has out, as a computer holding `cards` does, or, with `only`, the reads on that channel. */
+    fun answer(cards: JsonElement = home, only: String? = null) {
+        for (read in invokes) {
+            if (only != null && read["channel"].text != only || !answered.add(read["id"].whole)) continue
             val value: JsonElement = served[read["channel"].text] ?: when (read["channel"].text) {
                 PhoneContract.cards -> cards
                 PhoneContract.feed -> JsonArray(emptyList())
@@ -55,7 +56,6 @@ class StandInComputer(private val served: Map<String, JsonElement> = emptyMap())
             }
             frame("t" to "result", "id" to read["id"].whole, "ok" to true, "value" to value)
         }
-        answered = reads.size
     }
 
     companion object {

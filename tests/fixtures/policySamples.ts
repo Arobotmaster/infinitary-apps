@@ -15,6 +15,10 @@ export const SAMPLE_SWITCHES = {
   requireLocalApproval: true,
   disableDiagnostics: true,
   disableUsageConnection: true,
+  restrictLoopbackMcp: true,
+  disablePersonalResources: true,
+  disableClaudePluginSkills: true,
+  disableRepositorySkills: true,
 };
 
 /** The kinds of remote access the samples' list allows (`remote-access.json`, the Windows list policy). */
@@ -61,6 +65,35 @@ export const SAMPLE_HOOKS = {
     ],
   },
   allowManagedHooksOnly: true,
+};
+
+/**
+ * The MCP server lists the samples offer apart from the rest (the Mac
+ * profile's note, `managed-policy.d/mcp-servers.json`, the Windows list
+ * policies), as the guide's "Allow only some MCP servers" shows them: Slack,
+ * Google's five services, Notion and one program allowed, and Notion's
+ * delete tools blocked. Each entry is the one text the reader keeps for it
+ * (docs/managed-policy.md, "How each source holds a value"), which is also
+ * the line an administrator types into the Windows list.
+ */
+export const SAMPLE_MCP = {
+  allowedMcpServers: [
+    '{"serverUrl":"https://mcp.slack.com/mcp"}',
+    '{"serverUrl":"https://*mcp.googleapis.com/*"}',
+    '{"serverUrl":"https://mcp.notion.com/*"}',
+    '{"serverCommand":["npx","-y","@modelcontextprotocol/server-memory"]}',
+  ],
+  deniedMcpTools: ['{"serverUrl":"https://mcp.notion.com/*","tools":["delete_*"]}'],
+};
+
+/**
+ * The places to add runbooks and panels from that the samples offer apart
+ * from the rest (the Mac profile's note, `managed-policy.d/install-sources.json`,
+ * the Windows list policy), as the guide's "Allow runbooks and panels only
+ * from places you choose" shows them.
+ */
+export const SAMPLE_INSTALL_SOURCES = {
+  allowedInstallSources: ["git:github.com/example-org", "npm:@example-org"],
 };
 
 /** The same hook as the Windows template's example names it, under Program Files. */

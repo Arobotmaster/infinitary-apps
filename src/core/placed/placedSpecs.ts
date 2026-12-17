@@ -2,7 +2,7 @@
 import type { CrewApproval } from "@shared/approvalMode";
 import type { HookRun } from "@shared/hooks";
 import { offeringKey } from "@shared/modelSlots";
-import { backendForProvider } from "@shared/providers";
+import { backendForProvider, type SpeedOffer, speedOfferFor } from "@shared/providers";
 import { type PlacedSpec, type PlacedState, placedSpecSchema, workOrders } from "@shared/work";
 import {
   ComputerBehindError,
@@ -132,6 +132,24 @@ export function takesSpeed(version: string | undefined): boolean {
       (Number(version.split(".")[0]) > 5 ||
         (Number(version.split(".")[0]) === 5 && Number(version.split(".")[1]) >= 2)),
   );
+}
+
+/** The change each provider's crew speed waits for on a computer that runs work (`SpeedOffer.since`). */
+const SPEED_SINCE: Record<NonNullable<SpeedOffer["since"]>, ContractChangeName> = {
+  "grok-crew-speed": contractChange("grok-crew-speed"),
+};
+
+/**
+ * Whether a computer that takes crew speed settings also sends this
+ * provider's speed: a provider whose speed came later (`SpeedOffer.since`)
+ * waits for that change in the computer's list.
+ */
+export function providerSpeedThere(
+  provider: string | undefined,
+  lists: (change: ContractChangeName) => boolean,
+): boolean {
+  const since = provider ? speedOfferFor(provider)?.since : undefined;
+  return since === undefined || lists(SPEED_SINCE[since]);
 }
 
 /** What a computer takes, as the spec the home asks of it reads it (`PlacedSessions`). */

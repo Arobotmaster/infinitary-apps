@@ -252,13 +252,18 @@ for (const model of [LARGE, SMALL]) {
     const prompts = await grow(fm, 26, STEP);
     const first = prompts.findIndex((sent) => sent.requests.some((request) => request.summary));
     expect(first).toBeGreaterThan(0);
-    // Nothing was summarized while every request stayed at or under the point.
-    const before = prompts.slice(0, first).flatMap((sent) => sent.requests);
-    expect(before.every((request) => request.inputTokens <= point)).toBe(true);
-    // The first summary came at the message that passes it: the last request before it plus one update.
-    const last = before.at(-1)?.inputTokens ?? 0;
-    const growth = last - (prompts[first - 2]?.requests.at(-1)?.inputTokens ?? 0);
-    expect(last + growth).toBeGreaterThan(point);
+    // Automatic checks completed usage, including the answer, not the next prompt's estimated input.
+    for (const [index, sent] of prompts.slice(0, first + 1).entries()) {
+      expect(sent.requests[0]?.summary).toBe(false);
+      const totals = sent.events.flatMap((event) => {
+        if (event.type !== "turn_end" || event.usage?.request?.kind !== "turn") return [];
+        const { input, output } = event.usage;
+        return input !== undefined && output !== undefined ? [input + output] : [];
+      });
+      expect(totals).toHaveLength(1);
+      if (index === first) expect(totals[0]).toBeGreaterThan(point);
+      else expect(totals[0]).toBeLessThanOrEqual(point);
+    }
     expect(prompts.flatMap((sent) => failures(sent.events))).toEqual([]);
   });
 }

@@ -112,3 +112,25 @@ it("answers and pushes an android phone as ios to a connected view that does not
   await older.close();
   await current.close();
 });
+
+// INF-13043: a work service's join into its home that was taken back is a new
+// field of the device list, which a view whose hello does not list
+// `work-joins-home` reads strictly, so it hears the row without it.
+describe("a device list sent to a view that may not know a work service's join", () => {
+  const service = {
+    id: "d-work",
+    name: "Studio Mac",
+    kind: "work",
+    system: "macos",
+    joinFailed: true,
+  };
+  const older = { protocolVersion: "16.0.0", system: "ios", changes: ["card-files"] };
+  const newer = { ...older, changes: ["card-files", "work-joins-home"] };
+
+  it("leaves joinFailed out for a view that does not list work-joins-home, and keeps it for one that does", () => {
+    const { joinFailed: _, ...without } = service;
+    expect(lookFor("inf:devices", [service], unreadLook(older))).toEqual([without]);
+    expect(lookFor("inf:devices:push", service, unreadLook(older))).toEqual(without);
+    expect(lookFor("inf:devices", [service], unreadLook(newer))).toEqual([service]);
+  });
+});

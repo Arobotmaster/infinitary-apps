@@ -1,11 +1,11 @@
-import { statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { armWatchdog, isFreezeRecorderEnabled } from "../core/freeze/watchdog";
+import { statSync } from "../core/plainFs";
 import { hostPlatform } from "../core/platform";
 import { trustComputerRootsInBackground } from "../core/trustedRoots";
 import { appExecutable } from "./appExecutable";
-import { compileCacheBuild, startCompileCache } from "./compileCache";
+import { compileCacheBuild, compileCacheFileOf, startCompileCache } from "./compileCache";
 import { keepFaultSignalsFatal } from "./faultSignals";
 import { preferHybridKeyExchange } from "./hybridKeyExchange";
 import { linkCommand, runLinkCommand } from "./linkCommand";
@@ -150,7 +150,8 @@ async function armFreezeRecorder(): Promise<void> {
 async function cacheCompiledCode(): Promise<(() => void) | null> {
   try {
     const { app } = await import("electron");
-    const build = compileCacheBuild(app.getVersion(), statSync(fileURLToPath(import.meta.url)));
+    const entry = compileCacheFileOf(fileURLToPath(import.meta.url));
+    const build = compileCacheBuild(app.getVersion(), statSync(entry));
     return startCompileCache(await commandDataDir(), build);
   } catch {
     return null;

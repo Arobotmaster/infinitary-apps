@@ -1,5 +1,5 @@
 import { acceptedValidation, runWithCarried } from "@shared/liveValidation";
-import { type Forge, type ForgeChange, ForgeError } from "../forge";
+import { type Forge, type ForgeChange, ForgeError, whichIs } from "../forge";
 import type { ChangeContext, ChangeDeliveryOptions } from "./changeContext";
 import { reviewCoversHead, sameFilesOf } from "./reviewCarry";
 
@@ -52,7 +52,7 @@ export class DraftReadiness {
         return change;
       if (readiness?.state === "unknown" && readiness.number === change.number && change.draft) {
         // Read after the earlier attempt settled locally, not an overlapping caller's old snapshot.
-        const current = await forge.changeFor(change.branch);
+        const current = await forge.changeFor(change.branch, whichIs(change));
         if (!current || current.number !== change.number || current.branch !== change.branch)
           throw new ForgeError(
             "refused",

@@ -1,7 +1,7 @@
 {
   "crewAPart": "Uma parte",
   "crewFirstmateLabel": "Imediato - {state}",
-  "crewModelNames": "Nomes dos modelos da tripulação",
+  "crewLabels": "Rótulos da tripulação",
   "crewNextComputers": "Próximos computadores",
   "crewNextProjects": "Próximos projetos",
   "crewOrbitLabel": "Tripulação - {working} trabalhando, {idle} ociosos",

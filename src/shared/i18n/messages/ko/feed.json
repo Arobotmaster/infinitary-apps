@@ -1,4 +1,7 @@
 {
+  "feedAddRefusedNowhere": "\"{title}\"을(를) 추가하지 못했어요: 조직 정책상 런북과 패널은 어디에서도 추가할 수 없어요.",
+  "feedAddRefusedSources": "\"{title}\"을(를) 추가하지 못했어요: 조직 정책상 런북과 패널은 {entries}에서만 추가할 수 있어요.",
+  "feedAddRefusedUnreadable": "\"{title}\"을(를) 추가하지 못했어요: 조직 정책의 소스 하나를 읽을 수 없어서 어디에서도 런북이나 패널을 추가할 수 없어요.",
   "feedAmbientMusicOff": "{who}앰비언트 음악 끔, 음량 {volume}%, 스타일 {style}",
   "feedAmbientMusicOffThere": "{who}{computer}에서 앰비언트 음악 끔, 음량 {volume}%, 스타일 {style}",
   "feedAmbientMusicOn": "{who}앰비언트 음악 켬, 음량 {volume}%, 스타일 {style}",
@@ -37,6 +40,7 @@
   "feedBatchQueuedHost": "{project}: 프로젝트 호스트가 {label}을(를) 기본 분기의 병합 대기열에 넣었어요. 대기열의 검사를 통과하면 그곳에서 병합돼요.",
   "feedBatchRetried": "{project}: {label}을(를) 다시 묶었고, 검사를 다시 실행해요.",
   "feedBatchSentBack": "{project}: \"{title}\"이(가) 일괄 끌어오기 요청에서 돌려보내졌어요: {reason}",
+  "feedBatchStoryTooLong": "{project}: {label}이(가) {titles}의 스토리 없이 열려 있어요. 스토리가 프로젝트가 있는 곳에서 설명이나 댓글 하나에 담을 수 있는 길이보다 길어서 이 일괄 끌어오기 요청에 넣을 수 없어요.",
   "feedBatchTrial": "{project}: {label}은(는) 선언된 수정이 승인되기 전에 그 수정을 포함해 검사를 실행해요. 수정이 이 버전으로 승인되고 이 검사가 통과하면 묶음은 그대로 병합돼요.",
   "feedBatchTrialFailed": "{project}: 선언된 수정을 포함해 다음 검사가 실패해서 {label}은(는) 계속 보류돼요: {checks}. 수정의 선원이 새 버전으로 고쳐요.",
   "feedBatchTrialFailedUnnamed": "{project}: 선언된 수정을 포함해 검사가 실패해서 {label}은(는) 계속 보류돼요. 수정의 선원이 새 버전으로 고쳐요.",
@@ -151,6 +155,8 @@
   "feedRunsOnFromHere": "{name}은(는) 이제 {where} 실행돼요. 다음 작업은 그곳에서 시작하고, {here} 실행 중인 작업은 {here} 끝나요.",
   "feedRunsOnHere": "{name}은(는) 이제 {computer}에서 실행돼요. 다음 작업은 {here} 시작해요.",
   "feedRunsOnThere": "{name}은(는) 이제 {where} 실행돼요. 다음 작업은 그곳에서 시작하고, 이미 실행 중인 작업은 시작한 곳에서 끝나요.",
+  "feedServerReason": "{line} · 서버 응답: {reason}",
+  "feedSignedOff": "선원이 선장 답장을 받고 답변을 마무리함",
   "feedStarted": "시작함",
   "feedStopped": "중지됨",
   "feedTagCheckFinished": {

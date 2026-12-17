@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-list-seat-task-command-shell",
+      "reason": "The intake list replay seat's task command calls the evaluation shell stand-in with the file store and command shape it now takes, so the evaluation harness type-checks and that seat's task record reads run again; nothing in the app changes."
+    }
+  ]
+}

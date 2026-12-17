@@ -19,7 +19,7 @@ import {
   withinViewLimit,
 } from "@shared/viewableFiles";
 import { type ServedFrameDocument, scriptHash, servedDocument } from "./frameMounts";
-import { mediaResponse, requestedRange } from "./mediaResponse";
+import { mediaResponse } from "./mediaResponse";
 
 /**
  * The window's side of the app's own file viewer (docs/live-prototype-security.md,
@@ -229,16 +229,14 @@ export class FileViews {
     if (path !== FILE_VIEW_FILE_PATH || view.kind === "pdf")
       return new Response(null, { status: 404 });
     if (method !== "GET") return new Response(null, { status: 405 });
-    // A player's first ask is open-ended (bytes=0-), so each answer stops at
-    // the end of the piece its range starts in, as a recording kept on
-    // another computer does; the player asks for the next piece itself.
-    const asked = requestedRange(range, view.bytes);
-    const header =
-      asked && asked !== "unsatisfiable"
-        ? `bytes=${asked.start}-${Math.min(asked.end, asked.start - (asked.start % CARD_FILE_PIECE_BYTES) + CARD_FILE_PIECE_BYTES - 1)}`
-        : range;
+    // Every range is answered whole, to its own end: Chromium's player reads
+    // no Content-Range outside http and https, so on this scheme it takes an
+    // answer's length as the rest of the file. An open-ended first ask
+    // (bytes=0-) answered with one piece made the player end there, a few
+    // seconds in. The stream below still reads a piece only as the player
+    // takes the bytes, so a paused or seeking player reads no further.
     try {
-      return await mediaResponse(header, view.bytes, view.type, async ({ start, end }) => {
+      return await mediaResponse(range, view.bytes, view.type, async ({ start, end }) => {
         // One piece per pull, so a picture asked whole (an img sends no
         // range) is never held whole here. The answer's first piece is read
         // before answering, so one that fails the copy's check is refused

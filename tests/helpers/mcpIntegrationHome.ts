@@ -47,7 +47,7 @@ export async function closeOpened(): Promise<void> {
 export function serviceIn(
   root: string,
   keys?: IntegrationKeys,
-  signIn?: Pick<Parameters<typeof mcpIntegration>[0], "open" | "now">,
+  signIn?: Pick<Parameters<typeof mcpIntegration>[0], "open" | "now" | "probeWaitMs">,
   reads?: Pick<
     ConstructorParameters<typeof IntegrationsService>[0],
     "reads" | "panelReads" | "push"

@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { hostEnv } from "../hostEnv";
-import { encodedCommand, windowsPowerShell } from "../storage/ownerOnly";
+import { encodedCommand, windowsPowerShell, windowsPowerShellEnv } from "../storage/ownerOnly";
 import type { DnsSdRun } from "./dnsSd";
 
 /**
@@ -305,8 +305,9 @@ export function runWindowsDnsSd(env: NodeJS.ProcessEnv = process.env): DnsSdRun 
       queueMicrotask(() => end(false));
       return { stop: () => end(false) };
     }
+    const powershell = windowsPowerShell(env);
     const child = spawn(
-      windowsPowerShell(env),
+      powershell,
       [
         "-NoLogo",
         "-NoProfile",
@@ -317,7 +318,10 @@ export function runWindowsDnsSd(env: NodeJS.ProcessEnv = process.env): DnsSdRun 
         encodedCommand(LOOK_SCRIPT),
       ],
       {
-        env: { ...hostEnv(), INFINITARY_LOOK: JSON.stringify(ask) },
+        env: {
+          ...windowsPowerShellEnv(hostEnv(), powershell),
+          INFINITARY_LOOK: JSON.stringify(ask),
+        },
         stdio: ["ignore", "pipe", "pipe"],
         windowsHide: true,
       },

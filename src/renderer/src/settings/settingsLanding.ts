@@ -45,15 +45,17 @@ const CONTROL =
  * until a control enables, and that control takes focus then unless focus
  * left the row meanwhile (as `AccountGroup`'s own landing waits).
  * Focus already inside the row, as a section's own arrival may put it, stays.
+ * `controls` narrows which control takes it, for a row whose control is still
+ * to come, such as a sign-in's code a round trip after the landing.
  */
-export function landOn(row: HTMLElement): void {
+export function landOn(row: HTMLElement, controls: string = CONTROL): void {
   const doc = row.ownerDocument;
   row.scrollIntoView?.({ block: "nearest" });
   row.setAttribute("data-setting-landed", "on");
   // Focus moving out of the row is the person moving on: `leave` stops the watch.
   const ring = (): boolean => {
     if (row.contains(doc.activeElement)) return true;
-    const control = row.querySelector<HTMLElement>(CONTROL);
+    const control = row.querySelector<HTMLElement>(controls);
     if (!control) return false;
     focusWithRing(control);
     return true;

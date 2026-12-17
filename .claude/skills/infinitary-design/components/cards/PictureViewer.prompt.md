@@ -109,12 +109,26 @@ Focus, Tab, `Space`, `Enter`, `Esc`, reduced motion and a recording that cannot 
 A merge card names each log a live validation run kept by one line in its table: the log's words as a button, its size beside it in mono `--text-xs` / `--fg-3` (`24 KB`); the card never holds the log's text.
 A press on the line, by click, `Enter` or `Space`, opens the log reader, the viewer's twin for text, over the whole window on the same surface; it is named "Log from <card title>".
 Its header is the viewer's: the line's words in `--fg-1` at `--text-base`, one line with an ellipsis, the size in mono `--text-xs` / `--fg-3`, and an `IconButton` "Close the log".
-The rest of the height is the log: mono `--text-xs` at 1.6 line height in `--fg-1`, on `--bg-1` with `--radius-s` and `--shadow-2`, at most 120ch wide and centred, `--space-8` from the window's sides and foot, wrapping long lines and scrolling inside itself.
+The rest of the height is the log: mono `--text-xs` at 1.6 line height in `--fg-1`, on `--bg-1` with `--radius-s` and `--shadow-2`, at most 120ch wide and centred, `--space-8` from the window's sides and foot, wrapping long lines and scrolling inside itself, in the text's own direction whatever the window's.
 It takes focus once its text is there, so the reading keys scroll it at once; it is the one Tab stop besides Close, with the focus ring.
 While it reads it says "Reading the log…" in `--text-sm` / `--fg-2` where the text will be, and a log the computer no longer keeps says "This log could not be read.
 Your computer may no longer keep it."
 `Esc`, Close or a click on the backdrop leaves, focus returning to the line that opened it; the motion and theme are the viewer's.
 On the phone the log opens in a sheet with the line's words as its title, its size, the text selectable, and Done.
+
+**Pictures not sent yet.**
+A picture still waiting in a message box opens on the same surface from its chip's thumbnail ([VoiceInput](../voice/VoiceInput.prompt.md), "Waiting pictures"), titled "Pictures not sent yet", paging that box's waiting pictures in their order and opening at the one pressed.
+Its header carries **Remove from message**, a ghost `Button` between the count and Close: it takes the shown picture out of the draft and shows the next one, or the one before at the end, with the count following; on the last picture it closes the viewer and the focus goes to the box's field.
+It is off while that box's reply is leaving.
+`Esc`, Close or a click on the backdrop leaves, focus returning to the thumbnail that opened it, or to the shown picture's thumbnail when that one was removed.
+These pictures have no menu and take no mark.
+
+**Text not sent yet.**
+A long paste or a text file still waiting in a message box opens in the proof log's reader (`TextReader`) from its chip ([VoiceInput](../voice/VoiceInput.prompt.md)), named "Text not sent yet".
+Its header shows the file's name, or the paste's first line, then its lines and size in mono, and **Remove from message**, the waiting picture's ghost `Button`, beside Close: it takes the text out of the draft, closes the reader and puts the focus in the box's field.
+It is off while that box's reply is leaving.
+`Esc`, Close or a click on the backdrop leaves, focus returning to the chip.
+The text is for reading only.
 
 **A part full screen.**
 A part of a card's body that asks to open full screen - the map part's Full screen button or `F` - opens on the same surface: the same header, named "<card title>, full screen", with no count, and Close.

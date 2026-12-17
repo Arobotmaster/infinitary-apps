@@ -647,7 +647,7 @@ describe("the dispatched workflow's gate", () => {
     expect(call.uses).toBe("./.github/workflows/phone.yml");
     expect(call.secrets).toBeUndefined();
     expect(call.environment).toBeUndefined();
-    expect(call.permissions).toEqual({ contents: "read", actions: "read" });
+    expect(call.permissions).toEqual({ contents: "read", actions: "write" });
     const phone = yaml.load(readFileSync(call.uses, "utf8"));
     // A real merged source; a later main ref must not change the checked or signed tree.
     const source = "3835224557b6764d4455b13c1cee359fbb09b5f1";
@@ -775,13 +775,23 @@ describe("the TestFlight tag", () => {
     expect(job.permissions).toEqual({ contents: "write" });
     expect(job.environment).toBeUndefined();
     expect(workflow.permissions).toEqual({ contents: "read" });
-    expect(
-      Object.entries(workflow.jobs)
-        .filter(([, other]) =>
-          Object.values((other as { permissions?: object }).permissions ?? {}).includes("write"),
-        )
-        .map(([id]) => id),
-    ).toEqual(["tag"]);
+    const writers = (jobs: Record<string, { permissions?: object }>, top: object = {}) =>
+      Object.entries(jobs)
+        .filter(([, other]) => Object.values(other.permissions ?? top).includes("write"))
+        .map(([id]) => id);
+    // The phone call's grant names a write only because GitHub starts no job of a called
+    // workflow unless the grant covers every job's ask, and phone.yml's job that replaces an
+    // older request asks for actions: write. A call never runs that job, on any branch, so
+    // the tag stays the one job of the release that can write.
+    expect(writers(workflow.jobs)).toEqual(["phone", "tag"]);
+    const phone = yaml.load(readFileSync(workflow.jobs.phone.uses, "utf8"));
+    expect(writers(phone.jobs, phone.permissions)).toEqual(["replace-older-request"]);
+    for (const ref of ["refs/heads/main", "refs/heads/inf/release-from-a-branch"])
+      expect(
+        eligible(phone.jobs["replace-older-request"].if, {
+          github: { workflow: workflow.name, ref, run_attempt: "1" },
+        }),
+      ).toBe(false);
     const needs = (mode: string, availability: string) => ({
       resolve: { result: "success", outputs: { mode } },
       availability: { result: availability },

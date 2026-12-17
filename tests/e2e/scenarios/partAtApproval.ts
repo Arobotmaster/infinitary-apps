@@ -12,13 +12,13 @@ import { mergeShellCall, mergeShellTurn } from "./mergeShell";
  * first part, file the second as a when-ready part blocked by it, the
  * third blocked by both, and a release blocked by the first that needs it
  * merged. No dependency carries a start mark. Each part's crewmate commits
- * one file, prepares its story, confirms it with open_change, reads its
- * pushed branch's checks and puts up its merge card. A later part's shell
- * first requires every earlier part's file, so it builds only in a working
- * copy on the approved version under it, and gives that version as its
- * story's base. The release's crewmate is not scripted. Nothing here
- * merges: the journey presses each card, and the app combines the approved
- * changes.
+ * one file, pushes its branch, prepares its story, confirms it with
+ * open_change, reads its pushed branch's checks and puts up its merge card.
+ * A later part's shell first requires every earlier part's file, so it
+ * builds only in a working copy on the approved version under it, and gives
+ * that version as its story's base. The release's crewmate is not scripted.
+ * Nothing here merges: the journey presses each card, and the app combines
+ * the approved changes.
  */
 export const PART_AT_APPROVAL_MARKER = "exercise a part at approval";
 
@@ -61,6 +61,7 @@ function partMove(body: string, firstmate: boolean): ScenarioAnswer | undefined 
   const command = [
     ...earlier.map((name) => `test -f ${name}.txt`),
     `printf '${part}\\n' > ${part}.txt && git add ${part}.txt && git commit -m "${title}"`,
+    "git push --quiet origin HEAD",
     part === "first" ? "git rev-parse main HEAD" : "git rev-parse HEAD~1 HEAD",
   ].join(" && ");
   const steps: ScriptedCall[] = [

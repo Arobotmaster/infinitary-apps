@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-cards-merge-journey-press-on-card",
+      "reason": "Test-only: the Android cards merge journey presses a card's control only once its middle is inside the card's scroller, and checks that a card left Home by its page instead of its title."
+    }
+  ]
+}

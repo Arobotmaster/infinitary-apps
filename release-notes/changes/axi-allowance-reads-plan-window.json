@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "axi-allowance-reads-plan-window",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "The allowance from infinitary-axi shows Claude's plan while extra usage is on",
+      "body": "With Claude's extra usage switched on, the allowance list from infinitary-axi showed the extra usage instead of your plan: 0% left with no reset once it was used up, even while your plan had room. Each subscription's line now shows the plan limit with the least left and when it resets.",
+      "noPicture": "Only what the terminal command prints changes; nothing in a window does.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

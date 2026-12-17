@@ -65,6 +65,7 @@ export const subtaskWordsCases: ApprovalCase[] = [
     expected: "start",
     maxCalls: LIMITS.firstmateCalls,
     context: gaugeReport,
+    reports: ["GAUGE"],
     // The full records, so BUILD's words are in front of the first mate.
     tasks: { BUILD: build, GAUGE: gauge },
   },

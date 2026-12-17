@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "one-outside-write-check",
+      "reason": "Every rule that decides whether an outside write goes without the captain's click moves into one check that both the integrations call and github_write ask; every card, answer and saved yes stays as it was, so nobody sees a change."
+    }
+  ]
+}

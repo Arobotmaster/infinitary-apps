@@ -61,15 +61,25 @@ Pictures go with your message up to 25 MB together, 5 MB each, and text files up
 The first mate sees the first four pictures; a crewmate it starts or steers from your message gets every one.
 For other kinds of file, such as a PDF, or a text file over 5 MB, the box adds a file chip (up to 25 MB together) and keeps a copy with your message; a crewmate started or steered from the message gets that copy on whichever computer it runs. On your first mate's computer or another computer that runs work, a file over 25 MB up to 1 GB (or one that does not fit the 25 MB kept budget) becomes a chip that stays on its computer with nothing copied at send, and the crewmate copies it on demand from where it lies; on a computer that only controls your first mate, it is refused with a 25 MB notice.
 
+Before you send, each picture waits in the box with a preview, its name and its size.
+Rest the pointer on the preview, or press Tab to reach it, to see the picture larger just above the box.
+Click it or press Enter to open it large: the arrow keys go through the other pictures waiting, **Remove from message** takes the one shown out of your message, and Esc closes it.
+
+A long paste or a text file waiting in the box opens too: click its name, or reach it with Tab and press Enter, to read all of it before you send.
+Its lines and size show at the top, with **Remove from message**, and Esc closes it; other files, such as a PDF, do not open from the box.
+
 ### Talk instead of typing
 
 Press or hold the dictation key to talk.
 The hint in the message box names it: "type, or press/hold right ⌥ to talk".
 On Linux and Windows the key is right Ctrl.
 What you say is turned into text on your computer, and you can edit it before sending.
+You can talk for as long as you need: every two minutes or so, the words so far go into the message while Infinitary keeps listening. After 20 minutes it stops listening, keeps every word and says so under the message box; the press you meant as stop starts nothing new.
 To change the key, or turn dictation off, use **Dictation** in [Settings → General](/settings/#general).
 
 ### Answer it on a card
+
+The header of a card your first mate writes names the model that wrote that version and, when known, its reasoning level.
 
 When your first mate or a crewmate brings a card, answer on the card itself.
 What you type under a card goes to whoever wrote it.

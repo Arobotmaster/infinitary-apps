@@ -105,6 +105,7 @@ The first mate declares that judgment with `on_words: true`; an omitted declarat
 The exact-words judgment belongs to its tool guidance, not a host parser.
 Every other proposal, including an ordinary agent-card choice, reaches `ProjectChanges` (`src/core/workspace/projectChanges.ts`) and gets an app-written card showing the old and proposed values.
 Only that card's Apply change button applies the stored patch once; Not now declines the proposal without a change.
+When the app's own look finds the folder's saved `origin` address differs from the project's (`ProjectChanges.inspect`), the card says the app found it, never that the first mate asks; it reads the address as saved in the folder's git config, never as a `url.<base>.insteadOf` rule rewrites it.
 The minus keeps the proposal pending without applying or declining it.
 The host refuses a card if the saved project changed since the offer, and revalidates the folder, address and devices on applying.
 The first mate hears the outcome once through `project-change` and reads current values before starting work that needs it.

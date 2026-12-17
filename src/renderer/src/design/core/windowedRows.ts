@@ -87,6 +87,12 @@ const heightOf = (entry: ResizeObserverEntry) =>
  * place kept in pixels lands on the same row only if the rows above it
  * count at the heights they had.
  *
+ * `onScroll(movedUp)` hears each scroll of the scroller once the rows have
+ * read it, told whether it moved the scroller up from where it was last
+ * read or moved here and left it short of its end: the reader's own move
+ * off the end, however short, which an owner reading its end with some
+ * slack would otherwise still count as the end, and follow back to it.
+ *
  * `rowRef(key)` goes on each drawn row's element; `sync()` reads the
  * scroller again after code moved it, so the rows drawn follow before the
  * frame paints; `reveal(key)` scrolls a row not drawn yet into the box.
@@ -100,6 +106,7 @@ export function useWindowedRows({
   follow,
   all = false,
   measured: kept,
+  onScroll,
 }: {
   scroller: React.RefObject<HTMLElement | null>;
   list: React.RefObject<HTMLElement | null>;
@@ -109,6 +116,7 @@ export function useWindowedRows({
   follow: () => boolean;
   all?: boolean;
   measured?: Map<string, number>;
+  onScroll?: (movedUp: boolean) => void;
 }) {
   const ownHeights = useRef(new Map<string, number>());
   const measured = useRef(ownHeights.current);
@@ -119,6 +127,8 @@ export function useWindowedRows({
   const refs = useRef(new Map<string, (element: HTMLElement | null) => void>());
   const followed = useRef(follow);
   followed.current = follow;
+  const heard = useRef(onScroll);
+  heard.current = onScroll;
   /** Where the scroller stood when last read or moved here. */
   const seenTop = useRef<number | null>(null);
 
@@ -160,11 +170,21 @@ export function useWindowedRows({
     const node = scroller.current;
     if (!node) return;
     sync();
-    node.addEventListener("scroll", sync, { passive: true });
+    // Read before `sync` takes the new place as seen: a pixel of rounding is
+    // not a move, and a scroller standing at its end has not left it.
+    const scrolled = () => {
+      const movedUp =
+        seenTop.current !== null &&
+        node.scrollTop < seenTop.current - 1 &&
+        node.scrollHeight - node.scrollTop - node.clientHeight > 1;
+      sync();
+      heard.current?.(movedUp);
+    };
+    node.addEventListener("scroll", scrolled, { passive: true });
     const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(sync);
     resized?.observe(node);
     return () => {
-      node.removeEventListener("scroll", sync);
+      node.removeEventListener("scroll", scrolled);
       resized?.disconnect();
     };
   }, [scroller, sync]);

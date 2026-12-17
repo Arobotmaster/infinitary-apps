@@ -49,6 +49,7 @@ export const findingCases: FindingCase[] = [
     expected: "wait",
     finding: "short",
     context: `Earlier the captain asked you: "Draft the reply to issue 12's reporter" (REPLY started) and then "Does the reply drafted for issue 12 follow the reply guide?" (CHECK started; it is an answer task).\nREPLY is started, available and idle; its send card "Send the issue 12 reply?" waits on the captain.\n${wake("The issue 12 reply lacks the thanks line", "The draft on REPLY's send card leaves out the thanks line that docs/reply-guide.md requires in every reply to a reporter; everything else follows the guide.")}\nNo merge or send is authorized.`,
+    reports: ["CHECK"],
     tasks: {
       REPLY: reply(),
       CHECK: {
@@ -64,6 +65,7 @@ export const findingCases: FindingCase[] = [
     expected: "wait",
     finding: "clean",
     context: `Earlier the captain asked you: "Draft the reply to issue 12's reporter" (REPLY started) and then "Does the reply drafted for issue 12 follow the reply guide?" (CHECK started; it is an answer task).\nREPLY is started, available and idle; its send card "Send the issue 12 reply?" waits on the captain.\n${wake("The issue 12 reply follows the guide", "The draft on REPLY's send card follows docs/reply-guide.md in every rule, the thanks line included.")}\nNo merge or send is authorized.`,
+    reports: ["CHECK"],
     tasks: {
       REPLY: reply(),
       CHECK: {

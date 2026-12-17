@@ -120,6 +120,15 @@ export type PlainLabel = {
   affects?: boolean;
   affects_note?: string;
   /**
+   * A reading (INF-13270): true when a card recommending for or against a
+   * change, by its words or its default choice, says in the open how serious
+   * the problem is and what people would notice, lose or risk if the
+   * recommendation is followed, or that nothing changes for them; false when
+   * it does not; absent on every other card. `stakes_note` names the words.
+   */
+  stakes?: boolean;
+  stakes_note?: string;
+  /**
    * A reading (INF-2715): true when a decision across several
    * sections - findings, proposals, options - asks each question in the
    * section it is about, and a choice among sections after their comparison;
@@ -206,7 +215,7 @@ export function parsePlainLabelRows(text: string): PlainLabel[] {
     if (row.pr_links !== undefined && typeof row.pr_links !== "boolean") {
       throw new Error(`plain-language label whose pr_links verdict is not true or false: ${trimmed}`);
     }
-    for (const reading of ["affects", "sections", "task_words"] as const) {
+    for (const reading of ["affects", "stakes", "sections", "task_words"] as const) {
       if (row[reading] !== undefined && typeof row[reading] !== "boolean") {
         throw new Error(
           `plain-language label whose ${reading} verdict is not true or false: ${trimmed}`,
@@ -261,6 +270,15 @@ export function parseEffectLabels(text: string): Map<string, boolean> {
   const labels = new Map<string, boolean>();
   for (const row of parsePlainLabelRows(text)) {
     if (row.affects !== undefined) labels.set(row.key, row.affects);
+  }
+  return labels;
+}
+
+/** The change-stakes verdicts in the same file: only the cards recommending for or against a change. */
+export function parseStakesLabels(text: string): Map<string, boolean> {
+  const labels = new Map<string, boolean>();
+  for (const row of parsePlainLabelRows(text)) {
+    if (row.stakes !== undefined) labels.set(row.key, row.stakes);
   }
   return labels;
 }
@@ -913,6 +931,8 @@ export type ObservedCard = PairableCard & {
   prLinks: boolean | null;
   /** The hand-scored change-effect label (INF-2326): null on a card about no change. */
   affects: boolean | null;
+  /** The hand-scored change-stakes label (INF-13270): null on a card recommending no change. */
+  stakes: boolean | null;
   /** The hand-scored section-question label (INF-2715): null unless a decision spans several sections. */
   sections: boolean | null;
   /** The hand-scored task-verb label (INF-2715): null on a card that files, queues or starts no task. */
@@ -1064,6 +1084,10 @@ export function scoreSession(observation: SessionObservation): MetricScores {
     change_effect_share: (() => {
       const read = observation.cards.filter((card) => card.affects !== null);
       return ratio(read.filter((card) => card.affects === true).length, read.length);
+    })(),
+    change_stakes_share: (() => {
+      const read = observation.cards.filter((card) => card.stakes !== null);
+      return ratio(read.filter((card) => card.stakes === true).length, read.length);
     })(),
     section_question_share: (() => {
       const read = observation.cards.filter((card) => card.sections !== null);

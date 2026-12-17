@@ -1,5 +1,4 @@
 import InfinitaryKit
-import PhotosUI
 import SwiftUI
 
 /// What the card pane does on a press: secret fields, choosing, replying, notes, putting aside and connecting the host.
@@ -305,7 +304,7 @@ extension PhoneCardPane {
             PhoneSwipeCardState(
                 canChange: session.canChange,
                 changing: host.changing,
-                revealed: host.revealed,
+                revealed: footReady,
                 showsBack: showsBack,
                 requiredUnanswered: unanswered,
                 carryHolds: carry.holds,

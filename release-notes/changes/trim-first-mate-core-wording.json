@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "trim-first-mate-core-wording",
+      "reason": "Shortens internal first mate instructions without changing what people see or do."
+    }
+  ]
+}

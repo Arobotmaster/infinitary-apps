@@ -157,7 +157,9 @@ export async function startUpdateFeed(options: {
  * Certification Authorities, which needs no administrator), with its PFX for
  * the feed. Like the Mac's update check's, it is its own authority
  * (basic constraints CA true, allowed to sign certificates) naming localhost
- * and both loopback addresses. Node reads the Windows store when `NODE_USE_SYSTEM_CA` is 1,
+ * and both loopback addresses. Its subject is its own: a TLS check finds the
+ * trusted root by subject, and one left from an earlier check under the same
+ * subject would be found first and refuse this one. Node reads the Windows store when `NODE_USE_SYSTEM_CA` is 1,
  * which `trustSystemStore` sets in this person's environment, where Task
  * Scheduler's command reads it. Every Node reads this person's roots there;
  * the Node inside Electron reads no certificate this person trusts only as
@@ -172,7 +174,7 @@ export async function makeFeedCertificate(
   const thumbprint = ps<string>(
     `
     $ErrorActionPreference = 'Stop'
-    $c = New-SelfSignedCertificate -Subject 'CN=localhost' -TextExtension @('2.5.29.19={critical}{text}ca=1', '2.5.29.17={text}DNS=localhost&IPAddress=127.0.0.1&IPAddress=::1') -KeyUsage CertSign, DigitalSignature, KeyEncipherment -CertStoreLocation Cert:\\CurrentUser\\My -NotAfter (Get-Date).AddDays(2) -KeyExportPolicy Exportable -FriendlyName 'Infinitary update check feed'
+    $c = New-SelfSignedCertificate -Subject ('CN=Infinitary check feed ' + [guid]::NewGuid()) -TextExtension @('2.5.29.19={critical}{text}ca=1', '2.5.29.17={text}DNS=localhost&IPAddress=127.0.0.1&IPAddress=::1') -KeyUsage CertSign, DigitalSignature, KeyEncipherment -CertStoreLocation Cert:\\CurrentUser\\My -NotAfter (Get-Date).AddDays(2) -KeyExportPolicy Exportable -FriendlyName 'Infinitary update check feed'
     $c.Thumbprint`,
   );
   // From here the certificate is in this person's store: a step that fails

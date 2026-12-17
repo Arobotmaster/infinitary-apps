@@ -34,10 +34,13 @@ jobs:
     name: Merge batch · Batch checks
     # The batch checks' one writing job pushes the regenerated phone files
     # onto the batch branch (batch-checks.yml's push-regenerated); every
-    # other job there reads only.
+    # other job there reads only. GitHub starts no job of a called workflow
+    # that asks for more than this grant, even one its condition skips:
+    # android.yml's replace-older-request job, which a call skips, asks for
+    # actions: write.
     permissions:
       contents: write
-      actions: read
+      actions: write
       checks: read
     uses: ./.github/workflows/batch-checks.yml
     with:

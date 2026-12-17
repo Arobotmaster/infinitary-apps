@@ -20,6 +20,7 @@
   "projectFilesFaultsTitle": "Sự cố trong các tệp của dự án tại {commit}",
   "projectFilesHeldRule": "Quy tắc {rule} giữ nguyên phiên bản được áp dụng gần nhất.",
   "projectFilesHeldSettings": "Cài đặt giữ nguyên phiên bản được áp dụng gần nhất.",
+  "projectFilesLearnMore": "Tìm hiểu thêm",
   "projectFilesMergeAdd": "Gộp sẽ thêm quy tắc {rule} ở trạng thái tắt.",
   "projectFilesMergeBoth": "Gộp sẽ thay đổi yêu cầu cũng như tên hoặc thời gian của quy tắc {rule}.",
   "projectFilesMergeChecksOff": "Gộp sẽ ngừng yêu cầu các kiểm tra pull request cho kho lưu trữ này.",

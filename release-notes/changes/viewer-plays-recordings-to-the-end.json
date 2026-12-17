@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "viewer-plays-recordings-to-the-end",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Videos and sounds in the viewer play to the end",
+      "body": "A video or sound you open with View, from a card's file or one of your panels, now plays all the way through. Before, one larger than about 1 MB stopped a few seconds in and jumped to its end.",
+      "noPicture": "The viewer looks as before; what changed is that playback goes on past the first seconds, which a still picture cannot show.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

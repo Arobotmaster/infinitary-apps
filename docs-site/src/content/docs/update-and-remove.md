@@ -101,6 +101,7 @@ When it is older, it gets that version by itself, and starts again on it once no
 Its row in Settings → **Devices** says how far it has got, and **Update app** gets the version right away.
 Words typed there and not yet sent hold the restart until they are sent or cleared.
 A copy from Homebrew runs its Homebrew upgrade once Homebrew offers that version, and an AppImage replaces its file.
+On a Windows PC, the work keeps its own copy of Infinitary, apart from the installed app, from its first update on; the app there then runs its installer, which leaves that work running.
 When that app cannot update by itself, such as a copy from a .deb or .rpm package, which asks for a password, its row and a card say what to do there.
 
 From a computer that controls your first mate, you can also update the computer where your first mate lives.

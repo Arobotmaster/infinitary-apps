@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "android-task-record-reads-on-return",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "On Android a task's page stops saying your computer is out of reach as soon as it is back",
+      "body": "When your Android phone lost your computer for a moment and found it again, an open task's page kept saying your computer was out of reach for up to a second after it was back, and the page jumped up when that line went. A tap in that moment, such as on a picture you sent, could land on empty space. The page now reads the task again as soon as your computer is back, as the iPhone's does.",
+      "noPicture": "The line used to stay for under a second after the computer came back; a still picture of the page looks the same before and after once it has gone.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

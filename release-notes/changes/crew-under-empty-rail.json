@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "crew-under-empty-rail",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Crewmates by the window's side open when you point at them",
+      "body": "A crewmate drawn above a collapsed panel at the foot of either side of the window now opens its summary when you rest the pointer on it, and its task when you click it, as anywhere else. Before, the empty space above the collapsed panel took the pointer and nothing opened. Scrolling, dragging and double-clicking in that space now move the crew's view, as on any other empty spot.",
+      "picture": {
+        "dark": "crew-under-empty-rail-dark.webp",
+        "light": "crew-under-empty-rail-light.webp",
+        "alt": "Resting the pointer on a Mac mini crewmate near the window's right side opens its summary: Fix the save-file crash on resume, Tidelamp on Mac mini, Claude Opus 5.5"
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,7 +1,7 @@
 import type { CrewApproval } from "@shared/approvalMode";
 import type { FmEvent } from "@shared/events";
 import { said } from "@shared/i18n/said";
-import { PLACEMENT_MODEL_WAIT, type PlacementWait, placementUseOnWait } from "@shared/placement";
+import { MODEL_WAIT, type PlacementWait, placementUseOnWait } from "@shared/placement";
 import { parseAccountKey } from "../placed/placedAccounts";
 import type { RouteResult } from "../routing/router";
 import { LOCAL_MACHINE_ID } from "../session/session";
@@ -60,9 +60,9 @@ export function heldForUseOn(
 ): boolean {
   const wait = limitWaitFor(core, before, routed);
   if (!wait) return false;
-  core.options.tasks.placement.waitForPlacement(before.id, ignoreAsk, wait.words, wait.said);
+  core.options.tasks.placement.waitForPlacement(before.id, ignoreAsk, wait);
   if (before.shape?.placement_wait?.words === wait.words)
-    core.options.tasks.placement.setPlacementWait(before.id, before.shape.placement_wait);
+    core.options.tasks.placement.setPlacementWait(before.id, wait);
   else core.placement.sayAutomaticWait(before, wait);
   core.facts.broadcastCrewCounts();
   return true;
@@ -142,7 +142,7 @@ export function boundLeftOutWait(
   record: Pick<TaskRecord, "repoId" | "projectId">,
 ): PlacementWait {
   const project = projectName(core, record);
-  return project ? placementUseOnWait(project) : { kind: "model", words: PLACEMENT_MODEL_WAIT };
+  return project ? placementUseOnWait(project) : MODEL_WAIT;
 }
 
 /** The feed line a conversation that lets go for `boundLeftOut` says once, naming its wait. */

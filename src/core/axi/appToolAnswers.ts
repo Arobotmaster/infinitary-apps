@@ -105,11 +105,6 @@ function compactState(status: unknown, conclusion: unknown): string {
   return `${s}, ${c}`;
 }
 
-function defaultHelp(commandName: string, verb: string): string[] {
-  // i18n-exempt: served to the crew in English
-  return [`Run \`${commandName} ${verb} --help\` for flags`];
-}
-
 // ---------------------------------------------------------------------------
 // 1. tasks (`infinitary-task-axi tasks`)
 // ---------------------------------------------------------------------------
@@ -257,8 +252,7 @@ function shapeTasksList(commandName: string, rawText: string): ShapedAppAnswer |
     return {
       // i18n-exempt: served to the crew in English
       data: { shown: 0, total: totalCount, tasks: "0 matching tasks" },
-      // i18n-exempt: served to the crew in English
-      help: [`Run \`${commandName} tasks --help\` for list filters`],
+      help: [],
     };
   }
 
@@ -303,7 +297,7 @@ function shapeTasksAnswer(
     return {
       // i18n-exempt: served to the crew in English
       data: { count: 0, projects: "0 projects" },
-      help: defaultHelp(commandName, "tasks"),
+      help: [],
     };
   }
   if (params.projects === true) {
@@ -577,8 +571,6 @@ function shapeReadWorkflowAnswer(
         // i18n-exempt: served to the crew in English
         `Run \`${commandName} workflow --run-id ${runId} --job-id <id>\` to read a job's log`,
       );
-    } else {
-      help.push(...defaultHelp(commandName, "workflow"));
     }
     return { data, help };
   }
@@ -590,7 +582,7 @@ function shapeReadWorkflowAnswer(
 // 3. check_change (`infinitary-change-axi check`)
 // ---------------------------------------------------------------------------
 
-function shapeCheckChangeAnswer(commandName: string, rawText: string): ShapedAppAnswer | undefined {
+function shapeCheckChangeAnswer(rawText: string): ShapedAppAnswer | undefined {
   const lines = rawText.split("\n");
   const factsIdx = lines.findIndex((line) => line.startsWith("facts: "));
   if (factsIdx < 0) return undefined;
@@ -668,14 +660,6 @@ function shapeCheckChangeAnswer(commandName: string, rawText: string): ShapedApp
       // i18n-exempt: served to the crew in English
       `Run \`infinitary-forge-axi workflow --run-id ${failedWithRun.run}\` to inspect the failed check's run`,
     );
-  } else if (compactChecks.length === 0) {
-    // i18n-exempt: served to the crew in English
-    help.push(`Run \`${commandName} check --help\` for absentChecks or waiting rules`);
-  } else {
-    help.push(
-      // i18n-exempt: served to the crew in English
-      `Run \`${commandName} check --help\` for diagnosis, repair, rerun and declaration flags`,
-    );
   }
   return { data, help };
 }
@@ -746,7 +730,6 @@ function shapeGithubReadAnswer(
     // i18n-exempt: served to the crew in English
     help.push("Pass `--fields <dot.path>` to narrow future reads");
   }
-  if (help.length === 0) help.push(...defaultHelp(commandName, "read"));
   return { data, help };
 }
 
@@ -754,7 +737,7 @@ function shapeGithubReadAnswer(
 // 5. github_write (`infinitary-forge-axi write`)
 // ---------------------------------------------------------------------------
 
-function shapeGithubWriteAnswer(commandName: string, rawText: string): ShapedAppAnswer | undefined {
+function shapeGithubWriteAnswer(rawText: string): ShapedAppAnswer | undefined {
   const splitAt = rawText.indexOf("\n\n");
   const jsonPart = splitAt >= 0 ? rawText.slice(0, splitAt) : rawText;
   const trailing = splitAt >= 0 ? rawText.slice(splitAt + 2).trim() : "";
@@ -781,7 +764,7 @@ function shapeGithubWriteAnswer(commandName: string, rawText: string): ShapedApp
     ...(o.body !== undefined ? { body: o.body } : {}),
     ...(trailing ? { watch: trailing } : {}),
   };
-  return { data, help: defaultHelp(commandName, "write") };
+  return { data, help: [] };
 }
 
 // ---------------------------------------------------------------------------
@@ -862,7 +845,6 @@ function shapeDownloadArtifactAnswer(
         `Run \`${commandName} artifact --run-id ${runId} --artifact-id ${artifactId} --file <path>\` to unpack one file into evidence`,
       );
     }
-    if (help.length === 0) help.push(...defaultHelp(commandName, "artifact"));
     return { data, help };
   }
 
@@ -931,20 +913,17 @@ function shapeKnowledgeAnswer(commandName: string, rawText: string): ShapedAppAn
 const PROGRESS_PLAN_PATTERN =
   /^Noted on your task's timeline; your saved plan, sent ([^,]+), reads ([^:]+): (\[[\s\S]*\])\./;
 
-function shapeNoteProgressAnswer(
-  commandName: string,
-  rawText: string,
-): ShapedAppAnswer | undefined {
+function shapeNoteProgressAnswer(rawText: string): ShapedAppAnswer | undefined {
   // i18n-exempt: served to the crew in English
   if (rawText === "Noted on your task's timeline.") {
-    return { data: { noted: true }, help: defaultHelp(commandName, "progress") };
+    return { data: { noted: true }, help: [] };
   }
   const match = PROGRESS_PLAN_PATTERN.exec(rawText);
   if (!match?.[3]) return undefined;
   const parsed = tryParseJson(match[3]);
   if (!parsed.ok || !Array.isArray(parsed.value)) return undefined;
   const afterPlan = rawText.slice(match[0].length).trim();
-  const help = afterPlan ? [afterPlan] : defaultHelp(commandName, "progress");
+  const help = afterPlan ? [afterPlan] : [];
   return {
     data: {
       noted: true,
@@ -966,7 +945,7 @@ function shapeNoteProgressAnswer(
  */
 export function shapeAppToolAnswer(
   commandName: string,
-  verb: string,
+  _verb: string,
   toolName: string,
   params: Record<string, unknown>,
   rawText: string,
@@ -980,13 +959,13 @@ export function shapeAppToolAnswer(
       shaped = shapeReadWorkflowAnswer(commandName, params, rawText);
       break;
     case "check_change":
-      shaped = shapeCheckChangeAnswer(commandName, rawText);
+      shaped = shapeCheckChangeAnswer(rawText);
       break;
     case "github_read":
       shaped = shapeGithubReadAnswer(commandName, params, rawText);
       break;
     case "github_write":
-      shaped = shapeGithubWriteAnswer(commandName, rawText);
+      shaped = shapeGithubWriteAnswer(rawText);
       break;
     case "download_artifact":
       shaped = shapeDownloadArtifactAnswer(commandName, params, rawText);
@@ -995,12 +974,12 @@ export function shapeAppToolAnswer(
       shaped = shapeKnowledgeAnswer(commandName, rawText);
       break;
     case "note_progress":
-      shaped = shapeNoteProgressAnswer(commandName, rawText);
+      shaped = shapeNoteProgressAnswer(rawText);
       break;
   }
   if (shaped) return shaped;
 
-  const help = defaultHelp(commandName, verb);
+  const help: string[] = [];
   const parsed = tryParseJson(rawText);
   if (parsed.ok) {
     if (Array.isArray(parsed.value)) {

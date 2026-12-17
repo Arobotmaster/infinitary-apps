@@ -23,6 +23,7 @@ import {
 import type { MoveDeps } from "../folderMove/move";
 import { hostEnv } from "../hostEnv";
 import { hostPlatform, thisDeviceSystem } from "../platform";
+import { downloadChecked, UpdateChecksumProblem } from "../update/updateDownload";
 import { atUtilityQos } from "../utilityQos";
 import {
   type BackgroundContext,
@@ -40,14 +41,23 @@ import { canKeepPackageCopy, keepPackageCopy } from "./packageCopy";
 import { homeDialOptions } from "./route";
 import {
   beginTrial,
+  openTrialOf,
   previousOf,
   putBack,
+  savedFiles,
   setAside,
   setAsidePath,
   trialInProgress,
   trialWatchOf,
   watchTrial,
 } from "./updateTrial";
+import {
+  isWindowsCopy,
+  sweepWindowsCopies,
+  unpackWindowsCopy,
+  type WindowsCopies,
+} from "./windowsCopy";
+import { createTask, RUN_STOP_FILE } from "./windowsTask";
 
 /**
  * Updated by its home over the connection (docs/helper.md, "Updated by its
@@ -156,6 +166,10 @@ export async function updateHere(options: UpdateHereOptions): Promise<UpdatedHer
   const { dataDir, grant } = options;
   if (trialInProgress(dataDir)) throw new Error("The previous update is still on trial.");
   const installed = readInstalled(dataDir);
+  const windows = windowsKeeps(options, installed);
+  if (windows) return updateWindows(windows, options);
+  // A Windows PC that cannot keep a copy of its own is updated by an install there.
+  if (options.background && "schtasks" in options.background.context) return { restarts: false };
   const first = keepsFirst(options, installed);
   const { chip } = thisDeviceSystem();
   const readsSystem = readsFetchAppSystem(options.homeProtocol ?? "");
@@ -167,7 +181,7 @@ export async function updateHere(options: UpdateHereOptions): Promise<UpdatedHer
     chip &&
     options.background &&
     installed.service &&
-    (await canKeepPackageCopy(options.background.context, installed.service));
+    (await canKeepPackageCopy(options.background.context, installed.service, options.log));
   if (options.packageFallback && packageRun && !packageCopy)
     return { restarts: false, needsPackage: true };
   let afterRun: (() => Promise<void>) | undefined;
@@ -420,6 +434,8 @@ export async function downloadHere(options: DownloadHereOptions): Promise<Downlo
   const { dataDir } = options;
   if (trialInProgress(dataDir)) return { fallback: "failed", received: 0 };
   const installed = readInstalled(dataDir);
+  const windows = windowsKeeps(options, installed);
+  if (windows) return downloadWindows(windows, options);
   const first = keepsFirst(options, installed);
   if (!installed.app && !first) return { ...(await updateHere(options)), received: 0 };
   if (installed.app && !installed.app.endsWith(".app")) return { fallback: "failed", received: 0 };
@@ -647,6 +663,218 @@ async function moveThenHandOver(
 }
 
 /**
+ * What a Windows copy is kept for (docs/helper.md, "A Windows PC's own
+ * copy"): this run's Task Scheduler entry and where its copies are kept.
+ * None where the entry is not there, the PC keeps no copies, or the copy the
+ * record names is not one of them.
+ */
+type WindowsKeep = {
+  dataDir: string;
+  context: Extract<BackgroundContext, { schtasks: unknown }> & { copies: WindowsCopies };
+  env: Readonly<Record<string, string>>;
+  service: NonNullable<ReturnType<typeof readInstalled>["service"]>;
+};
+
+function windowsKeeps(
+  options: Pick<UpdateHereOptions, "dataDir" | "background">,
+  installed: ReturnType<typeof readInstalled>,
+): WindowsKeep | null {
+  const background = options.background;
+  if (!background || !installed.service) return null;
+  const { context } = background;
+  if (!("schtasks" in context) || !context.copies) return null;
+  // A first copy replaces the installed app the entry starts; a later one, a copy kept before.
+  if (
+    installed.app &&
+    !isWindowsCopy(context.copies, context.flavor, options.dataDir, installed.app)
+  )
+    return null;
+  return {
+    dataDir: options.dataDir,
+    context: context as WindowsKeep["context"],
+    env: background.env,
+    service: installed.service,
+  };
+}
+
+/** The home's version for this PC, as the update order gets it: its published zip, relayed by the home. */
+async function updateWindows(keep: WindowsKeep, options: UpdateHereOptions): Promise<UpdatedHere> {
+  if (!readsFetchAppSystem(options.homeProtocol ?? ""))
+    throw new Error("The home cannot send Infinitary for Windows, so nothing changed.");
+  const into = mkdtempSync(join(keep.dataDir, "update-"));
+  try {
+    const zip = await getFirstmate(
+      options.grant,
+      into,
+      {
+        timeoutMs: options.timeoutMs ?? QUIET_MS,
+        ...homeDialOptions(keep.dataDir, options.grant, options.now),
+        signal: options.fetchSignal ?? options.signal,
+      },
+      { system: "windows", chip: "x64" },
+      true,
+    );
+    if (!zip.endsWith(".zip"))
+      throw new Error("The home sent another app than Infinitary for Windows, so nothing changed.");
+    return { restarts: true, afterRun: await keepWindows(keep, zip, options) };
+  } finally {
+    rmSync(into, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The home's version for this PC, as the download order gets it: its
+ * published zip from where the order says, kept only once its bytes match
+ * the order's SHA-256. A download that fails, stops, or goes `idleSeconds`
+ * with no byte moving changes nothing and answers `fallback`, so the home
+ * sends the zip itself.
+ */
+async function downloadWindows(
+  keep: WindowsKeep,
+  options: DownloadHereOptions,
+): Promise<DownloadedHere> {
+  const into = mkdtempSync(join(keep.dataDir, "update-"));
+  const zip = join(into, "Infinitary.zip");
+  let last: DownloadCount = { received: 0 };
+  const idle = new AbortController();
+  const idleMs = (options.idleSeconds ?? DOWNLOAD_IDLE_SECONDS) * 1000;
+  let quiet = setTimeout(() => idle.abort(), idleMs);
+  try {
+    try {
+      await downloadChecked(globalThis.fetch, options.download, zip, {
+        signal: AbortSignal.any([options.signal, idle.signal]),
+        onProgress: (received, total) => {
+          clearTimeout(quiet);
+          quiet = setTimeout(() => idle.abort(), idleMs);
+          last = { received, ...(total ? { total } : {}) };
+          options.onProgress({ ...last, state: "downloading" });
+        },
+      });
+    } catch (error) {
+      // i18n-exempt: a line in this computer's own log, read in English like its others
+      options.log?.(`could not download Infinitary here: ${String(error)}`);
+      return {
+        fallback: error instanceof UpdateChecksumProblem ? "mismatch" : "failed",
+        ...last,
+      };
+    } finally {
+      clearTimeout(quiet);
+    }
+    options.onProgress({ ...last, state: "updating" });
+    return { restarts: true, ...last, afterRun: await keepWindows(keep, zip, options) };
+  } finally {
+    rmSync(into, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Keeps the home's Windows zip as this PC's copy, in a new folder of its own,
+ * and registers the work's Task Scheduler entry anew to start it; the copy
+ * the entry started before - the installed app, or an earlier copy - is left
+ * where it is. The entry's file and the record are set aside first, and the
+ * update is on trial (docs/helper.md, "A copy that does not start"): the
+ * watcher this answers, started once the run let the folder go, starts the
+ * entry at once, and should the copy not reach the home in time stops it,
+ * puts the file and the record back, registers the entry anew from them and
+ * takes the new folder away. Anything short of a registered entry puts back
+ * what was set aside and takes the new folder away, so nothing changed.
+ */
+async function keepWindows(
+  keep: WindowsKeep,
+  zip: string,
+  options: Pick<UpdateHereOptions, "log" | "trialSeconds">,
+): Promise<() => Promise<void>> {
+  const { context, service, dataDir } = keep;
+  const watch = trialWatchOf(context, service);
+  const previous = setAsidePath(dataDir);
+  const pairs = setAside(previous, [
+    { path: service.file },
+    { path: join(dataDir, "installed.json") },
+  ]);
+  let exe: string | null = null;
+  try {
+    exe = await unpackWindowsCopy(context.copies, context.flavor, dataDir, zip);
+    rewriteInBackground(context, service, {
+      launcher: { executable: exe, args: [] },
+      env: keep.env,
+      app: exe,
+    });
+    // Registered anew while this run goes on: Task Scheduler starts the copy at its next start.
+    if (!(await createTask(context.schtasks, service)))
+      throw new Error("Task Scheduler did not take the work's entry for the new copy.");
+  } catch (error) {
+    if (exe) rmSync(dirname(exe), { recursive: true, force: true });
+    putBack(pairs, previous);
+    throw error;
+  }
+  const copy = exe;
+  if (!watch || !openTrial(dataDir, copy, previous, options.log)) {
+    rmSync(previous, { recursive: true, force: true });
+    return async () => {};
+  }
+  const restore = {
+    restore: pairs,
+    remove: [dirname(copy)],
+    commands: watch.reload(service),
+    stop: {
+      runStop: join(dataDir, RUN_STOP_FILE),
+      folder: dirname(copy),
+      pause: watch.windows?.pause(service.label) ?? [],
+    },
+  };
+  return async () =>
+    watchTrial(dataDir, watch, {
+      seconds: options.trialSeconds,
+      restore,
+      startAfter: { pid: process.pid, command: watch.restart },
+    });
+}
+
+/**
+ * A Windows work run's own copies as it starts, and once its copy reached
+ * the home (docs/helper.md, "A Windows PC's own copy"). With no trial open,
+ * the copies an update replaced go. With a trial still open for the copy
+ * this run is, a watcher is started anew: a sign-out during the trial's wait
+ * ends the watcher with the person's session, so the copy still goes back
+ * should it not reach the home in time. Two watchers take the trial's claim
+ * by one rename, so only one goes back.
+ */
+export async function settleWindowsCopies(
+  dataDir: string,
+  background: UpdateHereOptions["background"],
+  options: { log?: (line: string) => void; trialSeconds?: number } = {},
+): Promise<void> {
+  const context = background?.context;
+  if (!context || !("schtasks" in context) || !context.copies) return;
+  const installed = readInstalled(dataDir);
+  if (!trialInProgress(dataDir)) {
+    if (isWindowsCopy(context.copies, context.flavor, dataDir, installed.app))
+      sweepWindowsCopies(context.copies, context.flavor, dataDir, installed.app);
+    return;
+  }
+  const open = openTrialOf(dataDir);
+  const service = installed.service;
+  if (!open || !service || open.app !== installed.app) return;
+  const watch = trialWatchOf(context, service);
+  if (!watch) return;
+  await watchTrial(dataDir, watch, {
+    seconds: options.trialSeconds,
+    restore: {
+      restore: savedFiles(open.previous, [service.file, join(dataDir, "installed.json")]),
+      remove: [dirname(open.app)],
+      commands: watch.reload(service),
+      stop: {
+        runStop: join(dataDir, RUN_STOP_FILE),
+        folder: dirname(open.app),
+        pause: watch.windows?.pause(service.label) ?? [],
+      },
+    },
+  });
+  // i18n-exempt: a line in this computer's own log, read in English like its others
+  options.log?.("watching the update's trial again, as no watcher may be left from before");
+}
+
+/**
  * Gets the home's Firstmate into `into` and answers the app it holds: a
  * Mac's bundle, unpacked from the home's gzipped tar or its published zip,
  * or a Linux AppImage, kept as it came (`FETCH_APP_TYPES`).
@@ -656,6 +884,7 @@ async function getFirstmate(
   into: string,
   dial: DialOptions,
   want: Parameters<typeof fetchFirstmate>[3],
+  keepZip = false,
 ): Promise<string> {
   const notWhole = () =>
     new Error(`Infinitary did not arrive whole from the ${COMPUTER.one} that sent it.`);
@@ -713,6 +942,8 @@ async function getFirstmate(
       throw notWhole();
     });
     const zip = join(into, ".firstmate.zip");
+    // A Windows copy unpacks where it is kept (`unpackWindowsCopy`).
+    if (keepZip) return zip;
     const code = await new Promise<number | null>((resolve) => {
       const ditto = spawn("/usr/bin/ditto", ["-x", "-k", zip, into], {
         env: hostEnv(),

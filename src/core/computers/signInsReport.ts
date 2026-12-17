@@ -1,7 +1,7 @@
 import type { AccountView } from "@shared/accounts";
 import type { CrewSpeed } from "@shared/crewSpeed";
 import type { ForgesView } from "@shared/forges";
-import { backendForProvider, type ProviderView } from "@shared/providers";
+import { backendForProvider, type ProviderView, speedOfferFor } from "@shared/providers";
 import type { QuotaSnapshotView } from "@shared/quota";
 import {
   ACCOUNT_LIST_ID_MAX,
@@ -43,6 +43,8 @@ export type SignInsSource = {
   accountList?: (accountId: string) => readonly string[] | undefined;
   speedCapabilities?: (accountId: string, id: string) => readonly CrewSpeed[] | undefined;
   speedExpiresAt?: (accountId: string, id: string) => number | undefined;
+  /** The speed an account's model last served a faster crew request, while fresh (`ServedModels.servedSpeed`). */
+  servedSpeed?: (accountId: string, id: string) => { speed: CrewSpeed; at: number } | undefined;
   /** Whether an account's list is one a departure may read (`listRead`); absent, none is. */
   listRead?: (accountId: string, providerId: string) => boolean;
   /** Each account refused for its limit while this run lasts (`OwnAllowance.refusedForLimit`). */
@@ -95,16 +97,22 @@ export async function signInsReport(source: SignInsSource): Promise<ComputerSign
             row.models.map((model) => {
               if (model.provider === "anthropic-claude")
                 return { ...model, reasoningCapabilities: claudeReasoningCapabilities(model.id) };
+              const offer = speedOfferFor(model.provider);
               const speeds =
-                model.provider === "openai-codex"
+                offer?.availability === "list"
                   ? source.speedCapabilities?.(row.accountId, model.id)
                   : undefined;
               const speedsUntil = speeds
                 ? source.speedExpiresAt?.(row.accountId, model.id)
                 : undefined;
+              const served =
+                offer?.availability === "replies"
+                  ? source.servedSpeed?.(row.accountId, model.id)
+                  : undefined;
               return {
                 ...model,
                 ...(speeds && speedsUntil ? { speeds: [...speeds], speedsUntil } : {}),
+                ...(served ? { servedSpeed: served.speed, servedSpeedAt: served.at } : {}),
               };
             }),
           ),
@@ -146,16 +154,24 @@ export function computerForgesOf(view: ForgesView): ComputerForges {
 }
 
 /** The served models' reads `servedLists` asks of each account. */
-export type ServedLists = Pick<ServedModels, "read" | "reads" | "speeds" | "speedExpiresAt">;
+export type ServedLists = Pick<
+  ServedModels,
+  "read" | "reads" | "speeds" | "speedExpiresAt" | "servedSpeed" | "noteServedSpeed"
+>;
 
 /** What a computer's served models say of each account, as `SignInsSource` reads it. */
 export function servedLists(
   served: ServedLists,
-): Pick<SignInsSource, "accountList" | "speedCapabilities" | "speedExpiresAt" | "listRead"> {
+): Pick<
+  SignInsSource,
+  "accountList" | "speedCapabilities" | "speedExpiresAt" | "servedSpeed" | "listRead"
+> & { noteServedSpeed: ServedModels["noteServedSpeed"] } {
   return {
     listRead: (accountId, providerId) => listRead(served, providerId, accountId),
     accountList: (accountId) => served.read(accountId)?.models.map((model) => model.id),
     speedCapabilities: (accountId, id) => served.speeds(accountId, id),
     speedExpiresAt: (accountId, id) => served.speedExpiresAt(accountId, id),
+    servedSpeed: (accountId, id) => served.servedSpeed(accountId, id),
+    noteServedSpeed: (accountId, id, speed) => served.noteServedSpeed(accountId, id, speed),
   };
 }

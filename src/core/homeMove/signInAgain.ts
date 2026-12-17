@@ -7,7 +7,8 @@ import { writePrivate } from "../devices/identity";
  * The sign-ins a moved first mate asks for again (docs/devices.md, "What
  * stays"): the move copies none, so the new home asks the captain for each
  * one the old home had, once, with one card each, and takes a card down
- * once that sign-in is here.
+ * once that sign-in is here or, for a host where projects live, once
+ * nothing here uses that host.
  */
 export const SIGN_IN_AGAIN_FILE = "sign-in-again.json";
 
@@ -62,14 +63,24 @@ export function keepSignInsToAsk(
 
 /**
  * Asks for each sign-in still missing here, and takes down each card whose
- * sign-in is here now; the list goes once nothing is left to ask. What
- * cannot be read asks nothing.
+ * sign-in is here now; the list goes once nothing is left to ask. A host
+ * where projects live that nothing here uses is dropped from the list with
+ * its card, asked or not, since nothing waits on its sign-in. A card already
+ * asked is offered to `cards.revise`, which brings one still up to the
+ * current card and never raises one the captain closed. What cannot be read
+ * asks nothing.
  */
 export function askSignInsAgain(
   userData: string,
-  here: { providers: () => readonly string[]; forges: () => readonly string[] },
+  here: {
+    providers: () => readonly string[];
+    forges: () => readonly string[];
+    /** Whether a project or an automation rule here uses the host where projects live. */
+    forgeInUse: (host: string) => boolean;
+  },
   cards: {
     ask: (id: string, signIn: SignInToAsk, from: string) => void;
+    revise: (id: string, signIn: SignInToAsk, from: string) => void;
     clear: (id: string) => void;
   },
 ): void {
@@ -86,11 +97,15 @@ export function askSignInsAgain(
   const left: SignInToAsk[] = [];
   for (const signIn of file.signIns) {
     const id = `${SIGN_IN_AGAIN_CARD}${signIn.kind}-${signIn.id}`;
-    if ((signIn.kind === "provider" ? providers : forges).has(signIn.id)) {
+    if (
+      (signIn.kind === "provider" ? providers : forges).has(signIn.id) ||
+      (signIn.kind === "forge" && !here.forgeInUse(signIn.id))
+    ) {
       cards.clear(id);
       continue;
     }
-    if (!signIn.asked) cards.ask(id, signIn, file.from);
+    if (signIn.asked) cards.revise(id, signIn, file.from);
+    else cards.ask(id, signIn, file.from);
     left.push({ ...signIn, asked: true });
   }
   if (!left.length) rmSync(path, { force: true });

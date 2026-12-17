@@ -86,6 +86,7 @@ export { closedPastWeek } from "@shared/tasks";
 export { taskWaitSummary, waitStopsOf } from "@shared/taskWaits";
 export { CARD_STACK_WIDTH, CardStack, type CardStackProps } from "./cards/CardStack";
 export { ResponseCard, type ResponseCardKind, type ResponseCardProps } from "./cards/ResponseCard";
+export { WaitingPictures, type WaitingPicturesProps } from "./cards/WaitingPictures";
 export { Badge, type BadgeProps, type BadgeTone } from "./core/Badge";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./core/Button";
 export type { ImageAttachment } from "./core/ComposerField";

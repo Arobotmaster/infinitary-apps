@@ -36,7 +36,7 @@ class PanelFilesJourney : TalkJourney() {
         val kept = home("panel-reports-seed")
         val name = kept.getString("name")
         val sha256 = kept.getString("sha256")
-        requireVisible(By.res("tab-panels"), "the Panels tab", 30_000)
+        requireVisible(By.res(tabRes("panels")), "the Panels tab", 30_000)
         pressCtrl(KeyEvent.KEYCODE_4)
         requireVisible(By.res("panel-header-phone-reports"), "the reports panel's title", 30_000)
         requireWordsOnPage("Show", "The panel draws its Show", 60_000)

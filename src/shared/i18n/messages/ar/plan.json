@@ -30,5 +30,11 @@
   "planStepAsksAfter": "يسألك بعد {need}",
   "planStepAsksAfterAll": "يسألك بعد اكتمال كل ما يلي:",
   "planStepAsksAtApproval": "يسألك عندما توافق على هذه الخطة",
+  "planStepAtApproval": "يسألك بعد موافقتك",
+  "planStepAtApprovalAfterWork": "يسألك بعد موافقتك واكتمال العمل الذي ينتظره",
+  "planStepCardUpAfterWork": "تظهر بطاقته الخاصة بعد اكتمال العمل الذي ينتظره",
+  "planStepCardUpNow": "بطاقته الخاصة معروضة الآن",
+  "planStepClosed": "أُغلق بالفعل، فلن يسألك مرة أخرى",
+  "planStepCommand": "الأمر الذي يشغّله",
   "planStepYou": "أنت"
 }

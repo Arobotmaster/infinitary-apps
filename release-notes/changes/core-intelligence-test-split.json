@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "core-intelligence-test-split",
+      "reason": "Internal: the whole-core test of the Intelligence catalog actions moved whole out of the projects test file into its own file with the same test name; nothing a person sees changes."
+    }
+  ]
+}

@@ -183,6 +183,9 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
     /// Its parts, each as its Tasks row reads it, in the order they were filed (`taskDetailSchema.parts`); absent on a
     /// task with none, and from an older Mac. The record's attention sentence reads what its open parts are doing.
     public let parts: [PhoneTask]?
+    /// The open work under its finished parts, each as its Tasks row reads it (`taskDetailSchema.partsUnderFinished`);
+    /// absent when there is none, and from an older Mac. The attention sentence counts it beside the open parts.
+    public let partsUnderFinished: [PhoneTask]?
     /// Where the task's time went, worked out by the computer at this read (`taskDetailSchema.time`), kept as sent so a
     /// shape the phone cannot read leaves out only the Timeline tab; absent from a computer on an older app.
     public let time: PhoneJSON?

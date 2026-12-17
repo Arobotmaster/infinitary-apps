@@ -1,0 +1,105 @@
+{
+  "name": "panels",
+  "about": "Built-in side panels read the same host data and use the same frame bridge as installed panels.",
+  "parts": [
+    {
+      "name": "activity",
+      "path": "src/panels/activity",
+      "about": "Recent activity in the focused project"
+    },
+    {
+      "name": "now",
+      "path": "src/panels/now",
+      "about": "Tasks and the full task board"
+    },
+    {
+      "name": "knowledge",
+      "path": "src/panels/knowledge",
+      "about": "Knowledge and standing directions"
+    },
+    {
+      "name": "automation",
+      "path": "src/panels/automation",
+      "about": "Rules and jobs kept running"
+    }
+  ],
+  "outside": [
+    {
+      "name": "panel reads",
+      "path": "src/core/dispatcher",
+      "about": "Supplies the data each panel may read"
+    },
+    {
+      "name": "frame bridge",
+      "path": "src/renderer/src/frameRealm",
+      "about": "Carries panel actions to the host"
+    },
+    {
+      "name": "design",
+      "path": "src/renderer/src/design",
+      "about": "The panel UI library"
+    }
+  ],
+  "links": [
+    {
+      "from": "activity",
+      "to": "panel reads",
+      "why": "reads the feed and task board"
+    },
+    {
+      "from": "activity",
+      "to": "frame bridge",
+      "why": "previews a line"
+    },
+    {
+      "from": "activity",
+      "to": "design",
+      "why": "draws with shared controls"
+    },
+    {
+      "from": "now",
+      "to": "panel reads",
+      "why": "reads tasks and search results"
+    },
+    {
+      "from": "now",
+      "to": "frame bridge",
+      "why": "opens a task or board"
+    },
+    {
+      "from": "now",
+      "to": "design",
+      "why": "draws with shared controls"
+    },
+    {
+      "from": "knowledge",
+      "to": "panel reads",
+      "why": "reads collections and directions"
+    },
+    {
+      "from": "knowledge",
+      "to": "frame bridge",
+      "why": "opens the knowledge browser"
+    },
+    {
+      "from": "knowledge",
+      "to": "design",
+      "why": "draws with shared controls"
+    },
+    {
+      "from": "automation",
+      "to": "panel reads",
+      "why": "reads rules and kept jobs"
+    },
+    {
+      "from": "automation",
+      "to": "frame bridge",
+      "why": "opens the selected item in Settings"
+    },
+    {
+      "from": "automation",
+      "to": "design",
+      "why": "draws with shared controls"
+    }
+  ]
+}

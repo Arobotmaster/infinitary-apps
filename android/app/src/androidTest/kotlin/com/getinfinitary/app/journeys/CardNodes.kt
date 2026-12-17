@@ -107,16 +107,26 @@ object CardNodes {
         val nodes = mutableListOf<CardNode>()
         fun walk(node: AccessibilityNodeInfo?, window: Int, layer: Int, depth: Int) {
             if (node == null || depth > MOST_DEPTH) return
-            val bounds = Rect().also(node::getBoundsInScreen)
-            nodes += CardNode(
-                node.className?.toString().orEmpty().substringAfterLast('.'), node.text?.toString().orEmpty(),
-                node.contentDescription?.toString().orEmpty(), node.viewIdResourceName.orEmpty(), node.isCheckable,
-                node.isChecked, node.isVisibleToUser, bounds, window, layer,
-            )
+            nodes += node(node, window, layer)
             for (index in 0 until node.childCount) walk(node.getChild(index), window, layer, depth + 1)
         }
         roots.forEach { (root, type, layer) -> walk(root, type, layer, 0) }
         return nodes
+    }
+
+    private fun node(node: AccessibilityNodeInfo, window: Int, layer: Int): CardNode = CardNode(
+        node.className?.toString().orEmpty().substringAfterLast('.'), node.text?.toString().orEmpty(),
+        node.contentDescription?.toString().orEmpty(), node.viewIdResourceName.orEmpty(), node.isCheckable,
+        node.isChecked, node.isVisibleToUser, Rect().also(node::getBoundsInScreen), window, layer,
+    )
+
+    /** The editable field holding input focus, which a keyboard types into, or null while no field holds it. */
+    fun focusedField(instrumentation: Instrumentation): CardNode? {
+        val automation = automation(instrumentation)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) automation.clearCache()
+        val focused = automation.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable } ?: return null
+        val window = focused.window
+        return node(focused, window?.type ?: AccessibilityWindowInfo.TYPE_APPLICATION, window?.layer ?: 0)
     }
 
     /** The nodes of the app's window drawn on top: a cover or sheet while one shows, Home otherwise. */
@@ -126,9 +136,12 @@ object CardNodes {
         return nodes.filter { it.layer == top }
     }
 
-    /** The bounds of the input method's window while a keyboard shows, or null. */
+    /**
+     * The bounds of the input method's window while a keyboard shows, or null. A failed read of the windows throws rather
+     * than reading as no keyboard, so a check that no keyboard shows cannot pass on a read that saw nothing.
+     */
     fun keyboard(instrumentation: Instrumentation): Rect? =
-        runCatching { automation(instrumentation).windows }.getOrDefault(emptyList())
+        automation(instrumentation).windows
             .firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
             ?.let { window -> Rect().also(window::getBoundsInScreen) }
 
@@ -140,20 +153,29 @@ object CardNodes {
             "${node.layer} | ${node.id} | ${node.text} | ${node.description} | ${node.className} | $state | ${if (node.visible) "" else "hidden"} | ${node.bounds.toShortString()}"
         }
 
-    /** The bounds of the node with this tag, read wherever it sits, or null while it has none on the screen. */
-    fun bounds(instrumentation: Instrumentation, id: String): Rect? =
-        read(instrumentation).firstOrNull { it.id == id }?.bounds?.takeUnless { it.isEmpty }
+    /**
+     * The bounds of the shown card's node with this tag, read wherever it sits, or null while it has none on the screen.
+     * A neighbour card peeking in at the screen's edge holds the same tags, and its own reply or choices can stand inside
+     * the shown card's height, so only a node across the widest card page, the shown one, answers.
+     */
+    fun bounds(instrumentation: Instrumentation, id: String): Rect? {
+        val nodes = read(instrumentation)
+        val matches = nodes.filter { it.id == id && !it.bounds.isEmpty }
+        val shown = nodes.filter { CARD_PAGE.matcher(it.id).matches() }.maxByOrNull { it.bounds.width() }?.bounds
+            ?: return matches.firstOrNull()?.bounds
+        return matches.firstOrNull { it.bounds.centerX() in shown.left until shown.right }?.bounds
+    }
 
     /**
-     * Scrolls the shown card, the row's card page most of the screen shows, until `where` names bounds inside it, as the
-     * iPhone's `reveal` does, and answers them, or null when the card never shows them. Unknown bounds scroll on down,
-     * then back up.
+     * Scrolls the shown card, the row's card page most of the screen shows, until `where` names bounds inside its scroller,
+     * as the iPhone's `reveal` does, and answers them, or null when the card never shows them. Unknown bounds scroll on
+     * down, then back up.
      */
     fun reveal(device: UiDevice, where: () -> Rect?): Rect? {
         var downward = true
         repeat(MOST_SCROLLS) {
-            val page = page(device) ?: return where()?.takeUnless { it.isEmpty }
-            val frame = page.visibleBounds
+            val scroller = scroller(device) ?: return where()?.takeUnless { it.isEmpty }
+            val frame = scroller.visibleBounds
             val target = where()?.takeUnless { it.isEmpty }
             if (target != null && target.top >= frame.top && target.bottom <= frame.bottom) return target
             val step = when {
@@ -167,9 +189,31 @@ object CardNodes {
         return where()?.takeUnless { it.isEmpty }
     }
 
-    /** The shown card's page: the card page most of the screen shows. */
-    private fun page(device: UiDevice): UiObject2? =
+    /**
+     * Scrolls the shown card, the widest card scroller on the row, to its top, and answers whether it moved. A card back on
+     * the stage under the opening it had keeps the place it was read at (docs/android.md, "Home"), which can leave its
+     * title above the card's view. The scroller is found by its own name, not through its page as `scroller` does: a
+     * page is named by its card's id, and only the first mate's and a crewmate's card ids match `CARD_PAGE`.
+     */
+    fun toTop(device: UiDevice): Boolean {
+        var moved = false
+        repeat(MOST_SCROLLS) {
+            val frame = runCatching {
+                device.findObjects(By.res("card-scroll")).maxByOrNull { it.visibleBounds.width() }?.visibleBounds
+            }.getOrNull() ?: return moved
+            if (!drag(device, frame, -frame.height() * 3 / 5)) return moved
+            moved = true
+        }
+        return moved
+    }
+
+    /**
+     * The shown card's scroller, `card-scroll` inside the card page most of the screen shows: the card's bar stays above
+     * it, so a drag that starts on the bar moves nothing, and what the card shows lies between the scroller's top and foot.
+     */
+    private fun scroller(device: UiDevice): UiObject2? =
         device.findObjects(By.res(CARD_PAGE)).maxByOrNull { runCatching { it.visibleBounds.width() }.getOrDefault(0) }
+            ?.let { page -> runCatching { page.findObject(By.res("card-scroll")) }.getOrNull() ?: page }
 
     /**
      * Drags the shown card `by` pixels of its content, down for a positive step, and answers whether anything on it moved.

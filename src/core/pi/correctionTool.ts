@@ -26,8 +26,7 @@ export function createCorrectionTool(handle: (request: CorrectionCaseRequest) =>
       secondReach: Type.Optional(
         // i18n-exempt: a parameter description served only to the first mate's model
         Type.String({
-          description:
-            "On offer, another reach for a second Keep button, which saves the same wording there.",
+          description: "On offer, a second Keep button's reach, same wording.",
         }),
       ),
       projectId: Type.Optional(
@@ -38,15 +37,14 @@ export function createCorrectionTool(handle: (request: CorrectionCaseRequest) =>
       directionId: Type.Optional(
         // i18n-exempt: a parameter description served only to the first mate's model
         Type.String({
-          description:
-            "On offer, the kept direction from inspect's keptDirections whose wording this replaces, instead of adding a second rule beside it.",
+          description: "On offer, the kept direction from inspect's keptDirections this rewords.",
         }),
       ),
       untilTask: Type.Optional(
         Type.String({
           description:
             // i18n-exempt: served to the first mate, stays English
-            "On offer, the key of the open task whose finish retires the rule: the build, or a waiting task assigned to you that waits for its release or another event.",
+            "On offer, the key of the open task whose finish retires the rule.",
         }),
       ),
       expectedRevision: Type.Optional(

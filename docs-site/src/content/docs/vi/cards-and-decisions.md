@@ -37,7 +37,7 @@ source:
   "#critique-a-plan":
     "b0dd380476e9a04a"
   "#things-only-you-can-do":
-    "025ed1270e1337c3"
+    "c5bd2015e84244b6"
   "#past-cards":
     "db44c21a731ab8a2"
 title: Thẻ và quyết định
@@ -304,7 +304,7 @@ Tự động quyết định và vuốt không bao giờ nhấn nút này.
 Khi đó, thẻ gộp liệt kê việc này sau phần kể về thay đổi, dưới “Sau khi gộp, bạn cần…”, kèm điều sẽ xảy ra nếu bạn chờ.
 Một kế hoạch cũng có thể cần một bước như vậy, chẳng hạn một lần mua hàng hoặc một yêu cầu đứng tên bạn.
 Thẻ của kế hoạch liệt kê bước đó dưới “Các bước chỉ bạn mới làm được”, và khi bạn phê duyệt kế hoạch, các phần cần bước đó sẽ chờ nó.
-Một kế hoạch được chia thành nhiều phần hiển thị “Thời điểm bắt đầu của từng phần và bước” dưới dạng biểu đồ sau lời và câu hỏi của chính nó, với các bước này ngay sau biểu đồ; mọi kế hoạch khác liệt kê các bước của mình ở đầu thẻ.
+Một kế hoạch được chia thành nhiều phần hiển thị “Thời điểm bắt đầu của từng phần và bước” dưới dạng biểu đồ sau lời và câu hỏi của chính nó, với các bước này ngay sau biểu đồ; mọi kế hoạch khác liệt kê các bước của mình sau lời và câu hỏi của chính nó, mỗi bước cho biết khi nào nó hỏi bạn, với lệnh của bước nằm dưới “Lệnh mà nó chạy”.
 Trong biểu đồ, mỗi phần và bước là một thanh đặt tại chỗ nó bắt đầu, chẳng hạn khi bạn phê duyệt kế hoạch hoặc ngay khi một phần trước đó được gộp, với một đường nét đứt từ mỗi thứ mà nó chờ.
 Mọi thanh đều dài như nhau: ứng dụng biết thứ tự các phần bắt đầu, chứ không biết mỗi phần mất bao lâu.
 Một chú giải dưới biểu đồ nêu tên từng ký hiệu mà biểu đồ vẽ, và một phần đưa ra thay đổi có dấu tích rà soát cẩn thận trong hàng của nó; một phần chỉ tìm câu trả lời thì ghi rằng nó không thay đổi gì và không có dấu tích.
@@ -313,6 +313,8 @@ Thẻ của một bước chỉ đến khi thủy thủ đoàn đã làm xong c�
 Một bước cũng có thể chờ một bản phát hành: thẻ của nó quay lại ngay khi một tag của dự án chứa công việc đó, và nêu tên tag.
 Một kế hoạch có thể ghi điều này ngay trên thẻ của nó, cho một bước hoặc một phần chỉ nên bắt đầu khi một bản phát hành chứa công việc nó cần, và biểu đồ nêu sự chờ đó trong hàng của nó.
 
+Thủy thủ đoàn chỉ liệt kê những gì họ không tự làm được.
+Việc họ làm được, như thiết lập gì đó trên một trang web sau khi bạn đăng nhập ở đó, bắt đầu thành một tác vụ sau khi gộp, còn việc mà một tác vụ khác đã làm thì để cho tác vụ đó.
 Lời đề xuất và thẻ riêng của bước giải thích vì sao thủy thủ đoàn không thể làm bước đó thay bạn.
 Sau khi bạn gộp thay đổi hoặc phê duyệt kế hoạch, mỗi việc như vậy trở lại thành một thẻ riêng.
 Hãy làm theo những gì thẻ nói, rồi nhấn nút của thẻ để xác nhận.
@@ -326,6 +328,7 @@ Trong cửa sổ Infinitary trên một máy tính mà bước đó nêu, **Ch�
 Terminal hiện lại lệnh và chỉ chạy khi bạn nhấn Return; đóng cửa sổ thì không có gì chạy.
 Kết quả quay về luồng của thẻ cùng phần cuối đầu ra, và một bước hoàn tất khi lệnh thành công sẽ tự hoàn tất.
 Trong cửa sổ trên máy tính khác, hoặc trên điện thoại, thẻ cho biết nơi nhấn **Chạy trong Terminal**.
+Khi một thủy thủ cần một bước như vậy trước khi có gì được phê duyệt, chẳng hạn một báo cáo ổ đĩa mà chỉ quản trị viên mới chạy được, thẻ riêng của bước đó hiện ra ngay, và thẻ của thủy thủ cho biết thẻ đó đang hiển thị.
 
 ## Thẻ đã qua {#past-cards}
 

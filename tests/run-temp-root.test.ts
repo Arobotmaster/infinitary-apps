@@ -346,6 +346,19 @@ describe("shared-code process-state guard", () => {
     120_000,
   );
 
+  // INF-13412: a shared unit file that loaded electron-builder's icon converter
+  // left source-map-support's stack formatter in its worker, and a later file's
+  // statement census named a compiled line; the guard fails the file that loads it.
+  it("refuses a file that replaces the worker's stack formatter", () => {
+    const run = runFixture(
+      scratchDir("infinitary-shared-code-"),
+      { INFINITARY_FIXTURE_STATE_LEAK: "stack" },
+      sharedConfig,
+    );
+    expect(run.status).toBe(1);
+    expect(run.output).toContain("Error.prepareStackTrace");
+  }, 120_000);
+
   // A crew computer's shell already holds the value the Claude SDK writes on import
   // (INF-9787, fix 8): the guard still refuses the write there, as it does on CI.
   it("refuses the Claude SDK's directory write when the shell already holds it", () => {

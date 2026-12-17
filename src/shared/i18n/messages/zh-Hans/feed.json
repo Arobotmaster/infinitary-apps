@@ -1,4 +1,7 @@
 {
+  "feedAddRefusedNowhere": "无法添加“{title}”：你所在组织的策略不允许从任何位置添加操作手册和面板。",
+  "feedAddRefusedSources": "无法添加“{title}”：你所在组织的策略只允许从 {entries} 添加操作手册和面板。",
+  "feedAddRefusedUnreadable": "无法添加“{title}”：无法读取你所在组织策略的某个来源，因此无法从任何位置添加操作手册或面板。",
   "feedAmbientMusicOff": "{who}环境音乐已关闭，音量 {volume}%，风格 {style}",
   "feedAmbientMusicOffThere": "{who}{computer} 上的环境音乐已关闭，音量 {volume}%，风格 {style}",
   "feedAmbientMusicOn": "{who}环境音乐已开启，音量 {volume}%，风格 {style}",
@@ -37,6 +40,7 @@
   "feedBatchQueuedHost": "{project}：项目的托管平台已把 {label} 放入主分支的合并队列。队列的检查通过后，它会在那里合并。",
   "feedBatchRetried": "{project}：{label} 已重新合成，检查会再次运行。",
   "feedBatchSentBack": "{project}：“{title}”已从这批改动中退回：{reason}",
+  "feedBatchStoryTooLong": "{project}：{label} 已打开，但缺少 {titles} 的改动说明：它超出了项目托管处一条描述或评论能容纳的长度，因此这批改动无法带上它。",
   "feedBatchTrial": "{project}：{label} 在声明的修正获批前，就带着这个修正运行检查。修正在这个版本获批且这些检查通过后，这批改动会原样合并。",
   "feedBatchTrialFailed": "{project}：带着声明的修正，以下检查失败，所以 {label} 仍暂缓：{checks}。修正的船员会用新版本修好它。",
   "feedBatchTrialFailedUnnamed": "{project}：带着声明的修正，检查失败，所以 {label} 仍暂缓。修正的船员会用新版本修好它。",
@@ -151,6 +155,8 @@
   "feedRunsOnFromHere": "{name} 现在改为{where}运行。它的下一个任务会在那里开始；{here}运行中的任务会{here}完成。",
   "feedRunsOnHere": "{name} 现在运行于 {computer}。它的下一个任务会{here}开始。",
   "feedRunsOnThere": "{name} 现在改为{where}运行。它的下一个任务会在那里开始；已在运行的任务会在开始的地方完成。",
+  "feedServerReason": "{line} · 服务器说明：{reason}",
+  "feedSignedOff": "船员在你的回复下结束了这份回答",
   "feedStarted": "已开始",
   "feedStopped": "已停止",
   "feedTagCheckFinished": {

@@ -179,6 +179,57 @@ test("Administrator policy: read-only rows on a managed computer, the strictest 
       );
       await expect(settingRow(page, "policy-disableRemoteAccess")).toHaveCount(0);
     });
+
+    // The approved plan's part "browser-native rules" (docs/managed-policy.md,
+    // "The crew's browser"): each of the browser's rules gets its read-only
+    // row, and a header two sources give different values on one site is named.
+    await test.step("the crew's browser rules each show a row, a header clash named", async () => {
+      const site = "accounts.google.com";
+      writePolicy(policyDir, "managed-policy.json", {
+        browserBlockedUrls: ["example.com/admin", "*:8080"],
+        browserAllowedUrls: ["example.com", "google.com"],
+        browserRequestHeaders: [
+          { urls: ["google.com"], name: "X-GoogApps-Allowed-Domains", value: "example.com" },
+        ],
+        disableBrowserDownloads: true,
+        disableBrowserHttpOverride: true,
+      });
+      const dropIn = join(policyDir, "managed-policy.d");
+      mkdirSync(dropIn, { recursive: true });
+      writePolicy(dropIn, "30-team.json", {
+        browserRequestHeaders: [
+          { urls: [site], name: "X-GoogApps-Allowed-Domains", value: "example.org" },
+        ],
+      });
+      for (const key of ["disableBrowserDownloads", "disableBrowserHttpOverride"])
+        await expect(
+          settingRow(page, `policy-${key}`).locator("[data-policy-value]"),
+        ).toHaveAttribute("data-policy-value", "off");
+      await expect(settingRow(page, "policy-disableBrowserDownloads")).toContainText(
+        m.settingsPolicyBrowserDownloadsOff(),
+      );
+      await expect(settingRow(page, "policy-browserBlockedUrls")).toContainText(
+        m.settingsPolicyListBlocked({ items: "*:8080, example.com/admin" }),
+      );
+      await expect(settingRow(page, "policy-browserAllowedUrls")).toContainText(
+        m.settingsPolicyListAllowedOnly({ items: "example.com, google.com" }),
+      );
+      const headers = settingRow(page, "policy-browserRequestHeaders");
+      await expect(headers).toContainText(
+        m.settingsPolicyBrowserHeadersClash({ name: "X-GoogApps-Allowed-Domains", sites: site }),
+      );
+      await expect(headers.locator("[data-policy-source]")).toHaveText(
+        m.settingsPolicyFrom({ sources: `${file}, ${join(dropIn, "30-team.json")}` }),
+      );
+      await expect(settingRow(page, "policy-unknown")).toHaveCount(0);
+      await regionShot(section(page), test.info().outputPath("browser-rules-rows.png"));
+      await heroShot(app.app, page, {
+        region: section(page),
+        name: "browser-policy-rules",
+        dir: test.info().outputPath("hero"),
+      });
+      rmSync(dropIn, { recursive: true });
+    });
   } finally {
     await app.close();
   }

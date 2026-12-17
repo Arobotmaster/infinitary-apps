@@ -55,6 +55,7 @@ export type MetricId =
   | "clear_copy_share"
   | "pr_link_share"
   | "change_effect_share"
+  | "change_stakes_share"
   | "section_question_share"
   | "task_verb_share"
   | "approval_handoff_share";
@@ -464,6 +465,19 @@ export const METRICS: readonly MetricDef[] = [
     sep14: {
       value: 22 / 33,
       text: "22 of the 33 recorded cards about a change, read by hand",
+    },
+    target: null,
+  },
+  {
+    id: "change_stakes_share",
+    label:
+      "Cards recommending a change that say how serious it is and what people would notice, lose or risk (hand-scored sample)",
+    group: "copy",
+    direction: "higher",
+    modes: [],
+    sep14: {
+      value: 1 / 7,
+      text: "1 of the 7 recorded cards recommending for or against a change, read by hand",
     },
     target: null,
   },

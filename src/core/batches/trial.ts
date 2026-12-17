@@ -62,7 +62,10 @@ export type TrialOwner = {
 };
 
 /** The fix's story as confirmed on its own branch, at its version. */
-export type ConfirmedFix = Pick<BatchChange, "taskId" | "branch" | "head" | "title" | "body">;
+export type ConfirmedFix = Pick<
+  BatchChange,
+  "taskId" | "branch" | "head" | "title" | "squashSubject" | "body"
+>;
 
 /**
  * Resolve whether `fix` would start or restart an early run on `repoId`, shared by `startTrial`
@@ -93,6 +96,7 @@ export function trialStartTarget(owner: TrialOwner, repoId: string, fix: Confirm
     currentTrial?.task === fix.taskId &&
     currentTrial.version === fix.head &&
     earlier?.title === fix.title &&
+    earlier.squashSubject === fix.squashSubject &&
     earlier.body === fix.body
   )
     return undefined;
@@ -393,6 +397,7 @@ export async function followTrial(
   // runs, the batch waits for the run, since combining again would check the same content.
   if (
     approved.title === fix?.title &&
+    approved.squashSubject === fix.squashSubject &&
     approved.body === fix.body &&
     pull.readiness !== "behind" &&
     pull.readiness !== "conflict"

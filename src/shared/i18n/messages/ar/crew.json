@@ -1,7 +1,7 @@
 {
   "crewAPart": "جزء",
   "crewFirstmateLabel": "نائب القبطان - {state}",
-  "crewModelNames": "أسماء نماذج الطاقم",
+  "crewLabels": "تسميات الطاقم",
   "crewNextComputers": "الحواسيب التالية",
   "crewNextProjects": "المشاريع التالية",
   "crewOrbitLabel": "الطاقم - {working} قيد العمل، {idle} خامل",

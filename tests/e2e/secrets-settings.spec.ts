@@ -1,0 +1,583 @@
+import { join } from "node:path";
+import { expect, test } from "@playwright/test";
+import { WebSignIns } from "../../src/core/browser/webSignIns";
+import { newReference } from "../../src/core/secrets/settings";
+import * as m from "../../src/shared/i18n/messages.generated";
+import { secretName } from "../../src/shared/secretNames";
+import {
+  decisionWords,
+  SAVED_DECISION_WORDS,
+  SECRET_QUESTION_WORDS,
+  SECRETS_RECOVERY_WORDS,
+  SECRETS_WORDS,
+  secretRefSchema,
+} from "../../src/shared/secrets";
+import { ASK_EACH_TIME_LABEL, USE_WITHOUT_ASKING_LABEL } from "../../src/shared/taskBrowser";
+import { cardBody } from "./frames";
+import { launchApp } from "./launch";
+import { minimumWindowSize, overflows, resizeWindow } from "./layout";
+import { regionShot } from "./pictures";
+import { promptInput } from "./prompt";
+import { LABEL, programTitle, TOKEN, TRUE } from "./secretsFixtures";
+import { launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
+import { settingsSection } from "./settings";
+import { shownCard } from "./stack";
+import { setThemeViaSettings } from "./theme";
+import {
+  commandSearch,
+  focusOn,
+  pressKey,
+  pressWindowKey,
+  runFromSearch,
+  typeInto,
+} from "./windowKeys";
+
+// Intent: the captain's ask (INF-4090): "clicking "Forget" for a secret in the
+// settings page would take me back to the main screen and pop up a card just to
+// confirm the forget.. let's plan for the confirmation flow to happen in the
+// settings page right where the forget flow already is". Data: two disposable
+// secrets in launchSecrets' home. Completion: Forget turns the row's buttons into
+// the question with Keep secret focused, the window stays on Settings with no
+// card, Keep secret changes nothing and returns focus to Forget, and Forget
+// secret removes the secret, says so and focuses the next secret. Prerequisites:
+// Electron and the built renderer; custody stands in. No native store, account
+// or network.
+test("Forget asks on the secret's own row and the window stays on Settings", async () => {
+  const launched = await launchSecrets();
+  const { app, page } = launched;
+  const section = settingsSection(page, "secrets");
+  const kept = { ref: "calendar", label: "Planning calendar", environment: "" };
+  const forgotten = { ref: "website-staging", label: "Website deployment", environment: "Staging" };
+  const entries = () =>
+    app.evaluate(async () =>
+      (
+        await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.view()
+      ).entries
+        .map((entry) => entry.ref)
+        .sort(),
+    );
+  const secretCards = () =>
+    app.evaluate(
+      async () =>
+        (
+          await (globalThis as SecretsJourneyGlobal).secretsJourney.core.dispatch(
+            "inf:cards:list",
+            [],
+          )
+        ).filter((card) => card.id.startsWith("card-secrets-")).length,
+    );
+  try {
+    await app.evaluate(
+      async (_electron, saved) => {
+        for (const entry of saved)
+          await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.put({
+            ...entry,
+            value: `invented-${entry.ref}-proof-token`,
+            expectedVersion: 0,
+            expectedRevision: null,
+          });
+      },
+      [kept, forgotten],
+    );
+    // Reproduce the batch failure order: deliver the controller's real change
+    // notification and allow its view read, but hold the initiating IPC reply.
+    await app.evaluate(() => {
+      const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+      const settings = fixture.core.services.secrets;
+      const action = settings.action.bind(settings);
+      const pending = new Promise<void>((resolve) => {
+        fixture.finishForgetReply = () => {
+          settings.action = action;
+          resolve();
+        };
+      });
+      settings.action = async (input) => {
+        const view = await action(input);
+        if (input.kind === "forget") await pending;
+        return view;
+      };
+    });
+    await runFromSearch(app, page, "settings.secrets");
+    const row = section.getByRole("listitem").filter({ hasText: forgotten.label });
+    await pressKey(row.locator("summary"), "Enter");
+    const forget = row.getByRole("button", { name: SECRETS_WORDS.forget, exact: true });
+    const title = SECRET_QUESTION_WORDS.forgetTitle(secretName([kept, forgotten], forgotten.ref));
+    const keep = row.getByRole("button", { name: SECRET_QUESTION_WORDS.keepSecret, exact: true });
+    const confirm = row.getByRole("button", { name: SECRET_QUESTION_WORDS.forget, exact: true });
+
+    await focusOn(forget);
+    await pressKey(forget, "Enter");
+    await expect(row).toContainText(title);
+    for (const line of SECRET_QUESTION_WORDS.forgetLines()) await expect(row).toContainText(line);
+    await expect(keep).toBeDisabled();
+    await expect(row.locator('button[aria-busy="true"]')).toBeDisabled();
+    await app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.finishForgetReply?.(),
+    );
+    await expect(keep).toBeEnabled();
+    await expect(keep).toBeFocused();
+    await expect(row.getByRole("button", { name: SECRETS_WORDS.replace, exact: true })).toHaveCount(
+      0,
+    );
+    await expect(section).toBeVisible();
+    await expect(shownCard(page, title)).toHaveCount(0);
+    expect(await secretCards()).toBe(0);
+    await regionShot(row, test.info().outputPath("forget-question.png"));
+
+    await page.keyboard.press("Enter");
+    await expect(forget).toBeFocused();
+    await expect(row).not.toContainText(title);
+    expect(await entries()).toEqual([kept.ref, forgotten.ref].sort());
+
+    await pressKey(forget, "Enter");
+    await expect(keep).toBeFocused();
+    await pressKey(keep, "Tab");
+    await expect(confirm).toBeFocused();
+    await pressKey(confirm, "Enter");
+    await expect(section.getByRole("status")).toHaveText(SECRET_QUESTION_WORDS.forgotten);
+    await expect(row).toHaveCount(0);
+    await expect(
+      section.getByRole("listitem").filter({ hasText: kept.label }).locator("summary"),
+    ).toBeFocused();
+    expect(await entries()).toEqual([kept.ref]);
+    await expect(section).toBeVisible();
+    expect(await secretCards()).toBe(0);
+  } finally {
+    try {
+      await app.evaluate(() =>
+        (globalThis as SecretsJourneyGlobal).secretsJourney.finishForgetReply?.(),
+      );
+    } finally {
+      await launched.close();
+    }
+  }
+});
+
+// Captain's INF-1109 UX request: everyday entry needs only a name and value;
+// references remain stable through replacement, and Cancel never saves a value.
+// INF-1690 piece 1: the form asks for a name, the masked value and an optional
+// place, and never for a reference.
+// The actual renderer, IPC and sealed owner run in launchSecrets' disposable
+// home; custody/confirmation stand in. No native store, account or network.
+test("simple entry generates a stable reference and returns keyboard focus", async () => {
+  const launched = await launchSecrets();
+  const { app, page } = launched;
+  const section = settingsSection(page, "secrets");
+  try {
+    await runFromSearch(app, page, "settings.secrets");
+    const add = section.getByRole("button", { name: SECRETS_WORDS.add, exact: true });
+    await pressKey(add, "Enter");
+    const name = section.getByLabel(SECRETS_WORDS.name, { exact: true });
+    const value = section.getByLabel(SECRETS_WORDS.value, { exact: true });
+    const place = section.getByLabel(SECRETS_WORDS.place, { exact: true });
+    const form = section.getByRole("form", { name: SECRETS_WORDS.add, exact: true });
+    await expect(name).toBeFocused();
+    await expect(place).toBeVisible();
+    // Name, value and place are the whole form: there is no reference to invent.
+    await expect(form.locator("input")).toHaveCount(3);
+    await name.fill("   ");
+    await pressKey(name, "Tab");
+    await expect(value).toBeFocused();
+    await value.fill(TOKEN);
+    const save = section.getByRole("button", { name: SECRETS_WORDS.save, exact: true });
+    await pressKey(save, "Enter");
+    await expect(section.getByText(SECRETS_WORDS.nameRequired, { exact: true })).toBeVisible();
+    await expect(name).toBeFocused();
+    await name.fill(LABEL);
+    await pressKey(save, "Enter");
+    await expect(add).toBeFocused();
+    await expect(section.getByRole("status")).toHaveText(SECRETS_WORDS.saved);
+    const saved = await app.evaluate(async () =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets
+        .view()
+        .then((view) => view.entries),
+    );
+    expect(saved).toHaveLength(1);
+    const entry = saved[0];
+    if (!entry) throw new Error("The saved secret is missing.");
+    expect(secretRefSchema.safeParse(entry.ref).success).toBe(true);
+    // The controller owns readable reference allocation; the form must not send a random one.
+    expect(entry.ref).toBe(newReference(LABEL, []));
+    expect(entry.label).toBe(LABEL);
+
+    // Editing a row hidden by the search after saving still returns focus to Add.
+    const search = section.getByLabel(SECRETS_WORDS.search, { exact: true });
+    await search.fill(LABEL);
+    const row = section.getByRole("listitem").filter({ hasText: LABEL });
+    await pressKey(row.locator("summary"), "Enter");
+    await pressKey(row.getByRole("button", { name: SECRETS_WORDS.replace, exact: true }), "Enter");
+    const renamed = "Website preview deployment";
+    await name.fill(renamed);
+    await value.fill("invented-replacement-proof-token");
+    await pressKey(save, "Enter");
+    await expect(add).toBeFocused();
+    const replaced = await app.evaluate(async () =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets
+        .view()
+        .then((view) => view.entries),
+    );
+    expect(replaced).toMatchObject([
+      { ref: entry.ref, label: renamed, version: entry.version + 1 },
+    ]);
+    await search.fill("");
+    await pressKey(add, "Enter");
+    await name.fill("Discarded credential");
+    await value.fill("invented-cancelled-proof-token");
+    // e2e-typed-words: Cancel is the native entry form's cancellation control.
+    await pressKey(section.getByRole("button", { name: "Cancel", exact: true }), "Enter");
+    await expect(add).toBeFocused();
+    const afterCancel = await app.evaluate(async () =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets
+        .view()
+        .then((view) => view.entries),
+    );
+    expect(afterCancel).toEqual(replaced);
+  } finally {
+    await launched.close();
+  }
+});
+
+// Intent: INF-4718's approved plan, piece 2 - a row in Settings → Secrets and a command
+// search entry start the ask to move secrets from another tool, and the captain names the tool.
+// Data: a fresh profile. Completion: home, the message box holds the ask with the caret after it,
+// and words already typed are kept. Prerequisites: Electron and the built renderer; no network.
+test("Move from another tool starts the ask in the message box, from Secrets and from command search", async () => {
+  const launched = await launchSecrets();
+  const { app, page } = launched;
+  const section = settingsSection(page, "secrets");
+  const input = promptInput(page);
+  const draft = m.settingsSecretsMoveDraft();
+  const caret = () => input.evaluate((field: HTMLTextAreaElement) => field.selectionStart);
+  try {
+    await runFromSearch(app, page, "settings.secrets");
+    const add = section.getByRole("button", { name: SECRETS_WORDS.add, exact: true });
+    await pressKey(add, "Tab");
+    const move = section.getByRole("button", { name: m.settingsSecretsMove(), exact: true });
+    await expect(move).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue(draft);
+    await expect.poll(caret).toBe(draft.length);
+    await typeInto(input, "Automic Vault");
+    await expect(input).toHaveValue(`${draft}Automic Vault`);
+    await runFromSearch(app, page, "secrets.move");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue(`${draft}Automic Vault`);
+    await expect.poll(caret).toBe(draft.length);
+  } finally {
+    await launched.close();
+  }
+});
+
+// Captain's INF-1109 UX request: every actual requested identity is readable,
+// including duplicate and long names at the desktop's minimum width; INF-1690's
+// plan names each by name and place, and by reference only where two read alike.
+// The genuine sealed owner prepares a real executable; Always allow this runs it once.
+// Custody/confirmation stand in; there is no account, network or native store.
+for (const theme of ["dark", "light"] as const) {
+  test(`named secret requests fit the narrow approval in ${theme}`, async () => {
+    const launched = await launchSecrets();
+    const { app, page } = launched;
+    const entries = [
+      { ref: "website-production", label: "Website deployment", environment: "Production" },
+      { ref: "website-production-mirror", label: "Website deployment", environment: "Production" },
+      { ref: "website-staging", label: "Website deployment", environment: "Staging" },
+      {
+        ref: "billing-read",
+        label:
+          "Customer billing and subscription reporting access for the production support and financial reconciliation dashboards",
+        environment: "Production",
+      },
+    ];
+    try {
+      await resizeWindow(app, page, { width: 960, height: 900 });
+      await setThemeViaSettings(page, theme);
+      const receipt = await app.evaluate(async (_electron, entries) => {
+        const s = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets;
+        for (const entry of entries)
+          await s.put({
+            ...entry,
+            value: "invented-layout-proof-token",
+            expectedVersion: 0,
+            expectedRevision: null,
+          });
+        return s.commandFor({ task: "" }).inject({
+          id: "named-layout-proof",
+          reason: "Compare the website deployment credentials and billing access",
+          env: {
+            PRODUCTION_TOKEN: "website-production",
+            MIRROR_TOKEN: "website-production-mirror",
+            STAGING_TOKEN: "website-staging",
+            BILLING_TOKEN: "billing-read",
+          },
+          argv: ["/usr/bin/true"],
+          cwd: "/",
+        });
+      }, entries);
+      expect(receipt.state).toBe("waiting");
+      await runFromSearch(app, page, "settings.secrets");
+      const section = settingsSection(page, "secrets");
+      // Equal names and environments also show their stable reference in the catalog.
+      for (const ref of ["website-production", "website-production-mirror"])
+        await expect(section.locator("summary").getByText(ref, { exact: true })).toBeVisible();
+      await pressKey(
+        section.getByRole("button", { name: SECRETS_WORDS.waiting, exact: true }),
+        "Enter",
+      );
+      const title = programTitle(entries, TRUE);
+      const body = cardBody(page, title);
+      // e2e-typed-words: this list names the exact identities the captain is approving.
+      const requested = body.getByRole("list", { name: "Secrets requested", exact: true });
+      await expect(requested).toBeVisible();
+      for (const entry of entries) {
+        const row = requested.locator(`[data-secret-ref=${JSON.stringify(entry.ref)}]`);
+        // Named as Settings names it: place when a name repeats, reference only when both do.
+        await expect(row.locator("[data-secret-name]")).toHaveText(secretName(entries, entry.ref));
+        await expect(row).toBeInViewport();
+      }
+      expect(await overflows(requested)).toBe(0);
+      expect(await overflows(body.locator("body"))).toBe(0);
+      const card = shownCard(page, title);
+      await regionShot(card, test.info().outputPath(`named-approval-${theme}.png`));
+      await runFromSearch(app, page, "focus.card-actions");
+      // Always allow this runs the shown use and saves one decision for each
+      // secret, after the computer's confirmation. A decision is made only on a card.
+      await pressKey(
+        card.getByRole("button", { name: SECRETS_WORDS.always, exact: true }),
+        "Enter",
+      );
+      await expect
+        .poll(() =>
+          app.evaluate(async (_electron, request) => {
+            const f = (globalThis as SecretsJourneyGlobal).secretsJourney;
+            return {
+              receipt: await f.core.services.secrets.commandFor({ task: "" }).status(request),
+              confirmations: f.confirmations,
+            };
+          }, receipt.request),
+        )
+        .toMatchObject({ receipt: { state: "completed" }, confirmations: 1 });
+      await expect(card).toHaveCount(0);
+      const savedRules = () =>
+        app.evaluate(async () =>
+          (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets
+            .view()
+            .then((view) => view.rules),
+        );
+      await expect.poll(async () => (await savedRules()).length).toBe(entries.length);
+      const rules = await savedRules();
+      expect(rules.every((rule) => rule.effect === "allow")).toBe(true);
+      // INF-1690 piece 1: saved decisions are plain sentences on the page, each
+      // naming exactly its secret, and Remove asks on the decision's own row (INF-4090).
+      await runFromSearch(app, page, "settings.secrets");
+      await secretsArea(page, "decisions");
+      const decisions = section.getByRole("region", {
+        name: SECRETS_WORDS.decisionsRegion,
+        exact: true,
+      });
+      const sentences = rules.map((rule) => decisionWords(rule, secretName(entries, rule.secret)));
+      expect(new Set(sentences).size).toBe(entries.length);
+      for (const sentence of sentences)
+        await expect(decisions.getByText(sentence, { exact: true })).toBeVisible();
+      for (const ref of ["website-production", "website-production-mirror"])
+        expect(sentences.filter((sentence) => sentence.includes(`${ref})`))).toHaveLength(1);
+      expect(await overflows(decisions)).toBe(0);
+      await regionShot(decisions, test.info().outputPath(`saved-decisions-${theme}.png`));
+      const mirrored = rules.findIndex((rule) => rule.secret === "website-production-mirror");
+      const mirror = decisions
+        .getByRole("listitem")
+        .filter({ hasText: sentences[mirrored] as string });
+      await focusOn(mirror.getByRole("button", { name: SECRETS_WORDS.remove, exact: true }));
+      await pressKey(
+        mirror.getByRole("button", { name: SECRETS_WORDS.remove, exact: true }),
+        "Enter",
+      );
+      await expect(mirror).toContainText(SAVED_DECISION_WORDS.removeTitle);
+      await expect(shownCard(page, SAVED_DECISION_WORDS.removeTitle)).toHaveCount(0);
+      const confirmRemove = mirror.getByRole("button", {
+        name: SAVED_DECISION_WORDS.removeConfirm,
+        exact: true,
+      });
+      await focusOn(confirmRemove);
+      await pressKey(confirmRemove, "Enter");
+      // The confirmation comes before the save, so read until it lands.
+      await expect
+        .poll(() =>
+          app.evaluate(async () =>
+            (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets
+              .view()
+              .then((view) => view.rules.map((rule) => rule.secret).sort()),
+          ),
+        )
+        .toEqual(
+          rules
+            .map((rule) => rule.secret)
+            .filter((ref) => ref !== "website-production-mirror")
+            .sort(),
+        );
+    } finally {
+      await launched.close();
+    }
+  });
+}
+
+// INF-1690's accepted answer: "No tab at all until storage is enabled; nothing a
+// person can open and not use." The shipped composition, with no protected
+// storage, through the real Settings tabs and command search. Completion: the
+// gated Devices tab shows, and Open Integrations is listed where Open Secrets
+// would be. Prerequisites: Electron and the built renderer.
+test("a build without protected storage offers no Secrets tab or command", async () => {
+  const launched = await launchApp({ withMockProvider: true });
+  const { app, page } = launched;
+  try {
+    expect(await page.evaluate(() => window.infinitary.secrets.shown())).toEqual({ shown: false });
+    await runFromSearch(app, page, "settings.open");
+    const tabs = page.getByRole("tablist", { name: "Settings sections" });
+    // Devices is gated by an answer from the core too; once it shows, Secrets' has come back.
+    await expect(tabs.getByRole("tab", { name: "Devices", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("tab", { name: SECRETS_WORDS.title, exact: true })).toHaveCount(0);
+    await expect(settingsSection(page, "secrets")).toHaveCount(0);
+    const search = commandSearch(page);
+    await pressWindowKey(app, "k", ["meta"]);
+    await search.field.fill("open");
+    await expect(search.row("settings.integrations")).toBeVisible();
+    await expect(search.row("settings.secrets")).toHaveCount(0);
+  } finally {
+    await launched.close();
+  }
+});
+
+// INF-3042: enabled actions carry no disabled reason; actual refused actions
+// retain their explanation. Disposable custody; no confirmation or recipient action.
+test("Secrets controls explain only their current refusal", async () => {
+  const launched = await launchSecrets();
+  const { app, page } = launched;
+  const section = settingsSection(page, "secrets");
+  const ready = async (button: import("@playwright/test").Locator) => {
+    await expect(button).not.toHaveAttribute("aria-disabled", "true");
+    await expect(button).not.toHaveAttribute("aria-description", /.+/);
+  };
+  try {
+    // Hold an actual home answer so command focus is checked while the view
+    // is loading, then release the same answer into the empty section.
+    await app.evaluate(() => {
+      const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+      const settings = fixture.core.services.secrets;
+      const read = settings.view.bind(settings);
+      const pending = new Promise<void>((resolve) => {
+        fixture.finishViewRead = () => {
+          settings.view = read;
+          resolve();
+        };
+      });
+      settings.view = async () => {
+        await pending;
+        return read();
+      };
+    });
+    await runFromSearch(app, page, "settings.secrets");
+    await expect(
+      section.getByRole("heading", { name: SECRETS_WORDS.title, exact: true }),
+    ).toBeFocused();
+    // e2e-typed-words: this is the pending-view copy rendered by SecretsTab.
+    await expect(section.getByRole("status")).toHaveText("Reading Secrets…");
+    await app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.finishViewRead?.(),
+    );
+    await expect(
+      section.getByRole("button", { name: SECRETS_WORDS.add, exact: true }),
+    ).toBeVisible();
+    await expect(
+      section.getByRole("heading", { name: SECRETS_WORDS.title, exact: true }),
+    ).toBeFocused();
+    const add = section.getByRole("button", { name: SECRETS_WORDS.add, exact: true });
+    await pressKey(add, "Enter");
+    await ready(section.getByRole("button", { name: "Cancel", exact: true }));
+    // While the form is open, Add is refused and says why.
+    await expect(add).toHaveAttribute("aria-disabled", "true");
+    await expect(add).toHaveAttribute("aria-description", /.+/);
+    await section.getByLabel(SECRETS_WORDS.name, { exact: true }).fill(LABEL);
+    await section.getByLabel(SECRETS_WORDS.value, { exact: true }).fill(TOKEN);
+    await pressKey(section.getByRole("button", { name: SECRETS_WORDS.save, exact: true }), "Enter");
+    await expect(section.getByRole("status")).toHaveText(SECRETS_WORDS.saved);
+    await runFromSearch(app, page, "settings.secrets");
+    await expect(
+      section.getByRole("heading", { name: SECRETS_WORDS.title, exact: true }),
+    ).toBeFocused();
+    await ready(add);
+    await pressKey(section.locator("summary").filter({ hasText: LABEL }), "Enter");
+    await ready(section.getByRole("button", { name: SECRETS_WORDS.replace, exact: true }));
+    await ready(section.getByRole("button", { name: SECRETS_WORDS.forget, exact: true }));
+    await secretsArea(page, "copy");
+    await ready(
+      section.getByRole("button", { name: SECRETS_RECOVERY_WORDS.saveButton, exact: true }),
+    );
+    await ready(
+      section.getByRole("button", { name: SECRETS_RECOVERY_WORDS.restoreButton, exact: true }),
+    );
+    expect(
+      await app.evaluate(() => (globalThis as SecretsJourneyGlobal).secretsJourney.confirmations),
+    ).toBe(0);
+  } finally {
+    try {
+      await app.evaluate(() =>
+        (globalThis as SecretsJourneyGlobal).secretsJourney.finishViewRead?.(),
+      );
+    } finally {
+      await launched.close();
+    }
+  }
+});
+
+// INF-4867, approved layout A: search belongs to secrets, and Back gives it back unchanged.
+// Real controller, browser metadata and IPC in an isolated home; no site or Keychain access.
+test("Secrets keeps site rules visible and returns keyboard focus from recovery", async () => {
+  const launched = await launchSecrets();
+  const { app, page, userDataDir } = launched;
+  const section = settingsSection(page, "secrets");
+  const site = "docs.example";
+  try {
+    new WebSignIns(join(userDataDir, "web-sign-ins")).record(site, { automatic: false });
+    await resizeWindow(app, page, await minimumWindowSize(app));
+    await runFromSearch(app, page, "settings.secrets");
+    const search = section.getByRole("textbox", { name: SECRETS_WORDS.search, exact: true });
+    const add = section.getByRole("button", { name: SECRETS_WORDS.add, exact: true });
+    await expect(add).toBeVisible();
+    await expect(search).toHaveCount(0);
+    await pressKey(add, "Enter");
+    await section.getByLabel(SECRETS_WORDS.name, { exact: true }).fill(LABEL);
+    await section.getByLabel(SECRETS_WORDS.value, { exact: true }).fill(TOKEN);
+    await pressKey(section.getByRole("button", { name: SECRETS_WORDS.save, exact: true }), "Enter");
+    await expect(search).toBeVisible();
+    await search.fill("Nonmatching name");
+    await expect(section.getByText(SECRETS_WORDS.noMatch, { exact: true })).toBeVisible();
+    const row = section.locator(`[data-website-sign-in="${site}"]`);
+    const summary = row.locator("summary");
+    await expect(summary).toContainText(ASK_EACH_TIME_LABEL);
+    await expect(row.getByRole("combobox")).toBeHidden();
+    const footer = section.getByRole("button", { name: SECRETS_WORDS.management, exact: true });
+    const back = section.locator("[data-secrets-management-back]");
+    await pressKey(footer, "Enter");
+    await expect(back).toBeFocused();
+    await secretsArea(page, "copy");
+    await expect(
+      section.getByRole("region", { name: SECRETS_RECOVERY_WORDS.region }),
+    ).toBeVisible();
+    await pressKey(back, "Enter");
+    await expect(footer).toBeFocused();
+    await expect(search).toHaveValue("Nonmatching name");
+    await pressKey(footer, "Tab");
+    await expect(summary).toBeFocused();
+    await pressKey(summary, "Enter");
+    const rule = row.getByRole("combobox");
+    await expect(rule).toBeVisible();
+    await rule.selectOption({ label: USE_WITHOUT_ASKING_LABEL });
+    await expect(summary).toContainText(USE_WITHOUT_ASKING_LABEL);
+    await pressKey(summary, "Enter");
+    await expect(rule).toBeHidden();
+    await expect(summary).toContainText(USE_WITHOUT_ASKING_LABEL);
+    expect(await overflows(section)).toBe(0);
+  } finally {
+    await launched.close();
+  }
+});

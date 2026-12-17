@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "custom-api-first-mate-heading",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "A custom connection's model list heads its first mate column FIRST MATE",
+      "body": "In Settings, Intelligence, a custom connection's model list now heads the column of First mate choices FIRST MATE, in two words, as the rest of the app writes first mate. It read FIRSTMATE before. Only English changes.",
+      "picture": {
+        "dark": "custom-api-first-mate-heading-dark.webp",
+        "light": "custom-api-first-mate-heading-light.webp",
+        "alt": "A custom connection in Settings, Intelligence, under the Connection file row: its model list headed MODEL, STATUS and FIRST MATE above two models, each with a First mate choice."
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

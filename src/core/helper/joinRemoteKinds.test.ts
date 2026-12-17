@@ -42,6 +42,7 @@ async function joinUnder(kinds: readonly string[], at: string) {
     },
     launcher: { executable: "/Applications/Infinitary.app/Contents/MacOS/Infinitary", args: [] },
     serviceManager: { launchctl: async () => ({ ok: true, output: "" }) },
+    homeDir: scratchDir("infinitary-join-kinds-user-"),
     backgroundEnv: {},
     env: { INFINITARY_MANAGED_POLICY_DIR: policyDir },
     stdin: new PassThrough(),

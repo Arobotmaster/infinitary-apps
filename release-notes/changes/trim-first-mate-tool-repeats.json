@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "trim-first-mate-tool-repeats",
+      "reason": "Shortens two internal first mate tool descriptions without changing what people see or do."
+    }
+  ]
+}

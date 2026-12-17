@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "trim-first-mate-unusable-fields",
+      "reason": "Stops serving the first mate tool text its cards cannot use or its wakes already say, and moves one rule into its delivery guide, to bring the served prompt back under its budget; nothing a person sees changes."
+    }
+  ]
+}

@@ -208,7 +208,11 @@ It carries:
   A card about no change carries no verdict and is out of the denominator; the labels file's header says what counts, and `tests/interaction-metrics.test.ts` fails when a verdict has no note.
   The gate scores each applicable card in the committed recordings; `tests/fixtures/replay/baseline.json` holds the current scores.
   It is graded `higher`, and it is not a lint.
-- **The sixth and seventh copy rows** (INF-2715): `section_question_share` and `task_verb_share`, the same cards read for the two decision rules `CARD_AUTHORING` states.
+- **The change-stakes row** (INF-13270): `change_stakes_share`, the same cards read for the stakes rule `CARD_AUTHORING` states beside the change-effect rule.
+  A recorded card recommending for or against a change, by its words or its default choice, carries `stakes`: true when its open part says how serious the problem is and what people would notice, lose or risk if the recommendation is followed, or that nothing changes for them, with `stakes_note` naming the words.
+  A card recommending no change, a merge offer with no default among them, carries no verdict and is out of the denominator; the labels file's header says what counts, and `tests/interaction-metrics.test.ts` fails when a verdict has no note.
+  It is graded `higher`, and it is not a lint.
+- **The two decision rows** (INF-2715): `section_question_share` and `task_verb_share`, the same cards read for the two decision rules `CARD_AUTHORING` states.
   A recorded decision across several sections - findings, proposals or options - carries `sections`: true when each question sits in the section it is about, and a choice among sections right after their comparison, false when they are gathered in one list away from what they ask about, with `sections_note` naming the placement.
   A recorded card that files, queues or starts a task carries `task_words`: true when "file" names only work left in the backlog, work that starts by itself is given its moment, and a decision proposing new tasks lets the captain file or start each, with `task_words_note` naming the words.
   A card without such a decision or task carries no verdict for that reading and is out of its denominator; the labels file's header says what counts, and `tests/interaction-metrics.test.ts` fails when a verdict has no note.
@@ -231,6 +235,7 @@ pnpm replay:gate
 ```
 
 replays every session under `tests/fixtures/replay/`, writes `replay-report.json`, and compares against `tests/fixtures/replay/baseline.json`.
+It then plays every session again with `--commands`, the first mate served commands in place of its tools ("The first mate's commands" in `docs/axi-commands.md`): each recorded call is written as its command's line and run through the command tool, and the same baseline judges it.
 A metric that moved in its bad direction, or became unmeasurable, exits 1 and names itself.
 It runs as a step of the `mac` lane in `.github/workflows/verify.yml` - inside every alpha, and on demand (crewmates use `github_write` for the ref their task needs; `docs/forge.md`, "Verification workflow requests"), never per PR since captain decision B (2026-09-15) - so a PR that touches any of these runs it locally before pushing:
 
@@ -325,6 +330,8 @@ An effect-free closing choice on a first mate card is the captain's own words, n
   The independently authored `handoff-approval` and `handoff-start` preserve the plan reply, closure receipt, and explicit queued start (`tests/fixtures/replay/README.md`).
 - **F8 is only measured at the replay level.**
   The workspace is a stand-in, so the check is "every spawn starts"; `WorkspaceService`'s own tests cover the git worktree path.
+- **A first mate recorded on commands plays only as commands.**
+  Its calls are `app_command` lines, which the extractors and a tools replay do not turn back into the typed tools they ran.
 - **Consult answers are recorded.**
   A consult change is exercised only through what the first mate does with the recorded answer.
 

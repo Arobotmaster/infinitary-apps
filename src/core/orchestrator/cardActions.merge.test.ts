@@ -920,6 +920,7 @@ describe("decision actions", () => {
     expect(resolved?.data).toEqual({
       cardId,
       action: "mock-clock",
+      how: "chose",
       answers,
       observation: choice?.id,
     });

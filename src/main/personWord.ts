@@ -20,7 +20,7 @@ import {
   type AccessRun,
   keepsToOwner,
   powerShellAccess,
-  readAccessList,
+  readAnsweredList,
 } from "@core/storage/ownerOnly";
 import { readLinuxInstallation } from "@core/update/linuxInstall";
 import * as m from "@shared/i18n/messages.generated";
@@ -319,7 +319,7 @@ export async function keptToOwner(
       // Matched to what was asked by their order, never by the path printed back.
       return paths.every((_, index) => {
         const sddl = answer.read[index]?.sddl;
-        return Boolean(sddl) && keepsToOwner(readAccessList(sddl as string), answer.user);
+        return Boolean(sddl) && keepsToOwner(readAnsweredList(sddl as string, answer), answer.user);
       });
     } catch {
       return false;

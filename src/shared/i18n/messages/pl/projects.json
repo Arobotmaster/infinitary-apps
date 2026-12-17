@@ -1,0 +1,125 @@
+{
+  "projectsAddressDiffers": "Aplikacja znalazła w folderze tego projektu inny adres niż ten, który zapisała.",
+  "projectsAddressKept": "Dopóki nie zastosujesz zmiany, projekt zachowuje zapisany adres.",
+  "projectsContributionBuildLocally": {
+    "plural": "count",
+    "one": "{count} zadanie w projekcie {project} jest teraz budowane lokalnie, bez pull requesta.",
+    "few": "{count} zadania w projekcie {project} są teraz budowane lokalnie, bez pull requesta.",
+    "many": "{count} zadań w projekcie {project} jest teraz budowanych lokalnie, bez pull requesta.",
+    "other": "{count} zadania w projekcie {project} jest teraz budowane lokalnie, bez pull requesta."
+  },
+  "projectsHost": "hosting projektu",
+  "projectsMoveAfterNew": "Własny projekt ({key})",
+  "projectsMoveAfterRevive": "Znowu własny projekt ({key})",
+  "projectsMoveApply": "Zastosuj przeniesienie",
+  "projectsMoveAsks": {
+    "plural": "count",
+    "one": "Twój pierwszy oficer prosi o przeniesienie tego repozytorium. Nic nie zostanie przeniesione, dopóki nie klikniesz „Zastosuj przeniesienie”.",
+    "few": "Twój pierwszy oficer prosi o przeniesienie tych repozytoriów. Nic nie zostanie przeniesione, dopóki nie klikniesz „Zastosuj przeniesienie”.",
+    "many": "Twój pierwszy oficer prosi o przeniesienie tych repozytoriów. Nic nie zostanie przeniesione, dopóki nie klikniesz „Zastosuj przeniesienie”.",
+    "other": "Twój pierwszy oficer prosi o przeniesienie tych repozytoriów. Nic nie zostanie przeniesione, dopóki nie klikniesz „Zastosuj przeniesienie”."
+  },
+  "projectsMoveAutomations": {
+    "plural": "count",
+    "one": "{count} automatyzacja dotycząca projektów, które znikają z listy, będzie odtąd dotyczyć projektu {project}.",
+    "few": "{count} automatyzacje dotyczące projektów, które znikają z listy, będą odtąd dotyczyć projektu {project}.",
+    "many": "{count} automatyzacji dotyczących projektów, które znikają z listy, będzie odtąd dotyczyć projektu {project}.",
+    "other": "{count} automatyzacji dotyczącej projektów, które znikają z listy, będzie odtąd dotyczyć projektu {project}."
+  },
+  "projectsMoveColumnAfter": "Po twoim kliknięciu",
+  "projectsMoveColumnNow": "Projekt teraz",
+  "projectsMoveColumnRepository": "Repozytorium",
+  "projectsMoveDirections": "Wytyczne zapisane dla dowolnego repozytorium w projekcie {project} będą odtąd dotyczyć każdego z nich, także tych.",
+  "projectsMoveFileRules": {
+    "plural": "count",
+    "one": "{count} automatyzacja z plików przenoszonych repozytoriów przechodzi do projektu {project} wyłączona; włącz ją tam ponownie.",
+    "few": "{count} automatyzacje z plików przenoszonych repozytoriów przechodzą do projektu {project} wyłączone; włącz tam ponownie każdą z nich.",
+    "many": "{count} automatyzacji z plików przenoszonych repozytoriów przechodzi do projektu {project} wyłączonych; włącz tam ponownie każdą z nich.",
+    "other": "{count} automatyzacji z plików przenoszonych repozytoriów przechodzi do projektu {project} wyłączone; włącz tam ponownie każdą z nich."
+  },
+  "projectsMoveFinishedTasks": {
+    "plural": "count",
+    "one": "{count} ukończone zadanie przechodzi razem z nim, z zachowaniem kluczy.",
+    "few": "{count} ukończone zadania przechodzą razem z nim, z zachowaniem kluczy.",
+    "many": "{count} ukończonych zadań przechodzi razem z nim, z zachowaniem kluczy.",
+    "other": "{count} ukończonego zadania przechodzi razem z nim, z zachowaniem kluczy."
+  },
+  "projectsMoveKeeps": "Każde zachowuje swoją nazwę, folder i ustawienia.",
+  "projectsMoveLeaves": {
+    "plural": "count",
+    "one": "Ten projekt znika z listy projektów i nikt nie może ponownie użyć jego prefiksu:",
+    "few": "Te {count} projekty znikają z listy projektów i nikt nie może ponownie użyć ich prefiksów:",
+    "many": "Tych {count} projektów znika z listy projektów i nikt nie może ponownie użyć ich prefiksów:",
+    "other": "Te projekty ({count}) znikają z listy projektów i nikt nie może ponownie użyć ich prefiksów:"
+  },
+  "projectsMoveListMore": {
+    "plural": "count",
+    "one": "{first} i jeszcze {count}",
+    "few": "{first} i jeszcze {count}",
+    "many": "{first} i jeszcze {count}",
+    "other": "{first} i jeszcze {count}"
+  },
+  "projectsMoveListTwo": "{first} i {second}",
+  "projectsMoveNoOpenTask": "Żadne otwarte zadanie nie jest przenoszone.",
+  "projectsMoveNoTask": "Żadne zadanie nie jest przenoszone.",
+  "projectsMoveNotNow": "Nie teraz",
+  "projectsMoveOpenTasks": {
+    "plural": "count",
+    "one": "{count} otwarte zadanie dołącza do projektu {project}, z zachowaniem kluczy:",
+    "few": "{count} otwarte zadania dołączają do projektu {project}, z zachowaniem kluczy:",
+    "many": "{count} otwartych zadań dołącza do projektu {project}, z zachowaniem kluczy:",
+    "other": "{count} otwartego zadania dołącza do projektu {project}, z zachowaniem kluczy:"
+  },
+  "projectsMoveTitleInto": "Przenieść {repositories} do projektu {project}?",
+  "projectsMoveTitleOwn": "Przenieść {repositories} do własnego projektu?",
+  "projectsPickerAll": "Wszystkie projekty",
+  "projectsPickerCancel": "Anuluj",
+  "projectsPickerClear": "Wyczyść",
+  "projectsPickerCount": {
+    "plural": "count",
+    "one": "Wybrano {count} z {total}",
+    "few": "Wybrano {count} z {total}",
+    "many": "Wybrano {count} z {total}",
+    "other": "Wybrano {count} z {total}"
+  },
+  "projectsPickerList": "Projekty",
+  "projectsPickerNoMatch": "Żaden projekt nie pasuje",
+  "projectsPickerNone": "Wybierz co najmniej jeden projekt",
+  "projectsPickerSave": "Zapisz",
+  "projectsPickerSearch": "Szukaj po nazwie lub prefiksie",
+  "projectsPickerSelectShown": "Zaznacz wszystkie pokazane",
+  "projectsPickerSelected": "Wybrane projekty",
+  "projectsSetupBatchAdd": "Dodaj projekty",
+  "projectsSetupBatchLead": "Twój pierwszy oficer prosi o dodanie tych projektów. Odznacz te, które chcesz pominąć, albo otwórz wiersz, aby zmienić jego ustawienia. Nic się nie zmieni, dopóki nie klikniesz „Dodaj projekty”.",
+  "projectsSetupBatchListLegend": "Projekty do dodania",
+  "projectsSetupBatchSuggested": "Sugerowane",
+  "projectsSetupBatchTitle": {
+    "plural": "count",
+    "one": "Dodać {count} projekt?",
+    "few": "Dodać {count} projekty?",
+    "many": "Dodać {count} projektów?",
+    "other": "Dodać {count} projektu?"
+  },
+  "projectsSetupBatchWork": "Po ich dodaniu twój pierwszy oficer uruchomi tę pracę: {work}",
+  "projectsSetupDeliveryDirectPr": "Pull requesty",
+  "projectsSetupDeliveryLocalOnly": "Scalenie lokalne",
+  "projectsSetupDeliveryQueuePr": "Zbiorcze pull requesty",
+  "projectsSetupLeftFolder": "Jego folder nadal jest w twoim folderze projektów, więc dodanie go połączy ten folder, zamiast klonować drugą kopię.",
+  "projectsSetupWorkLead": "„Uruchom” doda {name} do twoich projektów, a członek załogi zacznie pracę. Nic się nie zmieni, dopóki nie klikniesz „Uruchom”.",
+  "projectsSetupWorkLeadInto": "„Uruchom” doda repozytorium {name} do projektu {project} (prefiks {key}), a członek załogi zacznie pracę. Nic się nie zmieni, dopóki nie klikniesz „Uruchom”.",
+  "projectsSetupWorkStart": "Uruchom",
+  "projectsSetupWorkSuggested": "Sugerowane ustawienia · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkTitleClone": "{work} w klonie repozytorium {name}?",
+  "projectsSetupWorkTitleFolder": "{work} w folderze {name}?",
+  "projectsSetupWorkTitleNew": "{work} w nowym projekcie?",
+  "projectsTagCount": {
+    "plural": "count",
+    "one": "{count} projekt",
+    "few": "{count} projekty",
+    "many": "{count} projektów",
+    "other": "{count} projektu"
+  },
+  "projectsTagTitle": "Pokazywane tylko w projektach: {projects}",
+  "projectsWorkingBranchMissing": "Gałęzi {branch} nie ma tam, gdzie znajduje się ten projekt, więc praca nie może się od niej zacząć.",
+  "projectsWorkingBranchUpdate": "Komputer {name} wymaga aktualizacji, zanim nowa praca będzie mogła zacząć się od gałęzi {branch}."
+}

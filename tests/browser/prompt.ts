@@ -60,3 +60,12 @@ export function pastePictures(
     new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
   );
 }
+
+/** Pastes `text` into a message field as the clipboard gives it, its line endings as they are. */
+export function pasteText(field: HTMLElement, text: string): void {
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", text);
+  field.dispatchEvent(
+    new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+  );
+}

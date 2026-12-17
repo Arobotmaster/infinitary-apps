@@ -39,6 +39,7 @@ import {
   type RunningJob,
   timedWaitOver,
 } from "./jobWakes";
+import { stoppedKeptMerge } from "./keptMergeStop";
 import { keptMergeRestsNow } from "./mergeAuthorization";
 import { NextMove } from "./nextMove";
 import { recoveredWake, stillDownOnce, stillDownWake } from "./outageWakes";
@@ -137,7 +138,7 @@ export type { RunningJob } from "./jobWakes";
 /** What the ladder needs from the supervisor that composes it. */
 export type IdleLadderHost = Pick<
   import("./idleDependencySteers").DependencySteersHost,
-  "batchOf" | "stackDisposition"
+  "batchOf" | "stackDisposition" | "batchStanding"
 > & {
   /** The host's one clock (the ticker's). */
   now: () => number;
@@ -312,9 +313,8 @@ export class IdleLadder {
     const answerReady = this.host.answerNoteForTask?.(taskId) !== undefined;
     const putOff = this.host.putOff?.(taskId);
     // A wait its crewmate declared is the captain's turn while a card of
-    // the task is on their stack or they put it aside, unless a round cap stands, whose
-    // card the Firstmate owes. With no card up he has nothing to answer, so
-    // its gate is a card the Firstmate owes as well (INF-11).
+    // the task is on their stack or they put it aside. With no card up he has
+    // nothing to answer, so its gate is a card the Firstmate owes (INF-11).
     const captainWait = waitingOnCaptain && screen.any;
     // A browser in the captain's hands wakes its crewmate when he returns it.
     const browserWithCaptain = this.host.browserWithCaptain?.(taskId) === true;
@@ -720,7 +720,15 @@ export class IdleLadder {
   /** The stall card's Nudge: the nudge, naming the newest note up on the task, as rung 1 does. */
   nudgeFor(taskId: string): TypedWake {
     const record = this.host.tasks.get(taskId);
-    return idleNudge(false, this.noteFor(taskId), declaredStep(record), [], deliversAnswer(record));
+    return idleNudge(
+      false,
+      this.noteFor(taskId),
+      declaredStep(record),
+      [],
+      deliversAnswer(record),
+      false,
+      stoppedKeptMerge(record?.delivery),
+    );
   }
 
   private cardOpen(id: string): boolean {
@@ -1214,6 +1222,7 @@ export class IdleLadder {
       waiting,
       deliversAnswer(record),
       waiting.some((card) => this.host.ownMergeCard?.(card.id) !== undefined),
+      stoppedKeptMerge(record.delivery),
     );
     this.host.tasks.turns.recordRecovery(record.id, { rung: 1, count: 0, at: now });
     this.host.recordSort(
@@ -1456,13 +1465,13 @@ export class IdleLadder {
    * Keep an active task's `captain` gate true to what holds it (the owner's
    * call 3 on the primitives review; docs/task-graph.md "Gates"): the card
    * with actions that is up on it - the one the gate already names while it
-   * stays up, else the newest - or, with no card, a round cap that stands
-   * (ref the head it was reached at), or else a wait on the captain its
-   * crewmate declared in its report (ref the card it named, its reason the
-   * crewmate's; FI3-435). With none of them there is no captain gate. Every card placement and departure, cap and answer runs this,
-   * and the sweep runs it on every active row to heal a crash between two
-   * writes. A change on an idle record is an act on it - a card the captain
-   * answered or closed, a cap placed - so the idle clock restarts there:
+   * stays up, else the newest - or, with no card, an answer note waiting to
+   * be read, or else a wait on the captain its crewmate declared in its
+   * report (ref the card it named, its reason the crewmate's; FI3-435).
+   * With none of them there is no captain gate. Every card placement and
+   * departure and answer runs this, and the sweep runs it on every active
+   * row to heal a crash between two writes. A change on an idle record is an
+   * act on it - a card the captain answered or closed - so the idle clock restarts there:
    * the first rung acts ten minutes after the close, not on the next tick.
    * Rung 3 stays terminal. A timed wait is left to the sweep.
    */

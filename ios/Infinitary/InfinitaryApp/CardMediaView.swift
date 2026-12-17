@@ -85,7 +85,10 @@ struct CardMediaView: View {
     private var pager: some View {
         HStack {
             Button(PhoneMessages.phoneMediaPreviousPicture()) { page(to: at - 1) }.disabled(at == 0)
-            let count = Text(PhoneMessages.phoneMediaPicturePosition(count: max(pictures.count, 2), position: String(at + 1)))
+            // The message writes the total in the phone region's digits, ungrouped, so the place is written alike: in
+            // Egypt's Arabic ٢ من ٣, never 2 من ٣ (INF-14151).
+            let place = (at + 1).formatted(.number.locale(PhoneFormats.locale).grouping(.never))
+            let count = Text(PhoneMessages.phoneMediaPicturePosition(count: max(pictures.count, 2), position: place))
             // Equal-width digits keep the kept row's count as wide as the shown row's, so both wrap alike.
             if selected != nil { count.monospacedDigit() } else { count }
             // INF-7148: the card's own name for the picture's column or section, such as After.

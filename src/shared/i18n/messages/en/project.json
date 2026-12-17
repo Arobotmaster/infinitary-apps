@@ -20,6 +20,7 @@
   "projectFilesFaultsTitle": "Faults in the project's files at {commit}",
   "projectFilesHeldRule": "The {rule} rule keeps its last applied version.",
   "projectFilesHeldSettings": "The settings keep their last applied version.",
+  "projectFilesLearnMore": "Learn more",
   "projectFilesMergeAdd": "Merging adds the {rule} rule, turned off.",
   "projectFilesMergeBoth": "Merging changes the {rule} rule's prompt and its name or times.",
   "projectFilesMergeChecksOff": "Merging stops requiring pull request checks for this repository.",

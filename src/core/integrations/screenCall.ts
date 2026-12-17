@@ -1,4 +1,5 @@
 import type { IntegrationAllowance } from "@shared/writeAsk";
+import { type IntegrationYeses, scopeOf } from "../yeses/integrationYeses";
 import type { IntegrationAskStore } from "./askStore";
 import type { IntegrationActionSpec, IntegrationAnswer } from "./binding";
 import {
@@ -6,11 +7,9 @@ import {
   type InsideJobInput,
   type InsideJobModels,
   jobYeses,
-  type ScreenedCall,
   screenedRequest,
   screenInsideJob,
 } from "./insideJob";
-import { type IntegrationYeses, scopeOf } from "./yeses";
 
 /**
  * The integrations service's side of a request inside a job (INF-7339 piece
@@ -50,7 +49,7 @@ export async function screenCall(
   if (!host.asks || !models.allowsUse(INSIDE_JOB_USE)) return undefined;
   if (typeof reason !== "string" || !reason.trim()) return undefined;
   if (declined(host.asks, taskId, ref, spec.name)) return undefined;
-  const request = screenedRequest(scopeOf(spec, input), input as ScreenedCall);
+  const request = screenedRequest(scopeOf(spec, input));
   if (!request) return undefined;
   const yeses = jobYeses(host.yeses.taskYeses(taskId, ref, spec));
   if (yeses.length === 0) return undefined;

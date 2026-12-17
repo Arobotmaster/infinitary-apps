@@ -15,7 +15,7 @@ import type { BrowserNode } from "./outline";
 const KEY = ["github", "pat", "11FIXTURE0INVENTED0NOT0A0KEY0000000"].join("_");
 
 /** The page a provider shows once a key is made: a line with the key and a button that names it. */
-function keyNodes(): BrowserNode[] {
+function keyNodes(key = KEY): BrowserNode[] {
   return [
     {
       id: "1",
@@ -37,7 +37,7 @@ function keyNodes(): BrowserNode[] {
     {
       id: "3",
       role: "StaticText",
-      name: `Your key: ${KEY}`,
+      name: `Your key: ${key}`,
       ignored: false,
       childIds: [],
       properties: {},
@@ -45,27 +45,27 @@ function keyNodes(): BrowserNode[] {
     {
       id: "4",
       role: "button",
-      name: `Copy ${KEY}`,
+      name: `Copy ${key}`,
       ignored: false,
       childIds: [],
       target: 41,
-      properties: { description: `Copies ${KEY}` },
+      properties: { description: `Copies ${key}` },
     },
   ];
 }
 
 /** The page shows a new key; with `handBack` the captain held the browser while it appeared. */
-async function shownKey(handBack = true) {
+async function shownKey(handBack = true, key = KEY) {
   const h = harness();
   const browser = h.browsers.forTask("t1");
   await browser.navigate({ url: "https://keys.example/" });
   const page = h.pages[0] as FakePage;
   const handle = { session: h.browsers.session, generation: 1 };
   if (handBack) await h.browsers.takeControl("t1", handle);
-  page.nodeList = keyNodes();
+  page.nodeList = keyNodes(key);
   page.boxes.set(41, { x: 10, y: 300, width: 60, height: 30 });
-  page.pageTitle = `Token ${KEY}`;
-  page.current = `https://keys.example/tokens/${KEY}?tab=new`;
+  page.pageTitle = `Token ${key}`;
+  page.current = `https://keys.example/tokens/${key}?tab=new`;
   if (handBack) await h.browsers.returnControl("t1", handle);
   return { ...h, browser, page, handle };
 }
@@ -228,5 +228,48 @@ describe('a key the page shows after a handback (docs/task-browser.md, "A signed
     expect(read.text).toContain(`text "Your key: ${KEY}"`);
     expect(read.text).not.toContain(KEY_HIDDEN);
     expect(read.text).not.toContain(KEYS_HIDDEN_WORDS);
+  });
+});
+
+/**
+ * Invented keys in the two formats Google issues to a person: an OAuth
+ * client's secret, which the Google integration lets a person bring, and an
+ * API key. Built here so no file holds one whole.
+ */
+const GOOGLE_KEYS = [
+  { issued: "an OAuth client secret", key: ["GOCSPX", "Fixture0Invented0NotAKey0000"].join("-") },
+  { issued: "an API key", key: ["AIza", "SyFixture0Invented0NotAKey000000000"].join("") },
+];
+
+describe.each(GOOGLE_KEYS)("Google's $issued shown after a handback", ({ key }) => {
+  it("reads in a text line as hidden", async () => {
+    const { browser } = await shownKey(true, key);
+    const read = await browser.inspect({});
+    expect(read.text).toContain(`text "Your key: ${KEY_HIDDEN}"`);
+    expect(read.text).not.toContain(key);
+  });
+
+  it("reads in a control's name as hidden", async () => {
+    const { browser } = await shownKey(true, key);
+    const read = await browser.inspect({});
+    expect(read.text).toContain(`button "Copy ${KEY_HIDDEN}"`);
+    expect(read.text).not.toContain(key);
+  });
+
+  it("reads in a full passage as hidden", async () => {
+    const { browser } = await shownKey(true, key);
+    const read = await browser.inspect({});
+    const ref = /\[(g\d+:e\d+)\]/.exec(read.text)?.[1] as string;
+    const passage = await browser.inspect({ ref });
+    expect(passage.text).toContain(`Full text of button "Copy ${KEY_HIDDEN}"`);
+    expect(passage.text).toContain(`title: "Copies ${KEY_HIDDEN}"`);
+    expect(passage.text).not.toContain(key);
+  });
+
+  it("is never found in a search", async () => {
+    const { browser } = await shownKey(true, key);
+    const found = await browser.inspect({ find: key });
+    expect(found.text).toContain(`No line holds ${JSON.stringify(key)}.`);
+    expect(found.text.replace(JSON.stringify(key), "")).not.toContain(key);
   });
 });

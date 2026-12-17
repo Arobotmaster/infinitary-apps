@@ -42,13 +42,27 @@ export function startCompileCache(dataDir: string, build: string): (() => void) 
 }
 
 /**
- * The build a cache folder belongs to: the app's version and the main entry
- * file's size and time, so a development rebuild under the same version gets
- * a folder of its own too.
+ * The build a cache folder belongs to: the app's version and the size and
+ * time of the file that holds the main entry, so a development rebuild under
+ * the same version gets a folder of its own too.
  */
 export function compileCacheBuild(
   version: string,
   entry: { size: number; mtimeMs: number },
 ): string {
   return `${version}-${entry.size}-${Math.trunc(entry.mtimeMs)}`.replace(/[^\w.-]/g, "_");
+}
+
+/**
+ * The file whose size and time name the build of the main entry at `entry`.
+ * An installed app packs its code in `app.asar`, and Electron answers a file
+ * inside that archive with the time this process opened the archive, so the
+ * entry's own time would name a new folder at every start, each start
+ * removing the last one's. So the archive itself names it, read as the file
+ * it is (`statSync` from src/core/plainFs.ts), and every start of one
+ * installed build reads the same folder; a development build's entry is a
+ * file of its own and names it.
+ */
+export function compileCacheFileOf(entry: string): string {
+  return /^(.*?\.asar)(?=[\\/])/.exec(entry)?.[1] ?? entry;
 }

@@ -36,6 +36,23 @@ describe("claudePass", () => {
   });
 });
 
+// INF-13677's approved plan, part `commands-words-less-output`: a Claude crewmate served commands
+// is told a bash call running only the app's tool commands needs no description, so the gate must
+// pass that call and key it from its command line alone, as it does a call that carries one.
+it("passes and keys a Claude task command the same with or without its description", () => {
+  const command = "infinitary-task-axi progress --text 'Rebased onto main'";
+  const bare = gateAction("claude", "Bash", { command }, claudePass(cwd, "Bash", { command }));
+  const described = gateAction(
+    "claude",
+    "Bash",
+    { command, description: "Note progress" },
+    claudePass(cwd, "Bash", { command, description: "Note progress" }),
+  );
+  expect(bare.pass).toBe("app");
+  expect(described.pass).toBe("app");
+  expect(actionKey(bare)).toBe(actionKey(described));
+});
+
 describe("piPass", () => {
   const app = new Set(["report", "emit_card"]);
   it("passes Pi's reads, inside edits and the session's app tools", () => {

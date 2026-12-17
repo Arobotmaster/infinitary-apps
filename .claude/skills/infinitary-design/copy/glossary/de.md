@@ -46,6 +46,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | builder (the crewmate whose change a review reads) | Ersteller | The crewmate whose change a review reads; "der Anbieter des Erstellers". |
 | built in place | direkt im Ordner gebaut | Says where the work happened without "in place" jargon. |
 | Calendar, Drive, Docs, Sheets (Google's products) | Kalender, Drive, Docs, Tabellen | Google's own German names; Gmail stays Gmail. |
+| call (a voice call with the first mate) | Anruf | Masculine; the same word as an integration's "Aufruf" would blur the two, so a voice call is always "Anruf". |
 | call (one request an integration action sends) | Aufruf | Masculine; "{place} hat den Aufruf gestoppt". |
 | Can run your first mate, Runs your first mate (a computer's switches) | Kann deinen ersten Offizier ausführen; Führt deinen ersten Offizier aus | Same verb as the runner's fixed reason. |
 | captain | Kapitän | The usual word a ship's crew uses; masculine default form, see Register. |
@@ -89,6 +90,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | estimated (Usage) | geschätzt | |
 | evidence | Belege | "Widersprüchliche Belege" |
 | exclusive full screen (a game's display mode) | exklusives Vollbild | As games name it in their display settings. |
+| exempt (from a host's rule set) | ausgenommen | The rule set applies none of its rules to that sign-in. |
 | extra usage (Claude's credits past the allowance) | zusätzliche Nutzung | |
 | feed / activity | Aktivität | |
 | feedback (/feedback, to Infinitary's maker) | Feedback | "Feedback senden"; the card's button is "Feedback absenden". |
@@ -100,11 +102,12 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | folder picker (the computer's own) | Ordnerauswahl | What Work in a folder on my computer opens: "die Ordnerauswahl deines Computers". |
 | font (Settings → Appearance) | Schrift | |
 | forget (a computer, on the phone) | vergessen | Pairs with "Verlassen" for Leave. |
+| frame (a frame inside a web page) | Frame | Masculine, plural "Frames", as German web docs say it; in the administrator guide's section on the crew's browser. |
 | Full access | Voller Zugriff | a Crew actions mode |
 | gate (what work passes before it merges) | Kontrolle | Kept apart from "Überprüfungen" and "Review". |
 | Group Policy (Windows) | Gruppenrichtlinie | Windows' own German word. |
 | harness (the program the crew runs in, which enforces its rules) | Laufumgebung | Feminine; "Infinitary ist seine eigene Laufumgebung". |
-| header (a request header) | Header | Masculine, plural "Header"; only in the custom API form and the usage reporting form. |
+| header (a request header) | Header | Masculine, plural "Header"; in the custom API form, the usage reporting form, Settings → General's organization rows for the crew's browser and the administrator guide. |
 | heartbeat (the metric a computer sends its collector) | Heartbeat | Masculine; the established IT word. |
 | held (a batch that stopped) | angehalten | "Bündel angehalten", "Seit {since} angehalten"; "pausiert" stays for what a person pauses. |
 | hold (on a task) | zurückhalten | "sobald sie nicht mehr zurückgehalten wird" instead of a noun |
@@ -126,6 +129,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | Leave (a device) | Verlassen | "{name} hat deine Geräte verlassen." |
 | level (premium / high / medium / low) | Stufe | Settings → Models places; "model slots" is Modellstufen, never Slots. |
 | live validation | Live-Prüfung | Trying the change for real; kept apart from "Überprüfungen". |
+| live voice / live voice model | Live-Sprache / Live-Sprachmodell | Settings → Intelligence's section for speech-to-speech models such as Grok Voice and Gemini Live. |
 | log (a check's kept output) | das Log | "Protokoll" already names the task's record. |
 | loopback (a computer's own network address) | Loopback | Neuter ("das Loopback"); the computer's own network address. |
 | main message | Hauptnachricht | |
@@ -143,6 +147,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | middle half (Usage, Cost per task) | mittlere Hälfte | The band between the quarter and three-quarter marks of a week's tasks. |
 | model | Modell | |
 | Models board | Modelltafel | The board of models under Intelligenz in the settings. |
+| mount (a FUSE file system's, on Linux) | Mount | Masculine, plural "Mounts"; the Linux word, kept. |
 | Not now | Nicht jetzt | |
 | note (a comment pointed at part of a card) | Notiz | The queued comment, "2 Notizen senden"; a note card stays "Hinweis". |
 | on pace / empty (allowance verdicts) | im Plan / leer | "leer in 2h", "jetzt leer". |
@@ -165,6 +170,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | preset (keyboard) | Vorlage | |
 | priority: urgent / high / normal / low (a task's) | Dringend / Hoch / Normal / Niedrig | The record's Priority cell, the priority mark's label and Tasks' By priority headers; normal shows only as a header. |
 | project | Projekt | |
+| project files (a repository's `.infinitary` folder) | Projektdateien | The docs page and glossary entry for the folder. |
 | prompt (an automation's words) | Nachricht | What the first mate gets; plain word over "Prompt". |
 | provider | Anbieter | |
 | pull request | Pull Request | Masculine, as GitHub's German docs say it ("der Pull Request"). |
@@ -190,6 +196,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | reviewer (the one Automatic review uses) | Reviewer | Masculine ("der Reviewer"), matching "das Review". |
 | revision (of a knowledge entry) | Revision | "Revision 3"; kept apart from "Version" |
 | rigor levels: Quick, Default, Careful | Schnell, Standard, Sorgfältig | "{care} rigor" is "Sorgfalt: {care}". |
+| rule set (the host's own) | Regelsatz | GitHub's German docs. |
 | run (of an automation) | Lauf, laufen | "Nächster Lauf", "Zuletzt gelaufen", "Läuft". |
 | Runbooks | Leitfäden | Plain word for a settings section a non-developer reads. |
 | Runs on | Läuft auf | |
@@ -208,11 +215,13 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | stop | stoppen | |
 | story (a change's) | Geschichte | |
 | subscription | Abo | The short everyday word. |
+| tablet | Tablet | Neuter ("das Tablet"); an iPad or an Android tablet. |
 | tag (a name a project gives one commit, such as v1.2.0) | Tag | Git's own word, kept as in German developer tools; neuter, "das Tag". "Ein Tag erreicht" for work a tag holds. |
 | tag (a project's name for a kind of task) | Tag | The loanword the app's catalog already uses and German software commonly says; neuter ("das Tag", "ein Tag"), plural "Tags". Tagging a task is "taggen" ("getaggt"), and a task "trägt" its tags. |
 | task | Aufgabe | Feminine. |
 | task board | Aufgabenboard | "Board" alone for the board itself. |
 | task key (a project's task numbering, "INF") | Aufgabenkürzel, Kürzel | Kept apart from "Schlüssel", which is a key that unlocks something. |
+| tenant (a Microsoft Entra tenant) | Mandant | Microsoft's own German word ("Mandanteneinschränkungen"); in the administrator guide's section on the crew's browser. |
 | Text size; Text Size, Control Center (iOS's own names) | Textgröße; Textgröße, Kontrollzentrum | iOS's own German names for the control. |
 | the checks | die Überprüfungen | GitHub's German docs say "Überprüfungen" and "Statusüberprüfungen". |
 | the checks are running | die Überprüfungen laufen | |
@@ -221,7 +230,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | the project's host | der Host des Projekts | |
 | the record (a task's record) | das Protokoll, Aufgabenprotokoll | A record of every task. |
 | Theme: Device / Dark / Light | Darstellung: Gerät / Dunkel / Hell | Kept apart from "Erscheinungsbild" (Appearance). |
-| this computer | dieser Computer | |
+| this computer | dieser Computer | Use only on that computer’s own screen in copy specific to that screen. Use its name on other screens, in shared copy and on the docs site. If the name is unknown, use a fallback from the [Vocabulary](../Vocabulary.prompt.md). |
 | thread (a card's replies) | Verlauf | |
 | token (a sign-in token a command prints) | Token | Neuter ("das Token"); only in the custom API form, plural "Tokens" for counted model tokens. |
 | turn (one answer a model serves) | Durchgang | „diesen Durchgang übernehmen“; kept apart from a run (Lauf). |
@@ -235,6 +244,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | Waiting on you (board lane) | Wartet auf dich | |
 | web search (Settings > Intelligence list) | Websuche | Exa Free keeps its own name. |
 | where the project lives | wo das Projekt liegt | "dort, wo das Projekt liegt". |
+| workflow run (GitHub Actions) | Workflow-Lauf | Masculine; "Ein Workflow-Lauf schlägt fehl"; the workflow itself stays "Workflow". |
 | working copy | Arbeitskopie | Replaces worktree. |
 | workspace (the personal one) | Arbeitsbereich | Kept apart from "Arbeitskopie". |
 | Wrapped (the Usage view) | Wrapped | The feature's name, never translated. |

@@ -11,6 +11,7 @@ import {
 import { CODE_STEP_WORDS, COPILOT_PROVIDER_ID } from "../../src/shared/providers";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedAccountAuth, seedAccountRegistry, seedAccountStore } from "./accountFixtures";
+import { startStubCopilot } from "./copilotAllowance";
 import { type LaunchedApp, launchApp } from "./launch";
 import { minimumWindowSize, resizeWindow } from "./layout";
 import { windowShot } from "./pictures";
@@ -148,7 +149,9 @@ test("the first screen's Copilot chip goes straight to the code, by keys, throug
     await resizeWindow(app, page, { width: 1180, height: 760 });
 
     await pressKey(primary, "Enter");
-    await expect(step.getByRole("status")).toHaveText(FORGE_SECTION_WORDS.copied);
+    await expect(step.locator("[data-code-step-line]").getByRole("status")).toHaveText(
+      FORGE_SECTION_WORDS.copied,
+    );
     expect(await copied(page)).toEqual([USER_CODE]);
     expect((await standIn(launched)).opened).toEqual(["https://github.com/login/device"]);
 
@@ -234,7 +237,13 @@ test("signing in again to a GitHub Enterprise Copilot account asks nothing it al
     {},
     { mode: 0o600 },
   );
-  const launched = await launchApp({ userDataDir });
+  // The row offers Sign in once its allowance read is refused, and the app
+  // asks as it starts, before `standInGitHub` can answer in its place.
+  const allowance = await startStubCopilot("gho_stand_in");
+  const launched = await launchApp({
+    userDataDir,
+    env: { INFINITARY_COPILOT_USAGE_URL: allowance.url },
+  });
   try {
     const { page } = launched;
     await standInGitHub(launched);
@@ -260,5 +269,6 @@ test("signing in again to a GitHub Enterprise Copilot account asks nothing it al
     expect(stored).toMatchObject({ refresh: "gho_stand_in", enterpriseUrl: ENTERPRISE });
   } finally {
     await launched.close();
+    await new Promise<void>((resolve) => allowance.server.close(() => resolve()));
   }
 });

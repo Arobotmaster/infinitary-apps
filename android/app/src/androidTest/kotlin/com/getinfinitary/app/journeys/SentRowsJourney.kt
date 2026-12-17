@@ -1,9 +1,11 @@
 package com.getinfinitary.app.journeys
 
+import android.graphics.Rect
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiObject2
 import org.json.JSONObject
 import org.junit.Test
@@ -50,7 +52,7 @@ class SentRowsJourney : TalkJourney() {
         val words = seeded.getJSONObject("conversation").getString("words")
         gate("ask", 2, "hold", which = "words")
         gate("ask", 1, "hold", which = "alone")
-        tap(By.res("last-turn-reply"), 20_000)
+        tapRedrawn(By.res("last-turn-reply"), 20_000)
         val scroller = { device.findObject(By.res("conversation-scroll")) }
         reveal(By.res("conversation-you").text(words), "The message's own words show above what it sent", scroller)
         val round = By.res(Pattern.compile("conversation-round-.+")).hasDescendant(By.res("conversation-you").text(words))
@@ -98,23 +100,27 @@ class SentRowsJourney : TalkJourney() {
     }
 
     /**
-     * The card's thread: the reply shows its words, two pictures and the paste row. The viewer opens on the pressed
-     * picture; a full read that fails keeps the picture drawn from its small copy, a gone copy says so in the viewer, and
-     * the row draws it gone only once the viewer closes.
+     * The card's thread, on its back, which the thread's cue turns to as on the iPhone: the reply shows its words, two
+     * pictures and the paste row. The viewer opens on the pressed picture; a full read that fails keeps the picture drawn
+     * from its small copy, a gone copy says so in the viewer, and the row draws it gone only once the viewer closes.
      */
     private fun thread(seeded: JSONObject, north: String, south: String, logLine: String) {
         val thread = seeded.getJSONObject("thread")
         showCard(thread.getString("title"))
+        reveal(By.res("thread-cue"), "the thread's cue on the card").click()
+        requireVisible(By.res("card-back"), "the card's back, which the thread's cue turns to")
+        // The reader goes up to the reply's start, which leaves the jump down floating over the thread's foot.
+        requireVisible(By.res("card-thread"), "the card's thread").scroll(Direction.UP, 4f)
         reveal(By.res("card-thread").hasDescendant(By.text(thread.getString("words"))), "the reply in the card's thread")
         reveal(tile(north), "the north picture in the thread")
         tileLit(north, "the north picture in the thread")
         tileLit(south, "the south picture in the thread")
-        // The paste row sits under the pictures, past the card's fold on a small screen.
-        pasteRow(logLine, reveal(By.res("card-thread").hasDescendant(By.res("sent-file-1")), "the paste row in the card's thread"))
+        // The paste row sits under the pictures, past the thread's foot on a small screen.
+        pasteRow(logLine, reveal(By.res("card-thread").hasDescendant(By.res("sent-file-1")), "the paste row in the card's thread", ::besideTheJump))
         picture("4-thread-rows")
 
         // The viewer opens on the picture pressed, the second here.
-        reveal(tile(south), "the south picture").click()
+        pressBesideTheJump(tile(south), "the south picture")
         viewerShows(south)
         requireWords(By.res("picture-position"), "2 of 2", "The viewer opens on the pressed picture")
         viewerDone()
@@ -122,7 +128,7 @@ class SentRowsJourney : TalkJourney() {
         // The second picture's copy goes, and the first's full read fails, after the row read both small.
         home("sent-gone", body = read("card-message", 2))
         val before = gate("card-message", 1, "fail")
-        reveal(tile(north), "the north picture").click()
+        pressBesideTheJump(tile(north), "the north picture")
         viewerShows(north)
         home("sent-reads", body = read("card-message", 1, atLeast = before + 1))
         picture("5-full-read-failed-keeps-the-small-copy")
@@ -138,6 +144,33 @@ class SentRowsJourney : TalkJourney() {
         picture("7-row-draws-the-copy-gone")
         gate("card-message", 1, "release")
     }
+
+    /**
+     * Presses a sent picture in the card's thread where the jump down leaves it uncovered. The thread's lines start at its
+     * leading side, as the iPhone's do, so on a small screen a picture near the thread's foot can lie under the jump, and a
+     * press there would take the reader to the foot instead; the thread is read down beside the jump until the picture
+     * stands clear of it, or until the foot is reached and the jump goes.
+     */
+    private fun pressBesideTheJump(selector: BySelector, why: String) {
+        requireSoon("$why stands clear of the jump down") {
+            val picture = reveal(selector, why).visibleBounds
+            val jump = device.findObject(By.res("thread-jump"))?.visibleBounds
+            if (jump == null || !Rect.intersects(picture, jump)) true
+            else { besideTheJump()?.scroll(Direction.DOWN, 0.3f); device.waitForIdle(); false }
+        }
+        reveal(selector, why).click()
+    }
+
+    /**
+     * The card's thread, dragged down its left side as a person reads down: the jump down floats over the middle of the
+     * thread's foot and, as a button over the iPhone's thread does, takes a drag that starts on it, so a drag up the
+     * thread's middle would move nothing.
+     */
+    private fun besideTheJump(): UiObject2? =
+        device.findObject(By.res("card-thread"))?.apply {
+            val view = visibleBounds
+            setGestureMargins(view.width() / 10, view.height() / 10, view.width() * 3 / 5, view.height() / 10)
+        }
 
     /**
      * The task's Crewmate tab: the steer shows its words, pictures and paste row. With the first picture's read failing,

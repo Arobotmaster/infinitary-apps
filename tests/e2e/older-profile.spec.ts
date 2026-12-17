@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import type { Card } from "@shared/cards";
-import { GATED_CHECK_PLACEHOLDER } from "@shared/firstRun";
+import * as m from "@shared/i18n/messages.generated";
 import type { Slot } from "@shared/modelSlots";
 import { PLACEMENT_DEMANDS, placementSnapshotSchema } from "@shared/placement";
 import { timelineEventIdentity } from "../../src/core/storage/taskEventStore";
@@ -224,7 +224,10 @@ for (const protocol of ["openai-completions", "openai-responses"] as const) {
       const { title, ask } = freshCheckAsk(page, account.id);
       await expect(ask).toBeVisible();
       await expect(title).toHaveText(freshCheckTitle(label));
-      await expect(promptInput(page)).toHaveAttribute("placeholder", GATED_CHECK_PLACEHOLDER);
+      await expect(promptInput(page)).toHaveAttribute(
+        "placeholder",
+        m.shellPromptCheckConnection(),
+      );
       await page.screenshot({ path: test.info().outputPath(`${protocol}-upgraded.png`) });
     });
 
@@ -327,7 +330,9 @@ test("GitHub sign-in keeps distinct integration names and the crew reaches both"
         ["GitHub", STUB_LOGIN],
         [GITHUB_SERVER_NAME, null],
       ]);
-    await expect(tab.locator('[data-integration-row="github"]')).toContainText(`as ${STUB_LOGIN}`);
+    await expect(tab.locator('[data-integration-row="github"]')).toContainText(
+      `GitHub · ${STUB_LOGIN}`,
+    );
     await page.evaluate(() => window.infinitary.forges.projects("github.com"));
     expect(github.requests()).toContain("GET /user/repos");
     await launched.close();

@@ -15,7 +15,7 @@ source:
   "#stable-or-alpha":
     "0f0cd436ad84740e"
   "#your-other-computers-and-your-phone":
-    "1405c36a95fea1a7"
+    "47feb8e1e1005954"
   "#remove-infinitary":
     "6e29f8f528dc984c"
   "#what-deletes-your-saved-work":
@@ -124,6 +124,7 @@ Quando ele é mais antigo, obtém essa versão sozinho e reinicia nela quando ni
 A linha dele em Ajustes → **Dispositivos** diz até onde ele chegou, e **Atualizar app** obtém a versão na hora.
 As palavras digitadas lá e ainda não enviadas seguram o reinício até serem enviadas ou apagadas.
 Uma cópia do Homebrew executa a atualização do Homebrew assim que o Homebrew oferece essa versão, e um AppImage substitui o próprio arquivo.
+Em um PC com Windows, o trabalho mantém a própria cópia do Infinitary, separada do app instalado, desde a primeira atualização; depois, o app nesse PC executa o instalador, e esse trabalho continua rodando.
 Quando esse app não consegue se atualizar sozinho, como uma cópia de um pacote .deb ou .rpm, que pede uma senha, a linha dele e um cartão dizem o que fazer lá.
 
 De um computador que controla o seu imediato, você também pode atualizar o computador onde fica o seu imediato.

@@ -112,6 +112,7 @@ import type { KeptJobsView, KeptJobView, KeptRemoveResult } from "./keptJobs";
 import type { MainCommandId, PanelCommand, PanelCommandId, ShellCommandId } from "./keyboard";
 import type { KeymapSnapshot, SavedKeymap } from "./keymap";
 import type { LastTurn } from "./lastTurn";
+import type { CallLive, CallStarted, LiveVoiceSet, LiveVoiceView } from "./liveVoice";
 import type { LocalOrchestratorSetting, LocalOrchestratorView } from "./localOrchestrator";
 import type { LocalYesAnswer, LocalYesState, LocalYesWorkState } from "./localYes";
 import type { ManagedPolicy } from "./managedPolicy";
@@ -643,12 +644,19 @@ export type FirstmateApi = {
       /** The Ready list: each gap on that computer before the move. */
       ready: (deviceId: string, leave?: MoveLeave, address?: string) => Promise<HomeMoveReady>;
       /** The captain's click: answers at once, and progress pushes say the rest. */
-      /** `leave` is what this computer keeps on once the first mate left (`MoveLeave`); both when absent. */
+      /**
+       * `leave` is what this computer keeps on once the first mate left (`MoveLeave`); both when
+       * absent. `startAtLogin` is whether the first mate starts when that computer signs in,
+       * asked only where its Ready list offers it (`canStartAtLogin`).
+       */
       start: (
         deviceId: string,
         leave?: MoveLeave,
         address?: string,
+        startAtLogin?: boolean,
       ) => Promise<{ ok: boolean; text: string }>;
+      /** Where the running move stands, as its last push said; null with no move running. */
+      now: () => Promise<HomeMoveProgress | null>;
       /** Stops a move that has not stopped the first mate yet. */
       cancel: () => Promise<{ ok: boolean; text: string }>;
       /** Starts the first mate here again once the computer it moves to stayed out of reach. */
@@ -1049,6 +1057,7 @@ export type FirstmateApi = {
     openRunbooksFolder: () => Promise<{ ok: true }>;
     viewRunbook: (id: string) => Promise<{ ok: true }>;
     setRunbook: (id: string, enabled: boolean) => Promise<RunbookView[]>;
+    removeRunbook: (id: string) => Promise<RunbookView[]>;
     getPersonalResources: () => Promise<boolean>;
     setPersonalResources: (enabled: boolean) => Promise<boolean>;
     /** The app's own cost limit for each task (docs/usage.md, "The cost limit"). */
@@ -1142,6 +1151,11 @@ export type FirstmateApi = {
     removeDecisionKey: (id: DecisionModelId) => Promise<DecisionsView>;
     /** One decision model use switched; `approve` only after the person agreed in the consent dialog. */
     setDecisionUse: (request: DecisionUseRequest) => Promise<DecisionsView>;
+    /** Live voice models (docs/live-voice.md): the pick and the list; the Gemini key is write-only. */
+    liveVoice: () => Promise<LiveVoiceView>;
+    setLiveVoice: (sent: LiveVoiceSet) => Promise<LiveVoiceView>;
+    setLiveVoiceKey: (key: string) => Promise<LiveVoiceView>;
+    removeLiveVoiceKey: () => Promise<LiveVoiceView>;
   };
   update: {
     status: () => Promise<UpdateStatus>;
@@ -1247,6 +1261,17 @@ export type FirstmateApi = {
     warmUp: () => Promise<{ ok: true }>;
     transcribe: (audio: Float32Array) => Promise<{ text: string }>;
     onProgress: (listener: (progress: VoiceDownloadProgress) => void) => () => void;
+    /**
+     * A call with the first mate (docs/live-voice.md): it starts on the
+     * picked live voice model with the card in front, hears this window's
+     * speech, and says its state and the voice's speech on `onCall`.
+     */
+    callStart: (input: { cardId?: string }) => Promise<CallStarted>;
+    /** A piece of the captain's speech, 16 kHz 16-bit mono as base64. */
+    callAudio: (callId: string, pcm: string) => Promise<{ ok: true }>;
+    callCard: (callId: string, cardId: string | null) => Promise<{ ok: true }>;
+    callEnd: (callId: string) => Promise<{ ok: true }>;
+    onCall: (listener: (live: CallLive) => void) => () => void;
   };
   auth: {
     providers: () => Promise<ProviderView[]>;

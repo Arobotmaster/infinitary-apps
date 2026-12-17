@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-past-card-shows-what-went-with-choice",
+      "reason": "On Android a closed card the computer opens again now shows the notes, photos and files that went with its closing choice above its buttons, as the iPhone's past card does, because the phone now tells the computer it reads them; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

@@ -5,13 +5,13 @@ source:
   "#where-a-task-stands":
     "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "b439081ad954bb46"
+    "ebf508fa38b04a21"
   "#the-task-board":
     "3e251e34b174a872"
   "#a-tasks-card":
     "4364e2928c2d27d5"
   "#a-task-split-into-parts":
-    "c785bee0ef72aedb"
+    "9be64c333b17ce3a"
   "#tags":
     "6bed00f97966b8f6"
   "#steering-a-crewmate":
@@ -92,6 +92,11 @@ description: タスクとは何か、バックログから完了までどう進�
 パートに分かれたタスクは、その下にパートが一覧表示されます。
 パートの 1 つが始まると、タスクは「作業中」の下に移り、まだ開いているパートがその下に並びます。
 待機中のタスクはそこでも待機中の印を保ちます。一方、パートが作業をするバックログのタスクは、開いているパートのうち最も急ぐものの印を表示します。たとえば、パートのカードが待っている間は「あなた待ち」になります。
+これには、完了したパートの下にある開いた作業も含まれます。たとえば、回答済みで閉じたプランの下にある構築作業です。
+
+パートを持つタスクは、その下で完了したタスクの数を 4/9 のように表示します。数えるのはすべての階層です。パート、そのパートのパート、と続きます。
+その数を押すとタスクが折りたたまれ、タイトルの下にそれらのタスクごとに一つの区切りを持つバーが出ます。完了したものが先で、作業中のものはオレンジ、あなた待ちのものは青、残りは輪郭で示されます。
+区切りにポインターを置くとそのタスクの概要が読め、クリックするとそのタスクが開きます。
 
 タスクが未着手か作業中のあいだ、優先度が緊急・高・低なら状態マークの横に印が付きます: <svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5 8 4.5 12 8.5 M4 12.5 8 8.5 12 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **緊急**、<svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10 8 6 12 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **高**、<svg class="task-mark task-mark-dim" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 8 10 12 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **低**。
 優先度が通常のタスクには付きません。
@@ -154,6 +159,7 @@ description: タスクとは何か、バックログから完了までどう進�
 
 パートが作業を進めるバックログのタスクは、それ自体の **開始** を求めません。
 代わりに **情報** タブの上部に、「最後のパートがあなたの「開始」を待っています」のように、パートが何を待っているかが表示され、パートがすべて終了するとタスクは自動で終了します。
+完了したパートの下で開いている作業も数えます。たとえば、回答済みで終了したプランの下のビルドです。
 
 ほかのタスクの下にない、2 つ以上のパートからなるプランを承認すると、そのパートはプラン自体の下に登録されます。
 プランは回答済みとして終了したままで、固定すると、開いているパートが **固定済み** でその下にまとまります。

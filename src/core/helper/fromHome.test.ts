@@ -133,6 +133,63 @@ describe("the work mode started by its home over Remote Login", () => {
     expect(new JoinedHome(at.dataDir, () => {}).read()?.grant.deviceId).toBe("mini");
   });
 
+  // The bug this guards: a unit run's update over the command, on a stand-in
+  // launchctl, left its agent in the real account's ~/Library/LaunchAgents,
+  // since the command placed the agent under the process's own home folder.
+  it("places the agent of an update over the command in the home folder its caller names", async () => {
+    const at = await joined();
+    const sent = bundleAt(scratchDir("infinitary-from-home-sent-"), "the home's version");
+    const stdout = new PassThrough();
+    let output = "";
+    stdout.on("data", (chunk) => {
+      output += String(chunk);
+    });
+    const code = await runCli(
+      [
+        "update",
+        "--from-home",
+        "--home",
+        EXPECTED.homeKey,
+        "--device",
+        EXPECTED.deviceId,
+        "--fetched",
+        sent,
+      ],
+      {
+        version: "0.8.2",
+        place: {
+          packaged: false,
+          flavor: "dev",
+          spelling: OWN_IDENTITY,
+          folderSpelling: OWN_IDENTITY,
+          dataDir: at.dataDir,
+          move: null,
+          retired: false,
+        },
+        launcher: { executable: join(at.kept, "Contents", "MacOS", "Firstmate 3000"), args: [] },
+        serviceManager: { launchctl: at.background.launchctl },
+        homeDir: at.background.homeDir,
+        backgroundEnv: {},
+        env: { INFINITARY_MANAGED_POLICY_DIR: scratchDir("infinitary-from-home-policy-") },
+        stdin: new PassThrough(),
+        stdout,
+        stopSignal: () => new Promise(() => {}),
+      },
+    );
+    expect({ code, outcome: readWorkOutcome(output) }).toEqual({
+      code: 0,
+      outcome: { firstmate: "updated", background: "running" },
+    });
+    const file = join(at.background.homeDir, "Library", "LaunchAgents", `${label}.plist`);
+    expect(readInstalled(at.dataDir).service).toEqual({ label, file });
+    expect(at.asked.filter(([verb]) => verb === "bootstrap").map((ask) => ask.at(-1))).toEqual([
+      file,
+    ]);
+    expect(readFileSync(file, "utf8")).toContain(
+      join(at.kept, "Contents", "MacOS", "Firstmate 3000"),
+    );
+  });
+
   // An administrator's lock at Stable (docs/managed-policy.md, "The update
   // channel"): a work computer kept on Stable refuses to follow its home to
   // an alpha and says why; a policy it cannot read keeps it on Stable too.
@@ -205,6 +262,7 @@ describe("the work mode started by its home over Remote Login", () => {
           },
           launcher: { executable: join(at.kept, "Contents", "MacOS", "Firstmate 3000"), args: [] },
           serviceManager: { launchctl: at.background.launchctl },
+          homeDir: at.background.homeDir,
           backgroundEnv: {},
           env: { INFINITARY_MANAGED_POLICY_DIR: policy },
           stdin: new PassThrough(),
@@ -481,6 +539,7 @@ describe("the work mode started by its home over Remote Login", () => {
               args: [],
             },
             serviceManager: { launchctl },
+            homeDir: at.background.homeDir,
             backgroundEnv: {},
             env: { INFINITARY_MANAGED_POLICY_DIR: dir },
             stdin: new PassThrough(),

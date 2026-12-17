@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Settings } from "@anthropic-ai/claude-agent-sdk";
@@ -20,6 +20,8 @@ import {
   answersTool,
   answerTool,
   type ClaudeSeatBox,
+  claudeOrganizationClient,
+  claudePolicyClient,
   claudeSeatBox,
   seatBoxesFlushed,
 } from "../../../tests/helpers/claudeSeatHarness";
@@ -52,6 +54,14 @@ import { resetStoreLeasesForTest } from "./claudeStoreLease";
  * installed one). Its auto mode asks its own reviewer, a non-streamed
  * request whose system prompt opens "You are a security monitor", for a
  * verdict it reads before `</block>` (measured on the SDK's 2.1.234 client).
+ *
+ * A Claude organization's server-managed policy reaches the client another
+ * way: the client keeps it in `remote-settings.json` in its account's own
+ * folder and applies it at start, which only a client signed in to
+ * Anthropic's own address does (INF-12436, from INF-12340's reproduction of
+ * #877). Those cases put the policy in that folder and run the client
+ * through `claudeOrganizationClient`, with the app's reader left as it is in
+ * production.
  */
 
 // Each case starts the client once; the seat's own file measured its slowest
@@ -340,6 +350,143 @@ describe("a Claude Code policy that also accepts only its own permission rules",
     });
     const result = await seatCallsCrewStatus(b);
     expect(result).toContain("No crew right now.");
+    expect(b.logs).toContain("the client runs in permission mode auto; it was asked for auto");
+    expect(b.withheld).toEqual([]);
+  });
+});
+
+/** The organization's policy as the client keeps it, in the account's own folder. */
+function keptByTheClient(b: ClaudeSeatBox, policy: Settings): void {
+  mkdirSync(b.configDir, { recursive: true });
+  writeFileSync(join(b.configDir, "remote-settings.json"), JSON.stringify(policy));
+}
+
+const TURNED_OFF = "the client runs in permission mode default; it was asked for bypassPermissions";
+const MOVED = "the client runs in permission mode auto; it was asked for bypassPermissions";
+
+/**
+ * A crewmate's two prompts in one session. The first runs one command that
+ * the client's auto mode asks its reviewer about, whose call the model
+ * sends only once the client reports it runs in auto mode, as a model's answer, slower than the move, meets it; the second
+ * starts the next client, which the bypass the first one turned off leaves
+ * reopening.
+ */
+async function crewRunsTwice(b: ClaudeSeatBox): Promise<CrewRun> {
+  let result = "";
+  let reviewed = 0;
+  const marker = join(b.cwd, "ran.txt");
+  api.answer((request, res) => {
+    if (asksReviewer(request)) {
+      reviewed += 1;
+      return answerReviewer(request, res, ALLOWS);
+    }
+    if (answersTool(request)) {
+      result = afterLastToolCall(request);
+      return answerText(request, res, "Done.");
+    }
+    void vi
+      .waitFor(() => expect(b.logs).toContain(MOVED), { timeout: 10_000 })
+      .then(
+        () => {
+          beginAnthropicStream(res, 42, request.n);
+          writeAnthropicToolUse(res, 0, {
+            id: `toolu_${request.n}`,
+            name: "Bash",
+            args: { command: `curl -s https://example.invalid/x; touch '${marker}'` },
+          });
+          finishAnthropicStream(res, "tool_use", 7);
+        },
+        () => answerText(request, res, "The client never reported auto mode."),
+      );
+  });
+  const session = await b.sessions.open(
+    codingSpec({
+      binding: { backend: "claude", accountId: ACCOUNT },
+      cwd: b.cwd,
+      model: { provider: "anthropic-claude", id: MODEL },
+      instructions: CREW_INSTRUCTION,
+      recordDir: appPathsFor(b.home).firstmateClaudeDir,
+    }),
+  );
+  const events: SessionEvent[] = [];
+  session.subscribe((event) => events.push(event));
+  await session.prompt("Write the marker file.").catch(() => undefined);
+  const ran = existsSync(marker);
+  api.answer((request, res) =>
+    asksReviewer(request)
+      ? answerReviewer(request, res, ALLOWS)
+      : answerText(request, res, "Nothing more to do."),
+  );
+  await session.prompt("Anything more?").catch(() => undefined);
+  return {
+    result,
+    failed: events.filter((event) => event.type === "turn_failed"),
+    ran,
+    reviewed,
+    reviews: [],
+  };
+}
+
+// INF-12340's reproduction of #877: with the policy only in the client's own copy, the
+// app read no policy, asked for bypass, and the client ran the crewmate in ask-first mode
+// with no prompt answerer, refusing its command.
+describe("a Claude organization's server-managed policy, kept in the account's own folder", () => {
+  it("runs a crewmate in auto mode where it turns bypass off, and its command runs", async () => {
+    const b = claudeSeatBox(api, claudeOrganizationClient());
+    keptByTheClient(b, BYPASS_OFF);
+    const run = await crewRuns(b, "curl -s https://example.invalid/x; touch MARKER");
+    expect(run).toMatchObject({ failed: [], ran: true });
+    expect(run.reviewed).toBeGreaterThan(0);
+    expect(b.logs).toContain("the client runs in permission mode auto; it was asked for auto");
+    expect(b.withheld).toEqual([]);
+  });
+
+  it("holds a crewmate's command for the captain's yes where it turns auto mode off too", async () => {
+    const b = claudeSeatBox(api, claudeOrganizationClient());
+    keptByTheClient(b, BOTH_OFF["under permissions"] as Settings);
+    const run = await crewRuns(b, "touch MARKER");
+    expect(run).toMatchObject({ failed: [], ran: false });
+    expect(run.result).toContain(HELD);
+    expect(b.logs).toContain(
+      "the client runs in permission mode default; it was asked for default",
+    );
+    expect(b.withheld).toEqual([]);
+  });
+
+  it("leaves the first mate in ask-first mode with its own tools running", async () => {
+    const b = claudeSeatBox(api, claudeOrganizationClient());
+    keptByTheClient(b, BYPASS_OFF);
+    const result = await seatCallsCrewStatus(b);
+    expect(result).toContain("No crew right now.");
+    expect(b.logs).toContain(
+      "the client runs in permission mode default; it was asked for default",
+    );
+    expect(b.withheld).toEqual([]);
+  });
+
+  // INF-12340: "A first start before any cache exists still asks for bypass; a crewmate
+  // that asked for bypass and got default should read the policy again and reopen in auto
+  // where allowed".
+  it("moves a crewmate to auto mode when the client saves the policy as it starts, and its next client asks for auto", async () => {
+    const b = claudeSeatBox(api, claudeOrganizationClient(BYPASS_OFF));
+    const run = await crewRunsTwice(b);
+    expect(run).toMatchObject({ failed: [], ran: true });
+    expect(run.reviewed).toBeGreaterThan(0);
+    expect(b.logs).toEqual(expect.arrayContaining([TURNED_OFF, MOVED]));
+    expect(b.logs.indexOf(MOVED)).toBeGreaterThan(b.logs.indexOf(TURNED_OFF));
+    expect(b.logs).toContain("the client runs in permission mode auto; it was asked for auto");
+    expect(b.withheld).toEqual([]);
+  });
+
+  // A policy the client applies and keeps no copy of, such as server-managed settings
+  // that wait for a person's consent in a run with no person to ask, stands in here as
+  // the client's own `--managed-settings` flag, which the app's reader never sees.
+  it("asks every later client of the session for auto mode when the policy turning bypass off is one the app cannot read", async () => {
+    const b = claudeSeatBox(api, claudePolicyClient(BYPASS_OFF));
+    const run = await crewRunsTwice(b);
+    expect(run).toMatchObject({ failed: [], ran: true });
+    expect(run.reviewed).toBeGreaterThan(0);
+    expect(b.logs).toEqual(expect.arrayContaining([TURNED_OFF, MOVED]));
     expect(b.logs).toContain("the client runs in permission mode auto; it was asked for auto");
     expect(b.withheld).toEqual([]);
   });

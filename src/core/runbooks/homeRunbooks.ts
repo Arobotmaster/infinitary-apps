@@ -36,15 +36,11 @@ export async function startHomeRunbooks({
   startTimings: Pick<StartTimings, "mark">;
 }) {
   const settings = new SettingsStore(db, desktopConventions(host.app.platform).dictationKey);
-  const pluginRecords = new PluginRecords(db);
+  const pluginRecords = new PluginRecords(db, Date.now, () => policy.current());
   const runbooks = new Runbooks(
     join(runbookSource, "resources/runbooks"),
     settings,
-    () =>
-      pluginRecords
-        .installed()
-        .filter((record) => record.kind === "runbook")
-        .map((record) => join(paths.pluginsDir, record.id)),
+    () => pluginRecords.installedDirs("runbook", paths.pluginsDir),
     join(paths.personalWorkspaceDir, "runbooks"),
     // Batched pull requests stay offered while a project still uses them (docs/runbooks.md, "Built-ins").
     (offer) =>
@@ -56,16 +52,15 @@ export async function startHomeRunbooks({
         : [],
     () => !policy.current().effective.disablePersonalResources,
     () => policy.current().effective.runbooks,
+    (computer) => pluginRecords.blocked(computer),
   );
   policy.subscribe(() => runbooks.policyChanged());
   startTimings.mark("settings-runbooks");
-  const namingRule = () => runbooks.naming();
   const repos = new RepoRegistry(db, paths.fleetDir, {
     settings,
     appDataDir: paths.userData,
     knownHosts,
     readSshHosts: readSshHostNames,
-    namingRule,
     batchesOffered: () => runbooks.offers().has(BATCHED_PULL_REQUESTS_OFFER),
   });
   // Before the forges below stamp the projects already here.
@@ -85,7 +80,6 @@ export async function startHomeRunbooks({
     settings,
     pluginRecords,
     runbooks,
-    namingRule,
     repos,
     fseventsdWatched: () => fseventsdWatched,
   };

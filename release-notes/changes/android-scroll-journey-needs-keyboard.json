@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-scroll-journey-needs-keyboard",
+      "reason": "The Android test that flicks a card to close the keyboard now fails when no keyboard is up before the flick, instead of reading a flick over a screen without one as closing it, and waits through a moment when Android puts the keyboard down and asks for it again; tests only, nothing in the app changes."
+    }
+  ]
+}

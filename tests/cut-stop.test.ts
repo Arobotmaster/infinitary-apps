@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import {
+  CUT_UNSTOPPED,
   cut,
   cutFailures,
   cutState,
@@ -10,7 +11,7 @@ import {
   WATCH,
   watch,
 } from "../scripts/batch-stop.mjs";
-import { runJobs } from "./helpers/ciJobNames.ts";
+import { type RunJob, runJobs } from "./helpers/ciJobNames.ts";
 import {
   githubScript,
   loadYamlFile,
@@ -24,7 +25,9 @@ import { scratchDir } from "./helpers/scratchDirs.ts";
 // two cuts as GitHub listed their jobs. The cut from main run 19 failed at
 // 12:13:08, when its Linux serial journey group 2/3 failed 36 minutes in,
 // and ran on until 14:30:10, its signed installer check the last to end. The
-// cut from main run 22 passed and published.
+// cut from main run 22 passed and published. The cut from main run 30 reused
+// main's checks, and its Windows installer check failed at 00:20:10, after
+// every other job had ended (INF-6177).
 type RecordedJob = {
   name: string;
   created_at: string;
@@ -38,6 +41,7 @@ const recorded = (file: string) =>
   ) as RecordedJob[];
 const run19 = recorded("alpha-run-19.json");
 const run22 = recorded("alpha-run-22.json");
+const run30 = recorded("alpha-run-30.json");
 
 const trigger = "Automatic alpha";
 const watching = {
@@ -109,9 +113,15 @@ describe("the cut's watch", () => {
       "2026-11-21T12:12:30Z",
     ]);
     expect(warnings).toHaveLength(1);
-    // The first reading after the failure stops it.
+    // The first reading after the failure stops it, with four jobs left for
+    // the stops to cancel: the signing, the signed test copies waiting for
+    // it, and the Mac desktop and parallel journeys.
     expect(last).toBe("2026-11-21T12:13:30Z");
-    expect(outputs).toEqual({ stop: "failed", failed: "App journeys (Linux; serial group 2/3)" });
+    expect(outputs).toEqual({
+      stop: "failed",
+      failed: "App journeys (Linux; serial group 2/3)",
+      running: "4",
+    });
     // What the stop saves: the run went on until 14:30:10.
     const running = readingAt(run19, last)
       .filter((job) => job.status !== "completed" && !job.name.endsWith(WATCH))
@@ -123,6 +133,21 @@ describe("the cut's watch", () => {
         "Parallel journeys (Mac)",
       ]),
     );
+  });
+
+  it("stops the cut from main run 30 at its Windows check, its last running job, with no other job left to stop", async () => {
+    const failed = run30.filter((job) => job.conclusion === "failure" && !job.name.endsWith(WATCH));
+    expect(failed.map((job) => job.completed_at)).toEqual(["2026-11-23T00:20:10Z"]);
+    const { outputs, notices, last } = await watchCut(run30, "2026-11-23T00:19:58Z");
+    expect(last).toBe("2026-11-23T00:20:28Z");
+    expect(outputs).toEqual({
+      stop: "failed",
+      failed: "Install and run the Windows app (fresh Windows 11)",
+      running: "0",
+    });
+    expect(notices).toEqual([
+      "Install and run the Windows app (fresh Windows 11) failed, and no other job was left running to stop.",
+    ]);
   });
 
   it("lets the cut from main run 22 run to its upload, and ends once the upload is listed", async () => {
@@ -220,19 +245,12 @@ const lead = `batch-stop-${github_.run_id}-${github_.run_attempt}-`;
 const own = (name: string) => name.split(" / ").at(-1)!.replace(`${trigger} · `, "");
 
 /**
- * The cut's jobs that never need a stop, each with why: they end before any
- * stoppable job starts, end in seconds, or never start after a failure.
+ * Whether the watch counts a cut's job among those its stops cancel, were it
+ * still running: every job but the ones the script names as never needing a
+ * stop (`CUT_UNSTOPPED`), the watch, its stops and the upload.
  */
-const EXEMPT: Record<string, string> = {
-  "Select source and version": "the watch waits for it",
-  "Check compatible phone release": "every stoppable job waits for it",
-  "Check release notes": "every stoppable job waits for it",
-  "Check release notes · catalog": "every stoppable job waits for it",
-  "Check verification request": "ends in seconds, before any lane starts",
-  "Watch for a stop": "the watch itself",
-  "Upload every download": "starts only once every job before it passed",
-  "Check every copy and switch downloads": "starts only once the upload passed",
-};
+const stoppedInCut = (each: RunJob) =>
+  cut.stops("failed", { name: each.name, status: "in_progress", conclusion: null });
 
 describe("release.yml stops the cut at its first failed job", () => {
   // An automatic alpha that runs every part a cut can: every lane of the
@@ -242,11 +260,16 @@ describe("release.yml stops the cut at its first failed job", () => {
   const pass = { result: "success" };
   // On the project's own Macs, and with MAC_QUEUES's native kind on GitHub's,
   // where verify.yml's parallel journeys are four jobs (INF-6330's plan).
-  const cut = (vars: Record<string, string>) =>
+  const cut = (vars: Record<string, string>, dryRun = false) =>
     runJobs("release.yml", {
       vars,
       github: github_,
-      inputs: { channel: "alpha", main_run: "44899900000", main_run_number: "19" },
+      inputs: {
+        channel: "alpha",
+        main_run: "44899900000",
+        main_run_number: "19",
+        dry_run: dryRun,
+      },
       needs: {
         resolve: {
           ...pass,
@@ -254,7 +277,7 @@ describe("release.yml stops the cut at its first failed job", () => {
             trigger,
             skip: "false",
             channel: "alpha",
-            dry_run: "false",
+            dry_run: String(dryRun),
             verify_required: "true",
             main_journeys: "false",
             main_run: "",
@@ -287,13 +310,19 @@ describe("release.yml stops the cut at its first failed job", () => {
     }).filter((each) => !own(each.name).startsWith("Stop the cut ("));
   const jobs = cut({ MAC_QUEUES: JSON.stringify({ split: "mini-mac-split" }) });
   const hostedJobs = cut({ MAC_QUEUES: JSON.stringify({ native: "macos-15" }) });
+  const rehearsalJobs = cut({ MAC_QUEUES: JSON.stringify({ split: "mini-mac-split" }) }, true);
 
   it("gives every job a cut runs but the exempt ones its own stop, which the stop matrix names", () => {
-    const stoppable = jobs.filter((each) => !(own(each.name) in EXEMPT));
-    // Each exempt job is one the cut runs, so the list never outlives its job.
-    const ends = new Set(jobs.map((each) => own(each.name)));
-    for (const name of Object.keys(EXEMPT)) expect(ends.has(name), name).toBe(true);
-    const hosted = hostedJobs.filter((each) => !(own(each.name) in EXEMPT));
+    const stoppable = jobs.filter(stoppedInCut);
+    // Each exempt job is one an alpha or a rehearsal runs, so the list never
+    // outlives its job.
+    const names = [...jobs, ...rehearsalJobs].map((each) => each.name);
+    for (const end of [...CUT_UNSTOPPED, WATCH, ...UPLOAD])
+      expect(
+        names.some((name) => name.endsWith(end)),
+        end,
+      ).toBe(true);
+    const hosted = hostedJobs.filter(stoppedInCut);
     const groups = [
       ...new Set(
         [...stoppable, ...hosted].map((each) => {
@@ -423,7 +452,11 @@ describe("release.yml stops the cut at its first failed job", () => {
         mediaType: { format: "raw" },
       },
     ]);
-    expect(outputs).toEqual({ stop: "failed", failed: "App journeys (Linux; serial group 2/3)" });
+    expect(outputs).toEqual({
+      stop: "failed",
+      failed: "App journeys (Linux; serial group 2/3)",
+      running: "4",
+    });
   });
 
   // The captain's careful pick: the signing on the real Mac holds the signing

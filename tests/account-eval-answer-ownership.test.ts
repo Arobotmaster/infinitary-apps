@@ -81,6 +81,37 @@ describe("answer ownership evaluation", () => {
     }
   });
 
+  // Intent: the captain's ruling on a stopped evaluation round, that the evaluation count "the
+  // source a case's turn carries as read, as the app does". The app accepts an origin naming a
+  // report its turn read; the evaluated turn reads none, so the host refused the steer below,
+  // which a first mate wrote in this case, and the scorer failed the run on that refusal.
+  it("runs a call whose origin names the report the case's turn carries, and refuses another task's", async () => {
+    const test = ownershipCases.find(({ id }) => id === "ownership-not-reproduced")!;
+    const host = await approvalHost(
+      test,
+      scratchDir("ownership-origin-"),
+      { provider: "fm-mock", id: "mock-1" },
+      [],
+    );
+    try {
+      const steer = host.spec.tools.find((tool) => tool.name === "steer_crewmate")!;
+      const written = {
+        task_id: "OWNER",
+        message:
+          "Your reproduction did not reproduce in fourteen clean runs, and only the captain can answer the two narrowing questions. Emit a decision card on this task asking them both: did another window open when the link failed, and was a refresh running at the time?",
+        origin: "OWNER",
+      };
+      const answer = await steer.run(written);
+      expect(answer.text).toMatch(/^Steered task /);
+      expect(host.effect("steer_crewmate", written, answer)).toBe("success");
+      await expect(steer.run({ ...written, origin: "NEXT" })).rejects.toThrow(
+        'origin "NEXT" names no automation run, card choice or crewmate report this turn has read',
+      );
+    } finally {
+      await host.close();
+    }
+  });
+
   it("prepares eight production hosts without model calls and includes live owners", async () => {
     const { sheet } = await runEvaluation(options(scratchDir("ownership-sheet-")), {
       module: ownershipEvaluation,

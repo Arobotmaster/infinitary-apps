@@ -32,6 +32,7 @@ import {
   githubScript,
   hookedClient,
   journeysRun,
+  loadCi,
   loadYamlFile,
   PUBLISHES,
   root,
@@ -212,10 +213,19 @@ describe("the signed channel workflow", () => {
               }) === true),
         )
         .map((candidate) => candidate.run);
-    // The requested full sweep's commands: a pull request's notes step has no
-    // pull request to compare on main.
+    // INF-12505 fix 2: the full gate always checks the helper, so compare
+    // against a requested sweep that reaches it, without its branch-only selector.
+    const selector = loadCi().jobs["code-checks"]?.steps.find(
+      (step) => step.id === "tailscale-paths",
+    );
     const tests = (run: string) => (/^pnpm test(:probes|:repeats)? /.test(run) ? "pnpm test" : run);
-    const mainGate = ciJobs("workflow_dispatch").flatMap(({ runs }) => runs.map(tests));
+    const mainGate = ciJobs("workflow_dispatch", true, {
+      build: true,
+      browser: true,
+      tailscale: true,
+    })
+      .flatMap(({ runs }) => runs.map(tests))
+      .filter((run) => run !== selector?.run?.trim());
     // INF-2646: linux-checks and the Linux test groups beside it run them
     // together, the tests in the groups alone.
     const linuxTests = verifyLinuxTests({}).flatMap(({ runs }) => runs.map(tests));

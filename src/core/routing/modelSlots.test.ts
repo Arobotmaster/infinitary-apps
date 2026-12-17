@@ -1031,3 +1031,75 @@ describe("per-offering, served-level reasoning choices", () => {
     db.close();
   });
 });
+
+/**
+ * Crew speed reads each provider's speed offer (INF-13274's approved plan,
+ * "support fast mode for grok models from grok subscription"): Codex keeps
+ * its list-advertised speeds, Grok offers Standard and Fast on every model,
+ * and a provider with no offer has no speed to save.
+ */
+describe("ModelSlots - crew speed by provider", () => {
+  const kimi: AccountModels = {
+    accountId: "acct-kimi",
+    accountLabel: "kimi",
+    providerId: "kimi-coding",
+    models: [{ provider: "kimi-coding", id: "k3" }],
+  };
+
+  it("offers Fast on every Grok model and saves it, never Ultrafast", () => {
+    const { slots } = build([grok]);
+    const row = slots.view().models.find((model) => model.id === "grok-4.7");
+    expect(row).toMatchObject({ speed: "standard", speeds: ["fast"] });
+    slots.setSpeed("xai/grok-4.7", "fast");
+    expect(slots.speed({ provider: "xai", id: "grok-4.7" })).toBe("fast");
+    expect(() => slots.setSpeed("xai/grok-4.7", "ultrafast")).toThrow(
+      "No account currently offers that speed. Your saved choice has not changed.",
+    );
+    expect(slots.speed({ provider: "xai", id: "grok-4.7" })).toBe("fast");
+  });
+
+  it("keeps Codex speeds to what an account's list advertises", () => {
+    const { slots } = build([
+      {
+        ...codex,
+        models: [
+          { provider: "openai-codex", id: "gpt-6-sol", speeds: ["fast", "ultrafast"] },
+          { provider: "openai-codex", id: "gpt-6-luna" },
+        ],
+      },
+    ]);
+    const rows = [...slots.view().models, ...slots.view().byName];
+    expect(rows.find((model) => model.id === "gpt-6-sol")?.speeds).toEqual(["fast", "ultrafast"]);
+    expect(rows.find((model) => model.id === "gpt-6-luna")?.speeds).toBeUndefined();
+    slots.setSpeed("openai-codex/gpt-6-sol", "ultrafast");
+    expect(slots.speed({ provider: "openai-codex", id: "gpt-6-sol" })).toBe("ultrafast");
+    expect(() => slots.setSpeed("openai-codex/gpt-6-luna", "fast")).toThrow(
+      "No account currently offers that speed. Your saved choice has not changed.",
+    );
+  });
+
+  it("has no speed for a provider without an offer", () => {
+    const { slots } = build([kimi]);
+    const row = [...slots.view().models, ...slots.view().byName].find((model) => model.id === "k3");
+    expect(row?.speed).toBeUndefined();
+    expect(() => slots.setSpeed("kimi-coding/k3", "fast")).toThrow(
+      "This model's provider offers no faster crew speed.",
+    );
+  });
+
+  it("names the newest speed a Grok reply served across accounts", () => {
+    const { slots } = build([
+      {
+        ...grok,
+        models: [
+          { provider: "xai", id: "grok-4.7", servedSpeed: { speed: "standard", at: 1_000 } },
+        ],
+      },
+      {
+        ...grokLine,
+        models: [{ provider: "xai", id: "grok-4.7", servedSpeed: { speed: "fast", at: 2_000 } }],
+      },
+    ]);
+    expect(slots.view().models.find((model) => model.id === "grok-4.7")?.servedSpeed).toBe("fast");
+  });
+});

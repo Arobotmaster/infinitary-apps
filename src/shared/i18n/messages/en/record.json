@@ -180,6 +180,9 @@
     "other": "Waiting for {open} of its {total} parts"
   },
   "recordPartsOpenGuidance": "{counts}. This task closes by itself once its parts close.",
+  "recordPartsOpenUnderFinishedGuidance": "{counts}. Under its finished parts: {under}. This task closes by itself once its parts close.",
+  "recordPartsUnderFinished": "Waiting for the work under its finished parts",
+  "recordPartsUnderFinishedGuidance": "Under its finished parts: {under}.",
   "recordPersonalNone": "None, on {computer}",
   "recordPersonalVersion": "Version {version} from {when}, on {computer}",
   "recordPolicyParentTask": "Parent task",

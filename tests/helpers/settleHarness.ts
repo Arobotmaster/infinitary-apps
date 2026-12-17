@@ -87,6 +87,7 @@ export type SettleWorld = SettleOwners & {
 export function settleWorld(
   options: {
     reviews?: boolean;
+    mergeDecision?: SettleServiceHost["mergeDecision"];
     removeQueuedApproval?: SettleServiceHost["removeQueuedApproval"];
     /** The computer port's copies, as the app wires them (`homeCrew`); absent, the close reads `workspace`. */
     copiesOf?: SettleServiceHost["copiesOf"];
@@ -209,6 +210,7 @@ export function settleWorld(
     deliverableOf: () => world.live.deliverable,
     taskDelivery: () => world.live.delivery,
     taskAutonomy: () => world.live.autonomy,
+    mergeDecision: options.mergeDecision,
     resolveTaskRef: (ref) => {
       const record = tasks.resolve(ref);
       if (!record) throw new Error(`Unknown task "${ref}".`);

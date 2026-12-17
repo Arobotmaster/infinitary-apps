@@ -7,8 +7,6 @@ import type {
 import { type ChangeRequestKind, changeRequestHost, changeRequestHostAt } from "@shared/forgeKinds";
 import { hostedPresentation, presentationFormat } from "@shared/presentationDestination";
 import { RISK_DIMENSIONS, RISK_WORDS } from "@shared/risk";
-import type { NamingRule } from "@shared/runbooks";
-import { carriedFooters } from "../workspace/naming";
 import type { AttachmentMediaType } from "./attachments";
 import {
   presentationMarkdownText as markdown,
@@ -254,16 +252,11 @@ export function presentationCardBody(
     : tieredPresentationCardBody(story, mapPart, records);
 }
 
-/**
- * INF-228 F2: a squash carries the author's summary, not the evidence
- * presentation, and the footers the active naming runbook names in the
- * project text around the story, such as a breaking-change note, whole.
- */
+/** The author supplies any project-specific squash text; the displayed story never becomes a commit body. */
 export function presentationCommitMessage(
-  story: Pick<ChangePresentation, "whatChanged" | "projectText">,
-  naming: NamingRule | null,
+  story: Pick<ChangePresentation, "whatChanged" | "squash">,
 ): string {
-  return [...story.whatChanged, ...carriedFooters(story.projectText, naming)].join("\n\n");
+  return story.squash?.body ?? story.whatChanged.join("\n\n");
 }
 
 /** The exact same story; CardService keeps the risk chart, requirements and merge controls. */

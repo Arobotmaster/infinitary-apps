@@ -6,11 +6,11 @@ import {
   type ComputerMove,
   type HomeCopy,
   type MoveCancel,
-  PLACEMENT_WAIT,
   type PlacementSnapshot,
   type PlacementWait,
   placementReason,
   placementSnapshotSchema,
+  UNCOMPARED_WAIT,
 } from "@shared/placement";
 import { type HostStamp, stampOnto, type WorkShape } from "@shared/routingPolicy";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
@@ -288,6 +288,62 @@ export class TaskPlacement {
   }
 
   /**
+   * A task the work service on this same computer ran, taken over by the
+   * first mate arriving here (docs/devices.md, "The work already there"):
+   * it runs on this computer from now on, its working copy where it was and
+   * its conversation file in its folder here. An open task with a
+   * conversation opens a new one told what changed (`move`); one not
+   * started goes back in line to start here; a closed one keeps only its
+   * history. `line` is one timeline row, never a feed line.
+   */
+  takeOverHere(
+    id: string,
+    input: {
+      worktreeDir: string;
+      sessionFile?: string;
+      accountId?: string | null;
+      move?: ComputerMove;
+      line?: Said;
+    },
+  ): void {
+    const at = this.writer.now();
+    this.writer.write(() => {
+      const record = this.writer.mustGet(id);
+      let shape = record.shape;
+      if (input.move) {
+        shape = withShapeKey(shape, "computer_move", input.move);
+        shape = withShapeKey(shape, "home_copy", undefined);
+      }
+      this.writer.patch(id, {
+        deviceId: null,
+        placement: null,
+        worktreeDir: input.worktreeDir,
+        ...(input.worktreeDir && !TaskService.isClosed(record)
+          ? { workspaceState: "present" as const }
+          : {}),
+        ...(input.sessionFile !== undefined ? { sessionFile: input.sessionFile } : {}),
+        ...(input.accountId !== undefined ? { accountId: input.accountId } : {}),
+        ...(shape !== record.shape ? { shape } : {}),
+        updatedAt: at,
+      });
+      if (input.line)
+        this.writer.addEvent({
+          taskId: id,
+          at,
+          actor: "host",
+          kind: "note",
+          text: englishOf(input.line),
+          data: {
+            news: false,
+            said: input.line,
+            ...(input.move ? { computerMove: input.move } : {}),
+          },
+          feed: false,
+        });
+    })();
+  }
+
+  /**
    * The commit this Mac just brought home of the branch of a task on a
    * computer that runs work, and when (`WorkShape.home_copy`): what a move
    * continues from if that computer is out of reach. Quiet: no timeline row.
@@ -369,7 +425,13 @@ export class TaskPlacement {
         });
         return;
       }
-      if (current?.kind === wait.kind && current.words === wait.words) return;
+      // A wait saved before its fact was gains it when it is said again.
+      if (
+        current?.kind === wait.kind &&
+        current.words === wait.words &&
+        JSON.stringify(current.said) === JSON.stringify(wait.said)
+      )
+        return;
       this.writer.patch(id, {
         shape: {
           ...shape,
@@ -462,12 +524,7 @@ export class TaskPlacement {
     return this.writer.store.pendingPlacements();
   }
 
-  waitForPlacement(
-    id: string,
-    acceptedFallback: boolean,
-    words = PLACEMENT_WAIT,
-    said?: PlacementWait["said"],
-  ): void {
+  waitForPlacement(id: string, acceptedFallback: boolean, wait = UNCOMPARED_WAIT): void {
     this.writer.write(() => {
       const record = this.writer.mustGet(id);
       if (record.status !== "open") return;
@@ -487,8 +544,8 @@ export class TaskPlacement {
         at: this.writer.now(),
         actor: "host",
         kind: "note",
-        text: words,
-        ...(said ? { data: { said } } : {}),
+        text: wait.words,
+        ...(wait.said ? { data: { said: wait.said } } : {}),
         feed: false,
       });
     })();

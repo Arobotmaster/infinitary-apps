@@ -1,4 +1,14 @@
 {
+  "automationDaysEveryDay": "Каждый день",
+  "automationDaysFridays": "По пятницам",
+  "automationDaysMondays": "По понедельникам",
+  "automationDaysSaturdays": "По субботам",
+  "automationDaysSundays": "По воскресеньям",
+  "automationDaysThursdays": "По четвергам",
+  "automationDaysTuesdays": "По вторникам",
+  "automationDaysWednesdays": "По средам",
+  "automationDaysWeekdays": "По будням",
+  "automationDaysWeekends": "По выходным",
   "automationEventsSkipped": "Пропущенные события",
   "automationKeptOffer": "Автоматизация теперь отвечает на «{offer}» вариантом «{choice}», без карточки — {rule}",
   "automationLooksFailing": "С {since} все попытки найти новые события не удаются, поэтому до вашего старпома ничего нового не доходит. Автоматизация снова заработает сама, как только попытка удастся.",
@@ -29,6 +39,7 @@
     "many": "{count} на паузе",
     "other": "{count} на паузе"
   },
+  "automationPanelUnreadable": "Сейчас не удаётся прочитать ваши автоматизации.",
   "automationPanelUnreadableSummary": "не удаётся прочитать",
   "automationRunAlsoSkipped": "пропущено: {count}",
   "automationRunFound": "Найдено: {words}",
@@ -41,8 +52,31 @@
   },
   "automationRunSkippedState": "Пропущен",
   "automationScreenedNote": "Не отправлено вашему старпому: модель решений сочла, что эти события явно не соответствуют условию «Только если» этой автоматизации.",
+  "automationStateCompleted": "Готово",
+  "automationStateDraft": "Черновик",
+  "automationStateEnabled": "Работает",
   "automationStateFailing": "Сбои",
+  "automationStatePaused": "На паузе",
   "automationWaitsFor": "Только если",
   "automationWaitsForNote": "Ваш старпом реагирует только на события, которые этому соответствуют. Пока в Настройках включён отбор событий, событие, которое явно этому не соответствует, минует вашего старпома, но всё равно попадает в историю этой автоматизации.",
-  "automationWaitsForPlaceholder": "Любое событие"
+  "automationWaitsForPlaceholder": "Любое событие",
+  "automationWhenDaily": "Каждый день в {times}",
+  "automationWhenEventUnknown": "Когда что-то происходит в интеграции, которая сейчас не подключена",
+  "automationWhenEveryHour": "Каждый час",
+  "automationWhenEveryHours": {
+    "plural": "count",
+    "one": "Каждый {count} час",
+    "few": "Каждые {count} часа",
+    "many": "Каждые {count} часов",
+    "other": "Каждые {count} часа"
+  },
+  "automationWhenEveryMinutes": {
+    "plural": "count",
+    "one": "Каждую {count} минуту",
+    "few": "Каждые {count} минуты",
+    "many": "Каждые {count} минут",
+    "other": "Каждые {count} минуты"
+  },
+  "automationWhenOnce": "Один раз, {date}",
+  "automationWhenWeekly": "{days} в {times}"
 }

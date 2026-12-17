@@ -110,7 +110,10 @@ function filesForHome<File extends { kind?: unknown }>(
 
 /** A story's card sections (`story-sections.md`). */
 const STORY_SECTIONS = contractChange("story-sections");
+const STORY_SQUASH_TEXT = contractChange("story-squash-text");
 
+/** A crewmate's steps filed at once (`card-steps-now.md`). */
+const CARD_STEPS_NOW = contractChange("card-steps-now");
 /** A plan card's parts past an older home's count (`plan-parts-uncapped.md`). */
 const PLAN_PARTS_UNCAPPED = contractChange("plan-parts-uncapped");
 /** What a home without `plan-parts-uncapped` reads of one plan card: its strict schema refuses more. */
@@ -128,6 +131,9 @@ function olderHomeStoryRefusal(
   story: StagedChangePresentation | undefined,
   homeChanges: readonly string[] | null,
 ): string | undefined {
+  if (story?.squash && !listsChange(homeChanges, STORY_SQUASH_TEXT))
+    // i18n-exempt: compatibility refusal served only to the crewmate
+    return `Refused: ${HOME.the} must be updated before it can keep the story’s squash message. Nothing was sent.`;
   if (story?.sections?.length && !listsChange(homeChanges, STORY_SECTIONS))
     // i18n-exempt: served to the crewmate as a tool answer
     return `Refused: ${HOME.the} runs an older Infinitary whose story cannot carry sections. Nothing was sent; say what each section would show in checked facts instead, or report the gap to the first mate.`;
@@ -223,6 +229,15 @@ export function toolCallbacks(
           ) {
             throw new Error(
               `Card refused: ${HOME.the} runs an older Infinitary that files at most ${OLDER_HOME_PLAN_PARTS_MAX} parts of one plan, and this card declares ${card.planParts?.length}. Declare at most ${OLDER_HOME_PLAN_PARTS_MAX} parts here and the rest on a later plan card, or wait until it is updated.`,
+            );
+          }
+          // An older home drops the mark and keeps the step for an approval that may never come.
+          if (
+            card.stepsNow?.length &&
+            !listsChange(options.homeChanges?.() ?? null, CARD_STEPS_NOW)
+          ) {
+            throw new Error(
+              `Card refused: ${HOME.the} runs an older Infinitary that cannot file a step now, so step ${card.stepsNow[0]} would wait for an approval instead. Leave now out and say in the card's words what the captain runs, or wait until it is updated.`,
             );
           }
           const newKind = card.planParts?.find(
@@ -470,6 +485,12 @@ export function toolCallbacks(
     onOpenChange: async (input, signal) => {
       // An older home would drop around and answer as if nothing was asked.
       const home = options.homeVersion?.() ?? null;
+      if (
+        input.recovery?.squash &&
+        !listsChange(options.homeChanges?.() ?? null, STORY_SQUASH_TEXT)
+      )
+        // i18n-exempt: compatibility refusal served only to the crewmate
+        return `Refused: ${HOME.the} must be updated before it can reconcile the squash message. Nothing was sent.`;
       if (input.around && home !== null && !changesStoryAround(home))
         throw new Error(
           `around refused: ${HOME.the} runs an older Infinitary that cannot change the words around a story; nothing was sent. Report it until ${HOME.the} is updated.`,

@@ -82,6 +82,7 @@ export class SecretUsesElsewhere {
             request: found.request,
             state: found.state,
             ...exitOf(found),
+            ...(found.filesRemoved !== undefined ? { filesRemoved: found.filesRemoved } : {}),
             ...(found.reason ? { reason: found.reason } : {}),
           }
         : null;
@@ -246,6 +247,20 @@ export function forOlderComputer(answer: PlacedSecretUseAnswer): PlacedSecretUse
   if ("receipt" in answer && answer.receipt?.reason) {
     const { reason: _reason, ...receipt } = answer.receipt;
     return { receipt };
+  }
+  return answer;
+}
+
+/**
+ * The same answer for a computer whose build lists no `secret-run-files`: its
+ * strict schema has no count of removed files and no in-place pre-check.
+ */
+export function withoutRunFiles(answer: PlacedSecretUseAnswer): PlacedSecretUseAnswer {
+  if ("check" in answer && "decision" in answer.check)
+    return { check: { decision: answer.check.decision } };
+  if ("receipt" in answer && answer.receipt) {
+    const { filesRemoved: _filesRemoved, ...receipt } = answer.receipt;
+    return { ...answer, receipt };
   }
   return answer;
 }

@@ -1,0 +1,393 @@
+package com.getinfinitary.app.journeys
+
+import android.graphics.Rect
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiObject2
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The `cards-swipe` part (scripts/android-test-plan.ts), what the iPhone's `testCardsSwipeToDecide` checks: Settings,
+ * Appearance shows Swipe to decide off, where a sideways swipe still pages the row and answers nothing; turned on, it
+ * stays on through a relaunch, and Home draws a deck where a throw toward the main choice presses it after a 4-second
+ * hold that Undo takes back, a throw the other way presses one other choice that is not a danger or opens the menu for
+ * two or more or a danger one, a tap outside the menu closes it without sending, a choice made on the computer and an
+ * unanswered required question resist with their reason and send nothing, and a note thrown the other way is put aside.
+ * The card that comes up after a throw is the card drawn under it, going round past the last; a diagram opened during
+ * the hold stays open past its end; a card arriving while a throw's menu is open waits; a held card changed on the
+ * computer comes back with a not-sent line and sends nothing; and a plan card's Critique reaches the computer as a
+ * critique and leaves the card on the deck.
+ *
+ * Data: the disposable test home's swipe fixtures (tests/helpers/phoneSwipeFixture.ts).
+ * Completion: the computer records each choice and each put-aside card the phone sent, and none it held back.
+ */
+@RunWith(AndroidJUnit4::class)
+class CardsSwipeJourney : CardBodyJourney() {
+    // One test: the join link works once, so every step reads the one home the first step joined.
+    @Test fun cardsSwipeToDecide() {
+        launchFresh()
+        join()
+        cardTitle("Your phone is reading your Mac")
+        val fixture = home("swipe-decide-fixture")
+        val direct = fixture.getString("direct")
+        val menu = fixture.getString("menu")
+        val red = fixture.getString("red")
+        val onMac = fixture.getString("onMac")
+        val question = fixture.getString("question")
+        val note = fixture.getString("note")
+
+        // 1. The switch starts off: a sideways swipe still pages the row and answers nothing.
+        showCard(direct)
+        bodyDrawn()
+        swipeRow(cardTitle(direct))
+        assertTrue("Switch off: a sideways swipe pages the row\n${dump()}", waitFor(By.res("card-title").text(menu)) != null)
+        assertTrue("Switch off: a swipe answers no card: ${swipeState().past}", swipeState().past.isEmpty())
+
+        // 2. Settings, Appearance: Swipe to decide starts off, a tap turns it on, and it stays on through a relaunch.
+        val toggle = openTheSwitch()
+        assertFalse("Swipe to decide starts off", toggle.isChecked)
+        toggle.click()
+        assertTrue("Swipe to decide turned on", CardNodes.waitUntil(WAIT_MS) { switch()?.isChecked == true })
+        picture("swipe-settings-on")
+        closeSettings()
+        launch()
+        reach()
+        assertTrue("Swipe to decide stays on through a relaunch", openTheSwitch().isChecked)
+        closeSettings()
+
+        // 3. A throw toward the main choice holds it with Undo; Undo brings the card back and nothing goes, even after 4 seconds.
+        showCard(direct)
+        bodyDrawn()
+        picture("swipe-deck")
+        throwCard(main = true, title = direct)
+        tap(UNDO)
+        requireVisible(By.res("card-title").text(direct), "the card Undo brought back")
+        SystemClock.sleep(HOLD_PAST_MS)
+        val afterUndo = swipeState()
+        assertTrue("The card Undo took back stays open: ${afterUndo.open}", "swipe-direct" in afterUndo.open)
+        assertNull("Undo sends nothing", afterUndo.past["swipe-direct"])
+
+        // 4. A throw the other way on a card with one other choice holds that choice.
+        bodyDrawn()
+        throwCard(main = false, title = direct)
+        requireVisible(UNDO, "the Undo capsule after a throw to the card's one other choice")
+
+        // 5. Two other choices: the throw opens the menu, which sends the held choice and lists the card's no lowest; a
+        //    tap outside closes it and sends nothing; a row picked holds its choice.
+        showCard(menu)
+        bodyDrawn()
+        throwCard(main = false, title = menu)
+        // While the menu is open UiAutomator reads its window alone, so every read of Home waits for the menu to close.
+        val deferRow = requireVisible(By.res("swipe-menu-row-defer"), "the menu after a throw toward two other choices")
+        waitForAction("swipe-direct", "not-now")
+        val abandonRow = requireVisible(By.res("swipe-menu-row-abandon"), "the card's no in the menu")
+        assertTrue("The card's no sits lowest", deferRow.visibleBounds.top < abandonRow.visibleBounds.top)
+        picture("swipe-menu-open")
+        tapOutside()
+        assertTrue("A tap outside closes the menu", waitForGone(By.res("swipe-menu-row-defer")))
+        requireVisible(By.res("card-title").text(menu), "the card the closed menu leaves on Home")
+        requireAbsent(UNDO, "A menu closed with no row holds no choice to undo")
+        assertNull("Closing the menu sends nothing", swipeState().past["swipe-menu"])
+        throwCard(main = false, title = menu)
+        requireVisible(By.res("swipe-menu-row-defer"), "the menu again")
+        SystemClock.sleep(MENU_WAKE_MS)
+        tap(By.res("swipe-menu-row-defer"))
+        requireVisible(UNDO, "the Undo capsule after a menu row")
+        picture("swipe-undo-capsule")
+        waitForAction("swipe-menu", "defer")
+
+        // 6. A danger choice alone on the other side opens a one-row menu, never pressed by the throw.
+        showCard(red)
+        bodyDrawn()
+        throwCard(main = false, title = red)
+        requireVisible(By.res("swipe-menu-row-discard"), "a one-row menu for the danger choice")
+        picture("swipe-menu-red")
+        tapOutside()
+        assertTrue("A tap outside closes the danger menu", waitForGone(By.res("swipe-menu-row-discard")))
+        requireVisible(By.res("card-title").text(red), "the card the closed danger menu leaves")
+        assertNull("A throw toward a danger choice sends nothing", swipeState().past["swipe-red"])
+
+        // 7. A main choice that happens on the computer resists, says why and sends nothing.
+        showCard(onMac)
+        bodyDrawn()
+        throwCard(main = true, title = onMac)
+        requireVisible(By.res("swipe-reason"), "the reason the throw could not decide")
+        requireAbsent(UNDO, "A choice made on the computer opens no Undo")
+        requireVisible(By.res("card-title").text(onMac), "the card that resisted")
+        assertNull("A resisted throw sends nothing", swipeState().past["swipe-onmac"])
+
+        // 8. A required question left unanswered resists; once answered, the throw holds the main choice.
+        showCard(question)
+        bodyDrawn()
+        throwCard(main = true, title = question)
+        requireVisible(By.res("swipe-reason"), "the reason an unanswered question resists")
+        requireAbsent(UNDO, "An unanswered required question opens no Undo")
+        picture("swipe-guard-resisted")
+        assertNull("An unanswered required question sends nothing", swipeState().past["swipe-question"])
+        reveal(By.text("Every 15 minutes"), "the question's first option").click()
+        // The body's radio reports no checked state to UiAutomator, so the card's own count of answers shows the pick.
+        waitFor("the question's option picked") { device.hasObject(By.res("card-answers").hasDescendant(By.textStartsWith("1 of 1 picked"))) }
+        throwCard(main = true, title = question)
+        requireVisible(UNDO, "the Undo capsule once the question is answered")
+        waitForAction("swipe-question", "apply-interval")
+
+        // 9. A note thrown the other way is put aside.
+        showCard(note)
+        bodyDrawn()
+        throwCard(main = false, title = note)
+        requireVisible(UNDO, "the Undo capsule after a note is put aside")
+        waitFor("the note put aside on the computer") { "swipe-note" in swipeState().minimized }
+
+        deckOrder()
+        heldDeck()
+        planCritique()
+    }
+
+    /**
+     * INF-11143: the card that comes up after a throw is the card drawn under it, the next in stack order going round,
+     * never an unread card elsewhere, and the hold's end changes nothing.
+     */
+    private fun deckOrder() {
+        SystemClock.sleep(HOLD_PAST_MS)
+        val fixture = home("swipe-deck-order-fixture")
+        val first = fixture.getString("first")
+        val diagram = fixture.getString("diagram")
+        val third = fixture.getString("third")
+        val fourth = fixture.getString("fourth")
+        val last = fixture.getString("last")
+        val diagramLabel = fixture.getString("diagramLabel")
+
+        // 10. The diagram card is still unread: throwing the third brings up the fourth, and the hold's end changes nothing.
+        showCard(third)
+        bodyDrawn()
+        throwCard(main = true, title = third)
+        requireVisible(By.res("card-title").text(fourth), "the card drawn under the third")
+        requireAbsent(By.res("card-title").text(diagram), "An unread card elsewhere waits for N new")
+        SystemClock.sleep(HOLD_PAST_MS)
+        requireVisible(By.res("card-title").text(fourth), "the same card after the hold's end", 1_000)
+        waitForAction("order-third", "book")
+
+        // 11. With every card read, throwing the last brings up the first; a second throw within the hold brings up the
+        //     diagram card, the card drawn under the first.
+        for (title in listOf(first, diagram, last)) { showCard(title); bodyDrawn() }
+        throwCard(main = true, title = last)
+        requireVisible(By.res("card-title").text(first), "the first card, going round past the last")
+        bodyDrawn()
+        throwCard(main = true, title = first)
+        requireVisible(By.res("card-title").text(diagram), "the card drawn under the first")
+        requireAbsent(By.res("card-title").text(last), "The card sent first stays off the deck")
+
+        // 12. A diagram tapped during the hold opens and stays open past the hold's end, over the same card.
+        val box = { CardNodes.read(instrumentation).firstOrNull { it.label == diagramLabel }?.bounds }
+        val shown = CardNodes.reveal(device, box) ?: run { fail("The card never shows its diagram\n${dump()}"); error("unreachable") }
+        device.click(shown.centerX(), shown.centerY())
+        requireVisible(By.res("card-picture-viewer"), "the diagram opened full screen")
+        SystemClock.sleep(HOLD_PAST_MS)
+        requireVisible(By.res("card-picture-viewer"), "the diagram still open after the hold's end", 1_000)
+        picture("swipe-diagram-after-hold")
+        tap(By.res("viewer-done"))
+        assertTrue("Done closes the diagram", waitForGone(By.res("card-picture-viewer")))
+        requireVisible(By.res("card-title").text(diagram), "the same card after the diagram closes")
+        waitForAction("order-last", "sign")
+        waitForAction("order-first", "log")
+        assertNull("The diagram card stays unanswered", swipeState().past["order-diagram"])
+
+        // 13. A tapped choice takes its card off the deck, brings up the card drawn under it, and goes once.
+        reveal(By.res("card-action-confirm-plan"), "the diagram card's main choice").click()
+        requireVisible(By.res("card-title").text(fourth), "the card drawn under the tapped card")
+        requireAbsent(By.res("card-title").text(diagram), "A tapped choice takes its card off the deck")
+        waitForAction("order-diagram", "confirm-plan")
+        assertNull("The card that came up stays unanswered", swipeState().past["order-fourth"])
+    }
+
+    /**
+     * INF-11143's two moments while the deck is held: a card arriving while a throw's menu is open leaves the card drawn
+     * underneath to come up, and a card changed on the computer during the hold comes back saying why and sends nothing.
+     */
+    private fun heldDeck() {
+        val fixture = home("swipe-held-deck-fixture")
+        val first = fixture.getString("first")
+        val middle = fixture.getString("middle")
+        val menuCard = fixture.getString("menu")
+        val arrival = fixture.getString("arrival")
+
+        // 14. A throw toward the last card's menu draws the first card underneath; a card arriving meanwhile waits.
+        showCard(first)
+        bodyDrawn()
+        showCard(menuCard)
+        bodyDrawn()
+        throwCard(main = false, title = menuCard)
+        requireVisible(By.res("swipe-menu-row-defer"), "the menu of the last card")
+        home("swipe-held-arrival")
+        // Home cannot be read under the open menu, so the menu stays open past the arrival's usual trip to the phone.
+        SystemClock.sleep(ARRIVAL_TRIP_MS)
+        requireVisible(By.res("swipe-menu-row-defer"), "the menu still open after the arrival", 1_000)
+        tap(By.res("swipe-menu-row-defer"))
+        requireVisible(UNDO, "the Undo capsule after a menu row")
+        // The fixture's three cards and the arrival, less the held card the count leaves out until its choice is sent.
+        waitFor("the arrival counted on the phone") { device.findObject(By.res("card-pager-count"))?.text?.endsWith(" 3") == true }
+        requireVisible(By.res("card-title").text(first), "the card drawn underneath before the arrival")
+        requireAbsent(By.res("card-title").text(arrival), "The arrival waits for N new")
+        waitForAction("held-menu", "defer")
+        requireVisible(By.res("card-title").text(first), "the same card after the hold's end", 1_000)
+
+        // 15. The first card thrown and changed on the computer within the hold comes back, says why and sends nothing.
+        bodyDrawn()
+        throwCard(main = true, title = first)
+        requireVisible(By.res("card-title").text(middle), "the card drawn under the first")
+        home("swipe-held-change")
+        val notSent = requireVisible(By.res("swipe-not-sent"), "the line saying the changed card was not sent")
+        assertEquals("Not sent: the card changed", notSent.text)
+        requireAbsent(UNDO, "A dropped hold takes its Undo away")
+        requireVisible(By.res("card-title").text(first), "the changed card back on top")
+        picture("swipe-not-sent-changed")
+        SystemClock.sleep(HOLD_PAST_MS)
+        requireVisible(By.res("card-title").text(first), "the changed card still shown", 1_000)
+        val after = swipeState()
+        assertNull("A held card that changed sends nothing", after.past["held-first"])
+        assertTrue("A held card that changed stays open", "held-first" in after.open)
+    }
+
+    /** #426: a plan card's Critique reaches the computer and leaves the card on the deck; a throw presses its default. */
+    private fun planCritique() {
+        val fixture = home("swipe-plan-fixture")
+        val plan = fixture.getString("plan")
+        val behind = fixture.getString("behind")
+
+        // 16. Critique beside the default: a tap keeps the card shown and answers nothing.
+        showCard(plan)
+        bodyDrawn()
+        reveal(By.res("card-action-approve"), "the plan's Approve and build")
+        picture("swipe-plan-critique")
+        reveal(By.res("card-action-critique"), "the plan's Critique").click()
+        waitFor("the computer's record of the critique") { !home("swipe-plan-critique", method = "GET").isNull("critique") }
+        requireVisible(By.res("card-title").text(plan), "the plan still on the deck")
+        requireAbsent(By.res("card-title").text(behind), "A Critique tap leaves the card behind the plan where it was")
+        requireAbsent(UNDO, "A Critique tap answers nothing, so it has no Undo")
+        val after = swipeState()
+        assertNull("A Critique tap answers nothing", after.past["swipe-plan"])
+        assertTrue("A Critique tap leaves the plan open", "swipe-plan" in after.open)
+        picture("swipe-plan-critique-sent")
+
+        // 17. A throw toward the main choice presses the plan's default, never Critique.
+        CardNodes.toTop(device)
+        bodyDrawn()
+        throwCard(main = true, title = plan)
+        waitFor("the throw holding Approve and build, or a reason it resisted") { device.hasObject(UNDO) || device.hasObject(By.res("swipe-reason")) }
+        device.findObject(By.res("swipe-reason"))?.let { fail("The throw toward Approve and build resisted: ${it.text}\n${dump()}") }
+        waitForAction("swipe-plan", "approve")
+    }
+
+    private class SwipeState(val open: List<String>, val minimized: List<String>, val past: Map<String, String>)
+
+    private fun swipeState(): SwipeState {
+        val raw = home("swipe-decide-state", method = "GET")
+        fun list(name: String) = raw.optJSONArray(name)?.let { array -> List(array.length()) { array.getString(it) } }.orEmpty()
+        val past = raw.optJSONObject("pastActions") ?: JSONObject()
+        val actions = past.keys().asSequence().mapNotNull { id -> past.optJSONObject(id)?.optString("actionId")?.takeIf { it.isNotEmpty() && it != "null" }?.let { id to it } }.toMap()
+        return SwipeState(list("openIds"), list("minimizedIds"), actions)
+    }
+
+    private fun waitForAction(card: String, action: String) =
+        waitFor("the computer recording $action on $card") { swipeState().past[card] == action }
+
+    private fun waitFor(what: String, test: () -> Boolean) {
+        if (!CardNodes.waitUntil(WAIT_MS) { runCatching(test).getOrDefault(false) }) fail("Never happened: $what\n${dump()}")
+    }
+
+    /** The shown card's body has drawn its words, so the card counts as read and a throw may decide. */
+    private fun bodyDrawn() = waitForShownBodyRevealed()
+
+    /**
+     * Throws the shown card sideways by its title, from a third of the card's width in, so the drag starts clear of
+     * the screen's Back-gesture edges, past the decide line, with a pause before the lift so the throw decides by its
+     * distance rather than its speed. In a left-to-right language the main choice is to the right.
+     */
+    private fun throwCard(main: Boolean, title: String) {
+        val deck = requireVisible(By.res("card-deck"), "the card deck").visibleBounds
+        thrownFrom = deck
+        val y = cardTitle(title).visibleBounds.centerY()
+        val inset = deck.width() / 3
+        val (from, to) = if (main) deck.left + inset to deck.right - dp(8) else deck.right - inset to deck.left + dp(8)
+        device.swipe(from, y, to, y, THROW_STEPS)
+        device.waitForIdle()
+    }
+
+    /** A sideways swipe across the row with the switch off, starting clear of the screen's edges. */
+    private fun swipeRow(title: UiObject2) {
+        val screen = device.displayWidth
+        val y = title.visibleBounds.centerY()
+        device.swipe(screen * 3 / 4, y, screen / 6, y, THROW_STEPS)
+        device.waitForIdle()
+    }
+
+    /** The deck the last throw crossed. An open menu is its own window, and UiAutomator then reads that window alone. */
+    private var thrownFrom: Rect? = null
+
+    /** A tap high on the deck, outside the menu the last throw opened. */
+    private fun tapOutside() {
+        val deck = checkNotNull(thrownFrom) { "A menu opens only after a throw" }
+        device.click(deck.centerX(), deck.top + dp(24))
+        device.waitForIdle()
+    }
+
+    private fun openTheSwitch(): UiObject2 {
+        tap(By.res("settings-button"))
+        tapSettingsRow("settings-appearance")
+        repeat(MOST_SCROLLS) {
+            switch()?.let { return it }
+            device.findObject(By.res("settings-sheet"))?.scroll(Direction.DOWN, 0.6f)
+        }
+        return requireVisible(SWITCH, "the Swipe to decide switch")
+    }
+
+    private fun switch(): UiObject2? = device.findObject(SWITCH)
+
+    private fun closeSettings() {
+        repeat(3) { if (exists(By.res("settings-sheet"))) back() }
+        assertTrue("Settings closed", waitForGone(By.res("settings-sheet")))
+    }
+
+    /** Finds what matches on the shown card, scrolling the card down and then up until it shows. */
+    private fun reveal(selector: BySelector, why: String): UiObject2 {
+        waitFor(selector, 2_000)?.let { return it }
+        for (direction in listOf(Direction.DOWN, Direction.UP)) {
+            repeat(MOST_SCROLLS) {
+                device.findObject(selector)?.let { return it }
+                val deck = device.findObject(By.res("card-deck"))?.visibleBounds ?: return@repeat
+                val x = deck.left + dp(20)
+                val low = deck.top + deck.height() * 3 / 4
+                val high = deck.top + deck.height() / 4
+                if (direction == Direction.DOWN) device.swipe(x, low, x, high, 60) else device.swipe(x, high, x, low, 60)
+                device.waitForIdle()
+            }
+        }
+        return requireVisible(selector, why, 2_000)
+    }
+
+    private fun dp(value: Int): Int = (value * instrumentation.targetContext.resources.displayMetrics.density).toInt()
+
+    private companion object {
+        val UNDO: BySelector = By.res("swipe-undo")
+        val SWITCH: BySelector = By.res("phone-swipe-to-decide")
+        /** The 4-second hold and half a second over, as the iPhone's journey waits. */
+        const val HOLD_PAST_MS = 4_500L
+        /** The menu's rows take a press only 300 ms after it opens, so a lift that opened it never picks a row. */
+        const val MENU_WAKE_MS = 400L
+        /** Longer than the menu's 300 ms wake and a test home's card reaching the phone, which takes well under a second. */
+        const val ARRIVAL_TRIP_MS = 1_500L
+        /** 5 ms a step: a throw of about 300 ms, slow enough to decide by distance. */
+        const val THROW_STEPS = 60
+        const val MOST_SCROLLS = 8
+    }
+}

@@ -103,6 +103,9 @@ export function OffPanelList({ focusSwitch }: { focusSwitch: () => void }) {
             ) : (
               <>
                 <span title={panel.title}>{panel.title}</span>
+                {panel.blocked ? (
+                  <span data-off-panel-blocked="">{m.settingsPolicyBlocked()}</span>
+                ) : null}
                 <RowRemoveButton
                   title={panel.title}
                   tabIndex={0}

@@ -9,6 +9,7 @@ import type { BrowserViewer } from "../browser/browserViews";
 import type { CardReads } from "./cardCompatibility";
 import type { CatchUpWatch } from "./catchUpLog";
 import type { PairedDevice } from "./connectionTypes";
+import type { Heartbeat } from "./heartbeat";
 import type { OpenLocalDoor } from "./localDoor";
 import type { Outbox } from "./outbox";
 import type { ActionReads } from "./taskAllow";
@@ -54,9 +55,9 @@ export type Client = {
   closing: boolean;
   /** What the home writes to it, paced by its answers. */
   readonly out: Outbox;
-  /** It answered a ping since the last heartbeat: a piece's or the heartbeat's own. */
-  answeredPing: boolean;
-  waitedForHello: boolean;
+  /** The socket under its WebSocket, whose count of bytes read is what the heartbeat hears. */
+  readonly wire: { readonly bytesRead: number };
+  readonly heart: Heartbeat;
   /** For a computer that runs work: its welcome said it takes work, so the home may ask it. */
   takesWork: boolean;
   /** For a computer's work that lists `device-abilities`: the switches it was last told, as JSON. */
@@ -105,5 +106,5 @@ export type Run = {
   readonly listen: (listed: { key: string; addresses: string[] }) => Promise<void>;
   readonly clients: Set<Client>;
   readonly detach: () => void;
-  readonly heartbeat: NodeJS.Timeout;
+  readonly stopHeartbeat: () => void;
 };

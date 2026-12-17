@@ -20,11 +20,12 @@ export function confirmedAgain(log: string): string[];
 export function failedConfirms<Job extends StopJob>(jobs: readonly Job[]): Job[];
 /** Whether every job but the watch ended: `ended` with the last check job among them, `quiet` without it. */
 export function runState(jobs: readonly StopJob[]): "running" | "quiet" | "ended";
-/** What a rule found: the kind of stop, what failed in words, and the notice it writes. */
-export type Stop = { kind: string; failed: string; notice: string };
-/** A watch's rule: when it stops, when the run ended, and what it says when nothing stopped. */
+/** What a rule found: the kind of stop, what failed in words, and its notice with jobs left to cancel and without. */
+export type Stop = { kind: string; failed: string; notice: string; idle: string };
+/** A watch's rule: when it stops, which jobs its stop cancels, when the run ended, and what it says when nothing stopped. */
 export type StopRule = {
   stop(jobs: readonly (StopJob & { id?: number; completed_at?: string | null })[], read: unknown): Promise<Stop | null>;
+  stops(kind: string, job: StopJob): boolean;
   state(jobs: readonly (StopJob & { id?: number; steps?: readonly { name: string }[] })[], read: ReadonlySet<number>): "running" | "quiet" | "ended";
   none: string;
 };
@@ -34,13 +35,15 @@ export const batch: StopRule;
 export const STOP_CUT: string;
 /** How a cut's upload job's name ends, a publishing run's and a rehearsal's. */
 export const UPLOAD: readonly string[];
+/** How the names of the cut's jobs that no stop enters end, beside the watch, its stops and the upload. */
+export const CUT_UNSTOPPED: readonly string[];
 /** The cut's failed jobs in one reading, the first to end first, by their last name part. */
 export function cutFailures(jobs: readonly (StopJob & { completed_at?: string | null })[]): string[];
 /** Whether every job of a cut before its upload ended: `ended` once the upload is listed. */
 export function cutState(jobs: readonly StopJob[]): "running" | "quiet" | "ended";
 /** An alpha cut's rule, a rehearsal's too: the first job that failed or timed out. */
 export const cut: StopRule;
-/** The watch job: writes the output `stop`, the rule's kind of stop or `none`, and `failed` on a stop. */
+/** The watch job: writes the output `stop`, the rule's kind of stop or `none`, and `failed` and `running` on a stop. */
 export function watch(script: {
   github: unknown;
   context: unknown;

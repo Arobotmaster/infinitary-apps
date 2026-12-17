@@ -936,9 +936,11 @@ describe("spawn_crewmate's groups (contract v4.12, primitives P7)", () => {
     return tools.find((tool) => tool.name === "spawn_crewmate")?.parameters as Schema;
   };
 
-  it("serves nineteen top-level parameters, the two groups one level deep", () => {
+  it("serves twenty-one top-level parameters, the two groups one level deep", () => {
     const properties = spawnSchema().properties ?? {};
-    expect(Object.keys(properties)).toHaveLength(19);
+    expect(Object.keys(properties)).toHaveLength(21);
+    expect(properties.short_title?.type).toBe("string");
+    expect(properties.direction?.type).toBe("string");
     expect(Object.keys(properties.shape?.properties ?? {})).toEqual([
       "ongoing",
       "intelligence",
@@ -964,6 +966,7 @@ describe("spawn_crewmate's groups (contract v4.12, primitives P7)", () => {
       "after_task",
       "when_quota_resets",
       "at_time",
+      "reason",
     ]);
     // Since v4.13 every field's rule rides its group's own description, the
     // level a Claude seat's client serves, and no field keeps one of its own.

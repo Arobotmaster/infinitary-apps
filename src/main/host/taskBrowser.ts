@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
@@ -35,7 +36,8 @@ import {
 import { deferCoreDisposal } from "../lifecycle";
 import { type ChromeEngine, ChromeUnavailable, createChromeEngine } from "./chrome/chromeEngine";
 import { readInstalledBrowserPolicy } from "./chrome/chromePolicy";
-import { findInstalledBrowser } from "./chrome/findChrome";
+import { findInstalledBrowser, ownBrowserArguments } from "./chrome/findChrome";
+import { strictChromeOptions } from "./chrome/strictChromeOptions";
 import { installedEngineOrder, openInEngine } from "./engineChoice";
 import { systemClipboard } from "./pageClipboard";
 import {
@@ -321,6 +323,7 @@ async function keptProfileSession(proxy: HostBrowserOpen["proxy"]): Promise<Sess
       const request = {
         url: details.url,
         topLevel: details.resourceType === "mainFrame",
+        frame: details.resourceType === "subFrame",
         ...topPageOf(details),
       };
       const open = keptOpenOf(details.webContents);
@@ -328,6 +331,12 @@ async function keptProfileSession(proxy: HostBrowserOpen["proxy"]): Promise<Sess
         ? open.allow(request)
         : [...new Set(keptPages.values())].some((each) => each.allow(request));
       callback({ cancel: !allowed });
+    });
+    // Every browser in the profile runs under this computer's one policy, so
+    // a request no page made takes the headers any of them would add.
+    ses.webRequest.onBeforeSendHeaders({ urls: ["<all_urls>"] }, (details, callback) => {
+      const open = keptOpenOf(details.webContents) ?? keptPages.values().next().value;
+      callback({ requestHeaders: withHeaders(details, open) });
     });
     ses.setSpellCheckerEnabled(false);
     keptSession = { ses };
@@ -475,6 +484,24 @@ async function openKeptPage(input: HostBrowserOpen): Promise<HostBrowserPage> {
   }
 }
 
+/**
+ * A request's headers with the organization's added (`HostBrowserOpen.headers`),
+ * each replacing one of the same name in any case the page set.
+ */
+function withHeaders(
+  details: { url: string; requestHeaders: Record<string, string> },
+  open: HostBrowserOpen | undefined,
+): Record<string, string> {
+  const added = open?.headers?.(details.url) ?? [];
+  if (added.length === 0) return details.requestHeaders;
+  const names = new Set(added.map((header) => header.name.toLowerCase()));
+  const headers = Object.fromEntries(
+    Object.entries(details.requestHeaders).filter(([name]) => !names.has(name.toLowerCase())),
+  );
+  for (const header of added) headers[header.name] = header.value;
+  return headers;
+}
+
 async function openTaskPage(input: HostBrowserOpen): Promise<HostBrowserPage> {
   if (input.kept) return openKeptPage(input);
   const { width, height } = input.viewport;
@@ -510,9 +537,13 @@ async function openTaskPage(input: HostBrowserOpen): Promise<HostBrowserPage> {
       cancel: !input.allow({
         url: details.url,
         topLevel: details.resourceType === "mainFrame",
+        frame: details.resourceType === "subFrame",
         ...topPageOf(details),
       }),
     });
+  });
+  ses.webRequest.onBeforeSendHeaders({ urls: ["<all_urls>"] }, (details, callback) => {
+    callback({ requestHeaders: withHeaders(details, input) });
   });
   // Every connection off this Mac's loopback goes through the browser's own
   // guard, which connects only to a public address it checked; loopback,
@@ -535,6 +566,7 @@ async function openTaskPage(input: HostBrowserOpen): Promise<HostBrowserPage> {
     guardSignIns.delete(port);
     for (const item of [...downloads]) item.cancel();
     ses.webRequest.onBeforeRequest(null);
+    ses.webRequest.onBeforeSendHeaders(null);
     void ses.clearStorageData().catch(() => undefined);
     void ses.clearCache().catch(() => undefined);
     void ses.clearAuthCache().catch(() => undefined);
@@ -586,7 +618,7 @@ async function drivePage(
   // scheme never reaches the network, so it is refused here.
   const refuse = (event: { preventDefault: () => void }, url: string, topLevel: boolean): void => {
     if (WEB_NAVIGATION.test(url)) return;
-    if (!open.allow({ url, topLevel })) event.preventDefault();
+    if (!open.allow({ url, topLevel, frame: !topLevel })) event.preventDefault();
   };
   contents.on("will-navigate", (event) => refuse(event, event.url, true));
   contents.on("will-redirect", (event) => refuse(event, event.url, true));
@@ -764,8 +796,6 @@ async function drivePage(
       await layOut(send, state);
       if (!closed) await restream(send, state);
     },
-    revokeAsks: () => grants.revoke(),
-    allowCopies: () => grants.holdWrites(),
     close: () => {
       if (closed) return;
       closed = true;
@@ -847,7 +877,7 @@ function cookieJar(ses: Session): HostBrowserCookies {
  */
 export function createTaskBrowserHost(
   chooseFiles?: HostTaskBrowser["chooseFiles"],
-): HostTaskBrowser {
+): HostTaskBrowser & { stopStrict: () => Promise<void> } {
   // A page a website opens loads its first document with the identity its
   // renderer and session start from: Electron's per-page override does not
   // reach it (electron/electron#45897), and the page's protocol reaches a
@@ -867,23 +897,89 @@ export function createTaskBrowserHost(
     // A separate process routes the kept default context through its own guard.
     kept: chromeEngine(kind, { kept: true }),
   }));
+  const strictEngines = new Set<() => Promise<void>>();
+  const stopStrict = async (): Promise<void> => {
+    const results = await Promise.allSettled([...strictEngines].map((stop) => stop()));
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed?.status === "rejected") throw failed.reason;
+  };
+  deferCoreDisposal(app, stopStrict);
+  const openStrict = async (input: HostBrowserOpen): Promise<HostBrowserPage> => {
+    if (input.kept) throw new Error("A Chrome-only session cannot use the shared kept profile.");
+    const profileDir = join(app.getPath("temp"), `infinitary-task-chrome-${randomUUID()}`);
+    const engine = chromeEngine("chrome", strictChromeOptions(input, profileDir));
+    const shared = globalThis as typeof globalThis & { [CHROME_ENGINES]?: Set<ChromeEngine> };
+    if (!app.isPackaged) {
+      shared[CHROME_ENGINES] ??= new Set();
+      shared[CHROME_ENGINES].add(engine);
+    }
+    let cleaning: Promise<void> | undefined;
+    let removing: Promise<void> | undefined;
+    const cleanup = (): Promise<void> => {
+      cleaning ??= (async () => {
+        await engine.stop();
+        removing ??= rm(profileDir, { recursive: true, force: true }).catch((error: unknown) => {
+          removing = undefined;
+          throw error;
+        });
+        let timer: NodeJS.Timeout | undefined;
+        try {
+          await Promise.race([
+            removing,
+            new Promise<never>((_resolve, reject) => {
+              timer = setTimeout(
+                () => reject(new Error("Chrome profile cleanup timed out")),
+                5_000,
+              );
+            }),
+          ]);
+        } finally {
+          clearTimeout(timer);
+        }
+        strictEngines.delete(cleanup);
+        shared[CHROME_ENGINES]?.delete(engine);
+      })().catch((error: unknown) => {
+        cleaning = undefined;
+        throw error;
+      });
+      return cleaning;
+    };
+    strictEngines.add(cleanup);
+    try {
+      const page = await engine.open(input);
+      const close = page.close;
+      page.close = () => {
+        close();
+        void cleanup().catch((error) =>
+          console.error("[task-browser] Chrome cleanup failed", error),
+        );
+      };
+      return page;
+    } catch (error) {
+      await cleanup().catch((cleanupError) =>
+        console.error("[task-browser] Chrome cleanup failed", cleanupError),
+      );
+      throw error;
+    }
+  };
   return {
+    stopStrict,
     open: (input) => {
       return openInEngine(input, {
-        installed: installed.map(({ kind, empty, kept }) => ({
-          kind,
-          // Under the managed key each browser outside the kept profile is a
-          // Chrome of its own, in a fresh profile the organization's policy
-          // reaches whole (docs/task-browser.md, "Installed browser engines").
-          open: input.kept
-            ? kept.open
-            : input.installedOnly
-              ? async (input) => {
-                  await cleared;
-                  return freshChrome(kind)(input);
-                }
-              : empty.open,
-        })),
+        installed:
+          input.engine === "chrome"
+            ? [{ kind: "chrome", open: openStrict }]
+            : installed.map(({ kind, empty, kept }) => ({
+                kind,
+                open: input.kept
+                  ? kept.open
+                  : input.installedOnly
+                    ? async (input) => {
+                        await cleared;
+                        return freshChrome(kind)(input);
+                      }
+                    : empty.open,
+              })),
         builtIn: openTaskPage,
         declined: (error) =>
           error instanceof ChromeUnavailable
@@ -959,6 +1055,27 @@ function installedBrowserPolicy(browser: InstalledBrowser) {
   });
 }
 
+/**
+ * Start the person's own copy of the installed browser on a Mac, with the
+ * link another app sent the app's copy (docs/task-browser.md, "The person's
+ * own browser on a Mac").
+ */
+function openOwnBrowser(executable: string | undefined, url: string | undefined): void {
+  if (!executable) return;
+  try {
+    const child = spawn("/usr/bin/open", ownBrowserArguments(executable, url), {
+      env: hostEnv(),
+      stdio: "ignore",
+    });
+    child.once("error", (error) =>
+      console.warn(`[task-browser] could not open the browser: ${error}`),
+    );
+    child.unref();
+  } catch (error) {
+    console.warn(`[task-browser] could not open the browser: ${String(error)}`);
+  }
+}
+
 /** Each browser's own Chrome still running, stopped as the app quits. */
 const freshEngines = new Set<ChromeEngine>();
 function forget(engine: ChromeEngine): void {
@@ -979,40 +1096,50 @@ function chromeEngine(
     profileDir?: string;
     downloadsDir?: string;
     fresh?: { stopped: () => void };
+    fontconfig?: string;
   } = {},
 ): ChromeEngine {
   const data = app.getPath("userData");
+  const executable = (): string | undefined =>
+    findInstalledBrowser(browser, hostPlatform(), process.env, homedir());
   const engine = createChromeEngine({
     browser,
-    executable: () => findInstalledBrowser(browser, hostPlatform(), process.env, homedir()),
+    executable,
     platform: hostPlatform(),
     profileDir:
       options.profileDir ??
       (options.kept ? keptBrowserProfile(browser) : join(data, `task-browser-${browser}`)),
     downloadsDir:
       options.downloadsDir ??
-      join(
-        app.getPath("temp"),
-        `infinitary-task-downloads-${process.pid}-${browser}${options.kept ? "-kept" : ""}`,
-      ),
+      (options.profileDir
+        ? join(options.profileDir, "downloads")
+        : join(
+            app.getPath("temp"),
+            `infinitary-task-downloads-${process.pid}-${browser}${options.kept ? "-kept" : ""}`,
+          )),
     policy: () => installedBrowserPolicy(browser),
-    env: () => hostEnv(),
+    env: () => ({
+      ...hostEnv(),
+      ...(options.fontconfig ? { FONTCONFIG_FILE: options.fontconfig } : {}),
+    }),
     clipboard: systemClipboard,
     log: (line) => console.info(line),
     claims: (url) => app.getApplicationNameForProtocol(url) !== "",
+    ...(hostPlatform() === "darwin"
+      ? { ownBrowser: (url) => openOwnBrowser(executable(), url) }
+      : {}),
+    ...(options.profileDir ? { requireChromeProduct: true as const } : {}),
     ...(options.kept ? { kept: true as const } : {}),
     ...(options.fresh ? { fresh: options.fresh } : {}),
   });
   // The quit waits until Chrome has let go of its profile under the app's data,
-  // so nothing writes there once the app is gone. One browser's own Chrome
-  // is stopped with the rest of its kind (`freshEngines`), so a run of many
-  // browsers registers no wait for each.
+  // Fresh managed browsers are disposed together; strict profiles stop with their session.
   if (options.fresh) freshEngines.add(engine);
-  else deferCoreDisposal(app, () => engine.stop());
+  else if (!options.profileDir) deferCoreDisposal(app, () => engine.stop());
   // A source build lets its journeys read Chrome's pages as they read the
   // built-in engine's through Electron (docs/task-browser.md, "Tests"); a
   // packaged app publishes nothing.
-  if (!app.isPackaged) {
+  if (!app.isPackaged && !options.profileDir) {
     const shared = globalThis as typeof globalThis & { [CHROME_ENGINES]?: Set<ChromeEngine> };
     shared[CHROME_ENGINES] ??= new Set();
     shared[CHROME_ENGINES].add(engine);

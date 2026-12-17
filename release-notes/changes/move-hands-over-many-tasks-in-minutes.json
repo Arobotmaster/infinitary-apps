@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "move-hands-over-many-tasks-in-minutes",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Moving your first mate onto a computer with thousands of tasks no longer takes hours",
+      "body": "When your first mate moves to a computer that already runs its work, it takes that computer's tasks over. On a computer that had run thousands of tasks, that step slowed down with every task and could hold the move for over an hour. It now takes minutes.",
+      "noPicture": "Nothing on screen changes: the move shows the same steps and only finishes sooner.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

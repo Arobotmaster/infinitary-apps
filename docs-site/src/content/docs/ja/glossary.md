@@ -33,7 +33,7 @@ source:
   "#computer-where-your-first-mate-lives":
     "83a7f690d4e71aa8"
   "#controlling":
-    "99168d68de8647f8"
+    "25ff0e7c86001454"
   "#copy-of-your-first-mate":
     "be61dea015d1c5e3"
   "#crews-browser":
@@ -92,6 +92,8 @@ source:
     "d242df58a8ef70b9"
   "#project":
     "7b6ff2df7e14b465"
+  "#project-files":
+    "fbd3d089994fe8b8"
   "#pull-request":
     "72007872944e1c2d"
   "#put-aside":
@@ -224,7 +226,7 @@ Mac では ⌘K、Linux と Windows では Ctrl+K を押します。
 ### 操作中 {#controlling}
 
 追加したほかのコンピューターで Infinitary を開いている間の状態です。一等航海士がいるコンピューターから一等航海士を表示します。
-ウインドウの上部には「一等航海士を操作中：」と、そのコンピューターの名前が表示されます。
+ウインドウの上部には、点の後にそのコンピューターの名前が表示されます。点にポインタを置くか、Tab で点に移動すると、そのコンピューターを操作中であることが表示されます。
 [ほかのコンピューター](/ja/your-other-computers/#control-your-first-mate-from-another-computer)を参照してください。
 
 ### 一等航海士のコピー {#copy-of-your-first-mate}
@@ -359,6 +361,12 @@ Infinitary が今アクセスできないコンピューターやスマートフ
 乗組員が作業する対象で、1 つのリポジトリ、または互いに関連する複数のリポジトリからなります。
 どのタスクも、いずれかのプロジェクトに属します。
 [プロジェクト](/ja/projects/)を参照してください。
+
+### プロジェクトのファイル {#project-files}
+
+リポジトリのいちばん上にある `.infinitary` フォルダーで、そのリポジトリで作業する全員が共有する設定と自動化が入っています。
+Infinitary はこれをデフォルトブランチから読み、そこからの新しい自動化は、あなたがオンにするまで待ちます。
+[プロジェクトのファイル](/ja/project-files/)を参照してください。
 
 ### プルリクエスト {#pull-request}
 

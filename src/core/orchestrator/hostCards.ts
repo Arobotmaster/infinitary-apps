@@ -822,12 +822,15 @@ export function firstmatePicturesCard(input: {
   });
 }
 
+const SIGN_IN_AGAIN_NOT_NOW = said("cardSignInAgainNotNow");
+
 /**
  * The card a moved first mate raises for one sign-in the old home had
  * (docs/devices.md, "What stays"): the move copied none, so it asks for each
  * here, landing on Subscriptions with that provider's new account's sign-in
  * started under its Add account chips, or on Projects with that host's
- * sign-in started.
+ * sign-in started. Not now is the captain's no: it only closes the card,
+ * which is never raised again, since the card is asked once.
  */
 export function signInAgainCard(
   id: string,
@@ -839,16 +842,26 @@ export function signInAgainCard(
     id,
     title: `Sign in to ${signIn.name} on ${HERE.this}`,
     meta: signIn.name,
-    body: `<p>Your first mate moved here from ${escapeHtml(from)}, which keeps its own sign-ins. Sign in to ${name} here so your first mate and crew can use it.</p>`,
+    body: [
+      `<p>Your first mate moved here from ${escapeHtml(from)}, which keeps its own sign-ins. Sign in to ${name} here so your first mate and crew can use it.</p>`,
+      cardWordsMark([SIGN_IN_AGAIN_NOT_NOW]),
+    ].join(""),
     actions: [
       {
         id: "sign-in",
         label: `Sign in to ${signIn.name}`,
         variant: "primary",
+        default: true,
         effect:
           signIn.kind === "forge"
             ? { kind: "open", target: "projects", signIn: signIn.id }
             : { kind: "open", target: "subscriptions", addAccount: signIn.id },
+      },
+      {
+        id: "not-now",
+        label: englishOf(SIGN_IN_AGAIN_NOT_NOW),
+        variant: "secondary",
+        declines: true,
       },
     ],
   });

@@ -1098,9 +1098,11 @@ test("a computer signs in to GitHub through its own GitHub CLI from Settings -> 
   await line.getByRole("button", { name: FORGE_CLI_WORDS.use }).click();
 
   await expect(row).toHaveAttribute("data-forge-state", "ok");
-  await expect(row).toContainText(
-    `${PLACE.label} · ${FORGE_CLI_WORDS.through} · ${DEVICE_FORGE_WORDS.deviceRole}`,
-  );
+  // The computer's name heads its group; its row says what the sign-in does and through what.
+  await expect(
+    page.locator(`[data-forge-group="${deviceId}"] [data-forge-group-label]`),
+  ).toHaveText(PLACE.label);
+  await expect(row).toContainText(`${DEVICE_FORGE_WORDS.deviceRole} · ${FORGE_CLI_WORDS.through}`);
   await expect(aside).toHaveCount(0);
   await expect(line).toHaveCount(0);
   await regionShot(row, test.info().outputPath("computer-github-cli-row.png"));

@@ -1,8 +1,10 @@
 import { HERE } from "@shared/deviceNames";
 import { deviceJoinedLine } from "@shared/devices";
 import { feedLineFrom } from "@shared/feed";
+import { setCurrentLanguage } from "@shared/i18n/current";
+import { wordSaid } from "@shared/i18n/said";
 import { runsOnLine } from "@shared/repos";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { ActivityStore } from "../storage/activityStore";
 import type { TaskEvent } from "../storage/taskEventStore";
@@ -164,6 +166,32 @@ describe("task feed updates", () => {
 // INF-3486: a computer that controls the first mate names the first mate's
 // computer where its own words say this computer, so the feed says which
 // lines are its own words - never a crewmate's report or the captain's turn.
+// Outside issue #1393: a custom connection's refused turn reads what the server objected to.
+describe("a refused turn's server reason on the feed", () => {
+  afterEach(() => setCurrentLanguage("en"));
+  const reason = "The block is bound to a different conversation.";
+  const refused = {
+    error: "The server refused the request (400).",
+    fatal: false,
+    serverReason: reason,
+  };
+
+  it("closes the failure's line with the server's reason", () => {
+    expect(taskFeedLine(record, event("failed", refused))?.text).toBe(
+      "Problem: the provider refused the crewmate's request · The server said: The block is bound to a different conversation.",
+    );
+  });
+
+  it("words the line around the reason in the reader's language", () => {
+    const fact = taskFeedLine(record, event("failed", refused))?.said;
+    if (!fact) throw new Error("the line saved no fact");
+    setCurrentLanguage("de");
+    expect(wordSaid(fact)).toBe(
+      "Problem: the provider refused the crewmate's request · Der Server meldete: The block is bound to a different conversation.",
+    );
+  });
+});
+
 describe("the first mate's own words on the feed", () => {
   it("marks every line the first mate's computer wrote, and leaves the captain's and a crewmate's words unmarked", () => {
     const db = freshDatabase();

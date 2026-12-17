@@ -243,6 +243,14 @@ export const CUSTOM_RESERVED_REQUEST_KEYS = [
   "prompt_cache_key",
   "prompt_cache_retention",
 ] as const;
+/**
+ * Request keys the request policy removes from every request but a saved
+ * connection may still hold: a connection file's sampling fields could set
+ * them before they were reserved, and refusing them here would stop that saved
+ * connection from loading. A connection file's reader drops them as it drops
+ * the reserved keys.
+ */
+export const CUSTOM_REMOVED_REQUEST_KEYS = ["prompt_cache_options"] as const;
 const customRequestParamsSchema = z
   .record(z.string().min(1).max(64), z.json())
   .refine(

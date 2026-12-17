@@ -403,6 +403,18 @@ ${FRAME_EXPAND_SCRIPT}${FRAME_SOUND_SCRIPT}
       if (element.getAttribute(attribute.name) !== attribute.value) element.setAttribute(attribute.name, attribute.value);
     }
   }
+  // Android's WebView (Chromium) at times keeps a stale list of an element's
+  // children in the accessibility tree once the parser and this bridge have
+  // built the body, so words on screen never reach TalkBack. Any change to
+  // aria-hidden makes Chromium drop the element's whole accessibility subtree
+  // and build it again from the document; "false" hides nothing, and the
+  // attribute is back as it was before anything draws.
+  function rebuildAccessibility(element) {
+    var was = element.getAttribute("aria-hidden");
+    element.setAttribute("aria-hidden", "false");
+    if (was === null) element.removeAttribute("aria-hidden");
+    else element.setAttribute("aria-hidden", was);
+  }
   function bridgeError(code, message) {
     var error = new Error(message);
     error.name = "FrameBridgeError";
@@ -433,6 +445,7 @@ ${FRAME_EXPAND_SCRIPT}${FRAME_SOUND_SCRIPT}
       // after the page's load event, which waits for every picture
       // (INF-1562).
       var latePictures = data.latePictures === true;
+      var rebuild = data.rebuildAccessibility === true;
       born.then(function () {
         capFigures();
         if (document.body) document.body.getBoundingClientRect();
@@ -440,6 +453,11 @@ ${FRAME_EXPAND_SCRIPT}${FRAME_SOUND_SCRIPT}
       }).then(function () {
         requestAnimationFrame(function () { requestAnimationFrame(function () {
           initialized = true;
+          if (rebuild) {
+            rebuildAccessibility(document.documentElement);
+            // The flip changes nothing drawn, so it is neither a live change nor a reason to measure again.
+            sizeWatch.takeRecords();
+          }
           resize();
         }); });
       });
@@ -985,4 +1003,4 @@ ${FRAME_KEYBOARD_SCRIPT}
  * to the script moves it: re-pin it in the same change, or
  * frameBridgeHash.test.ts fails and every frame's CSP blocks the script.
  */
-export const FRAME_BRIDGE_SHA256 = "sha256-ppc/nDl7iefRTBetII/JX/CsJk46oXev4tSRttxAQEM=";
+export const FRAME_BRIDGE_SHA256 = "sha256-z0vyij5KB+8kgy09Hl2asTAvMtSSxUOlAPspNRba844=";

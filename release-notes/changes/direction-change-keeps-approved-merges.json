@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "direction-change-keeps-approved-merges",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A new standing direction no longer stops merges your other directions approved",
+      "body": "When you add or change a standing direction while changes that one of your directions approved wait to merge, the app now reads each of them again at the same version, and the merge goes on when a direction still permits it. Before, any new direction ended every such approval and sent the merge back to you, saying the direction no longer approved it. When an approval does end, its task now says which direction was added, changed or no longer applies.",
+      "noPicture": "No view changes: approved merges keep going, and an ended approval's existing line names what changed.",
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

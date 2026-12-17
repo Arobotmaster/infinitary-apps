@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "waiting-pictures-test-paste-order",
+      "reason": "Test-only: the waiting pictures browser test now waits for each pasted picture before the next paste, so a slow read no longer reorders them; nothing in the app changes."
+    }
+  ]
+}

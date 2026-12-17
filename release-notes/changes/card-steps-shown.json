@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "card-steps-shown",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "A step only you can do is never just a title on a card",
+      "body": "A plan card now lists the steps only you can do after its own words and questions, each saying when it asks you, with a step's command under “The command it runs”. When a crewmate needs such a step before anything is approved, such as a disk report only an administrator can run, the step's own card comes up at once with its command, Copy and Run in Terminal.",
+      "picture": {
+        "dark": "card-steps-shown-dark.webp",
+        "light": "card-steps-shown-light.webp",
+        "alt": "A plan card whose step only you can do sits under its question, saying it asks you once you approve, with its command folded below"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

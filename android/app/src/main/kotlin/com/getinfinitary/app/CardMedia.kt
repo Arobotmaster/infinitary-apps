@@ -3,6 +3,7 @@ package com.getinfinitary.app
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.SurfaceTexture
+import android.icu.text.NumberFormat
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.view.GestureDetector
@@ -27,11 +28,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -60,6 +62,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -70,6 +74,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -80,6 +85,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.getinfinitary.kit.PhoneCardAssets
 import com.getinfinitary.kit.PhoneError
+import com.getinfinitary.kit.PhoneFormats
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneSession
 import com.getinfinitary.kit.flag
@@ -139,21 +145,45 @@ internal fun escapeOrBackCloses(onClose: () -> Unit): Modifier {
  */
 internal fun TextStyle.ownDirection() = copy(textDirection = TextDirection.Content)
 
-/** A viewer's head: its title in the middle and Done at the trailing edge. */
+/**
+ * A viewer's head: its title in the middle and Done at the trailing edge. Done is measured first, since its words grow
+ * with the phone's text, and the title moves off the middle only as far as Done needs. A title that does not fit on one
+ * line beside Done goes under it, across the whole head, for up to three lines, since a log's file name has no set length.
+ */
 @Composable
 internal fun ViewerHead(title: String, onDone: () -> Unit, done: String = PhoneMessages.`phoneCommonDone`()) {
     val palette = LocalPalette.current
-    Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = PhoneTheme.space2)) {
-        Text(
-            title, style = PhoneFonts.headline, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 88.dp).testTag("viewer-title"),
-        )
-        Box(
-            Modifier.align(Alignment.CenterEnd).sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                .clickable(role = Role.Button, onClick = onDone).testTag("viewer-done"),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(done, style = PhoneFonts.headline, color = palette.accent, modifier = Modifier.padding(horizontal = PhoneTheme.space2))
+    Layout(
+        content = {
+            Text(
+                title, style = PhoneFonts.headline, color = palette.text, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("viewer-title"),
+            )
+            Box(
+                Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onDone).testTag("viewer-done"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(done, style = PhoneFonts.headline, color = palette.accent, modifier = Modifier.padding(horizontal = PhoneTheme.space2))
+            }
+        },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PhoneTheme.space2, vertical = 4.dp),
+    ) { (words, button), constraints ->
+        val width = constraints.maxWidth
+        val close = button.measure(Constraints(maxWidth = width))
+        val beside = width - close.width - PhoneTheme.space2.roundToPx()
+        val line = words.maxIntrinsicWidth(Constraints.Infinity)
+        val under = line > beside
+        val name = words.measure(Constraints.fixedWidth(min(line, width)))
+        val height = if (under) close.height + name.height else max(close.height, name.height)
+        layout(width, height) {
+            val middle = Alignment.CenterHorizontally.align(name.width, width, layoutDirection)
+            if (under) {
+                close.placeRelative(width - close.width, 0)
+                name.placeRelative(middle, close.height)
+            } else {
+                close.placeRelative(width - close.width, Alignment.CenterVertically.align(close.height, height))
+                name.placeRelative(min(middle, beside - name.width), Alignment.CenterVertically.align(name.height, height))
+            }
         }
     }
 }
@@ -165,10 +195,21 @@ internal fun ViewerHead(title: String, onDone: () -> Unit, done: String = PhoneM
  */
 @Composable
 fun CardPictureViewer(presentation: JsonElement, assets: PhoneCardAssets, onClose: () -> Unit, title: String? = null) {
+    var index by remember { mutableIntStateOf((presentation["index"].numeric ?: 0.0).toInt().coerceIn(0, max(0, presentation["pictures"].list.size - 1))) }
+    CardPictureViewer(presentation, assets, index, onPage = { index = it }, onClose, title)
+}
+
+/**
+ * The same viewer at the page its caller keeps. With [onRemove] its pictures wait in a message box: Remove from message
+ * stands under them in place of a caption, since a waiting picture has no words of its own.
+ */
+@Composable
+fun CardPictureViewer(
+    presentation: JsonElement, assets: PhoneCardAssets, index: Int, onPage: (Int) -> Unit, onClose: () -> Unit, title: String?, onRemove: (() -> Unit)? = null,
+) {
     val palette = LocalPalette.current
     val dark = LocalDark.current
     val pictures = presentation["pictures"].list
-    var index by remember { mutableIntStateOf((presentation["index"].numeric ?: 0.0).toInt().coerceIn(0, max(0, pictures.size - 1))) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.let { WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars = !dark } }
@@ -188,21 +229,63 @@ fun CardPictureViewer(presentation: JsonElement, assets: PhoneCardAssets, onClos
                     onClose, Modifier.weight(1f).fillMaxWidth().testTag("card-picture"),
                 )
             }
-            Text(alt, style = PhoneFonts.caption.ownDirection(), color = palette.text, textAlign = TextAlign.Center,
+            if (onRemove == null) Text(alt, style = PhoneFonts.caption.ownDirection(), color = palette.text, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(PhoneTheme.space3).testTag("card-picture-caption"))
             if (pictures.size > 1) {
-                Row(
+                PicturePager(
                     Modifier.fillMaxWidth().padding(PhoneTheme.space3),
-                    horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PhoneButton(PhoneMessages.`phoneMediaPreviousPicture`(), enabled = index > 0, tag = "picture-previous") { index -= 1 }
-                    Text(PhoneMessages.`phoneMediaPicturePosition`(`count` = pictures.size, `position` = (index + 1).toString()),
+                    PhoneButton(PhoneMessages.`phoneMediaPreviousPicture`(), enabled = index > 0, tag = "picture-previous") { onPage(index - 1) }
+                    Text(PhoneMessages.`phoneMediaPicturePosition`(`count` = pictures.size, `position` = NumberFormat.getIntegerInstance(PhoneFormats.locale).format(index + 1)),
                         style = PhoneFonts.callout, color = palette.text, modifier = Modifier.testTag("picture-position"))
                     // The card's own name for the picture's column or section, such as After (INF-7148).
                     picture["where"].text?.let { Text(it, style = PhoneFonts.caption.ownDirection(), color = palette.secondary) }
-                    PhoneButton(PhoneMessages.`phoneMediaNextPicture`(), enabled = index < pictures.size - 1, tag = "picture-next") { index += 1 }
+                    PhoneButton(PhoneMessages.`phoneMediaNextPicture`(), enabled = index < pictures.size - 1, tag = "picture-next") { onPage(index + 1) }
                 }
+            }
+            if (onRemove != null) Box(Modifier.fillMaxWidth().padding(PhoneTheme.space3), contentAlignment = Alignment.Center) {
+                PhoneButton(PhoneMessages.`uiPictureViewerRemove`(), tag = "picture-remove", onClick = onRemove)
+            }
+        }
+    }
+}
+
+/**
+ * Previous, the picture's place and Next, in that order in [content], centred on one line while each shows whole there.
+ * Where they do not fit, the place goes above and the buttons share a line, or take one each, so Next never shrinks to
+ * what the others leave it. Only whole labels are compared: a label's least width counts a break after any letter in
+ * Chinese, Japanese and Korean.
+ */
+@Composable
+private fun PicturePager(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { parts, constraints ->
+        val near = PhoneTheme.space2.roundToPx()
+        val apart = PhoneTheme.space3.roundToPx()
+        fun fits(line: List<Measurable>, gap: Int) =
+            line.sumOf { it.maxIntrinsicWidth(Constraints.Infinity) } + gap * (line.size - 1) <= constraints.maxWidth
+        val oneLine = fits(parts, apart)
+        val gap = if (oneLine) apart else near
+        val place = parts.subList(1, parts.lastIndex)
+        val buttons = listOf(parts.first(), parts.last())
+        val lines = when {
+            oneLine -> listOf(parts)
+            fits(buttons, gap) -> listOf(place, buttons)
+            else -> listOf(place, buttons.take(1), buttons.takeLast(1))
+        }.map { line ->
+            var room = constraints.maxWidth
+            line.map { part -> part.measure(Constraints(maxWidth = max(0, room))).also { room -= it.width + gap } }
+        }
+        val height = lines.sumOf { line -> line.maxOf { it.height } } + near * (lines.size - 1)
+        layout(constraints.maxWidth, height) {
+            var y = 0
+            for (line in lines) {
+                val tallest = line.maxOf { it.height }
+                var x = (constraints.maxWidth - line.sumOf { it.width } - gap * (line.size - 1)) / 2
+                for (part in line) {
+                    part.placeRelative(x, y + (tallest - part.height) / 2)
+                    x += part.width + gap
+                }
+                y += tallest + near
             }
         }
     }
@@ -391,22 +474,29 @@ fun CardRecordingSheet(presentation: JsonElement, assets: PhoneCardAssets, onClo
             verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3),
         ) {
             ViewerHead(PhoneMessages.`phoneMediaTitleRecording`(), onClose)
-            val shown = recording
-            val failed = failure
-            when {
-                shown != null && shown.contentType == "video/mp4" -> MemoryRecordingPlayer(shown.bytes, presentation["play"].flag)
-                shown != null -> GifRecording(presentation, assets)
-                failed != null -> {
-                    Text(failed, style = PhoneFonts.callout, color = palette.warning, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = PhoneTheme.space4))
-                    PhoneButton(PhoneMessages.`phoneCommonRetry`(), tag = "recording-retry") { attempt += 1 }
+            // A tall recording, or large words, take more than the sheet's height; the head stays while the rest scrolls.
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3),
+            ) {
+                val shown = recording
+                val failed = failure
+                when {
+                    shown != null && shown.contentType == "video/mp4" -> MemoryRecordingPlayer(shown.bytes, presentation["play"].flag)
+                    shown != null -> GifRecording(presentation, assets)
+                    failed != null -> {
+                        Text(failed, style = PhoneFonts.callout, color = palette.warning, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = PhoneTheme.space4))
+                        PhoneButton(PhoneMessages.`phoneCommonRetry`(), tag = "recording-retry") { attempt += 1 }
+                    }
+                    else -> Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(color = palette.accent, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text(PhoneMessages.`phoneMediaLoadingRecording`(), style = PhoneFonts.callout, color = palette.secondary)
+                    }
                 }
-                else -> Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(color = palette.accent, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Text(PhoneMessages.`phoneMediaLoadingRecording`(), style = PhoneFonts.callout, color = palette.secondary)
-                }
+                Text(presentation["caption"].text.orEmpty(), style = PhoneFonts.caption.ownDirection(), color = palette.text, textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = PhoneTheme.space4))
             }
-            Text(presentation["caption"].text.orEmpty(), style = PhoneFonts.caption.ownDirection(), color = palette.text, textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = PhoneTheme.space4))
         }
     }
 }

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-tool-command-progress-plan",
+      "reason": "Internal: a crewmate served the bridged app-tool commands sees progress's call template with its plan flag and shape, and note_progress's description under it; commands stay switched off for every crewmate until the evaluation gate passes, so people using the app see no change."
+    }
+  ]
+}

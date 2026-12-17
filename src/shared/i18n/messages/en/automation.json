@@ -1,4 +1,14 @@
 {
+  "automationDaysEveryDay": "Every day",
+  "automationDaysFridays": "Fridays",
+  "automationDaysMondays": "Mondays",
+  "automationDaysSaturdays": "Saturdays",
+  "automationDaysSundays": "Sundays",
+  "automationDaysThursdays": "Thursdays",
+  "automationDaysTuesdays": "Tuesdays",
+  "automationDaysWednesdays": "Wednesdays",
+  "automationDaysWeekdays": "Weekdays",
+  "automationDaysWeekends": "Weekends",
   "automationEventsSkipped": "Events skipped",
   "automationKeptOffer": "Automation now answers “{offer}” with “{choice}”, with no card - {rule}",
   "automationLooksFailing": "Every look for new events has failed since {since}, so nothing new reaches your first mate. It runs again by itself once a look works.",
@@ -23,6 +33,7 @@
     "one": "{count} paused",
     "other": "{count} paused"
   },
+  "automationPanelUnreadable": "Your automations cannot be read right now.",
   "automationPanelUnreadableSummary": "cannot be read",
   "automationRunAlsoSkipped": "{count} skipped",
   "automationRunFound": "Found: {words}",
@@ -33,8 +44,27 @@
   },
   "automationRunSkippedState": "Skipped",
   "automationScreenedNote": "Not sent to your first mate: the decision model read these events as plainly not meeting this automation's Only if condition.",
+  "automationStateCompleted": "Done",
+  "automationStateDraft": "Draft",
+  "automationStateEnabled": "Running",
   "automationStateFailing": "Failing",
+  "automationStatePaused": "Paused",
   "automationWaitsFor": "Only if",
   "automationWaitsForNote": "Your first mate acts only on events that meet this. While the event screen is on in Settings, an event that plainly does not meet this skips your first mate and is still listed in this automation's history.",
-  "automationWaitsForPlaceholder": "Every event"
+  "automationWaitsForPlaceholder": "Every event",
+  "automationWhenDaily": "Every day at {times}",
+  "automationWhenEventUnknown": "When something happens in an integration not connected now",
+  "automationWhenEveryHour": "Every hour",
+  "automationWhenEveryHours": {
+    "plural": "count",
+    "one": "Every {count} hour",
+    "other": "Every {count} hours"
+  },
+  "automationWhenEveryMinutes": {
+    "plural": "count",
+    "one": "Every minute",
+    "other": "Every {count} minutes"
+  },
+  "automationWhenOnce": "Once, {date}",
+  "automationWhenWeekly": "{days} at {times}"
 }

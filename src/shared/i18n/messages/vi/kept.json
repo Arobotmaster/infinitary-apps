@@ -1,5 +1,4 @@
 {
-  "keptCap": "Chưa thể gộp: đang chờ câu trả lời của bạn về các lần thử sửa chữa. Lệnh gộp của bạn được giữ lại để chạy sau đó.",
   "keptChecks": "Lệnh gộp của bạn đang chờ: các kiểm tra chưa đạt hết. Phê duyệt của bạn được giữ lại. Nếu một bản sửa làm thay đổi công việc, thủy thủ sẽ hỏi lại bạn, trừ khi tác vụ tự động gộp; nếu không, lệnh gộp sẽ chạy khi các kiểm tra đạt.",
   "keptChecksFailed": "Lệnh gộp của bạn đang chờ bản sửa: các kiểm tra đã thất bại. Bản sửa sẽ tạo ra phiên bản mới với các kiểm tra mới: nếu công việc thay đổi, thủy thủ sẽ hỏi lại bạn trên một thẻ mới, trừ khi tác vụ tự động gộp; nếu không, lệnh gộp của bạn sẽ chạy ngay khi các kiểm tra đạt.",
   "keptConflict": "Chưa thể gộp: không khớp với công việc mới hơn trong dự án. Lệnh gộp của bạn được giữ lại và sẽ chạy khi thủy thủ đã cập nhật và các kiểm tra đạt.",

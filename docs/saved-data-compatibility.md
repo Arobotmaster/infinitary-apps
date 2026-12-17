@@ -394,6 +394,15 @@ All three live in existing JSON columns (`captain_asks.images_json`, card `actio
 An older build skips `kind: "file"` and `kind: "reference"` entries in `captain_asks.images_json` (pictures and text files on the same row still read as before), ignores the extra `keptFiles` property on a saved `"chose"` origin (reading its card, choice and written words as before), and reads a `ChoiceCarriedRecord` holding `keptFiles` as unreadable because its schema is strict, so it reads that choice as having carried nothing; nothing is rewritten or deleted, and a build that knows the fields reads them whole again.
 The format revision therefore stays at 1.
 
+## How a card ended
+
+A task's `card_resolved` event may carry an optional `how` beside its `action`: `chose`, `answer-done`, `signed-off`, `settled`, `author-withdrawal` or `duplicate` (`CardResolved` in `src/shared/cardLeave.ts`).
+Its readers go by `how`, since a card may declare a choice whose id is spelled like one of the app's own endings, such as `closed`.
+It lives in the event's existing JSON, so no migration adds it, and `action` keeps the strings it held before.
+An event saved before it carries none and reads as it did: review history counts `closed` and `dismissed` as no answer and any other action as the captain's answer.
+An older build ignores the extra property and reads `action` alone, so a captain's choice declared as `closed` or `dismissed` reads there as no answer, as it always did; nothing is rewritten or deleted.
+The format revision therefore stays at 1.
+
 ## A message's receipt for the files it sent
 
 A message to the first mate that sent text files keeps a `receipt` in `captain_asks.delivery_facts`: the words the captain typed, shown with the files' names wherever the message's text is shown, in place of the preview the first mate read (docs/composer.md, "Files you sent").
@@ -478,6 +487,14 @@ An older build refuses the profile on its migration history ("Before services st
 
 Grouping the crew animation by project (`docs/crew-orbits.md`, "Grouping by project") is the `crew-grouping` settings row, written only while it is on, so a profile with nothing chosen needs no migration and an older build ignores the row and groups by computer.
 The appearance it hands a view carries `crewGrouping` only for a view whose hello lists the `crew-grouping` change (`unreadLook`), since an older view's strict look refuses a field it does not know.
+
+## What crew labels show
+
+What crew labels show (`docs/crew-orbits.md`, "Crew labels") is the `crew-labels` settings row, written only while it is Task key or Short title; Model and Off stay the look's `showCrewModelNames`, true or false, which every older build reads.
+So a profile with nothing chosen needs no migration and reads Model, one whose switch was off reads Off, and an older build ignores the row and shows model names for a key or short title.
+`showCrewModelNames` false is Off whatever the row says (`crewLabelsOf`), so an older build that turns the switch off is obeyed, and the next save removes the row.
+A computer showing another's first mate keeps the same choice beside its own look in `crew-labels.json` (`docs/view.md`), since an older version reads `appearance.json` strictly.
+The appearance it hands a view carries `crewLabels` only for a view whose hello lists the `crew-labels` change (`unreadLook`), since an older view's strict look refuses a field it does not know.
 
 ## The card list view
 
@@ -582,6 +599,13 @@ Older builds ignore that setting and the additional candidate charge facts in `d
 The optional `usage_events_account_at` index on `(account_id, at)` is installed on opening the current schema, without a migration version or changed table shape.
 The observation intervals themselves are not saved.
 
+## A task's short title
+
+The last migration adds nullable `tasks.short_title`, a task's short title as its title's author wrote it (`docs/task-record.md`, "A task's short title").
+It is null on every task saved before it, which reads its title's first three words instead; `TaskService` is its only writer and no published view reads it.
+The task export carries it as an optional `shortTitle` on the task's line, so an export an older build wrote imports with none, and an older importer drops it.
+An older build refuses the profile at the existing startup boundary, because its migration history names a migration it does not know ("Before services start"); dropping the column reverses it.
+
 ## Task status indexes
 
 The optional `tasks_status` index on `status`, `tasks_kind_status` index on `(kind, status)` and `tasks_closed_at` index on `closed_at` are installed on opening the current schema, without a migration version or changed table shape.
@@ -671,6 +695,7 @@ The delivery facts stay where they were and every reader reads them there: the m
 A version is a head the project's host saw - a check read, an owned merge review, a published story, a merge click and its repairs, a merge card, or an override given for one version - never a review, a lines reading or a story prepared at a head not yet pushed, and never another branch's pull request's head on the task's own change (`docs/task-record.md`, "A task's change").
 Since INF-2490 each other pull request a task names is a change of its own; no migration makes those rows, because the task's next write projects them, and a saved review's `owned` or `referenced` word is read as its branch says.
 Each change keeps its own saved story: a story saved before then names no branch and is read as the task's own branch's, and the next write places it in `presentation` or `presentations` by which change is current.
+A story's `publication` names the base its opening was for (`base`, optional); one saved before then names none and is told from the branch's others by its pull request's number alone.
 A merge card saved before then names no change it was shown for (`shownFor`) and is read by its pull request number, as before.
 The record binds a reading and a version override to the pull request they name (INF-1873): a reading saved by a release before this one carries no pull request (`CheckSnapshot.prNumber` is this release's stamp), and the older override writer saved none either.
 Such a reading or override is read as the task's own change's only in a slot that records no other branch's pull request; in a slot that does, the host cannot tell whose it was, so the record leaves it out rather than bind it to the wrong change, and the migration rewrites nothing to recover it.
@@ -763,6 +788,15 @@ The first start of a build that has the arrangement writes it in from where the 
 Nothing writes `placements` or `panelOrder` after that, and neither is removed: they place only a panel the arrangement does not list yet, and an older build reads them as before.
 A move made in a newer build is therefore not seen by an older one, which draws the panels as they last stood before the arrangement.
 A reset of the panels from Settings → Panels clears both, so an older build then draws every panel where it asks to be.
+No database migration or saved-data format revision is needed; the settings table takes a new key as it is.
+
+## The projects each panel shows in
+
+Each panel's projects, a list of project ids for a panel on Selected projects and nothing for All projects, are kept in a settings row of their own, `panel-projects`, beside the `layout` row (`SettingsStore.getLayout` and `setLayout`, `docs/project-focus.md` "Panels and the focus").
+An older build reads `layout` strictly, so the lists never go in it, and it reads the `layout` row as before.
+A computer that controls another keeps its own lists in `panel-projects.json` beside its `appearance.json` (`JoinedHome.setLook`), which an older build ignores.
+An older build shows every panel under every project focus, and its layout writes leave the lists as they are, since a layout write that carries none keeps the saved row.
+An id of a project archived or removed since stays in its list and matches nothing; nothing rewrites it.
 No database migration or saved-data format revision is needed; the settings table takes a new key as it is.
 
 ## Antigravity accounts an alpha connected
@@ -870,7 +904,8 @@ An Asks you chosen on an older build is not kept, since that build writes no rec
 
 Always allow here's places live in their own file, `place-approvals.json`, beside `action-approvals.json` in the integrations folder (`docs/integrations.md`, "The rules"), so the older strict files keep their shape and no migration runs.
 An older build never reads that file: every call a place covers asks there again, and its Always allow keeps the whole action as it always did; back on this build, a place stands unless its rule, switch, connection or action changed meanwhile.
-An integration ask may carry an optional `always`, what its card's Always allow keeps, and a task's `integrationAllowances` and a place may carry `forge`, the place as typed facts for Settings' words; each rides the existing JSON.
+An integration ask may carry an optional `always`, what its card's Always allow keeps, and an ask's `scope`, a task's `integrationAllowances` and a place may carry `forge`, the place facts any kind declares (`SavedPlace`), for Settings' words and the decision model's screen; each rides the existing JSON.
+The field keeps its first name and its four sizes (`changes`, `removals`, `project` for the container itself, `outside`) whichever kind declared the place, read and written through one mapping (`src/shared/placeFacts.ts`): a strict older reader of `place-approvals.json` drops a place that does not fit, so a renamed field would lose places on a downgrade.
 A task's `integrationAllowances` may also carry an optional `reason`, the crewmate's reason on the card the person said yes on, which only the inside-job question reads (`docs/integrations.md`, "Inside a job you allowed"); an allowance kept without it is never screened against, and an older build ignores the field.
 Its `card` names the approval card the person clicked, which several rows of a grouped or asked-ahead card share, and an optional `ask` names the row; an allowance kept before names the row in `card` alone, and an older build ignores `ask`.
 A task's delivery facts may carry `integrationDeclines`, one connection and action per entry the person turned down a crewmate's ask of, and a refused write ask's outcome may carry `declined`; a decision model never screens a declined connection and action on that task, a close drops the list, and an older build ignores both.
@@ -952,6 +987,10 @@ A fold writes them by rewriting the journal whole and renaming it into place, wi
 A `counted` line names no request, so a build that predates it checks the line's place in the chain, reads past it and lists only the whole uses; it keeps appending after it, and a newer build counts the uses again when it next opens.
 A history item in the Secrets view may carry `counted`; a view that predates it shows the line as one use, its newest.
 A recovery archive leaves counted lines out, since a build that predates them reads an archive strictly, so a restore, a copy or a move on another computer recovers only the whole uses.
+
+The line that ends a use may carry `filesRemoved`, how many files the run left in its private folder (`docs/secrets.md`, "Files a run saves"); a build that predates it checks the line as written and answers the receipt without the number.
+A history item never carries it, so a recovery archive keeps its shape.
+On a computer that runs work, a task's `secret-receipts.json` may carry the same field; a build that predates it drops that receipt as it reads the file and asks the home for the use instead.
 
 ## A reword and a full approval card
 
@@ -1093,11 +1132,12 @@ A captain approval an older build kept with no such entry is read once at each a
 Any other task, including one whose approval came from the app or whose review was read after the click, follows the ordinary review path.
 No database migration or format revision change is needed.
 
-## The home's saved browser engine key
+## The home's saved browser keys
 
-The work folder's optional `home-browser-engine.json` holds a version, the grant's device id and the home's last `disableBuiltInBrowserEngine` answer.
-An answer saved under another grant, a missing file or one that does not read counts as a home never heard.
-An older app never reads or writes it and leaves it in place; a newer one reads it only for its own grant.
+The work folder's optional `home-browser-engine.json` holds a version, the grant's device id, the home's last `disableBuiltInBrowserEngine` answer and, in `rules`, its last answer of its five browser keys, null for a home without them (`home-browser-rules.md`).
+An answer saved under another grant, a missing file or one that does not read counts as a home never heard; a file without `rules`, or with `rules` that do not read, counts as a home whose browser keys were never heard.
+An app built before the engine key never reads or writes it and leaves it in place; one built with the engine key but before the browser keys reads its engine answer and drops `rules` when it rewrites the file, so the next newer app counts them as never heard until the home answers again.
+A newer one reads it only for its own grant.
 No database migration or saved-data format boundary changes.
 
 ## A switch to another model that waits
@@ -1106,3 +1146,26 @@ A started task's switch to another model that waits for its crewmate's turn is t
 Both are optional fields in JSON the tables already hold, so no migration adds them, and a task saved before them has no switch waiting and routes as it did.
 An older build's shape schema strips both on read, so it neither shows nor runs a waiting switch and routes the task by its other fields; its next write of that table drops them.
 The format revision therefore stays at 1.
+
+## The model that wrote a first mate card
+
+CardStore writes the optional reasoning level to `cards.model_effort`, beside its existing `model`, and keeps both on replaced versions in `card_revisions`.
+The columns are nullable.
+Earlier rows keep their original header, without backfill.
+An immutable offer records only the facts its version had.
+No published SQL view reads the new columns; dropping the three added columns reverses the migration.
+
+## The registry an added npm item was packed from
+
+A migration adds a nullable `plugins.registry`: the registry an administrator's install sources chose for an added npm runbook or panel (`docs/managed-policy.md`, "Install sources").
+Every row saved before it, and every row added while no policy limited install sources, keeps null, which serves as before while nothing is limited; under a limit that names npm, a null npm row counts as from an unknown registry and stops serving until it is added again.
+`PluginRecords` is the column's only writer.
+An older build refuses the profile, because its migration history names a migration it does not know ("Before services start").
+No published view reads the column; undoing it drops the column and removes the migration's history row.
+
+## A merge answer's card words and facts
+
+A merge question's answer row in `decisions.facts_json` may carry an optional `card`, the merge card's title and words it was asked with, and `digest`, a short hash of each fact it read: the person's words, the task's rigor, the review, the project's other merge facts and each applicable direction's words beside its id and revision (`mergeReceiptSchema`, `docs/decision-models.md`, "merge").
+Both are optional keys in JSON the column already holds, so no migration adds them, and an answer saved before them asks again with nothing to compare: an approval the app took under a direction on such an answer ends when its facts change, in words saying its directions could not be read again (`MergeDirections.recheck`).
+An older build's receipt schema strips both on read and reads the row as before; the hash over all the facts that decides whether an answer is current is unchanged, so neither build asks again for an answer the other recorded at the same facts.
+The format revision stays at 1.

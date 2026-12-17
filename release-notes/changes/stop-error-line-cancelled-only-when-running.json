@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "stop-error-line-cancelled-only-when-running",
+      "reason": "The alpha cut's and the merge batch's stop error lines say other jobs show as cancelled only when one was still running to stop; CI wording with no change in the app."
+    }
+  ]
+}

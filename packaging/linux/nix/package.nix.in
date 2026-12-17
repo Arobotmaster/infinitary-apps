@@ -2,7 +2,12 @@
 # scripts/linux-recipes.ts fills in the @ fields; never edit a rendered copy
 # by hand. Build it with
 #   nix-build -E 'with import <nixpkgs> {}; callPackage ./package.nix {}'
-# and pass `src` to build from a package file on this computer instead.
+# or, from the Ubuntu package in this folder instead of its download,
+#   nix-build -E 'with import <nixpkgs> {}; (callPackage ./package.nix {}).overrideAttrs { src = ./@DEBNAME@; }'
+#
+# Every argument below is a nixpkgs name: callPackage fills each one nixpkgs
+# has, a defaulted one too, and nixpkgs' `src` is an alias that fails when
+# read, so the download is fixed in the derivation and never an argument.
 {
   lib,
   stdenv,
@@ -44,16 +49,15 @@
   libxtst,
   libxcb,
   libxshmfence,
-  src ? fetchurl {
-    url = "@URL@";
-    hash = "@HASH@";
-  },
 }:
 
 stdenv.mkDerivation {
   pname = "@PNAME@";
   version = "@VERSION@";
-  inherit src;
+  src = fetchurl {
+    url = "@URL@";
+    hash = "@HASH@";
+  };
 
   nativeBuildInputs = [
     autoPatchelfHook

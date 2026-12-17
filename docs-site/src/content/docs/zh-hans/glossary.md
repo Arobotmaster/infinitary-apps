@@ -33,7 +33,7 @@ source:
   "#computer-where-your-first-mate-lives":
     "83a7f690d4e71aa8"
   "#controlling":
-    "99168d68de8647f8"
+    "25ff0e7c86001454"
   "#copy-of-your-first-mate":
     "be61dea015d1c5e3"
   "#crews-browser":
@@ -92,6 +92,8 @@ source:
     "d242df58a8ef70b9"
   "#project":
     "7b6ff2df7e14b465"
+  "#project-files":
+    "fbd3d089994fe8b8"
   "#pull-request":
     "72007872944e1c2d"
   "#put-aside":
@@ -224,7 +226,7 @@ description: Infinitary 中带有特定含义的词，每个词用一两句话�
 ### 控制中（Controlling） {#controlling}
 
 你添加的另一台电脑在那里打开 Infinitary 时所做的事：它显示大副所在电脑上的大副。
-它窗口顶部会显示“控制大副：”和那台电脑的名称。
+它窗口顶部会在一个圆点后显示那台电脑的名称；把指针停在圆点上，或用 Tab 移到它上面，就能看到“正在控制”和那个名称。
 请参阅[你的其他电脑](/zh-hans/your-other-computers/#control-your-first-mate-from-another-computer)。
 
 ### 大副的副本（Copy of your first mate） {#copy-of-your-first-mate}
@@ -359,6 +361,12 @@ description: Infinitary 中带有特定含义的词，每个词用一两句话�
 你的船员工作的对象：一个仓库，或几个相互配套的仓库。
 每个任务都属于一个项目。
 请参阅[项目](/zh-hans/projects/)。
+
+### 项目文件（Project files） {#project-files}
+
+仓库顶层的 `.infinitary` 文件夹，里面是参与这个仓库的每个人共用的设置和自动化。
+Infinitary 从默认分支读取它，其中的新自动化会等你把它打开。
+请参阅[项目文件](/zh-hans/project-files/)。
 
 ### 拉取请求（Pull request） {#pull-request}
 

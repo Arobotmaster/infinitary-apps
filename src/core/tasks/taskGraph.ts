@@ -3,6 +3,7 @@ import { fixedHoldWords, overridePasses } from "@shared/holds";
 import { isHostAssessment } from "@shared/planCritique";
 import { assignedToFirstmate } from "@shared/routingPolicy";
 import { taskStatusSchema } from "@shared/tasks";
+import { seatTool } from "../axi/appToolWords";
 import type { TaskEventActor } from "../storage/taskEventStore";
 import type { TaskLink, TaskLinkType } from "../storage/taskLinkStore";
 import type { MergeAuthorization, TaskRecord, TaskStatus } from "../storage/taskRecords";
@@ -1303,7 +1304,7 @@ export class TaskGraph {
       // rather than look free until the merge refuses. A dropped blocker does
       // not hold a close (`blockerHoldsClose`), so it is no dead wait here. A
       // gate holds an active row the way it holds an open one: a card up
-      // for the captain, a round cap, or a timed wait (docs/task-graph.md).
+      // for the captain, or a timed wait (docs/task-graph.md).
       // The captain's words pass the wait (the recorded override), so a
       // released row reads free, as its Blocked by and the close gate do.
       return {
@@ -1460,7 +1461,7 @@ export class TaskGraph {
         args: { from: blocker.key, to: task.key, type: "blocks", remove: true },
       });
     }
-    const text = `Cannot close ${task.key} while ${one ? "it waits on" : `it waits on ${holding.length} tasks`}: ${names}. The wait ends when ${one ? "that task closes" : "they close"}: merge ${them}, close ${one ? "it" : "one"} with settle_task done, why answered, when it is a step whose report was all ${task.key} needed, or drop ${them} if the work is not wanted; remove ${one ? "the" : "a"} wait with link_tasks remove only when it names the wrong task.`;
+    const text = `Cannot close ${task.key} while ${one ? "it waits on" : `it waits on ${holding.length} tasks`}: ${names}. The wait ends when ${one ? "that task closes" : "they close"}: merge ${them}, close ${one ? "it" : "one"} with ${seatTool("settle_task")} done, why answered, when it is a step whose report was all ${task.key} needed, or drop ${them} if the work is not wanted; remove ${one ? "the" : "a"} wait with ${seatTool("link_tasks")} remove only when it names the wrong task.`;
     return { refused: "waits-on", task, tasks: blockers, ways, text };
   }
 

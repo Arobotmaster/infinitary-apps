@@ -62,7 +62,7 @@ class JoinAndReadJourney : Journey() {
         requireVisible(By.res("settings-sheet"), "By.res(\"settings-sheet\")")
         seeText("Test Mac mini · Live")
         seeText("Theme: Device")
-        tap(By.res("settings-computer"))
+        tapSettingsRow("settings-computer")
         requireVisible(By.res("computer-row"), "By.res(\"computer-row\")")
         seeText("Test Mac mini")
         seeText("Live")
@@ -70,13 +70,13 @@ class JoinAndReadJourney : Journey() {
         requireVisible(By.res("computer-leave"), "By.res(\"computer-leave\")")
         picture("computer-details")
         tap(By.res("settings-back"))
-        tap(By.res("settings-appearance"))
+        tapSettingsRow("settings-appearance")
         requireVisible(By.res("phone-theme"), "By.res(\"phone-theme\")")
         tap(By.res("settings-back"))
-        requireVisible(By.res("settings-version"), "The version is on the list")
+        settingsReveal(By.res("settings-version"), "The version is on the list")
         back()
         assertTrue("Settings closes", waitForGone(By.res("settings-sheet")))
-        assertTrue("Home is the lit tab", waitFor(By.res("tab-home")) != null)
+        assertTrue("Home is the lit tab", waitFor(By.res(if (isWide()) "message-box" else "tab-home")) != null)
     }
 
     private fun keepOneConnectionWhenIdleOrStreamedTo() {

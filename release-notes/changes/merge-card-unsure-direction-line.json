@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "merge-card-unsure-direction-line",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Merge cards no longer say the decision model could not tell whether a direction covers the merge",
+      "body": "When the decision model cannot tell whether one of your standing directions covers a merge, the merge card now says nothing about it. A card still says when a direction leaves the merge to you, or when no standing direction covers it.",
+      "noPicture": "The change removes one line from the top of a merge card, so a picture would show only its absence.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

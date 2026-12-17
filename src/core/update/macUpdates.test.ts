@@ -5,12 +5,14 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type ManagedPolicy, PolicyLocked, policyOf, UNMANAGED } from "../../shared/managedPolicy";
 import type { UpdateChannel } from "../../shared/update";
 import { UPDATE_LATER, UPDATE_NOTICES, UPDATE_PROBLEMS } from "../../shared/updateWords";
+import { appPathsFor } from "../paths";
 import { type ChannelPolicy, channelPolicyOf } from "./channelLock";
 import {
   DIRECT_MAC_INSTALLATION,
   homebrewInstallationReceipt,
   parseMacInstallation,
 } from "./macInstallation";
+import { updateFailureRecordAt } from "./macUpdateFailures";
 import {
   createMacUpdateChecker,
   type MacUpdateDriver,
@@ -801,6 +803,24 @@ describe("following the version of the computer this copy controls", () => {
     expect(await f.follow("0.8.4")).toEqual({ ok: true });
     expect(await f.installFollowed("0.8.4", () => true)).toEqual({ ok: true });
     expect(f.driver.download).toHaveBeenCalledTimes(1);
+    expect(f.driver.install).toHaveBeenCalledTimes(2);
+  });
+
+  // The captain's "why would it not go through by itself?": the app tries a failed update again,
+  // and a try after an install that staged nothing must not reinstall an archive that may be gone.
+  it("downloads the version again when followed after an install that failed with nothing staged", async () => {
+    const f = following("0.8.3");
+    f.driver.install.mockRejectedValueOnce(
+      new Error("The operation couldn’t be completed. (SQRLZipArchiverErrorDomain error -1.)"),
+    );
+    expect(await f.follow("0.8.4")).toEqual({ ok: true });
+    expect((await f.installFollowed("0.8.4", () => true)).ok).toBe(false);
+    // The failed install's own error is written after it answers; reading the record
+    // waits for that write, so it lands before this test's scratch folder goes.
+    await updateFailureRecordAt(appPathsFor(f.dataRoot).updateFailureRecordPath).read();
+    expect(await f.follow("0.8.4")).toEqual({ ok: true });
+    expect(f.driver.download.mock.calls.map((call) => call[0].version)).toEqual(["0.8.4", "0.8.4"]);
+    expect(await f.installFollowed("0.8.4", () => true)).toEqual({ ok: true });
     expect(f.driver.install).toHaveBeenCalledTimes(2);
   });
 

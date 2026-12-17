@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "saved-work-refs-after-a-move",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Work can start from a closed task's saved work again after you move your first mate",
+      "body": "When a task closes with unmerged work, Infinitary saves that work in your project. A move of your first mate to another computer could carry that work along without the names it is found by, and a new task meant to start from it would then not start. Infinitary now puts back each missing name when it opens, wherever the work is still in your project, and leaves everything else in the project as it was.",
+      "noPicture": "The repair runs in the background and shows nothing; the task that could not start now starts.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

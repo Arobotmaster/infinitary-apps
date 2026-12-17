@@ -354,7 +354,7 @@ async function setup() {
 const MAIN_VERIFY = { repository: REPO, workflow: "verify.yml", branch: "main" };
 
 describe("GitHub's workflow run events (INF-2146)", () => {
-  it("lists both events with the repository, workflow and branch as filters", async () => {
+  it("lists each run event with the repository, workflow and branch as filters", async () => {
     const { integrations } = await setup();
     const listened = integrations.listenable("github", "workflow_run_failed");
     expect(listened).toMatchObject({ label: "A workflow run fails", every: 2 });
@@ -365,6 +365,9 @@ describe("GitHub's workflow run events (INF-2146)", () => {
     ]);
     expect(integrations.listenable("github", "workflow_run_finished")?.label).toBe(
       "A workflow run finishes",
+    );
+    expect(integrations.listenable("github", "workflow_run_succeeded")?.label).toBe(
+      "A workflow run succeeds",
     );
   });
 
@@ -462,6 +465,43 @@ describe("GitHub's workflow run events (INF-2146)", () => {
     expect(served()[0]).toContain(
       `ended failure, attempt 1, at version ${RED_HEAD}. Failed jobs: mac at step "${MAC.steps[0]?.name}"; linux-e2e / journeys (desktop 3/4) at step "Run the journeys with the sandbox on, and affected resize callers on Mac".`,
     );
+  });
+
+  // Issue #1353: a step that must wait for a workflow to succeed had only
+  // "finishes", which brought its card back after a failed run too.
+  it("tells a run that succeeds once it ends, and never one that ends failed", async () => {
+    const { github, tick, served, rule } = await setup();
+    rule("workflow_run_succeeded", { repository: REPO, workflow: "verify", branch: "main" });
+    await tick();
+    github.runs.unshift(red(false));
+    github.jobs.set(RED_ID, RED_JOBS_RUNNING);
+    await tick();
+    github.runs[0] = red(true);
+    github.jobs.set(RED_ID, RED_JOBS_ENDED);
+    await tick();
+    expect(served()).toEqual([]);
+    github.runs.unshift(
+      run(40900000002, {
+        head_sha: "f".repeat(40),
+        created_at: "2026-10-31T16:40:00Z",
+        status: "in_progress",
+        conclusion: null,
+      }),
+    );
+    await tick();
+    expect(served()).toEqual([]);
+    github.runs[0] = run(40900000002, {
+      head_sha: "f".repeat(40),
+      created_at: "2026-10-31T16:40:00Z",
+      conclusion: "success",
+    });
+    await tick();
+    await tick();
+    expect(served()).toHaveLength(1);
+    expect(served()[0]).toContain(
+      `Run 40900000002 of workflow "verify" (.github/workflows/verify.yml) in ${REPO} on branch main, from workflow_dispatch: ended success, attempt 1, at version ${"f".repeat(40)}.`,
+    );
+    expect(served()[0]).not.toContain(String(RED_ID));
   });
 
   it("follows a repository that moved, telling its red run under its new name", async () => {

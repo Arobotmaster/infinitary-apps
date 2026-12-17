@@ -15,7 +15,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createSign } from "node:crypto";
-import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -97,10 +97,15 @@ function checkBundle(path: string): string {
 /** Play's listing limits (support.google.com/googleplay/android-developer/answer/9859152). */
 export const LISTING_LIMITS = { "title.txt": 30, "short-description.txt": 80, "full-description.txt": 4000 } as const;
 
-/** The catalog languages, by the locale codes Play's listings use (packaging/play-store/README.md). */
-export const LISTING_LOCALES = [
-  "en-US", "ar", "de-DE", "es-ES", "fr-FR", "ja-JP", "ko-KR", "pt-BR", "ru-RU", "vi", "zh-CN", "zh-TW",
+/** Play folder, Android locale and catalog tag (packaging/play-store/README.md). */
+export const LISTING_LANGUAGES = [
+  ["en-US", "en-US", "en"], ["ar", "ar", "ar"], ["de-DE", "de-DE", "de"],
+  ["es-ES", "es-ES", "es"], ["fr-FR", "fr-FR", "fr"], ["ja-JP", "ja-JP", "ja"],
+  ["ko-KR", "ko-KR", "ko"], ["pl-PL", "pl-PL", "pl"], ["pt-BR", "pt-BR", "pt-BR"],
+  ["ru-RU", "ru-RU", "ru"], ["vi", "vi", "vi"], ["zh-CN", "zh-Hans-CN", "zh-Hans"],
+  ["zh-TW", "zh-Hant-TW", "zh-Hant"],
 ] as const;
+export const LISTING_LOCALES = LISTING_LANGUAGES.map(([locale]) => locale);
 
 const PNG = "\x89PNG\r\n\x1a\n";
 
@@ -113,10 +118,55 @@ export function pngFacts(bytes: Buffer): { width: number; height: number; alpha:
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), alpha: colorType === 4 || colorType === 6 };
 }
 
-/**
- * What keeps the listing under `root` (GPP's `play` folder layout) from going to Play.
- * A move needs at least two phone screenshots, which Play asks of any track testers open.
- */
+export const PLAY_SCREENSHOTS = {
+  "phone-screenshots": 8,
+  "foldable-screenshots": 3,
+  "ten-inch-screenshots": 4,
+} as const;
+
+const FOLD_ASPECTS = [[1, 1], [4, 3], [10, 16]] as const;
+
+function pictures(listings: string, locale: string, folder: string): string[] {
+  const path = join(listings, locale, "graphics", folder);
+  return existsSync(path) ? readdirSync(path).filter((name) => name.endsWith(".png")).map((name) => join(path, name)) : [];
+}
+
+function screenshotFacts(path: string, folder: keyof typeof PLAY_SCREENSHOTS) {
+  const size = statSync(path).size;
+  if (size > 8_000_000) throw new Error("a screenshot must be at most 8 MB");
+  const facts = pngFacts(readFileSync(path));
+  const [short, long] = [Math.min(facts.width, facts.height), Math.max(facts.width, facts.height)];
+  if (facts.alpha || short < 960 || long > 3840 || (folder !== "foldable-screenshots" && long * 10 > short * 23)) {
+    throw new Error(`${facts.width} by ${facts.height}${facts.alpha ? " with alpha" : ""}; use sides of 960 to 3,840 pixels without alpha and a supported aspect ratio`);
+  }
+  return facts;
+}
+
+function screenshotFindings(listings: string, locale: string, required: boolean): string[] {
+  const findings: string[] = [];
+  for (const [folder, count] of Object.entries(PLAY_SCREENSHOTS) as [keyof typeof PLAY_SCREENSHOTS, number][]) {
+    const paths = pictures(listings, locale, folder);
+    if (required && paths.length !== count) findings.push(`${locale} has ${paths.length} ${folder}; the listing needs ${count}.`);
+    const ratios = new Set<string>();
+    for (const path of paths) {
+      try {
+        const { width, height } = screenshotFacts(path, folder);
+        if (folder === "foldable-screenshots") {
+          const aspect = FOLD_ASPECTS.find(([w, h]) => width * h === height * w);
+          if (!aspect) throw new Error(`${width} by ${height}; use 1:1, 4:3 landscape or 10:16 portrait`);
+          ratios.add(aspect.join(":"));
+        }
+      } catch (error) {
+        findings.push(`${path}: ${(error as Error).message}.`);
+      }
+    }
+    if (required && folder === "foldable-screenshots" && paths.length === count && ratios.size !== FOLD_ASPECTS.length) {
+      findings.push(`${locale} needs a 1:1 inner, 4:3 inner landscape and 10:16 outer portrait foldable screenshot.`);
+    }
+  }
+  return findings;
+}
+
 export function listingFindings(root: string, { forMove }: { forMove: boolean }): string[] {
   const findings: string[] = [];
   const listings = join(root, "listings");
@@ -128,16 +178,12 @@ export function listingFindings(root: string, { forMove }: { forMove: boolean })
         continue;
       }
       const words = readFileSync(path, "utf8").trim();
-      // Play counts characters as people see them, not UTF-16 units.
+      // Play limits characters, not UTF-8 bytes.
       const length = [...words].length;
       if (length === 0 || length > limit) findings.push(`${locale}'s ${file} has ${length} characters; Play takes 1 to ${limit}.`);
     }
   }
-  const graphics = join(listings, "en-US", "graphics");
-  const picture = (folder: string) => {
-    const path = join(graphics, folder);
-    return existsSync(path) ? readdirSync(path).filter((name) => name.endsWith(".png")).map((name) => join(path, name)) : [];
-  };
+  const picture = (folder: string) => pictures(listings, "en-US", folder);
   const [icon] = picture("icon");
   if (!icon) findings.push("The listing has no icon.");
   else {
@@ -152,17 +198,7 @@ export function listingFindings(root: string, { forMove }: { forMove: boolean })
       findings.push(`The feature graphic is ${facts.width} by ${facts.height}${facts.alpha ? " with alpha" : ""}; Play takes 1024 by 500 without alpha.`);
     }
   }
-  const screenshots = picture("phone-screenshots");
-  for (const path of screenshots) {
-    const facts = pngFacts(readFileSync(path));
-    const [short, long] = [Math.min(facts.width, facts.height), Math.max(facts.width, facts.height)];
-    if (facts.alpha || short < 320 || long > 3840 || long > 2 * short) {
-      findings.push(`${path} is ${facts.width} by ${facts.height}${facts.alpha ? " with alpha" : ""}; Play takes sides of 320 to 3,840 pixels, at most twice as long as wide, without alpha.`);
-    }
-  }
-  if (forMove && screenshots.length < 2) {
-    findings.push(`The listing has ${screenshots.length} phone screenshots; Play shows testers a listing only with at least 2.`);
-  }
+  for (const locale of LISTING_LOCALES) findings.push(...screenshotFindings(listings, locale, forMove));
   return findings;
 }
 

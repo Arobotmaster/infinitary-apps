@@ -1,4 +1,7 @@
 {
+  "feedAddRefusedNowhere": "無法新增「{title}」：你所在組織的政策不允許從任何位置新增作業手冊和面板。",
+  "feedAddRefusedSources": "無法新增「{title}」：你所在組織的政策只允許從 {entries} 新增作業手冊和面板。",
+  "feedAddRefusedUnreadable": "無法新增「{title}」：無法讀取你所在組織政策的某個來源，因此無法從任何位置新增作業手冊或面板。",
   "feedAmbientMusicOff": "{who}環境音樂已關閉，音量 {volume}%，風格 {style}",
   "feedAmbientMusicOffThere": "{who}{computer} 上的環境音樂已關閉，音量 {volume}%，風格 {style}",
   "feedAmbientMusicOn": "{who}環境音樂已開啟，音量 {volume}%，風格 {style}",
@@ -37,6 +40,7 @@
   "feedBatchQueuedHost": "{project}：專案的主機已把 {label} 排入主分支的合併佇列。佇列的檢查通過後，它就會在那裡合併。",
   "feedBatchRetried": "{project}：{label} 已重新合成，檢查會再次執行。",
   "feedBatchSentBack": "{project}：「{title}」已從批次退回：{reason}",
+  "feedBatchStoryTooLong": "{project}：{label} 已開啟，但缺少 {titles} 的變更說明：它超出專案所在處一則描述或留言能容納的長度，因此這個批次無法帶上它。",
   "feedBatchTrial": "{project}：{label} 在宣告的修正核准前，就帶著這個修正執行檢查。修正在這個版本核准且這些檢查通過後，這批變更會原樣合併。",
   "feedBatchTrialFailed": "{project}：帶著宣告的修正，以下檢查失敗，所以 {label} 仍暫緩：{checks}。修正的船員會用新版本修好它。",
   "feedBatchTrialFailedUnnamed": "{project}：帶著宣告的修正，檢查失敗，所以 {label} 仍暫緩。修正的船員會用新版本修好它。",
@@ -151,6 +155,8 @@
   "feedRunsOnFromHere": "{name} 現在改為{where}執行。它的下一項任務會在那裡開始；{here}執行中的任務會{here}完成。",
   "feedRunsOnHere": "{name} 現在改在 {computer} 上執行。它的下一項任務會{here}開始。",
   "feedRunsOnThere": "{name} 現在改為{where}執行。它的下一項任務會在那裡開始；已在執行的任務會在開始的地方完成。",
+  "feedServerReason": "{line} · 伺服器說明：{reason}",
+  "feedSignedOff": "船員在你的回覆下結束了這份回答",
   "feedStarted": "已開始",
   "feedStopped": "已停止",
   "feedTagCheckFinished": {

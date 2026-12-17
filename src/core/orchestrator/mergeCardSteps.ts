@@ -2,6 +2,7 @@ import type { StagedChangePresentation } from "@shared/changePresentation";
 import { hasChangeRequests } from "@shared/forge";
 import { overridePasses, softHoldWords } from "@shared/holds";
 import { acceptedValidation } from "@shared/liveValidation";
+import { localPresentation } from "@shared/presentationDestination";
 import { deliveryForRecord } from "@shared/repos";
 import { appTool } from "../axi/appToolWords";
 import {
@@ -10,11 +11,12 @@ import {
   ForgeError,
   isForkReview,
   isSignInForgeFailure,
+  whichIs,
 } from "../forge";
 import { currentChange } from "../storage/changeProjection";
 import { carefulRepairValidation, routineRepairReviewDeferred } from "./carefulRepair";
 import { type ChangeContext, changeWords, crewSignInText, numberLabel } from "./changeContext";
-import type { ChangePublication } from "./changePublication";
+import { type ChangePublication, LOCAL_BRANCH_WORDS } from "./changePublication";
 import { type MergedStory, mergedAheadWords, mergedStory } from "./mergedStory";
 import { sameFilesOf } from "./reviewCarry";
 import { carryTakenOverReview } from "./takeoverCarry";
@@ -178,6 +180,18 @@ export class MergeCardSteps {
     let ownBranch: string | undefined;
     let selectedRequest: number | undefined;
     if (local) {
+      // The local merge lands only the task's own branch, so a story for
+      // another would never reach this card (#1119).
+      const elsewhere = await this.publication.localBranchElsewhere(taskId);
+      if (elsewhere) {
+        const given = takeStory();
+        if (given) await presentations.discardStaged(taskId, given);
+        return stop(
+          "commit",
+          LOCAL_BRANCH_WORDS.card(elsewhere.own, elsewhere.checkedOut, given !== undefined),
+          "crewmate",
+        );
+      }
       branch = await this.publication.presentationBranch(taskId).catch(() => undefined);
     } else {
       const own = this.context.locate(taskId, "open", "own");
@@ -213,6 +227,13 @@ export class MergeCardSteps {
       branch = checkout ?? currentChange(located.record.delivery, located.branch).branch;
     }
     const ledger = () => options.tasks.delivery.changePresentation(taskId, branch);
+    /** The task is read at each call: publishing the story makes the request it opened current. */
+    const requestFor = (where: Forge, on: string): Promise<ForgeChange | null> => {
+      const record = options.tasks.get(taskId);
+      return selectedRequest !== undefined || !record
+        ? where.changeFor(on, whichIs({ number: selectedRequest }))
+        : this.context.openRequest(where, record, on);
+    };
     const signIn = (where: Forge, after = "") =>
       stop(
         "sign-in",
@@ -234,7 +255,7 @@ export class MergeCardSteps {
     ) {
       let merged: MergedStory | undefined;
       try {
-        open = await forge.changeFor(branch);
+        open = await requestFor(forge, branch);
         if (selectedRequest !== undefined && open?.number !== selectedRequest) open = null;
         if (!open && ledger()?.published)
           merged = await mergedStory(options.tasks, taskId, forge, branch);
@@ -325,6 +346,15 @@ export class MergeCardSteps {
         "crewmate",
       );
     }
+    // Kept for a local merge before the task's delivery moved where the
+    // project lives, the story is prepared there from its words (INF-12624).
+    if (!local && localPresentation(newest.destination))
+      return stop(
+        "story",
+        // i18n-exempt: a tool refusal served to the crewmate
+        `Story revision ${newest.revision} was prepared for a local merge, before this task's delivery moved where the project lives. Pass story again at this version, keeping its base and title.`,
+        "crewmate",
+      );
     // A published story follows a later push on its own (INF-2509); one
     // never published, or a local one, needs words at this version.
     const followsPush =
@@ -421,7 +451,7 @@ export class MergeCardSteps {
     const host = forge;
     const changeBranch = branch;
     const changeFor = async (): Promise<ForgeChange | null> =>
-      (await host.changeFor(changeBranch)) ??
+      (await requestFor(host, changeBranch)) ??
       (hosted && changeBranch === ownBranch && this.context.ownBatch(taskId)
         ? await this.context.pushedBranch(
             host,

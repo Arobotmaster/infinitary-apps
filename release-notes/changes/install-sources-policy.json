@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "install-sources-policy",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Organizations can choose where runbooks and panels are added from",
+      "body": "An administrator's policy can now list the folders, git hosts and npm scopes that runbooks and panels may be added from. The first mate refuses an add from anywhere else before fetching it. A runbook or panel added earlier from a place the policy leaves out stops working and shows Blocked by your organization in Settings, with Remove.",
+      "picture": {
+        "dark": "install-sources-policy-dark.webp",
+        "light": "install-sources-policy-light.webp",
+        "alt": "Settings, General, Your panels, with an added panel that reads Blocked by your organization beside its remove button"
+      },
+      "docsSite": ["manage-in-your-organization"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

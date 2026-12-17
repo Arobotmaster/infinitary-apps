@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { HERE } from "@shared/deviceNames";
 import {
   type ClaudePlugin,
   type EnabledClaudePlugins,
@@ -160,7 +159,7 @@ export function personalPluginsText(plugins: readonly ClaudePlugin[]): string | 
 /** The accepted split ranking, including the workspace's own local authority. */
 export function personalInstructionsText(instructions: ProjectInstructions): string {
   return [
-    `Personal instructions from the user of ${HERE.this}:`,
+    "Personal instructions from the user you work for:",
     PERSONAL_RESOURCE_RULES,
     `<personal_instructions path=${JSON.stringify(instructions.path)}>\n${instructions.content}\n</personal_instructions>`,
   ].join("\n\n");

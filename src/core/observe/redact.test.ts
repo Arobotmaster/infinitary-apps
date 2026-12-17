@@ -16,6 +16,15 @@ describe("redactObserveText", () => {
     expect(redactObserveText("OPENAI_API_KEY=sk-proj-abcdefghij")).toContain("[redacted");
   });
 
+  it("redacts the keys Google issues in place", () => {
+    // Invented values, built here so no file holds one whole.
+    const clientSecret = ["GOCSPX", "Fixture0Invented0NotAKey0000"].join("-");
+    const apiKey = ["AIza", "SyFixture0Invented0NotAKey000000000"].join("");
+    expect(redactObserveText(`secret ${clientSecret} and key ${apiKey} done`)).toBe(
+      "secret [redacted api key] and key [redacted api key] done",
+    );
+  });
+
   it("redacts complete RFC 6750 bearer tokens through both paths", () => {
     const assigned = redactObserveText("Authorization: Bearer abc~SECRET");
     expect(assigned).toBe("[redacted credential]");

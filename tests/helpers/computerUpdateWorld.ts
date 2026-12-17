@@ -121,6 +121,8 @@ export async function world(
     deb?: { bytes: Buffer; lines?: Partial<Record<SystemPackageKind, string>>; named?: string };
     /** This Mac's version, in place of `HOME_APP`, such as an alpha. */
     homeApp?: string;
+    /** The Windows zip this Mac relays to a Windows PC that could not download it itself, got and checked here. */
+    windowsZip?: string;
     /** Whether the computer's administrator policy keeps it on stable releases, as the home heard it. */
     keepsStable?: (deviceId: string) => boolean;
   } = {},
@@ -163,9 +165,17 @@ export async function world(
       name: () => "MacBook Pro",
       app: () => homeApp,
       appVersion: options.homeApp ?? HOME_APP,
-      ...(deb || options.linuxAppImage
+      ...(deb || options.linuxAppImage || options.windowsZip
         ? {
             build: async (system, chip, kind) => {
+              if (system === "windows" && options.windowsZip && !kind)
+                return {
+                  form: "zip" as const,
+                  path: options.windowsZip,
+                  sha256: createHash("sha256")
+                    .update(readFileSync(options.windowsZip))
+                    .digest("hex"),
+                };
               if (system !== "linux" || chip !== "x64") return null;
               if (kind === "deb" && deb)
                 return { form: "deb" as const, path: deb.path, sha256: deb.sha256 };
@@ -367,6 +377,7 @@ export async function world(
       | "changes"
       | "system"
       | "trialSeconds"
+      | "packageProgram"
       | "sourceRun"
       | "build"
     > & {

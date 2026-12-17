@@ -9,7 +9,8 @@ import XCTest
 /// card that comes up after a throw is the card drawn under it, going round past the last, and a diagram opened during the
 /// hold stays open past its end; a card arriving while a throw's menu is parked waits, and a held card changed on the
 /// computer comes back with a not-sent line and sends nothing (INF-11143). A plan card's Critique tap reaches the
-/// computer as a critique and leaves the card on the deck unanswered (#426).
+/// computer as a critique and leaves the card on the deck unanswered (#426). A note whose body has not drawn takes neither
+/// a tap nor a throw toward its button until the body draws, and one whose body stopped keeps both (INF-14163).
 extension PhoneJourney {
     func testCardsSwipeToDecide() async throws {
         try await launchJoined()
@@ -181,6 +182,7 @@ extension PhoneJourney {
         try await verifySwipeDeckOrder()
         try await verifySwipeHeldDeck()
         try await verifyPlanCritiqueTap()
+        try await verifyNoteWaitsForItsBody()
     }
 
     /// INF-11143, the captain: "after i actually release the first card, it's not the previously revealed card that shows
@@ -343,10 +345,94 @@ extension PhoneJourney {
         XCTAssertTrue(afterTap.openIds.contains("swipe-plan"), "A Critique tap must leave the card open on the computer")
         picture("swipe-plan-critique-sent")
 
-        // 17. A throw right presses the plan's default, never Critique.
-        waitForShownBodyRevealed()
+        // 17. A throw right presses the plan's default, never Critique. The throw waits for the last of the press's
+        //     redraws: each is a new body, which gives a throw no answers until it is drawn, and one landing while the
+        //     throw is held drops the send as a changed card.
+        try await waitForCritiqueEnded()
         throwCard(right: true, from: cardHeading(plan))
         try await waitForHomeAction("swipe-plan", expectedActionID: "approve")
+    }
+
+    /// Waits until the plan's critique has ended on the computer, which then draws the card no more, and the phone shows
+    /// that last version: its revealed body reads the Critique line the computer ended on. A press draws the card again as
+    /// the critique starts and again as it runs or fails to start (`src/core/orchestrator/planCritiques.ts`).
+    private func waitForCritiqueEnded() async throws {
+        var reading: [String: Any] = [:]
+        let deadline = Date().addingTimeInterval(20)
+        repeat {
+            reading = try await home("swipe-plan-critique", method: "GET")
+            if let state = reading["critique"] as? String, state != "running" { break }
+            try await Task.sleep(for: .milliseconds(300))
+        } while Date() < deadline
+        guard let state = reading["critique"] as? String, state != "running", let line = reading["line"] as? String else {
+            XCTFail("The plan's critique must end on the computer before the throw: \(reading)")
+            return
+        }
+        let body = app.webViews.matching(identifier: "card-body").firstMatch
+        XCTAssertTrue(body.staticTexts[line].waitForPresence(timeout: 10),
+                      "The phone must show the plan card's last version, whose Critique line reads \"\(line)\": \(app.debugDescription)")
+    }
+
+    /// INF-14163: "a live note's Done or Got it takes no press until the card's body is revealed at its drawn height". A
+    /// throw sends only what a tap could (INF-9611), so it waits as the button does; a body that stopped has nothing left
+    /// to wait for, so its note can still be closed.
+    private func verifyNoteWaitsForItsBody() async throws {
+        let undo = app.buttons["swipe-undo"].firstMatch
+        let gotIt = app.buttons["note-done"].firstMatch
+        let body = app.webViews.matching(identifier: "card-body").firstMatch
+
+        // 18. Both bodies wait for their typeface, which the home holds: the note's button takes no tap and a throw right
+        //     comes back, while the minus, which reads nothing from the body, stays live.
+        _ = try await home("hold-card-action", body: #"{"channel":"inf:cards:typeface"}"#)
+        let fixture = try await home("late-font-cards")
+        let decision = try XCTUnwrap(fixture["decision"] as? String)
+        let note = try XCTUnwrap(fixture["note"] as? String)
+        _ = try await home("card-action-held")
+        let raised = try await swipeHomeState()
+        let noteID = try XCTUnwrap(raised.openIds.first { $0.hasSuffix("late-font-note") }, "\(raised.openIds)")
+        let pager = app.descendants(matching: .any).matching(identifier: "card-pager").firstMatch
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "label ENDSWITH ' of 2'"), object: pager, timeout: 10),
+                       .completed, "Both cards must reach the phone: \(pager.label)")
+        // showCard waits for the shown body's reveal, which is held, so the chevron brings the note up.
+        if !cardHeading(note).exists { tapOnPhone(app.buttons["next-card"]) }
+        XCTAssertTrue(cardHeading(note).waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(gotIt.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(body.descendants(matching: .any).firstMatch.exists, "The held typeface must keep the note's body undrawn")
+        picture("swipe-note-undrawn")
+        let lit = gotIt.isEnabled
+        tapOnPhone(gotIt.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), steady: gotIt)
+        try await Task.sleep(for: .milliseconds(500))
+        let afterTap = try await swipeHomeState()
+        XCTAssertEqual(afterTap.openIds, raised.openIds, "A tap before the note's body drew must send nothing")
+        XCTAssertFalse(lit, "A note's button must be disabled until its body draws")
+        XCTAssertTrue(app.buttons["put-aside-card"].isEnabled, "An undrawn note can still be put aside")
+        throwCard(right: true, from: cardHeading(note))
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertFalse(undo.exists, "A throw right before the note's body drew must resist and never open Undo")
+        XCTAssertTrue(cardHeading(note).exists, "An undrawn note must stay on Home after its throw resists")
+        XCTAssertFalse(body.descendants(matching: .any).firstMatch.exists, "The note's body must stay undrawn through both presses")
+
+        // 19. Once the typeface arrives the body draws, the button lights, and its tap closes the note alone.
+        _ = try await home("release-card-action")
+        waitForShownBodyRevealed()
+        waitUntilEnabled(gotIt)
+        picture("swipe-note-drawn")
+        tapOnPhone(gotIt)
+        XCTAssertTrue(cardHeading(decision).waitForPresence(timeout: 10), "The note's tap must bring up the card left besides it")
+        try await waitForHomeToClose(noteID)
+
+        // 20. A note whose body never draws offers Retry, its button stays lit, and a throw right still closes it.
+        let stoppedNote = try await home("swipe-stopped-note-fixture")
+        let stopped = try XCTUnwrap(stoppedNote["title"] as? String)
+        XCTAssertTrue(cardHeading(stopped).waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons["retry-card"].waitForPresence(timeout: 20), "A looping body must offer Retry: \(app.debugDescription)")
+        waitUntilEnabled(gotIt)
+        picture("swipe-note-stopped")
+        let beforeThrow = try await swipeHomeState()
+        XCTAssertTrue(beforeThrow.openIds.contains("swipe-stopped-note"), "\(beforeThrow.openIds)")
+        throwCard(right: true, from: cardHeading(stopped))
+        XCTAssertTrue(undo.waitForPresence(timeout: 10), "A throw right on a stopped note must enter the Undo hold")
+        try await waitForHomeToClose("swipe-stopped-note")
     }
 
     /// Waits until the computer records the plan's critique, which only a Critique press starts.
@@ -397,6 +483,18 @@ extension PhoneJourney {
         }
         let finalState = try await swipeHomeState()
         XCTFail("Expected home to minimize \(cardID), got minimizedIds=\(finalState.minimizedIds)")
+    }
+
+    /// Waits until the computer holds the card neither open nor put aside, so a note's throw that only put it aside fails.
+    private func waitForHomeToClose(_ cardID: String) async throws {
+        let deadline = Date().addingTimeInterval(10)
+        var state = try await swipeHomeState()
+        while Date() < deadline {
+            if !state.openIds.contains(cardID), !state.minimizedIds.contains(cardID) { return }
+            try await Task.sleep(for: .milliseconds(300))
+            state = try await swipeHomeState()
+        }
+        XCTFail("Expected the home to close \(cardID), got open \(state.openIds), aside \(state.minimizedIds)")
     }
 
     /// Drags the shown card past the 40% / 160 pt decide line toward right (`right: true`) or left (`right: false`).

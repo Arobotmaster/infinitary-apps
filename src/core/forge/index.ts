@@ -90,10 +90,13 @@ export {
   ForgeMergeUnconfirmed,
   ForgeMovedError,
   ForgeWriteError,
+  isFullCommitId,
   isRedCheckState,
   isSignInForgeFailure,
   isTransientForgeFailure,
   type TeamQueueLeftovers,
+  type WhichChange,
+  whichIs,
 } from "./forge";
 export { type GitHubCli, githubCliFor } from "./githubCli";
 export {

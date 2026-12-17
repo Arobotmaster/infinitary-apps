@@ -1,5 +1,6 @@
 import type { AfterMergeShown, AfterMergeStep } from "@shared/afterMerge";
 import type { ChangePresentation } from "@shared/changePresentation";
+import type { RequiredAction } from "@shared/requiredActions";
 import { describe, expect, it } from "vitest";
 import { BATCH_BASE } from "../../../tests/helpers/batchHost";
 import {
@@ -49,8 +50,15 @@ const SHOWN: AfterMergeShown[] = [
  * on the stack with its offer recorded; and the captain's click on it, kept as the
  * approval, carried by an accepted repair to REPAIRED when `repaired`.
  */
-async function clicked(at: ReturnType<typeof home>, kept: ReturnType<typeof keptMerge>) {
-  at.prepare({ ...STORY, afterMerge: [RULE_STEP] });
+async function clicked(
+  at: ReturnType<typeof home>,
+  kept: ReturnType<typeof keptMerge>,
+  steps: { afterMerge: AfterMergeStep[]; shown: AfterMergeShown[] } = {
+    afterMerge: [RULE_STEP],
+    shown: SHOWN,
+  },
+) {
+  at.prepare({ ...STORY, afterMerge: steps.afterMerge });
   await at.service.publication.open(TASK, { title: STORY.title, presentation: 1 });
   kept.stack.put({
     id: CARD,
@@ -61,7 +69,7 @@ async function clicked(at: ReturnType<typeof home>, kept: ReturnType<typeof kept
     meta: TASK,
     body: "<h3>Why</h3><p>A date with a time zone was read an hour off.</p>",
     actions: [{ id: "merge", label: "Merge in the next batch", default: true }],
-    afterMerge: SHOWN,
+    afterMerge: steps.shown,
     status: "ready",
     createdAt: 1_000,
   });
@@ -281,5 +289,72 @@ describe("the after-merge steps of a change that merges with its batch", () => {
     expect(
       at.tasks.timeline(TASK).filter((event) => event.data && "afterMergeUnfiled" in event.data),
     ).toHaveLength(1);
+  });
+});
+
+// Intent: part 2 of INF-6496's plan, the captain's "Approve and build": a merge raised a
+// required action and filed no after-merge step, so no wake reached the first mate, and it
+// never connected the step card to the open task already doing that work. "A merge that
+// raised required actions wakes even with no after-merge steps", naming each one with
+// "if another task already does one, drop it with replaced_by naming that task".
+describe("the required actions a change raises when it merges with its batch", () => {
+  /** The step INF-1784's merge card declared, as its crewmate wrote it. */
+  const SETUP: RequiredAction = {
+    id: "external-testing-setup",
+    target: "App Store Connect",
+    title: "Turn on external testing for the iPhone app",
+    consequence: "Testers outside the team cannot install the beta until it is on.",
+    whyOnlyYou: "Only the account holder can sign in to App Store Connect.",
+    instructions: ["In App Store Connect, open TestFlight and add an external testing group."],
+    criterion: "The iPhone app's TestFlight page lists an external testing group.",
+    prerequisites: [],
+    completion: { kind: "manual", label: "I turned it on" },
+  };
+
+  it("wakes the first mate naming the step card when the merge filed no after-merge step", async () => {
+    const at = home();
+    const kept = keptMerge(at);
+    const approval = await clicked(at, kept, { afterMerge: [], shown: [] });
+    const offerId = kept.stack.get(CARD)?.offerId as string;
+    at.tasks.delivery.declareRequiredActions(TASK, {
+      cardId: CARD,
+      offerId,
+      head: HEAD,
+      actions: [SETUP],
+    });
+    approval.keep(false);
+
+    await mergeWithBatch(at, kept);
+
+    const step = at.tasks.listOpen().find((row) => row.delivery?.captainAction);
+    expect(step?.title).toBe(SETUP.title);
+    const [wake] = settledWakes(kept);
+    expect(wake?.afterMerge).toBeUndefined();
+    expect(wake?.raisedActions).toEqual([{ key: step?.key, title: SETUP.title }]);
+    expect(renderWake({ facts: wake })).toContain(
+      `Its merge raised these required actions, each asking the captain on the app's own card: ${step?.key} "Turn on external testing for the iPhone app". If another task already does one, drop it with update_task drop and replaced_by naming that task.`,
+    );
+  });
+
+  it("names no step card the captain already confirmed", async () => {
+    const at = home();
+    const kept = keptMerge(at);
+    const approval = await clicked(at, kept, { afterMerge: [], shown: [] });
+    const offerId = kept.stack.get(CARD)?.offerId as string;
+    at.tasks.delivery.declareRequiredActions(TASK, {
+      cardId: CARD,
+      offerId,
+      head: HEAD,
+      actions: [SETUP],
+    });
+    approval.keep(false);
+    await mergeWithBatch(at, kept);
+    const step = at.tasks.listOpen().find((row) => row.delivery?.captainAction);
+    const id = step?.id as string;
+    at.tasks.delivery.presentCaptainAction(id);
+    const generation = step?.delivery?.captainAction?.generation ?? 0;
+    expect(at.tasks.delivery.completeCaptainAction(id, generation, "confirmed")).toBe(true);
+
+    expect(at.tasks.delivery.raisedRequiredActions(TASK)).toEqual([]);
   });
 });

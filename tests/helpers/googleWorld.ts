@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { type McpPolicy, NO_MCP_POLICY } from "@shared/mcpPolicy";
 import type { IntegrationAsk } from "@shared/writeAsk";
 import type Database from "better-sqlite3";
 import { expect, vi } from "vitest";
@@ -58,6 +59,8 @@ export type GoogleWorld = {
   readers: Set<string>;
   /** A panel's held asks, as the host keeps them for its approval card. */
   panelAsks: IntegrationAsk[];
+  /** The administrator's MCP limits every call reads as it is sent, which the test sets. */
+  policy: { mcp: McpPolicy };
 };
 
 /**
@@ -124,6 +127,7 @@ export async function googleWorld(
   const firstmateAsks: IntegrationAsk[] = [];
   const readers = new Set<string>();
   const panelAsks: IntegrationAsk[] = [];
+  const policy: { mcp: McpPolicy } = { mcp: NO_MCP_POLICY };
   const binding = googleIntegration({
     root: dir,
     keys: keys.keys,
@@ -138,6 +142,7 @@ export async function googleWorld(
       }),
     now: () => clock.now,
     changed: () => integrations?.changed(),
+    mcpPolicy: () => policy.mcp,
     schedule: (run, ms) => {
       const timer = {
         ms,
@@ -220,6 +225,7 @@ export async function googleWorld(
     firstmateAsks,
     readers,
     panelAsks,
+    policy,
   };
 }
 

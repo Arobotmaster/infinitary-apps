@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "slowed-link-stays",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A computer or phone whose connection slows no longer drops out while it still receives",
+      "body": "When a computer or phone connected to your first mate moves to a much slower connection while the computer that runs your first mate is sending it something long, such as a long task's record, it now stays in reach until all of it has arrived. Before, the computer that runs your first mate could cut it part way and start over. One that stops answering is still dropped within a minute.",
+      "noPicture": "No view changes: a connection that slowed stays up instead of going out of reach and coming back.",
+      "noDocsSite": "No docs site page describes when the computer that runs the first mate drops a slow connection.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

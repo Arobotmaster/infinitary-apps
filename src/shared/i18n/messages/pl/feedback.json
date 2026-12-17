@@ -1,0 +1,10 @@
+{
+  "feedbackStripAccount": "Nic nie zostanie wysłane przed twoim kliknięciem. Trafi to na twoje konto GitHub {login}.",
+  "feedbackStripBug": "Nowe zgłoszenie problemu",
+  "feedbackStripComment": "Komentarz do zgłoszenia #{number}",
+  "feedbackStripHeading": "Twoje kliknięcie opublikuje to w serwisie {place}, publicznie, jeden raz",
+  "feedbackStripIdea": "Nowy pomysł",
+  "feedbackStripNoAccount": "Nic nie zostanie wysłane przed twoim kliknięciem. Trafi to na twoje konto GitHub.",
+  "feedbackSubmitButton": "Wyślij opinię",
+  "feedbackTaskTitle": "Opinia dla twórcy Infinitary"
+}

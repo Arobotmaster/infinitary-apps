@@ -1,0 +1,14 @@
+{
+  "pastEndingAnOption": "opcja",
+  "pastEndingAuthorWithdrawal": "Wycofana przez autora",
+  "pastEndingChosenAutomatically": "Rozstrzygnięto automatycznie: {label}",
+  "pastEndingCrewmateChose": "Wybór członka załogi: {label}",
+  "pastEndingDismissed": "Zamknięta bez wyboru",
+  "pastEndingDuplicate": "Zamknięta jako duplikat",
+  "pastEndingFirstmateChose": "Wybór twojego pierwszego oficera: {label}",
+  "pastEndingHostWithdrawal": "Zdjęta przez aplikację",
+  "pastEndingSettledByReply": "Rozstrzygnięta twoją odpowiedzią",
+  "pastEndingTaskRetired": "Zdjęta po zakończeniu zadania",
+  "pastEndingUnknown": "Zamknięta",
+  "pastEndingYouChose": "Twój wybór: {label}"
+}

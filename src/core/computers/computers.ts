@@ -22,7 +22,6 @@ import type {
 } from "@shared/forges";
 import type { ManagedPolicy } from "@shared/managedPolicy";
 import type { QuotaSnapshotView } from "@shared/quota";
-import type { NamingRule } from "@shared/runbooks";
 import type { AntigravityMoved, ComputerSignIns, LimitRefusal, SignInPlace } from "@shared/signIns";
 import type { ContractChangeName } from "../connection/contractChanges";
 import type { AuthInteractionBridge } from "../pi/piAuth";
@@ -272,18 +271,16 @@ export class ComputerPort {
 }
 
 /**
- * The home's copy keeper: the naming runbook's rule, the hosts the person
+ * The home's copy keeper: the hosts the person
  * signs in to, the pool's own limits, the dispatch fetch's bound and each
  * project's working branch.
  */
 export function homeCopyKeeper(
   paths: WorkspacePaths,
-  namingRule: () => NamingRule | null,
   knownHosts: () => readonly KnownForgeHost[],
   workingBranch?: (repoDir: string, taskId?: string) => string | null | undefined,
 ): WorkspaceService {
   return copyKeeper(paths, {
-    namingRule,
     knownHosts,
     pool: {},
     fetchTimeoutMs: REMOTE_TIMEOUT_MS,

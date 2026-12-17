@@ -43,6 +43,20 @@ Changing channels during a download cancels that download and discards its offer
 Once the native updater has staged the replacement, changing channels waits until restart; a failed shutdown leaves Restart available without downloading the update twice.
 A copy running from the disk image, a translocated copy, or an installation that cannot be replaced must be copied into a writable Applications location first.
 
+## When an update does not go through
+
+A try at a direct copy's own update, or at the version of the computer it controls (`docs/view.md`, "Following the home's version"), that fails says what its error's own typed facts name, never its prose, in the words an AppImage's download says for the same failure (`macUpdateFailure`, `src/core/update/macUpdateFailures.ts`).
+A Chromium network error (`net::ERR_…`) or one of Node's network codes says Infinitary could not reach the download when none of it had arrived, and that the download stopped before it finished once some had.
+An HTTP error from the release server says the status it answered, a checksum mismatch says the download did not match its published checksum, and a failure of Squirrel's staging, which the driver throws as `MacUpdateNotStaged` since Squirrel's errors carry no code, says the update could not be prepared to replace this copy.
+Anything else says the update could not be installed, with the disk image as the way on.
+The words never carry the error's own text, which can hold addresses, response headers and the key of the updater's loopback server for Squirrel, so the update library's own logger stays off (`src/main/host/macUpdates.ts`).
+They show on the Version row and the update notice, and a followed version's report carries them to its home's Devices row and card (`docs/devices.md`, "Updating the app open there").
+
+Each try that failed for a reason Infinitary did not write itself leaves one line in `logs/update-failures.jsonl` in the app's data folder, the newest 200 kept and never sent (`UpdateFailureRecord`, `AppPaths.updateFailureRecordPath`): when, this copy's version and the one it tried, whether it was its own update or a followed version, the step (reading that version's manifest, downloading it, or preparing it to replace the copy), the kind above, the error's code and HTTP status when it has them, and its own words.
+Those words leave out the loopback server's address, any address's sign-in and query, where a download's signed address keeps its signature, and the home folder, then pass the redaction, one line and cap of every kept record, here 1,000 characters (`cleanUpdateError`, `keptText` in `src/core/keptRecord.ts`).
+A cancelled try, and one whose words Infinitary wrote itself, such as a copy outside Applications, leave no line, since their words already say all there is.
+A person or crewmate on that computer reads the file to learn why a try failed, and a crewmate on another of the person's computers copies it from a computer that runs work with the files command (`docs/files.md`).
+
 ## Move from a Homebrew installation
 
 No final Homebrew upgrade is required.

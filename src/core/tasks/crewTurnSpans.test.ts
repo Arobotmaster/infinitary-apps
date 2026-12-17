@@ -90,4 +90,58 @@ describe("a crewmate's turns", () => {
     );
     expect(turns.of(task)).toEqual([span(0, 120), span(600, 700)]);
   });
+
+  // INF-12444's plan, part session-spans: a task whose session follower was
+  // let go under the transcript reader's cap kept costing a whole parse of
+  // its sessions at every time read.
+  it("reads an unchanged session again only after it grew, even once its follower was let go", () => {
+    const root = scratchDir("infinitary-crew-turns-kept-");
+    const write = (id: string, lines: Record<string, unknown>[]) => {
+      const dir = join(root, id, "sessions");
+      mkdirSync(dir, { recursive: true });
+      const path = join(dir, `2026-11-02T17-00-00-000Z_pi-${id}.jsonl`);
+      writeFileSync(path, `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`);
+      return path;
+    };
+    const harbour = write("harbour", [
+      { type: "session", version: 3, id: "pi-harbour", cwd: "/work/harbour" },
+      sent(0, "Chart the harbour's soundings."),
+      said(120, "Charted."),
+    ]);
+    // One more task than the transcript reader follows sessions of.
+    const others = Array.from({ length: 16 }, (_, index) => `berth-${index}`);
+    for (const id of others) {
+      write(id, [
+        { type: "session", version: 3, id: `pi-${id}`, cwd: `/work/${id}` },
+        sent(0, `Moor at ${id}.`),
+      ]);
+    }
+    const transcripts = new CrewTranscripts({ recordDirOf: (id) => join(root, id, "sessions") });
+    const reads: string[] = [];
+    const turns = new CrewTurnSpans((task) =>
+      transcripts.sessions(task).map((session) => ({
+        path: session.path,
+        read: () => {
+          reads.push(session.path);
+          return session.read();
+        },
+      })),
+    );
+    const harbourTask = { id: "harbour" } as TaskRecord;
+    expect(turns.of(harbourTask)).toEqual([span(0, 120)]);
+    for (const id of others) turns.of({ id } as TaskRecord);
+    reads.length = 0;
+
+    expect(turns.of(harbourTask)).toEqual([span(0, 120)]);
+    expect(reads).toEqual([]);
+
+    appendFileSync(
+      harbour,
+      `${[sent(600, "Use the lowest astronomical tide."), said(660, "Switched the datum.")]
+        .map((line) => JSON.stringify(line))
+        .join("\n")}\n`,
+    );
+    expect(turns.of(harbourTask)).toEqual([span(0, 120), span(600, 660)]);
+    expect(reads).toEqual([harbour]);
+  });
 });

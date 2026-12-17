@@ -15,13 +15,15 @@ import { DevicePairing, type DevicePairingOptions } from "../../src/core/devices
 import type { CoreDispatch } from "../../src/core/dispatcher";
 import { CoreEventBus } from "../../src/core/events";
 import { claimedPort } from "./claimedPort";
+import { beatOnRunningTime } from "./runningBeat";
 import { scratchDir } from "./scratchDirs";
 
 /**
  * The home's connection with the real event bus, the real pairing over a
  * scratch folder, and a stand-in core behind `dispatch`, for the connection's
  * own tests (src/core/connection/connection.test.ts, its connection.*.test.ts siblings and localDoor.test.ts):
- * each closes when its test ends.
+ * each closes when its test ends. Its heartbeat runs on the time the worker
+ * ran (`beatOnRunningTime`), since the tests' devices share its process.
  */
 
 export function standInCore() {
@@ -67,7 +69,13 @@ export async function home(
   });
   pairings.push(pairing);
   const port = options.port ?? (await claimedPort());
-  const connection = startConnection({ ...core, ...connectionOptions, devices: pairing, port });
+  const connection = startConnection({
+    ...core,
+    beatEvery: beatOnRunningTime,
+    ...connectionOptions,
+    devices: pairing,
+    port,
+  });
   open.push(connection);
   const at = `127.0.0.1:${port}`;
   return {

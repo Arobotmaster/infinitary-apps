@@ -220,6 +220,10 @@ class WatchedSession implements ModelSession {
     return this.inner.modelRef();
   }
 
+  writingModel() {
+    return this.inner.writingModel?.();
+  }
+
   modelLabel(): string | undefined {
     return this.inner.modelLabel();
   }

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "phone-alerts-follow-the-phone",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Your phone's notifications follow only your phone",
+      "body": "Notify me when my first mate needs me in Settings → General now covers only your computers. Your iPhone, iPad or Android phone follows its own notification setting, so if you had that row turned off, your phone may start showing notifications for new cards again. Turn them off in your phone's own settings if you do not want them.",
+      "picture": {
+        "dark": "phone-alerts-follow-the-phone-dark.webp",
+        "light": "phone-alerts-follow-the-phone-light.webp",
+        "alt": "Settings → General's Notify me when my first mate needs me row, whose description says it covers your computers and that phones and tablets follow their own notification settings"
+      },
+      "docsSite": ["settings", "iphone-and-ipad"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -48,7 +48,9 @@
   "accountsArrivalAway": "{computer} と連絡がつきません。戻りしだいサインインを始めます。",
   "accountsArrivalReconnecting": "{computer} は再接続中です。戻りしだいサインインを始めます。",
   "accountsClaudeAlreadyConnected": "この Claude アカウントはすでに接続されています。別のアカウントを追加するには、別の Claude アカウントにサインインしてください。",
+  "accountsClaudeChecking": "Claude Code を確認しています...",
   "accountsClaudeInstallFirst": "先に Claude Code をインストール",
+  "accountsClaudeLoginSilent": "Claude Code が 30 秒以内にサインインページを開かなかったため、サインインを中止しました。Claude Code を更新してから、もう一度お試しください。",
   "accountsClaudeLoginUnfinished": "Claude のサインインに失敗しました。{here} のインターネット接続を確認してから、もう一度お試しください。",
   "accountsClaudeLoginUnreadable": "Infinitary は {here} の Claude のログインを読み取れなかったため、その上に新しいサインインを始めませんでした。もう一度お試しください。繰り返し起きる場合は、Infinitary を終了して Dock から開いてください。",
   "accountsClaudeLoginUnreadableReopen": "Infinitary は {here} の Claude のログインを読み取れなかったため、その上に新しいサインインを始めませんでした。もう一度お試しください。繰り返し起きる場合は、Infinitary を終了してもう一度開いてください。",
@@ -415,5 +417,6 @@
   },
   "accountsSavedResetUsedAutoChecking": "待っている作業を続けるため、Infinitary が {account} の保存済みのリセットを使いました。利用枠を読み取り直しています。",
   "accountsSavedResetUsedChecking": "{account} の保存済みのリセットを使いました。Infinitary が利用枠を読み取り直しています。",
+  "accountsSignInNoAnswer": "{name} が 1 分以内に応答しなかったため、サインインは始まりませんでした。もう一度お試しください。",
   "accountsUseSavedResetsSignInFirst": "Codex はまだ {account} にサインインしていないため、「保存済みのリセットを自動で使う」はオフのままです。設定でこのアカウントの行からオンにすると、Codex がサインインします。"
 }

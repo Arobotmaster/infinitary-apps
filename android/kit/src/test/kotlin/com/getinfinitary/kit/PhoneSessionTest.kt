@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -40,7 +41,7 @@ class PhoneSessionTest {
 
     @Before fun words() = EnglishWords.use()
 
-    private inner class Harness(val test: TestScope, val dials: MutableList<() -> PhoneSocket>) {
+    private inner class Harness(val test: TestScope, val dials: MutableList<suspend () -> PhoneSocket>) {
         val computers = mutableListOf<Computer>()
         val session = PhoneSession(
             mac = mac,
@@ -136,7 +137,8 @@ class PhoneSessionTest {
         h.welcome(second, seq = 1, catchUp = "replay")
         assertEquals(PhoneReach.CatchingUp, h.session.reach.value)
         assertEquals(PhoneCatchUp.Replay, h.session.catchingUp.value)
-        assertTrue("A replay sends no first reads again", second.invokes.isEmpty())
+        // The message area's rounds are read at each reach, as on the iPhone (INF-6366); no first read is sent again.
+        assertEquals("A replay sends no first reads again", listOf(PhoneRequest.`conversation`.raw), second.invokes.map { it["channel"].text })
         val withoutChart = JsonArray(home.list.filter { it["id"].text != "c-chart" })
         second.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to withoutChart)
         runCurrent()
@@ -316,13 +318,56 @@ class PhoneSessionTest {
     }
 
     /**
+     * INF-11813, as the iPhone's `owedSightings`: a sighting the computer refused is sent again once a reconnect brings it
+     * back in reach, so a card the person read does not stay new; one for a card the computer has marked since is let go.
+     */
+    @Test fun aRefusedSightingIsSentAgainOnceTheComputerIsBackInReach() = runTest {
+        val h = harness()
+        val first = h.computer()
+        h.session.start()
+        runCurrent()
+        h.welcome(first, 0, "reload")
+        h.answer(first)
+        fun sightings(computer: Computer) = computer.invokes.filter { it["channel"].text == PhoneCardRequest.`seenUpdate`.raw }
+        fun refuse(computer: Computer) {
+            computer.frame("t" to "result", "id" to sightings(computer).last()["id"].whole, "ok" to false, "error" to mapOf("message" to "This home does not take the sighting"))
+            runCurrent()
+        }
+        h.session.markSeen(h.session.cards.value.first { it.id == "c-chart" })
+        runCurrent()
+        refuse(first)
+        h.session.markSeen(h.session.cards.value.first { it.id == "c-buoys" })
+        runCurrent()
+        refuse(first)
+        assertFalse("A refused card stays new", h.session.cards.value.first { it.id == "c-chart" }.currentUpdateSeen)
+        assertEquals(2, sightings(first).size)
+
+        // The computer marked the buoys card seen while the phone was away, as when the person read it there.
+        val buoysMarked = JsonArray(home.list.map { card ->
+            if (card["id"].text == "c-buoys") JsonObject(card as JsonObject + ("currentUpdateSeen" to JsonPrimitive(true))) else card
+        })
+        val second = h.computer()
+        first.cancel(1001)
+        advanceTimeBy(PhoneSession.PATIENCE_MS + 1)
+        runCurrent()
+        h.welcome(second, 0, "reload")
+        assertTrue("Nothing goes before the computer is back in reach", sightings(second).isEmpty())
+        h.answer(second, buoysMarked)
+        assertEquals(PhoneReach.InReach, h.session.reach.value)
+        assertEquals("Only the chart's sighting is owed",
+            listOf(JsonArray(listOf(JsonPrimitive("c-chart"), JsonPrimitive("life-chart-1"), JsonPrimitive("update-chart-1")))),
+            sightings(second).map { it["args"] })
+    }
+
+    /**
      * INF-11856, the iPhone's new-card notice (`docs/ios.md`, "Notifications"): the cards of the first read are learned,
-     * not announced; a card that arrives later is named by the notice once the computer's Notifications switch reads on,
-     * and reading that card takes the notice down.
+     * not announced; a card that arrives later is named by the notice, and reading that card takes the notice down.
+     * The captain's answer on why their phone went quiet: the computer's Notifications switch covers computers only, so
+     * the notice rises with it off and the phone never asks for it.
      */
     @Test fun aCardThatArrivesAfterTheFirstReadRaisesTheNoticeUntilItIsRead() = runTest {
         val h = harness()
-        val computer = h.switched(on = true)
+        val computer = h.switched(on = false)
         h.session.start()
         runCurrent()
         h.welcome(computer, 0, "reload")
@@ -331,28 +376,48 @@ class PhoneSessionTest {
 
         computer.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to JsonArray(home.list + lights))
         runCurrent()
-        assertTrue("The arrival reads the Notifications switch", computer.invokes.any { it["channel"].text == PhoneRequest.`notifications`.raw })
-        h.answer(computer)
-        assertEquals(PhoneNotice("c-lights", "Three buoys need new lights"), h.session.notice.value)
+        assertEquals(PhoneNotice("c-lights", "Three buoys need new lights", reply = false), h.session.notice.value)
+        assertTrue("The phone does not ask for the computer's switch", computer.invokes.none { it["channel"].text == PhoneRequest.`notifications`.raw })
 
         h.session.markSeen(h.session.cards.value.first { it.id == "c-lights" })
         assertNull("Reading the card takes its notice down", h.session.notice.value)
     }
 
-    /** The iPhone's rule: with the computer's Notifications switch off, a card that arrives raises no notice. */
-    @Test fun aCardThatArrivesWhileNotificationsAreOffRaisesNoNotice() = runTest {
+    /**
+     * docs/ios.md, "Talk and tasks": a card that waited on its author after the captain's answer comes back as a reply,
+     * which the notice names as one, while a card new to the phone is named as new.
+     */
+    @Test fun aCardBackFromItsAuthorRaisesAReplyNotice() = runTest {
         val h = harness()
-        val computer = h.switched(on = false)
+        val computer = h.switched(on = true)
         h.session.start()
         runCurrent()
         h.welcome(computer, 0, "reload")
-        h.answer(computer)
+        val waiting = JsonArray(home.list.map { if (it["id"].text == "c-buoys") JsonObject(it as JsonObject + ("awaiting" to JsonPrimitive("answer"))) else it })
+        h.answer(computer, waiting)
+        assertNull(h.session.notice.value)
 
-        computer.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to JsonArray(home.list + lights))
+        computer.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to home)
         runCurrent()
         h.answer(computer)
-        assertTrue("The arrival reads the Notifications switch", computer.invokes.any { it["channel"].text == PhoneRequest.`notifications`.raw })
-        assertNull(h.session.notice.value)
+        val buoys = home.list.single { it["id"].text == "c-buoys" }
+        assertEquals(PhoneNotice("c-buoys", buoys["title"].text!!, reply = true), h.session.notice.value)
+    }
+
+    /** The first-run read's answer says whether Home greets; the hello asks for transcript tails, as the iPhone's does. */
+    @Test fun theHelloAsksForTailsAndTheFirstRunReadSaysWhetherHomeGreets() = runTest {
+        val h = harness()
+        val computer = Computer(mapOf(PhoneRequest.`firstRun`.raw to PhoneJson.obj(
+            "gateOpen" to JsonPrimitive(false), "greetingState" to JsonPrimitive("stage"), "firstTurnAt" to JsonNull,
+        ))).also { h.computers += it; h.dials += { it } }
+        h.session.start()
+        runCurrent()
+        val hello = computer.sent.first { it["t"].text == "hello" }
+        assertTrue(hello["changes"].list.any { it.text == PhoneContract.crewmateTranscriptTails })
+        h.welcome(computer, 0, "reload")
+        h.answer(computer)
+        assertEquals(PhoneFirstRun(gateOpen = false, greetingState = "stage", firstTurnAt = null), h.session.firstRun.value)
+        assertTrue(h.session.firstRun.value!!.showsStageGreeting)
     }
 
     /**
@@ -462,6 +527,26 @@ class PhoneSessionTest {
         assertEquals(PhoneReach.InReach, h.session.reach.value)
     }
 
+    /**
+     * The iPhone's Devices page: a phone the computer lets only read says so, naming the side to update, while in
+     * contact, and once contact is lost says all of it, though the reach words still say In reach for the patience.
+     */
+    @Test fun thisPhoneSaysReadOnlyFromTheConnectionNotTheReachWords() = runTest {
+        val h = harness()
+        val first = h.computer()
+        h.session.start()
+        runCurrent()
+        h.welcome(first, 0, "reload", access = "read")
+        h.answer(first)
+        assertEquals(PhoneMessages.`phoneSettingsCapabilityRead`(`update` = PhoneMessages.`phoneSessionUpdatePhone`()), h.session.capability(h.session.changesOff.value))
+
+        // The connection drops; the words stay In reach until the computer was last heard the patience ago.
+        first.cancel(1001)
+        runCurrent()
+        assertEquals(PhoneReach.InReach, h.session.reach.value)
+        assertEquals(PhoneMessages.`phoneSettingsCapabilityFull`(), h.session.capability(h.session.changesOff.value))
+    }
+
     @Test fun aChangeWhileOutOfReachIsRefusedWithTheReachWords() = runTest {
         val h = harness()
         h.session.start()
@@ -470,6 +555,91 @@ class PhoneSessionTest {
         assertEquals(PhoneError.Unavailable, refused)
         assertEquals(PhoneMessages.`phoneSessionOutOfReach`(), h.session.changeRefusal)
     }
+
+    /**
+     * INF-11839: a card's choice tapped once the computer is out of reach comes back with the words that say changes
+     * are off, as the iPhone's `settle` takes an unavailable change back, and never the join screen's words.
+     */
+    @Test fun aChoiceTappedOutOfReachComesBackWithTheChangesOffWords() = runTest {
+        val h = harness()
+        val computer = h.computer()
+        h.session.start()
+        runCurrent()
+        h.welcome(computer, 0, "reload")
+        h.answer(computer)
+        computer.cancel(1001)
+        advanceTimeBy(PhoneSession.PATIENCE_MS + 1)
+        runCurrent()
+        assertEquals(PhoneReach.Lost, h.session.reach.value)
+        var restored = false
+        val refused = runCatching {
+            h.session.change(
+                PhoneIntent.Kind.Choose("c-chart", "life-chart-1", "offer-chart-1"), PhoneCardRequest.`act`,
+                listOf(JsonPrimitive("c-chart"), JsonPrimitive("approve")), restore = { restored = true },
+            )
+        }.exceptionOrNull()
+        assertEquals(PhoneError.Unavailable, refused)
+        assertEquals(PhoneMessages.`phoneSessionOutOfReach`(), h.session.changeNotice.value?.words)
+        assertEquals("c-chart", h.session.changeNotice.value?.place)
+        assertEquals("The card comes back to the stage", listOf("c-chart", "c-buoys", "c-tide"), h.session.cards.value.map { it.id })
+        assertTrue("The reply's words come back", restored)
+    }
+
+    /**
+     * docs/ios.md, "Reaching the computer", INF-13694: coming back to the app cuts a kept connection only when it answered
+     * no ping sent after the return for a whole window, and only once a replacement opened. Every order of what was already
+     * on its way, the ping's answer and the replacement runs here, each expected outcome worked out from those times.
+     */
+    @Test fun aReturnCutsAKeptConnectionOnlyOnceItAnsweredNoNewPingAndAReplacementOpened() {
+        // The kept socket pings within 10 s of the return, and the return gives its answer 5 s more.
+        val window = 15_000L
+        for (frameAt in listOf(null, 2_000L, 14_000L)) for (oldPongAt in listOf(null, 6_000L))
+            for (answer in Answer.entries) for (replacementTakes in listOf(0L, 3_000L, null)) runTest {
+                val case = "frame at $frameAt, the earlier ping's pong at $oldPongAt, the new ping's $answer, a replacement in $replacementTakes"
+                val h = harness()
+                val kept = h.computer()
+                h.session.start()
+                runCurrent()
+                h.welcome(kept, 0, "reload")
+                h.answer(kept)
+                // One ping is still out as the person comes back.
+                kept.pings = 1
+                val replacement = Computer()
+                h.dials += { kotlinx.coroutines.delay(replacementTakes ?: Long.MAX_VALUE); replacement }
+                h.session.start()
+                val back = testScheduler.currentTime
+
+                // The session looks for pongs each second, so one is heard up to a second after it arrives; `oldPongAt` is when
+                // it is heard.
+                val quietFrom = maxOf(frameAt ?: 0, oldPongAt ?: 0)
+                val doubtedAt = quietFrom + window
+                val answeredAt = when (answer) { Answer.Never -> null; Answer.InTheWindow -> 8_500L; Answer.WhileDoubted -> doubtedAt + 500 }
+                val cutAt = replacementTakes?.let { doubtedAt + it }
+                val expectCut = cutAt != null && (answeredAt == null || answeredAt > cutAt)
+
+                val events = buildList {
+                    frameAt?.let { add(it to { kept.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to home) }) }
+                    oldPongAt?.let { add(it - 500 to { kept.pongs = 1 }) }
+                    add(9_000L.coerceAtMost(answeredAt ?: 9_000L) - 500 to { kept.pings = 2 })
+                    answeredAt?.let { add(it to { kept.pongs = 2 }) }
+                }.sortedBy { it.first }
+                suspend fun until(at: Long) { advanceTimeBy(back + at - testScheduler.currentTime); runCurrent() }
+                val before = (cutAt ?: (doubtedAt + 4_000)) - 1
+                for ((at, happen) in events.filter { it.first <= before }) { until(at); happen(); runCurrent() }
+                until(before)
+                assertNull("$case: cut early", kept.cancelled)
+                for ((at, happen) in events.filter { it.first > before }) { until(at); happen(); runCurrent() }
+                // Short of the silence watch's own 20 s, which would cut a quiet connection whatever the return found.
+                until(quietFrom + 19_000)
+                assertEquals(case, if (expectCut) 1001 else null, kept.cancelled)
+                if (expectCut) {
+                    assertEquals(case, PhoneSession.Cut.Unanswered, h.session.lastCut)
+                    assertEquals("$case: the replacement takes over", "hello", replacement.sent.firstOrNull()?.get("t").text)
+                } else assertTrue("$case: greeted a replacement nobody needed", replacement.sent.isEmpty())
+            }
+    }
+
+    private enum class Answer { Never, InTheWindow, WhileDoubted }
 
     /** Review finding: a dial that opened just after the round's limit closed its channel crashed the app. */
     @Test fun aDialThatOpensAfterTheRoundsLimitIsClosedAndNothingCrashes() = runTest {
@@ -496,6 +666,33 @@ class PhoneSessionTest {
         assertEquals("The late socket is closed, never kept", 1001, late.cancelled)
         assertTrue(late.sent.isEmpty())
         assertEquals(PhoneReach.Lost, session.reach.value)
+    }
+
+    /** docs/ios.md, "Reaching the computer": each round dials every saved and nearby address together (INF-2157). */
+    @Test fun aComputerFoundOnThisNetworkAtANewAddressIsReachedAndNamedThere() = runTest {
+        val computer = Computer()
+        val session = PhoneSession(
+            mac = mac,
+            dialer = { address -> if (address == "192.168.1.44:47623") computer else throw PhoneSocketEnded(null) },
+            scope = backgroundScope,
+            appVersion = "1.0.0",
+            now = { testScheduler.currentTime },
+            wall = { testScheduler.currentTime },
+            random = { 1.0 },
+            decoding = StandardTestDispatcher(testScheduler),
+        )
+        session.start()
+        runCurrent()
+        assertEquals("Its saved address no longer answers", PhoneReach.Lost, session.reach.value)
+        session.found(listOf("192.168.1.44:47623"))
+        advanceTimeBy(PhoneSession.wait(1, 1.0) + 1)
+        runCurrent()
+        computer.welcome(0, "reload")
+        runCurrent()
+        computer.answer(home)
+        runCurrent()
+        assertEquals(PhoneReach.InReach, session.reach.value)
+        assertEquals("192.168.1.44:47623", session.reachedAddress.value)
     }
 
     @Test fun roundsWaitLongerEachTimeUpToFourteenSeconds() {

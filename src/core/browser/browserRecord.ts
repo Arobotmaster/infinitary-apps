@@ -36,6 +36,7 @@ import type { BrowserReturned, TaskBrowsersOptions } from "./taskBrowsers";
 
 /** One page of a task's browser: its first, or one a page opened. */
 export type PageEntry = {
+  documentVersion?: number;
   diagnostics: PageDiagnostics;
   page: HostBrowserPage;
   refs: RefBook;
@@ -67,6 +68,8 @@ export type PageAsk = {
 };
 
 export type Browser = {
+  engine?: "chrome";
+  fontconfig?: string;
   /** Its pages in the order they opened: its own first, then one a page opened. */
   pages: PageEntry[];
   /** The size its pages lay out at now: the check's own, or the captain's maximized view's. */
@@ -204,6 +207,7 @@ export type BrowsersCore = {
   lastBook(taskId: string): number;
   /** One task's browser as the captain reads it. */
   fact(taskId: string): TaskBrowserFact | undefined;
+  strictFor(taskId: string): { engine: "chrome"; fontconfig?: string } | undefined;
   /** Whether the captain's handle names this browser; no handle is the one there is. */
   isHandled(browser: Browser, handle: TaskBrowserHandle | undefined): boolean;
   /** A fresh browser for the task, about to load `url`; `opened` is its timeline line. */
@@ -216,6 +220,8 @@ export type BrowsersCore = {
       kept?: boolean;
       cancelled?: () => boolean;
       stillOpening?: () => boolean;
+      engine?: "chrome";
+      fontconfig?: string;
     },
   ): Promise<Browser | undefined>;
   /**
@@ -250,6 +256,8 @@ export type BrowsersCore = {
   serial<T>(taskId: string, run: () => Promise<T>): Promise<T>;
   /** Whether a name is on the captain's private sites list, as last read. */
   listed(hostname: string): boolean;
+  /** The organization's rules for this computer's browsers, as they stand now. */
+  rules(): import("@shared/browserRules").BrowserRules;
   /** Read the private sites list again, before a crewmate's open is checked. */
   readSites(taskId: string): Promise<void>;
   /** One click or resize at a time per browser, in the order they came. */
@@ -435,8 +443,16 @@ export function pageWords(browser: Browser, text: string, held = false): string 
  * once signed in, without the query that may carry a sign-in's code.
  */
 export function titleOf(browser: Browser, entry: PageEntry, held = false): string {
-  const title = entry.page.title().trim();
-  const address = entry.page.url();
+  return shownTitle(browser, entry.page.title(), entry.page.url(), held);
+}
+
+export function shownTitle(
+  browser: Browser,
+  rawTitle: string,
+  address: string,
+  held = false,
+): string {
+  const title = rawTitle.trim();
   const bare = address.replace(/^https?:\/\//i, "");
   if (title && (title === address || title === bare)) {
     const read = shown(browser, address, held);
@@ -509,3 +525,36 @@ export function heldRefusal(browser: Browser, refusal: GuardRefusal): boolean {
   if (refusal.kind === "private") browser.heldPrivate.add(refusal.host);
   return true;
 }
+
+/**
+ * Whether a browser's crewmate opened a loopback origin at this host and
+ * port, or a page's own move reached it: the guard asks this for any page's
+ * socket, since it never knows which page asked.
+ */
+export function reachesOrigin(browser: Browser, host: string, port: number): boolean {
+  // A name the address parser refuses is no origin anyone opened.
+  return ["http:", "https:"].some((scheme) => {
+    const url = URL.parse(`${scheme}//${host}:${port}`);
+    return (
+      url !== null && (browser.origins.has(originKey(url)) || browser.reached.has(originKey(url)))
+    );
+  });
+}
+
+/** The project folder a browser's page serves, as Open again needs it. */
+export function servedOf(browser: Browser): Pick<ProjectServer, "folder" | "origin"> & {
+  captains?: true;
+} {
+  const server = browser.server as ProjectServer;
+  return {
+    folder: server.folder,
+    origin: server.origin,
+    ...(browser.captains ? { captains: true as const } : {}),
+  };
+}
+
+export const defaultTimer = (ms: number, fn: () => void): (() => void) => {
+  const handle = setTimeout(fn, ms);
+  handle.unref?.();
+  return () => clearTimeout(handle);
+};

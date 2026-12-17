@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "triage-mark-declined-drops-accepted",
+      "reason": "The project's own issue intake now takes the accepted label off an issue or pull request its declined reply closes; nothing in the app changes."
+    }
+  ]
+}

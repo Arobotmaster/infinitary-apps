@@ -1,4 +1,14 @@
 {
+  "automationDaysEveryDay": "每天",
+  "automationDaysFridays": "每週五",
+  "automationDaysMondays": "每週一",
+  "automationDaysSaturdays": "每週六",
+  "automationDaysSundays": "每週日",
+  "automationDaysThursdays": "每週四",
+  "automationDaysTuesdays": "每週二",
+  "automationDaysWednesdays": "每週三",
+  "automationDaysWeekdays": "平日",
+  "automationDaysWeekends": "週末",
   "automationEventsSkipped": "已略過的事件",
   "automationKeptOffer": "自動化現在會以「{choice}」答覆「{offer}」，不出卡片 - {rule}",
   "automationLooksFailing": "自 {since} 起，每次查看新事件都失敗了，因此大副收不到任何新內容。一旦查看成功，它會自動恢復執行。",
@@ -20,6 +30,7 @@
     "plural": "count",
     "other": "{count} 個已暫停"
   },
+  "automationPanelUnreadable": "目前無法讀取你的自動化。",
   "automationPanelUnreadableSummary": "無法讀取",
   "automationRunAlsoSkipped": "已略過 {count} 個",
   "automationRunFound": "發現：{words}",
@@ -29,8 +40,25 @@
   },
   "automationRunSkippedState": "已略過",
   "automationScreenedNote": "未傳送給你的大副：判斷模型認為這些事件明顯不符合此自動化的「僅當」條件。",
+  "automationStateCompleted": "已完成",
+  "automationStateDraft": "草稿",
+  "automationStateEnabled": "執行中",
   "automationStateFailing": "失敗中",
+  "automationStatePaused": "已暫停",
   "automationWaitsFor": "僅當",
   "automationWaitsForNote": "你的大副只會處理符合此條件的事件。在設定中開啟事件篩選時，明顯不符合此條件的事件不會交給你的大副，但仍列在此自動化的紀錄中。",
-  "automationWaitsForPlaceholder": "每個事件"
+  "automationWaitsForPlaceholder": "每個事件",
+  "automationWhenDaily": "每天 {times}",
+  "automationWhenEventUnknown": "目前未連結的整合中發生某件事時",
+  "automationWhenEveryHour": "每小時",
+  "automationWhenEveryHours": {
+    "plural": "count",
+    "other": "每 {count} 小時"
+  },
+  "automationWhenEveryMinutes": {
+    "plural": "count",
+    "other": "每 {count} 分鐘"
+  },
+  "automationWhenOnce": "一次，{date}",
+  "automationWhenWeekly": "{days} {times}"
 }

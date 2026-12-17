@@ -20,6 +20,7 @@
   "projectFilesFaultsTitle": "커밋 {commit}의 프로젝트 파일 문제",
   "projectFilesHeldRule": "규칙 {rule}은(는) 마지막으로 적용한 버전을 유지해요.",
   "projectFilesHeldSettings": "설정은 마지막으로 적용한 버전을 유지해요.",
+  "projectFilesLearnMore": "자세히 알아보기",
   "projectFilesMergeAdd": "병합하면 규칙 {rule}이(가) 꺼진 상태로 추가돼요.",
   "projectFilesMergeBoth": "병합하면 규칙 {rule}의 프롬프트와 이름 또는 시간이 바뀌어요.",
   "projectFilesMergeChecksOff": "병합하면 이 저장소에서 끌어오기 요청 검사를 더 이상 요구하지 않습니다.",

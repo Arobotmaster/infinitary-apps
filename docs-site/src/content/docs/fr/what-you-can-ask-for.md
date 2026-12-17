@@ -7,7 +7,7 @@ source:
   "#a-question-answered":
     "874d102d02fd1a48"
   "#a-plan-before-building":
-    "cf8a5a58fd5cc4fc"
+    "5e49c9f051684600"
   "#research":
     "906ba319089d713f"
   "#a-schedule":
@@ -61,6 +61,8 @@ Voir [Cartes et décisions](/fr/cards-and-decisions/).
 Un équipier lit votre projet et apporte le plan sur une carte.
 Il ne pose que les questions qu’il vous revient de trancher, et dit ce qu’il a décidé lui-même.
 Avant que la carte n’apparaisse, il confronte le plan à ce que fait déjà votre projet, au travail terminé ou en cours et à vos choix précédents, et replie ce qu’il a trouvé dans une partie nommée « Comment cela s’intègre ».
+Toute carte qui recommande de lancer, de classer ou d’écarter un changement fait de même, et dit en clair quand le changement ne défait aucun de vos choix précédents.
+Une carte qui recommande un changement ou le déconseille dit à côté de sa recommandation la gravité du problème, et ce que vous et les autres remarqueriez, perdriez ou risqueriez en la suivant.
 **Approuver et construire** lance le travail, et **Garder pour plus tard** conserve le plan pour la suite.
 
 Demandez un prototype ou une maquette, et la carte contient un aperçu que vous pouvez essayer et ajuster avant que rien ne soit construit.

@@ -82,6 +82,495 @@ const START = { command: "pnpm dev --port 5173", withinSeconds: 60, cwd: "/work/
 const LOG = "/tasks/t1/temp/page-start.log";
 
 describe("a crewmate's open with --start", () => {
+  it.each(["ordinary", "chrome"] as const)(
+    "refuses a %s start when policy changes during its probe",
+    async (kind) => {
+      let disabled = false;
+      const probe = deferred<AnswerReading>();
+      const entered = deferred<void>();
+      const starts = startsStandIn();
+      const run = starts.run;
+      starts.run = (...args) => {
+        const outcome = run(...args);
+        starts.runs.at(-1)?.settle({ kind: "answered", log: LOG });
+        return outcome;
+      };
+      const h = harness({
+        starts,
+        disabled: () => disabled,
+        probe: async () => {
+          entered.resolve();
+          return probe.promise;
+        },
+      });
+      const browser = h.browsers.forTask("t1");
+      const result = browser.navigate({
+        url: "http://localhost:5173/",
+        start: START,
+        ...(kind === "chrome" ? { engine: "chrome" as const } : {}),
+      });
+      await entered.promise;
+      disabled = true;
+      h.browsers.policyChanged();
+      probe.resolve("refused");
+      expect((await result).refused).toBe("refused");
+      expect(starts.runs).toHaveLength(0);
+      expect(h.pages).toHaveLength(0);
+    },
+  );
+
+  it.each(["ordinary", "chrome"] as const)(
+    "does not save a queued %s start after policy changes",
+    async (kind) => {
+      let disabled = false;
+      const sites = deferred<readonly string[]>();
+      const starts = startsStandIn();
+      const h = harness({ starts, disabled: () => disabled, privateSites: () => sites.promise });
+      const browser = h.browsers.forTask("t1");
+      const first = browser.navigate({ url: "http://localhost:5173/" });
+      await flush();
+      const result = browser.navigate({
+        url: "http://localhost:5173/",
+        start: START,
+        ...(kind === "chrome" ? { engine: "chrome" as const } : {}),
+      });
+      disabled = true;
+      h.browsers.policyChanged();
+      sites.resolve([]);
+      await first;
+      expect((await result).refused).toBe("refused");
+      expect(starts.saved.size).toBe(0);
+      expect(starts.runs).toHaveLength(0);
+    },
+  );
+  it("keeps the project page ahead of a later address", async () => {
+    const sites = deferred<readonly string[]>();
+    const h = harness({
+      privateSites: () => sites.promise,
+      serve: async () => ({
+        folder: "/project",
+        origin: "http://127.0.0.1:41000",
+        close: () => undefined,
+      }),
+    });
+    const browser = h.browsers.forTask("t1");
+    const invalid = browser.navigate({ url: "file:///tmp/example.html" });
+    await flush();
+    const project = h.browsers.openPage("t1", { folder: "/project", path: "index.html" });
+    const later = browser.navigate({ url: "http://localhost:5173/later" });
+    sites.resolve([]);
+    expect((await invalid).refused).toBe("refused");
+    expect((await project).ok).toBe(true);
+    await later;
+    expect(h.pages[0]?.effects).toContain("load http://127.0.0.1:41000/index.html");
+    h.browsers.closeAll();
+  });
+
+  it("reopens the stopped address ahead of a later address", async () => {
+    const sites = deferred<readonly string[]>();
+    let wait = false;
+    const h = harness({ privateSites: () => (wait ? sites.promise : Promise.resolve([])) });
+    const browser = h.browsers.forTask("t1");
+    expect(
+      (await browser.navigate({ url: "http://localhost:5173/original" })).refused,
+    ).toBeUndefined();
+    h.browsers.stopByCaptain("t1");
+    wait = true;
+    const invalid = browser.navigate({ url: "file:///tmp/example.html" });
+    await flush();
+    const reopen = h.browsers.reopen("t1");
+    const later = browser.navigate({ url: "http://localhost:5173/later" });
+    sites.resolve([]);
+    expect((await invalid).refused).toBe("refused");
+    expect((await reopen).ok).toBe(true);
+    await later;
+    expect(h.pages[1]?.effects[0]).toBe("load http://localhost:5173/original");
+    h.browsers.closeAll();
+  });
+
+  it("keeps a later project open behind an earlier explicit Chrome open", async () => {
+    const h = harness({
+      serve: async () => ({
+        folder: "/project",
+        origin: "http://127.0.0.1:41000",
+        close: () => undefined,
+      }),
+    });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    const project = h.browsers.openPage("t1", { folder: "/project", path: "index.html" });
+    expect((await first).refused).toBeUndefined();
+    await project;
+    expect(h.pages[0]?.opened).toMatchObject({
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    h.browsers.closeAll();
+  });
+
+  it("keeps an active Chrome session compatible with its start during navigation", async () => {
+    const starts = startsStandIn();
+    const h = harness({ starts, probe: async () => "answered" });
+    const browser = h.browsers.forTask("t1");
+    const fontconfig = "/tmp/task-fonts/fonts.conf";
+    expect(
+      (await browser.navigate({ url: "http://localhost:5173/", engine: "chrome", fontconfig }))
+        .refused,
+    ).toBeUndefined();
+    const load = deferred<{ ok: true }>();
+    const page = h.pages[0];
+    if (!page) throw new Error("Expected the Chrome page to open");
+    page.pendingLoad = load.promise;
+    const first = browser.navigate({ url: "http://localhost:5173/next" });
+    await flush();
+    const second = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      fontconfig,
+      start: START,
+    });
+    await flush();
+    expect(starts.saved.get("t1")?.command).toBe(START.command);
+    page.pendingLoad = undefined;
+    load.resolve({ ok: true });
+    expect((await first).refused).toBeUndefined();
+    expect((await second).refused).toBeUndefined();
+    h.browsers.closeAll();
+  });
+
+  it("lets a stopped Chrome session reopen during its pending navigation", async () => {
+    const h = harness();
+    const browser = h.browsers.forTask("t1");
+    expect(
+      (
+        await browser.navigate({
+          url: "http://localhost:5173/",
+          engine: "chrome",
+          fontconfig: "/tmp/task-fonts/fonts.conf",
+        })
+      ).refused,
+    ).toBeUndefined();
+    const load = deferred<{ ok: true }>();
+    const page = h.pages[0];
+    if (!page) throw new Error("Expected the Chrome page to open");
+    page.pendingLoad = load.promise;
+    const first = browser.navigate({ url: "http://localhost:5173/next" });
+    await flush();
+    h.browsers.stopByCaptain("t1");
+    const reopened = h.browsers.reopen("t1");
+    page.pendingLoad = undefined;
+    load.resolve({ ok: true });
+    await first;
+    expect((await reopened).ok).toBe(true);
+    expect(h.pages.at(-1)?.opened).toMatchObject({
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    h.browsers.closeAll();
+  });
+
+  it("does not let a later invalid explicit open preempt an ordinary open", async () => {
+    const sites = deferred<readonly string[]>();
+    const h = harness({ privateSites: () => sites.promise });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({ url: "http://localhost:5173/" });
+    await flush();
+    const second = browser.navigate({
+      url: "file:///tmp/example.html",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    sites.resolve([]);
+    expect((await first).refused).toBeUndefined();
+    expect((await second).refused).toBe("refused");
+    expect(h.pages).toHaveLength(1);
+    expect(h.pages[0]?.opened.engine).toBeUndefined();
+    h.browsers.closeAll();
+  });
+
+  it("keeps the successful strict selection while the next open checks sites", async () => {
+    const starts = startsStandIn();
+    const sites = deferred<readonly string[]>();
+    const h = harness({ starts, probe: async () => "refused", privateSites: () => sites.promise });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+      start: START,
+    });
+    await flush();
+    const second = browser.navigate({ url: "http://localhost:5173/next" });
+    await flush();
+    starts.runs[0]?.settle({ kind: "answered", log: LOG });
+    await flush();
+    sites.resolve([]);
+    expect((await second).refused).toBeUndefined();
+    expect((await first).refused).toBeUndefined();
+    expect(h.pages).toHaveLength(1);
+    expect(h.pages[0]?.opened).toMatchObject({
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    h.browsers.closeAll();
+  });
+
+  it("allows an ordinary start while an ordinary open checks sites", async () => {
+    const starts = startsStandIn();
+    const sites = deferred<readonly string[]>();
+    let pending = false;
+    const h = harness({
+      starts,
+      probe: async () => "answered",
+      privateSites: () => (pending ? sites.promise : Promise.resolve([])),
+    });
+    const browser = h.browsers.forTask("t1");
+    expect((await browser.navigate({ url: "http://localhost:5173/" })).refused).toBeUndefined();
+    pending = true;
+    const first = browser.navigate({ url: "http://localhost:5173/next" });
+    await flush();
+    const second = browser.navigate({ url: "http://localhost:5173/", start: START });
+    await flush();
+    expect(starts.saved.get("t1")?.command).toBe(START.command);
+    sites.resolve([]);
+    expect((await first).refused).toBeUndefined();
+    expect((await second).refused).toBeUndefined();
+    h.browsers.closeAll();
+  });
+
+  it("lets a project page open after a rejected queued address", async () => {
+    const sites = deferred<readonly string[]>();
+    const h = harness({
+      privateSites: () => sites.promise,
+      serve: async () => ({
+        folder: "/project",
+        origin: "http://127.0.0.1:41000",
+        close: () => undefined,
+      }),
+    });
+    const first = h.browsers.forTask("t1").navigate({ url: "file:///tmp/example.html" });
+    await flush();
+    const page = h.browsers.openPage("t1", { folder: "/project", path: "index.html" });
+    sites.resolve([]);
+    expect((await first).refused).toBe("refused");
+    expect((await page).ok).toBe(true);
+    h.browsers.closeAll();
+  });
+
+  it("does not use a strict selection after its service fails during site checks", async () => {
+    const starts = startsStandIn();
+    const sites = deferred<readonly string[]>();
+    const h = harness({ starts, probe: async () => "refused", privateSites: () => sites.promise });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+      start: START,
+    });
+    await flush();
+    const second = browser.navigate({ url: "http://localhost:5173/next" });
+    await flush();
+    starts.runs[0]?.settle({ kind: "failed", exit: 1, log: LOG });
+    expect((await first).refused).toBe("refused");
+    sites.resolve([]);
+    expect((await second).refused).toBeUndefined();
+    expect(h.pages[0]?.opened.engine).toBeUndefined();
+    expect(h.pages[0]?.opened.fontconfig).toBeUndefined();
+    h.browsers.closeAll();
+  });
+
+  it("does not start a conflicting service while an ordinary open checks sites", async () => {
+    const starts = startsStandIn();
+    const sites = deferred<readonly string[]>();
+    const h = harness({ starts, probe: async () => "refused", privateSites: () => sites.promise });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({ url: "http://localhost:5173/", start: START });
+    await flush();
+    const second = browser.navigate({ url: "http://localhost:5173/next" });
+    await flush();
+    starts.runs[0]?.settle({ kind: "failed", exit: 1, log: LOG });
+    expect((await first).refused).toBe("refused");
+    const third = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      start: { ...START, command: "other server" },
+    });
+    await flush();
+    expect(starts.runs).toHaveLength(1);
+    expect(starts.saved.get("t1")?.command).toBe(START.command);
+    sites.resolve([]);
+    expect((await second).refused).toBeUndefined();
+    expect((await third).refused).toBe("refused");
+    h.browsers.closeAll();
+  });
+
+  it("does not inherit Chrome from a rejected address", async () => {
+    const h = harness();
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({
+      url: "file:///tmp/example.html",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    const second = browser.navigate({ url: "http://localhost:5173/" });
+    expect((await first).refused).toBe("refused");
+    expect((await second).refused).toBeUndefined();
+    expect(h.pages).toHaveLength(1);
+    expect(h.pages[0]?.opened.engine).toBeUndefined();
+    expect(h.pages[0]?.opened.fontconfig).toBeUndefined();
+    h.browsers.closeAll();
+  });
+
+  it("keeps an existing ordinary session usable after a rejected Chrome request", async () => {
+    const h = harness();
+    const browser = h.browsers.forTask("t1");
+    expect((await browser.navigate({ url: "http://localhost:5173/" })).refused).toBeUndefined();
+    const rejected = browser.navigate({
+      url: "file:///tmp/example.html",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    const next = browser.navigate({ url: "http://localhost:5173/next" });
+    expect((await rejected).refused).toBe("refused");
+    expect((await next).refused).toBeUndefined();
+    expect(h.pages).toHaveLength(1);
+    expect(h.pages[0]?.opened.engine).toBeUndefined();
+    h.browsers.closeAll();
+  });
+
+  it("keeps the strict selection when the next open follows immediately", async () => {
+    const starts = startsStandIn();
+    const h = harness({ starts, probe: async () => "refused" });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+      start: START,
+    });
+    const second = browser.navigate({ url: "http://localhost:5173/next" });
+    await flush();
+    starts.runs[0]?.settle({ kind: "answered", log: LOG });
+    expect((await first).refused).toBeUndefined();
+    expect((await second).refused).toBeUndefined();
+    expect(h.pages[0]?.opened).toMatchObject({
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    h.browsers.closeAll();
+  });
+
+  it("keeps the in-flight Chrome configuration when a later open reaches the host first", async () => {
+    const starts = startsStandIn();
+    const h = harness({ starts, probe: async () => "refused" });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+      start: START,
+    });
+    await flush();
+    const second = await browser.navigate({ url: "http://localhost:5173/next" });
+    starts.runs[0]?.settle({ kind: "answered", log: LOG });
+    const initial = await first;
+    expect(second.refused).toBeUndefined();
+    expect(initial.refused).toBeUndefined();
+    expect(h.pages).toHaveLength(1);
+    expect(h.pages[0]?.opened).toMatchObject({
+      engine: "chrome",
+      fontconfig: "/tmp/task-fonts/fonts.conf",
+    });
+    h.browsers.closeAll();
+  });
+
+  it("does not reserve an engine for a history command without a browser", async () => {
+    const starts = startsStandIn();
+    const h = harness({ starts, probe: async () => "refused" });
+    const browser = h.browsers.forTask("t1");
+    const history = browser.navigate({ go: "reload" });
+    const first = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      start: START,
+    });
+    await flush();
+    starts.runs[0]?.settle({ kind: "answered", log: LOG });
+    expect((await history).refused).toBe("refused");
+    expect((await first).refused).toBeUndefined();
+    expect(h.pages[0]?.opened.engine).toBe("chrome");
+    h.browsers.closeAll();
+  });
+
+  it("waits for an in-flight open before starting a conflicting Chrome service", async () => {
+    const starts = startsStandIn();
+    const pendingSites = deferred<readonly string[]>();
+    const h = harness({
+      starts,
+      privateSites: () => pendingSites.promise,
+      probe: async () => "refused",
+    });
+    const browser = h.browsers.forTask("t1");
+    const first = browser.navigate({ url: "http://localhost:5173/" });
+    const second = browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      start: START,
+    });
+    await flush();
+    expect(starts.saved.size).toBe(0);
+    expect(starts.runs).toHaveLength(0);
+    pendingSites.resolve([]);
+    await first;
+    const refused = await second;
+    expect(refused.refused).toBe("refused");
+    expect(starts.saved.size).toBe(0);
+    expect(starts.runs).toHaveLength(0);
+    h.browsers.closeTask("t1");
+  });
+
+  it("refuses a strict start while the captain is opening an ordinary project page", async () => {
+    const starts = startsStandIn();
+    const server = deferred<{ folder: string; origin: string; close: () => void }>();
+    const h = harness({ starts, probe: async () => "refused", serve: async () => server.promise });
+    const captain = h.browsers.openPage("t1", { folder: "/project", path: "index.html" });
+    await flush();
+    const answer = await h.browsers
+      .forTask("t1")
+      .navigate({ url: "http://localhost:5173/", engine: "chrome", start: START });
+    expect(answer.refused).toBe("refused");
+    expect(starts.saved.size).toBe(0);
+    expect(starts.runs).toHaveLength(0);
+    server.resolve({
+      folder: "/project",
+      origin: "http://127.0.0.1:41000",
+      close: () => undefined,
+    });
+    expect((await captain).ok).toBe(true);
+    h.browsers.closeAll();
+  });
+
+  it("refuses an incompatible Chrome session before saving or running its start", async () => {
+    const starts = startsStandIn();
+    const h = harness({ starts, probe: async () => "refused" });
+    const browser = h.browsers.forTask("t1");
+    await browser.navigate({ url: "http://localhost:5173/" });
+    const answer = await browser.navigate({
+      url: "http://localhost:5173/",
+      engine: "chrome",
+      start: START,
+    });
+    expect(answer.refused).toBe("refused");
+    expect(starts.saved.size).toBe(0);
+    expect(starts.runs).toHaveLength(0);
+    h.browsers.closeTask("t1");
+  });
+
   it("keeps the start and, with nothing answering, runs it and opens the page once it answers", async () => {
     const starts = startsStandIn();
     const { browsers, pages } = harness({ starts, probe: async () => "refused" });

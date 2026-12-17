@@ -11,6 +11,7 @@ import { fakeBinding } from "../../../tests/helpers/fakeSession";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { agyFieldGuide, agyListTokens, agyServedTool } from "../antigravity/toolBudget";
 import { APP_TOOL_COMMANDS, appCommandDescription, isBridgedAppTool } from "../axi/appToolRegistry";
+import { appToolCommandsOn } from "../axi/appToolSwitch";
 import { DISTINCTIVE_BRIDGED_APP_TOOLS } from "../axi/appToolWords";
 import type { SessionBinding } from "../session/session";
 import type { BoundTool } from "../session/tools";
@@ -28,7 +29,11 @@ fakeCrewTimersEachTest();
 
 type Backend = "pi" | "claude" | "antigravity";
 
-async function opened(backend: Backend, on: boolean, reader = false) {
+async function opened(
+  backend: Backend,
+  on: boolean | ((backend: string) => boolean),
+  reader = false,
+) {
   const crewmate = fakeCrewmate();
   const granted: { taskId: string; tools: string[] }[] = [];
   const h = setup(crewmate, {
@@ -42,7 +47,7 @@ async function opened(backend: Backend, on: boolean, reader = false) {
         return { env: { INFINITARY_AXI_KEY: `/channel/${taskId}.key` }, path: ["/app/axi-bin"] };
       },
     },
-    appToolCommands: () => on,
+    appToolCommands: typeof on === "function" ? on : () => on,
   });
   seedProject(h.db, {
     id: "meterlab",
@@ -97,17 +102,48 @@ describe.each<Backend>(["pi", "claude", "antigravity"])("a %s crewmate", (backen
     )) {
       const held = def.verbs.filter((v) => bridged.includes(v.tool)).map((v) => v.verb);
       expect(spec.instructions.base).toContain(
-        `\`${def.command}\`: ${appCommandDescription(def, held)} Verbs: ${held.join(", ")}`,
+        `\`${def.command}\`: ${appCommandDescription(def, held)}\n`,
       );
+      // Each held verb has its call template (INF-13056, part `call-templates`).
+      for (const verb of held)
+        expect(spec.instructions.base).toContain(`  - \`${def.command} ${verb}`);
     }
     expect(spec.instructions.base).toContain(
-      "Read `infinitary-task-axi --help` once before first use: it lists every verb's flags and fields.",
+      '  - `infinitary-task-axi report --text "<The report: outcome first, then what you verified; plain prose>" --summary "<summary>" [--needs-firstmate "<needs_firstmate>"]`',
     );
+    expect(spec.instructions.base).not.toContain("before first use");
     expect(mentions(spec.instructions.base)).toEqual([]);
     expect(mentions(brief)).toEqual([]);
     expect(brief).toContain("infinitary-change-axi open");
   });
 });
+
+// Intent: INF-9584's approved plan, part 9 (`switch-on`), as the captain revised it: "turn on
+// everything in alpha, but off in release builds". The switch here is the shipped table, read
+// at an alpha and a release version with no environment setting.
+describe.each<Backend>(["pi", "claude", "antigravity"])(
+  "a %s crewmate on the shipped switch",
+  (backend) => {
+    const shipped = (version: string) => (b: string) => appToolCommandsOn(b, { version, env: {} });
+
+    it("is served commands on an alpha build", async () => {
+      const { spec, granted, brief } = await opened(backend, shipped("0.1.30-alpha.4"));
+      expect(served(spec.tools).filter(isBridgedAppTool)).toEqual([]);
+      expect(served(spec.appCommands ?? []).length).toBeGreaterThan(0);
+      expect(granted[0]?.tools).toEqual(served(spec.appCommands ?? []));
+      expect(spec.instructions.base).toContain("infinitary-task-axi report");
+      expect(brief).toContain("infinitary-change-axi open");
+    });
+
+    it("is served its tools on a release build", async () => {
+      const { spec, brief } = await opened(backend, shipped("0.1.30"));
+      expect(spec.appCommands).toBeUndefined();
+      expect(served(spec.tools)).toEqual(expect.arrayContaining(["report", "emit_card", "tasks"]));
+      expect(spec.instructions.base).not.toContain("infinitary-task-axi");
+      expect(mentions(brief)).toContain("open_change");
+    });
+  },
+);
 
 it("shrinks Antigravity's field guide and tool budget to what stays when on", async () => {
   const off = (await opened("antigravity", false)).spec.tools;

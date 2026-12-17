@@ -32,6 +32,8 @@ it("the enterprise controls plan revokes a legacy shell even when its task has n
     evidenceDir: () => dir,
     tell: async () => undefined,
     ask: async () => undefined,
+    // The home below lists no changes: it has no browser keys, so this computer's own policy alone holds.
+    homeChanges: () => [],
     log: () => {},
   });
   try {

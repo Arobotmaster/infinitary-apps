@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -13,6 +13,7 @@ import {
   endPhoneGate,
   firstPhoneLanes,
   joinPhonePassTimes,
+  joinPhonePassWork,
   keepPhonePasses,
   macTestFilter,
   PHONE_APP,
@@ -20,12 +21,16 @@ import {
   PHONE_PART_TIMES,
   PHONE_PARTS,
   PHONE_PASS_TIMES,
+  PHONE_PASS_WORK,
   PHONE_STORE_TEST,
   PHONE_TOOL_TESTS,
   type PhoneDevice,
   type PhoneJob,
+  type PhonePartWork,
   type PhonePassEnd,
   type PhonePassTimes,
+  type PhonePassWork,
+  type PhoneWork,
   partDevices,
   partIdentifier,
   partOnMac,
@@ -59,6 +64,7 @@ import {
   testHomeKeys,
 } from "../scripts/phone-test-plan";
 import { scratchDir } from "./helpers/scratchDirs";
+import { pickFrom, seededRandom } from "./helpers/seededRandom";
 
 // INF-662 piece 1 (the captain's "Approve and build"): one build serves the iPhone and the
 // iPad at once, so each device's copy of the built test plan must name its own test home.
@@ -1243,30 +1249,44 @@ describe("a gate's end", () => {
 
   // INF-7175: the phone release's check of every part is dealt into jobs that each run only some parts (INF-7079's
   // fix 5), so no job's gate writes part-times.json; each gate keeps its passes' own minutes, and the join gives back
-  // the record its one job wrote. The minutes are the recorded part times the chooser deals by.
+  // the record its one job wrote. The minutes are the recorded part times the chooser deals by. INF-7181: nor does any
+  // job's gate write part-work.json, which scripts/phone-work.json's amounts are raised from; each keeps its passes'
+  // work too, and the work is each part's recorded amount, a part on the Mac reading none.
   const recorded = JSON.parse(readFileSync(PHONE_PART_TIMES, "utf8")) as PhonePassTimes;
+  const recordedWork = JSON.parse(readFileSync("scripts/phone-work.json", "utf8")) as PhonePartWork;
   const keptTimes = (evidence: string) =>
     JSON.parse(readFileSync(join(evidence, PHONE_PASS_TIMES), "utf8")) as PhonePassTimes;
+  const keptWork = (evidence: string) =>
+    JSON.parse(readFileSync(join(evidence, PHONE_PASS_WORK), "utf8")) as PhonePassWork;
+  const workOf = ({ part, device }: PhoneJob): { work?: PhoneWork } => {
+    const work = recordedWork[part]?.[device];
+    return work ? { work } : {};
+  };
 
-  it("keeps the minutes of each ordinary pass that ran to its end, in a gate that ran only some parts", () => {
-    const [passed, failed, stopped, unstarted] = [
+  it("keeps the minutes and work of each ordinary pass that ran to its end, in a gate that ran only some parts", () => {
+    const [passed, failed, stopped, unstarted, onMac] = [
       "join-read",
       "join-activity",
       "join-away",
       "talk-tasks",
+      "weak-link",
     ] as const;
     const jobs = phonePasses(["iphone"], {
-      parts: [passed, failed, stopped, unstarted],
+      parts: [passed, failed, stopped, unstarted, onMac],
       repeats: [passed],
     });
     const ms = (part: string) => recorded[part]!.iphone!;
+    const work = (part: string) => recordedWork[part]!.iphone!;
     const ends = jobs.map((job): PhonePassEnd | undefined =>
       job.part === unstarted
         ? undefined
         : {
             outcome: job.part === failed ? "failed" : job.part === stopped ? "stopped" : "passed",
-            // A later round of the passed part takes longer, so its ordinary pass's minutes show.
+            // A later round of the passed part takes longer and reads more, so its ordinary pass's own show.
             ms: ms(job.part) + (job.round - 1) * 60_000,
+            ...(job.part === onMac
+              ? {}
+              : { work: { ...work(job.part), reads: work(job.part).reads + job.round - 1 } }),
           },
     );
     const evidence = scratchDir("infinitary-phone-gate-end-");
@@ -1276,15 +1296,24 @@ describe("a gate's end", () => {
     expect(keptTimes(evidence)).toEqual({
       "join-read": { iphone: ms("join-read") },
       "join-activity": { iphone: ms("join-activity") },
+      "weak-link": { iphone: ms("weak-link") },
+    });
+    // The part on the Mac ran to its end and read no work, so it is kept with none.
+    expect(keptWork(evidence)).toEqual({
+      "join-read": { iphone: work("join-read") },
+      "join-activity": { iphone: work("join-activity") },
+      "weak-link": { iphone: null },
     });
     expect(existsSync(kept(evidence))).toBe(false);
+    expect(existsSync(join(evidence, "part-work.json"))).toBe(false);
   });
 
-  it("joins the times a check's dealt jobs kept into the record one gate of every part writes", () => {
+  it("joins the times and work a check's dealt jobs kept into the records one gate of every part writes", () => {
     const every = phonePasses([...PHONE_DEVICES], { parts: everyPart });
     const end = (pass: PhoneJob): PhonePassEnd => ({
       outcome: "passed",
       ms: phonePassMs(pass, recorded),
+      ...workOf(pass),
     });
     const one = scratchDir("infinitary-phone-gate-end-");
     endPhoneGate(every, every.map(end), one);
@@ -1293,18 +1322,188 @@ describe("a gate's end", () => {
     const byJob = jobs.map(({ passes }) => {
       const evidence = scratchDir("infinitary-phone-gate-end-");
       endPhoneGate(passes, passes.map(end), evidence);
-      return keptTimes(evidence);
+      return { times: keptTimes(evidence), work: keptWork(evidence) };
     });
-    const joined = joinPhonePassTimes(PHONE_DEVICES, byJob);
+    const joined = joinPhonePassTimes(
+      PHONE_DEVICES,
+      byJob.map(({ times }) => times),
+    );
     expect(joined.missing).toEqual([]);
     // The same file, each part and device in the one gate's order.
     expect(`${JSON.stringify(joined.times, null, 2)}\n`).toBe(
       readFileSync(join(one, "part-times.json"), "utf8"),
     );
-    // A job whose times never arrived leaves the record out, naming each of its passes.
-    const lost = jobs.at(-1)!.passes;
-    const partial = joinPhonePassTimes(PHONE_DEVICES, byJob.slice(0, -1));
-    expect(partial.missing.toSorted()).toEqual(lost.map(phonePassName).toSorted());
+    const joinedWork = joinPhonePassWork(
+      PHONE_DEVICES,
+      byJob.map(({ work }) => work),
+    );
+    expect(joinedWork.missing).toEqual([]);
+    expect(`${JSON.stringify(joinedWork.work, null, 2)}\n`).toBe(
+      readFileSync(join(one, "part-work.json"), "utf8"),
+    );
+    // Every part on each device it runs on, at its recorded amount: the gate counts a pass's work as it read it.
+    expect(joinedWork.work).toEqual(
+      Object.fromEntries(onDevices.map(({ name }) => [name, recordedWork[name]])),
+    );
+    // A job whose records never arrived leaves both out, naming each of its passes.
+    const lost = jobs.at(-1)!.passes.map(phonePassName).toSorted();
+    const partial = joinPhonePassTimes(
+      PHONE_DEVICES,
+      byJob.slice(0, -1).map(({ times }) => times),
+    );
+    expect(partial.missing.toSorted()).toEqual(lost);
+    const partialWork = joinPhonePassWork(
+      PHONE_DEVICES,
+      byJob.slice(0, -1).map(({ work }) => work),
+    );
+    expect(partialWork.missing.toSorted()).toEqual(lost);
+  });
+
+  // INF-7181: found by the seeded check below, case 3 of seed 7181. A part whose first pass in the gate's order read no
+  // work, the iPad's rest pass failing before its tests, comes in the one gate's part-work.json where its first pass
+  // that read some does, the iPhone's, and so in the joined one.
+  it("joins a part whose first pass read no work where the one gate lists it", () => {
+    const every = phonePasses(["ipad", "iphone"], { parts: everyPart });
+    const end = (pass: PhoneJob): PhonePassEnd => ({
+      outcome: "passed",
+      ms: phonePassMs(pass, recorded),
+      ...(phonePassName(pass) === "ipad rest" ? {} : workOf(pass)),
+    });
+    const one = scratchDir("infinitary-phone-gate-end-");
+    endPhoneGate(every, every.map(end), one);
+    const byJob = dealPhonePasses(every, recorded).map(({ passes }) => {
+      const evidence = scratchDir("infinitary-phone-gate-end-");
+      endPhoneGate(passes, passes.map(end), evidence);
+      return keptWork(evidence);
+    });
+    const joined = joinPhonePassWork(["ipad", "iphone"], byJob);
+    expect(joined.missing).toEqual([]);
+    expect(joined.work.rest).toEqual({ iphone: recordedWork.rest!.iphone });
+    expect(`${JSON.stringify(joined.work, null, 2)}\n`).toBe(
+      readFileSync(join(one, "part-work.json"), "utf8"),
+    );
+  });
+
+  // INF-7181, formal verification: the joined part-times.json and part-work.json are exactly the files one gate of the
+  // same passes writes, whatever the devices, the dealing, each pass's outcome and work, and the order the jobs'
+  // records arrive in; and a job whose records never arrived, or a pass stopped or never started, leaves both out,
+  // naming exactly those passes. Each case's dealing is random rather than the chooser's, so it reaches dealings the
+  // recorded times never make.
+  it("joins one gate's records from any dealing of its passes, and names exactly the passes a lost job or stop left out", () => {
+    const next = seededRandom(7181);
+    const jobsRoot = scratchDir("infinitary-phone-join-");
+    for (let round = 0; round < 300; round++) {
+      const devices = PHONE_DEVICES.filter(() => next() < 0.6);
+      if (!devices.length) devices.push(pickFrom(next, PHONE_DEVICES));
+      const passes = phonePasses([...devices], { parts: everyPart });
+      const ends = passes.map((pass): PhonePassEnd => {
+        const own = recordedWork[pass.part]?.[pass.device];
+        // A pass can fail before its tests and read no work, as a part on the Mac never reads any.
+        const reads = own && next() < 0.9;
+        return {
+          outcome: next() < 0.2 ? "failed" : "passed",
+          ms: 1 + Math.floor(next() * 2 * phonePassMs(pass, recorded)),
+          ...(reads
+            ? {
+                work: {
+                  reads: Math.floor(next() * 2 * own.reads),
+                  launches: Math.floor(next() * 2 * own.launches),
+                },
+              }
+            : {}),
+        };
+      });
+      const count = 1 + Math.floor(next() * Math.min(8, passes.length));
+      const dealt = passes.map(() => Math.floor(next() * count));
+      const one = join(jobsRoot, "one");
+      mkdirSync(one, { recursive: true });
+      const gateEnd = (
+        jobs: PhoneJob[],
+        jobEnds: (PhonePassEnd | undefined)[],
+        evidence: string,
+      ) => {
+        try {
+          endPhoneGate(jobs, jobEnds, evidence);
+        } catch (error) {
+          expect((error as Error).message).toMatch(/^The phone gate failed: /);
+        }
+      };
+      gateEnd(passes, ends, one);
+      const ran = (stoppedAt?: number) =>
+        Array.from({ length: count }, (_, job) => {
+          const evidence = join(jobsRoot, `job-${job}`);
+          mkdirSync(evidence, { recursive: true });
+          const indices = passes.map((_, index) => index).filter((index) => dealt[index] === job);
+          if (!indices.length) return undefined;
+          gateEnd(
+            indices.map((index) => passes[index]!),
+            indices.map((index) =>
+              index === stoppedAt ? { ...ends[index]!, outcome: "stopped" } : ends[index],
+            ),
+            evidence,
+          );
+          return { job, times: keptTimes(evidence), work: keptWork(evidence) };
+        }).filter((each) => each !== undefined);
+      // The jobs' records arrive in any order.
+      const arrived = ran().toSorted(() => next() - 0.5);
+      const times = joinPhonePassTimes(
+        devices,
+        arrived.map((each) => each.times),
+      );
+      const work = joinPhonePassWork(
+        devices,
+        arrived.map((each) => each.work),
+      );
+      const at = `case ${round}: ${devices.join(", ")} in ${count} jobs`;
+      expect(times.missing, at).toEqual([]);
+      expect(work.missing, at).toEqual([]);
+      expect(`${JSON.stringify(times.times, null, 2)}\n`, at).toBe(
+        readFileSync(join(one, "part-times.json"), "utf8"),
+      );
+      expect(`${JSON.stringify(work.work, null, 2)}\n`, at).toBe(
+        readFileSync(join(one, "part-work.json"), "utf8"),
+      );
+
+      // One job's records lost: both joins name exactly its passes.
+      const lostJob = pickFrom(next, dealt);
+      const lost = passes
+        .filter((_, index) => dealt[index] === lostJob)
+        .map(phonePassName)
+        .toSorted();
+      const others = ran().filter(({ job }) => job !== lostJob);
+      expect(
+        joinPhonePassTimes(
+          devices,
+          others.map((each) => each.times),
+        ).missing.toSorted(),
+        at,
+      ).toEqual(lost);
+      expect(
+        joinPhonePassWork(
+          devices,
+          others.map((each) => each.work),
+        ).missing.toSorted(),
+        at,
+      ).toEqual(lost);
+      // One pass stopped: one gate keeps neither record, and both joins name that pass alone.
+      const stopped = Math.floor(next() * passes.length);
+      const withStop = ran(stopped);
+      expect(
+        joinPhonePassTimes(
+          devices,
+          withStop.map((each) => each.times),
+        ).missing,
+        at,
+      ).toEqual([phonePassName(passes[stopped]!)]);
+      expect(
+        joinPhonePassWork(
+          devices,
+          withStop.map((each) => each.work),
+        ).missing,
+        at,
+      ).toEqual([phonePassName(passes[stopped]!)]);
+      rmSync(jobsRoot, { recursive: true, force: true });
+    }
   });
 
   // INF-4496's fix 2 (the captain's "Let a passing phone retry clear the failed run it retried, so nobody

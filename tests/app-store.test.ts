@@ -92,8 +92,9 @@ describe("the App Store listing", () => {
     expect(pages).toContain("https://getinfinitary.com/privacy/");
     expect(pages).toContain("https://docs.getinfinitary.com/ja/get-help/");
     expect(pages).toContain("https://getinfinitary.com/ar/");
-    // One privacy policy for all, and each language its own support and marketing page.
-    expect(pages).toHaveLength(1 + 2 * listings.length);
+    // One privacy policy for all, and each language its own support and marketing page, but Polish, which links
+    // the English pair until the help site and the landing page carry Polish.
+    expect(pages).toHaveLength(1 + 2 * (listings.length - 1));
   });
 });
 

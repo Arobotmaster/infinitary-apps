@@ -120,16 +120,25 @@ export const READER_SECTIONS = [
   "What a round never does",
 ] as const;
 
+/**
+ * What a replay proposer works by: every section the replay map sends the proposer step to, past
+ * the page's opening and "The rule". A seat whose tool answers are cut to 8 KB that misses one
+ * pages through the whole page with read_file and spends its 16 requests before it reports.
+ */
 export const PROPOSER_REPLAY_SECTIONS = [
   "Standing answers",
   "Offers",
   "The proposals",
   "What a round lists",
+  "What a round reads",
   "What a round answers",
   "Reproduce first",
   "Measure first",
+  "Which pull requests reach the review",
+  "Check starts",
   "After the click",
   "The outside request first",
+  "The review",
   "The send task",
   "What is odd",
   "When the work ends",

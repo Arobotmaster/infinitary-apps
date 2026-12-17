@@ -7,7 +7,6 @@ import {
 } from "@shared/batches";
 import type { Said } from "@shared/i18n/said";
 import type { RepoView } from "@shared/repos";
-import type { NamingRule } from "@shared/runbooks";
 import { Batches, type BatchesOptions } from "../batches/batches";
 import { StalledBatches } from "../batches/stalled";
 import type { WorkflowRun } from "../forge";
@@ -15,6 +14,7 @@ import type { InboxStore } from "../storage/inboxStore";
 import type { MergeAuthorization, TaskRecord } from "../storage/taskRecords";
 import { TaskGraph } from "../tasks/taskGraph";
 import { TaskService } from "../tasks/taskService";
+import { approvalReview, batchTakes } from "./batchMembership";
 import type { ChangePresentations } from "./changePresentations";
 import { BATCH_SENT_BACK_WORDS, type RunBatchFacts } from "./deliveryWakes";
 import type { FirstmateAgent } from "./firstmateAgent";
@@ -27,9 +27,8 @@ import {
   standInFront,
   standingApprovals,
   standingAuthorization,
-  taskPull,
 } from "./mergeAuthorization";
-import { approvalOwner } from "./mergeIssuerWords";
+import { approvalOwner, NEW_MERGE_OFFER, offerHead } from "./mergeIssuerWords";
 import type { PullComments } from "./pullComments";
 import { approvedWhere, stackReplayFor } from "./stackApproval";
 import { TICK_PERIOD_MS, type Ticker } from "./ticker";
@@ -76,13 +75,12 @@ export function createOwnBatches(owners: {
       approvals: Pick<KeptApproval, "endAuthorization">;
     };
   };
+  mergeDecision?: import("./mergeDirections").MergeDirections["current"];
   firstmate: () => Pick<FirstmateAgent, "notifyOp"> | undefined;
   /** A line for the Activity feed, as a fact so it follows the language. */
   note: (fact: Said) => void;
   /** The open batch's checks reading changed (`Batches.checksReading`). */
   checksRead?: (repoId: string) => void;
-  /** The active naming runbook's rule, read at each use; absent or null, no naming runbook is on. */
-  namingRule?: () => NamingRule | null;
   /** The combine, the push and the read of merged commits; git's own where left out. */
   git?: Pick<BatchesOptions, "combine" | "push" | "landed" | "branchName">;
   /**
@@ -96,26 +94,16 @@ export function createOwnBatches(owners: {
   };
 }): Batches {
   const { tasks, forgeFor } = owners;
-  // The standing approval, or one queued behind it, that covers this version of the task's own branch.
-  // A saved-story card's approval names the review only by its pull request, as selectCovered reads it.
   const reviewOf = (record: TaskRecord, entry: MergeAuthorization) =>
-    entry.review ??
-    taskPull(record, tasks.changesFor(record.id), entry.target.prNumber, {
-      repoId: entry.target.repoId,
-      branch: entry.target.branch,
-    })?.review;
+    approvalReview(tasks, record, entry);
+  // The standing approval, or one queued behind it, that covers this version of the task's own branch.
   const approval = (taskId: string, head: string) => {
     const record = tasks.get(taskId);
     const top = standingAuthorization(record?.delivery);
     if (!record || TaskService.isClosed(record) || !top) return undefined;
-    // A reviewed outside pull request joins only where its review read that it does.
-    return [top, ...(top.queued ?? [])].find((entry) => {
-      const review = reviewOf(record, entry);
-      return (
-        (review ? review.batch === true : entry.target.branch === record.branch) &&
-        candidateHead(entry) === head
-      );
-    });
+    return [top, ...(top.queued ?? [])].find(
+      (entry) => batchTakes(tasks, record, entry) && candidateHead(entry) === head,
+    );
   };
   const named = (repo: RepoView | undefined, entry: BatchSendBack) => {
     const change =
@@ -130,14 +118,42 @@ export function createOwnBatches(owners: {
       ...(entry.notRun ? { notRun: entry.notRun } : {}),
     };
   };
+  // The approvals whose run was started to ask their question again, by approval and answer row.
+  const rechecking = new Set<string>();
+  const covers = (record: TaskRecord | undefined, kept: MergeAuthorization, head: string) => {
+    const pinned = offerHead(kept);
+    if (!pinned) return true;
+    if (!record || pinned !== head) return false;
+    const reading = owners.mergeDecision?.(record, kept.review?.id, head);
+    if (reading === "checking") return reading;
+    if (kept.issuer !== "direction") return !reading?.choice.startsWith("ask:");
+    if (!kept.direction || kept.direction.head !== head) return false;
+    if (kept.direction.row === reading?.row) return true;
+    // The answer no longer matches, as when the directions changed: the kept
+    // merge's run asks again at this version and keeps or ends the approval,
+    // and the batch waits for that rather than leaving the change out.
+    const asked = `${kept.id}:${kept.direction.row}`;
+    if (!rechecking.has(asked)) {
+      rechecking.add(asked);
+      void owners
+        .late()
+        .settling.kept.runMergeAuthorization(record.id)
+        .catch((caught: unknown) => {
+          console.warn("[batches] a kept merge approval could not run:", caught);
+        });
+    }
+    return "checking" as const;
+  };
   const batches = new Batches({
     repos: owners.repos,
     forgeFor,
     now: owners.ticker.now,
-    naming: () => owners.namingRule?.() ?? null,
     approved: (taskId, head, repo) => {
       const kept = approval(taskId, head);
-      return kept ? approvedWhere(kept, repo) : false;
+      const record = tasks.get(taskId);
+      if (!kept) return false;
+      const place = approvedWhere(kept, repo);
+      return place === true ? covers(record, kept, head) : place;
     },
     // The captain's words hold the task's kept merge, which its standing approval keeps
     // whichever of its approvals covers this version (FI3-662).
@@ -150,6 +166,7 @@ export function createOwnBatches(owners: {
       );
     },
     name: (taskId) => tasks.get(taskId)?.key || undefined,
+    mergeWait: (taskId) => standingAuthorization(tasks.get(taskId)?.delivery)?.waiting?.on,
     stackReplay: (repo, child, parent) => {
       const current = owners.repos.get(repo.id);
       if (!current) return undefined;
@@ -175,6 +192,7 @@ export function createOwnBatches(owners: {
       );
       if (
         !exact ||
+        covers(record, exact, change.head) !== true ||
         exact.undecided ||
         (exact.guidance && exact.guidance.latest > exact.guidance.declared)
       )
@@ -247,6 +265,7 @@ export function createOwnBatches(owners: {
           kind: "batch-sent-back",
           ...named(repo, sent),
           ...(change.fork !== undefined ? { outside: true as const } : {}),
+          ...(offerHead(front ?? past) ? { exactOffer: true as const } : {}),
           earlier: earlier.map((entry) => named(repo, entry)),
           ...(front && change.fork === undefined
             ? {
@@ -254,7 +273,9 @@ export function createOwnBatches(owners: {
               }
             : past && change.fork === undefined
               ? {
-                  approval: BATCH_SENT_BACK_WORDS.past(candidateHead(past), past.issuer),
+                  approval: offerHead(past)
+                    ? NEW_MERGE_OFFER
+                    : BATCH_SENT_BACK_WORDS.past(candidateHead(past), past.issuer),
                   past: true as const,
                 }
               : {}),
@@ -297,12 +318,15 @@ export function createOwnBatches(owners: {
             task: tasks.get(member.taskId)?.key || member.taskId,
             title: carries.find((entry) => entry.taskId === member.taskId)?.title ?? "",
           })),
+          ...(offerHead(front) ? { exactOffer: true as const } : {}),
           ...(front ? {} : { unapproved: true as const }),
-          approval: front
-            ? // i18n-exempt: served to a crewmate, never shown to a person (docs/i18n.md, "What stays English")
-              `${approvalOwner(front.issuer, true)} merge approval is kept and covers ${candidateHead(front)}: impact none keeps it, with no new card.`
-            : // i18n-exempt: served to a crewmate, never shown to a person (docs/i18n.md, "What stays English")
-              "No merge approval of the captain's covers this version any more: once the new version's own checks pass, show a new merge card.",
+          approval: offerHead(front)
+            ? NEW_MERGE_OFFER
+            : front
+              ? // i18n-exempt: served to a crewmate, never shown to a person (docs/i18n.md, "What stays English")
+                `${approvalOwner(front.issuer, true)} merge approval is kept and covers ${candidateHead(front)}: impact none keeps it, with no new card.`
+              : // i18n-exempt: served to a crewmate, never shown to a person (docs/i18n.md, "What stays English")
+                "No merge approval of the captain's covers this version any more: once the new version's own checks pass, show a new merge card.",
         },
       });
     },
@@ -339,7 +363,7 @@ export function createOwnBatches(owners: {
         place,
         // i18n-exempt: served to the crew inside a wake, never shown to a person
         why: ended.reason ?? "it no longer stands",
-        ...(ended.issuer === "autonomy" ? { app: true as const } : {}),
+        ...(ended.issuer !== "captain" ? { app: true as const } : {}),
         ended: `${ended.id}:${ended.generation}`,
         ...(reviewOf(record, ended) ? { outside: true as const } : {}),
       };

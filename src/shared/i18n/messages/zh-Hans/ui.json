@@ -30,6 +30,7 @@
   "uiCardPutEveryCardAside": "把所有卡片放到一边",
   "uiCardPutEveryCardAsideRest": "把所有卡片放到一边 · 每张都在任务中等候，有变化时再回来",
   "uiCardRestore": "还原卡片",
+  "uiCardStackMarkShownRead": "将此卡片标为已读",
   "uiCardStackNew": {
     "plural": "count",
     "other": "{count} 张新卡片"
@@ -74,6 +75,7 @@
   "uiPictureViewerPicturesFrom": "来自 {title} 的图片",
   "uiPictureViewerPlay": "播放",
   "uiPictureViewerPrevious": "上一张图片",
+  "uiPictureViewerRemove": "从消息中移除",
   "uiPictureViewerReplay": "重播",
   "uiPictureViewerSaveFailed": "无法保存图片",
   "uiPictureViewerSaveToDownloads": "保存到“下载”",
@@ -144,6 +146,10 @@
   },
   "uiTaskResourceRunHigh": "高优先级",
   "uiTaskResourceRunLow": "低优先级",
+  "uiTaskResourceRunProgramEnded": {
+    "plural": "processes",
+    "other": "{computer} 上的命令已结束 · 剩余 {processes} 个进程"
+  },
   "uiTaskResourceRunUnavailable": "无法获取 {computer} 上的运行状态",
   "uiTaskResourceRunUrgent": "紧急",
   "uiTaskResourceRunWaited": {

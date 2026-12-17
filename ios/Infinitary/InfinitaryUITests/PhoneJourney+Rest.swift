@@ -828,6 +828,13 @@ extension PhoneJourney {
         XCTAssertNil(payload["taskId"])
         picture("message-about-past-card")
         tapOnPhone(app.buttons["put-aside-card"])
+        XCTAssertTrue(app.staticTexts["Past"].waitForAbsence(timeout: 10), app.debugDescription)
+        showCard(try XCTUnwrap(sent["title"] as? String))
+        let writer = app.staticTexts["card-model"]
+        XCTAssertTrue(writer.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(writer.label, try XCTUnwrap(sent["writer"] as? String))
+        waitForShownBodyRevealed()
+        try await appearances("firstmate-card-writer", showing: writer)
     }
 }
 

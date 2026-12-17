@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-check-shared-helper-owners",
+      "reason": "Changes only how the project is checked: an edit to a shared Android journey helper now runs every journey that extends it, so nobody using Infinitary sees a difference."
+    }
+  ]
+}

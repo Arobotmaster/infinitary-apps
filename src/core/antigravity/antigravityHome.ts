@@ -63,7 +63,7 @@ export class AntigravityHome {
   private accountsDir: string | undefined;
   private readonly now: () => number;
   private readonly log: (line: string) => void;
-  /** When each account's last background check started. */
+  /** When each account's last background check started, forgotten when the account signs in. */
   private readonly checkedAt = new Map<string, number>();
   /** The last failure logged for each account, so a failure logs once until its reason changes. */
   private readonly loggedFailure = new Map<string, string>();
@@ -99,6 +99,12 @@ export class AntigravityHome {
       ...(standIns.checkTimeoutMs !== undefined ? { checkTimeoutMs: standIns.checkTimeoutMs } : {}),
       onOffered: (accountId, models) => {
         this.offers.note(accountId, models);
+      },
+      // A check that failed before the sign-in says nothing about the new one,
+      // so the next opening of Settings checks again unless the sign-in's own
+      // read heard the offers (#808).
+      onSignedIn: (accountId) => {
+        this.checkedAt.delete(accountId);
       },
     });
   }
@@ -140,9 +146,14 @@ export class AntigravityHome {
       ),
       activeAccountId: () => vault.pinnedAccount(ANTIGRAVITY_PROVIDER_ID),
       record: (accountId, window) => pushed.record(accountId, window),
-      onReading: (accountId, windows) => {
+      onReading: (accountId, windows, limits) => {
+        // Every Gemini limit counts, the five-hour one the meter does not
+        // show too: a hold on it must not end on the weekly window's room.
         let lowest: number | undefined;
-        for (const window of windows) {
+        for (const limit of limits ?? []) {
+          if (lowest === undefined || limit.leftPercent < lowest) lowest = limit.leftPercent;
+        }
+        for (const window of limits ? [] : windows) {
           if (window.utilization === undefined) continue;
           const left = Math.max(0, Math.min(100, 100 * (1 - window.utilization)));
           if (lowest === undefined || left < lowest) lowest = left;
@@ -181,6 +192,7 @@ export class AntigravityHome {
         if (this.offers.note(accountId, models)) void served.refresh(accountId);
       },
       onTurn: (running) => this.allowance?.onTurn(running),
+      spentUntil: async (accountId) => this.allowance?.spentUntil(accountId),
       onCutOff: (accountId, cutOff) => this.noteCutOff?.(accountId, cutOff),
     });
   }
@@ -228,7 +240,8 @@ export class AntigravityHome {
    * A changed list re-reads that account's served models; a new plan tier
    * re-reads its row. Any other answer keeps the offers in hand and logs
    * once until its reason changes. With `staleOnly`, an account whose offers
-   * or last check are inside `OFFERS_FRESH_MS` is skipped. Never rejects.
+   * or last check since its last sign-in are inside `OFFERS_FRESH_MS` is
+   * skipped. Never rejects.
    */
   checkOffers(options: { staleOnly?: boolean } = {}): Promise<void> {
     if (this.checks) return this.checks;
@@ -327,7 +340,10 @@ export class AntigravityHome {
     }
   }
 
-  /** Whether an account's offers, or its last check, are too recent to check again on opening. */
+  /**
+   * Whether an account's offers, or its last check since it signed in, are
+   * too recent to check again on opening.
+   */
   private fresh(accountId: string): boolean {
     const last = Math.max(this.offers.heardAt(accountId) ?? 0, this.checkedAt.get(accountId) ?? 0);
     return last > 0 && this.now() - last < OFFERS_FRESH_MS;

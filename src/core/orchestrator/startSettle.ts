@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { COMPUTER, HERE } from "@shared/deviceNames";
 import { noSignInsStartRefusal, updateStartRefusal } from "@shared/deviceSetup";
 import { noNewWorkStartRefusal } from "@shared/deviceUpdateNudge";
@@ -9,7 +10,11 @@ import { ForgeAuthRequiredError } from "../workspace/forgeAuth";
 import type { CrewCore } from "./crewCore";
 import { lostStepWords, type StartStep } from "./lostStarts";
 import { namedModelOf, namedModelWords } from "./namedModel";
+import type { StartFacts } from "./startWakes";
 import { placedCutOffStartRefusal } from "./taskPlacement";
+import type { TypedWake } from "./wakes";
+
+type StartFailedFacts = Extract<StartFacts, { kind: "queued-start-failed" }>;
 
 /**
  * A crewmate start that failed. Its message reads as it always has for a
@@ -82,6 +87,9 @@ function readStartNotice(raw: string | null | undefined): string | undefined {
  * writes.
  */
 export class StartSettle {
+  /** The attempt of each task a failed start left in line, which the app goes on trying by itself. */
+  private readonly attempts = new Map<string, string>();
+
   constructor(
     private readonly core: CrewCore,
     private readonly lostAt: ReadonlyMap<string, { step?: StartStep; device?: string }>,
@@ -155,6 +163,48 @@ export class StartSettle {
     const unclaimed = asked && record.status === "open" && !record.startNotice;
     if (claimed || unclaimed)
       this.settleFailedStart(taskId, caught, record.deviceId ?? LOCAL_MACHINE_ID, swept);
+  }
+
+  /** Someone asked for this start, so it is an attempt of its own. */
+  beginAttempt(taskId: string): void {
+    this.attempts.delete(taskId);
+  }
+
+  /**
+   * The one wake a failed start sends, read once the failure is settled. It
+   * names the attempt, so a retry that fails as the last start did still
+   * reaches the first mate. A failure that leaves the task in line is tried
+   * again on every sweep, each minute, or whenever its computer's sign-ins
+   * change: those tries are one attempt, which the inbox keeps to one wake
+   * as any repeat, until someone starts it or a failure ends its line.
+   */
+  failedWake(
+    facts: Omit<StartFailedFacts, "kind" | "attempt" | "again">,
+    caught: unknown,
+  ): TypedWake {
+    const taskId = facts.task.id;
+    const now = this.core.options.tasks.get(taskId);
+    const inLine = now?.status === "open" && now.startPolicy === "when-ready";
+    const attempt = (inLine ? this.attempts.get(taskId) : undefined) ?? randomUUID();
+    if (inLine) this.attempts.set(taskId, attempt);
+    else this.attempts.delete(taskId);
+    return {
+      facts: {
+        kind: "queued-start-failed",
+        ...facts,
+        attempt,
+        ...(this.failedSameBefore(taskId, startFailureReason(caught)) ? { again: true } : {}),
+      },
+    };
+  }
+
+  /** Whether the task's newest two Could not start lines, this failure's included, both give `reason`. */
+  private failedSameBefore(taskId: string, reason: string): boolean {
+    const reasons = this.core.options.tasks.timeline(taskId).flatMap((event) => {
+      const notice = event.data?.startNotice as { reason?: unknown } | undefined;
+      return notice ? [notice.reason] : [];
+    });
+    return reasons.length > 1 && reasons.slice(-2).every((given) => given === reason);
   }
 
   /**

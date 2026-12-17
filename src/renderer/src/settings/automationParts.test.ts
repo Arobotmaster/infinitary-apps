@@ -14,13 +14,15 @@ const RELEASE_EVENT = {
   ],
 };
 
+const GITHUB_ROWS = [
+  { id: "github", kind: "github", name: "GitHub" },
+  { id: "github-enterprise", kind: "github-enterprise", name: "GitHub Enterprise" },
+];
+
 // AGENTS.md, "Every change", item 2: every word a person reads is in the catalog with all its
 // translations; a GitHub Enterprise row tells GitHub's events under its own id.
 describe("the When choice's release event", () => {
-  it.each([
-    { id: "github", kind: "github", name: "GitHub" },
-    { id: "github-enterprise", kind: "github-enterprise", name: "GitHub Enterprise" },
-  ])("speaks the person's language on a $kind row", (row) => {
+  it.each(GITHUB_ROWS)("speaks the person's language on a $kind row", (row) => {
     const [event] = inLanguage("de", () => listenableOf([{ ...row, events: [RELEASE_EVENT] }]));
     expect(event?.value).toBe(`${row.id}/release_published`);
     expect(event?.label).toContain("Ein Release wird veröffentlicht");
@@ -28,6 +30,49 @@ describe("the When choice's release event", () => {
       "Repository (Besitzer/Name)",
       "Niedrigste Version (leer für jedes neue Release)",
     ]);
+  });
+});
+
+// GitHub's three run events as the core lists them, with the filters they share, their labels in
+// English for the agents (src/core/integrations/providers/githubRuns.ts).
+const RUN_FILTERS = [
+  { name: "repository", label: "Repository (owner/name)", required: true },
+  { name: "workflow", label: "Workflow (name or file; empty for every one)" },
+  { name: "branch", label: "Branch (empty for every one)" },
+];
+const RUN_EVENTS = [
+  { name: "workflow_run_failed", label: "A workflow run fails", every: 2, filters: RUN_FILTERS },
+  {
+    name: "workflow_run_finished",
+    label: "A workflow run finishes",
+    every: 2,
+    filters: RUN_FILTERS,
+  },
+  {
+    name: "workflow_run_succeeded",
+    label: "A workflow run succeeds",
+    every: 2,
+    filters: RUN_FILTERS,
+  },
+];
+
+// AGENTS.md, "Every change", item 2: the run events and their filters are words a person reads in
+// Settings, so none stays English beside a translated one.
+describe("the When choice's workflow run events", () => {
+  it.each(GITHUB_ROWS)("speaks the person's language on a $kind row", (row) => {
+    const events = inLanguage("de", () => listenableOf([{ ...row, events: RUN_EVENTS }]));
+    expect(events.map((event) => [event.value, event.label])).toEqual([
+      [`${row.id}/workflow_run_failed`, `Ein Workflow-Lauf schlägt fehl in ${row.name}`],
+      [`${row.id}/workflow_run_finished`, `Ein Workflow-Lauf endet in ${row.name}`],
+      [`${row.id}/workflow_run_succeeded`, `Ein Workflow-Lauf ist erfolgreich in ${row.name}`],
+    ]);
+    for (const event of events) {
+      expect(event.filters?.map((field) => field.label)).toEqual([
+        "Repository (Besitzer/Name)",
+        "Workflow (Name oder Datei; leer für alle)",
+        "Branch (leer für alle)",
+      ]);
+    }
   });
 });
 

@@ -1,6 +1,8 @@
 import { PlacedWorkScores } from "../routing/placedWork";
+import { CostLimitStore } from "../storage/costLimitStore";
 import type { AppDatabase } from "../storage/db";
 import { WARM_TABLE_COLUMNS, type WarmableTable } from "../storage/queryIndexes";
+import { savedWorkPage } from "../storage/savedWork";
 import { registerTaskSearch, selectClosedTasks, selectTasks } from "../storage/taskSelection";
 import { RECORDED_USAGE_NAMES, UsageStore } from "../storage/usageStore";
 import { usageWrapped } from "../storage/usageWrapped";
@@ -12,10 +14,12 @@ export class RecordReadEngine {
   private prices: Record<string, number> = {};
   private readonly observations = new Map<string, string>();
   private readonly usage: UsageStore;
+  private readonly costLimits: CostLimitStore;
 
   constructor(private readonly db: AppDatabase) {
     registerTaskSearch(db);
     this.usage = new UsageStore(db, { folds: false });
+    this.costLimits = new CostLimitStore(db);
     this.scores = new PlacedWorkScores(db, {
       getAllowancePrices: () => ({ ...this.prices }),
       setAllowancePrices: (next) => {
@@ -89,6 +93,10 @@ export class RecordReadEngine {
           now: request.input.now,
           names: RECORDED_USAGE_NAMES,
         });
+      case "costLimitRecent":
+        return this.costLimits.recent(request.input.limitUsd, request.input.since);
+      case "savedWork":
+        return savedWorkPage(this.db, request.input.after, request.input.limit);
       case "warmTable":
         return warmTableChunk(
           this.db,

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-claude-auth-work-computer-tests",
+      "reason": "Tests only: moves the work-computer Claude sign-in and legacy sign-out suites into their own file without changing app behavior."
+    }
+  ]
+}

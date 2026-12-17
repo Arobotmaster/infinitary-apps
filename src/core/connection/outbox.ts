@@ -1,5 +1,6 @@
 import { channelIn, type Spelling } from "@shared/codeNames";
 import { REPLACED_PUSH_CHANNEL } from "@shared/connection";
+import type { ConnectionRtt } from "@shared/resources";
 import { WebSocket } from "ws";
 import { partsHeader } from "./frameParts";
 import { replacedFrame, WHOLE_LISTS } from "./journal";
@@ -39,6 +40,7 @@ export type OutboxOptions = {
    */
   aheadBytes: number;
   now?: () => number;
+  monotonicNow?: () => number;
 };
 
 /**
@@ -56,6 +58,19 @@ export const SECRET_ORDER_MAX_BYTES = 16 * 1024;
  * otherwise read as the link slowing tenfold.
  */
 export const LEAST_TRIP_MS = 25;
+/**
+ * The longest part a phone is sent. A phone hears a message only once all of
+ * it has arrived, since its socket says nothing of one still arriving, and
+ * cuts a connection quiet for 20 s while it awaits no answer
+ * (`ReadOnlySession.patience`, Android's `PhoneSession.PATIENCE_MS`). A
+ * frame's parts are cut as it is sent, a quarter of the window the link last
+ * measured, so after a fast spell a link that slowed still carried parts
+ * sized for the faster one, each taking minutes. 16 KiB arrives inside that
+ * patience down to about 0.8 KB/s, below the 1 KB/s a phone is kept on; a
+ * smaller part costs the phone more on a fast link, which it reads a message
+ * at a time.
+ */
+export const PHONE_PART_BYTES = 16 * 1024;
 /** How long the shortest round trip stands before a newer, longer one may replace it, as a path can change. */
 const TRIP_SPAN_MS = 10_000;
 /** How many round trips back the window takes the highest rate from, so one late answer does not shrink it. */
@@ -148,8 +163,12 @@ export class Outbox {
   /** When the first byte after the newest mark was written. */
   private writingFrom: number | undefined;
   private readonly now: () => number;
+  private heartbeatPending: { payload: string; at: number } | undefined;
+  private heartbeatReading: { ms: number; at: number } | undefined;
   /** Whether the device reads a frame longer than one piece as parts (`readsFrameParts`), from its hello. */
   parts = false;
+  /** The longest part the device is sent, a phone's `PHONE_PART_BYTES`; any other gets one piece. */
+  longestPart = Number.POSITIVE_INFINITY;
 
   constructor(
     private readonly ws: WebSocket,
@@ -258,7 +277,7 @@ export class Outbox {
   /** The pieces `data` is written in: the pieces of one message, or a header and parts. */
   private piecesOf(data: Buffer, order: boolean, done?: (error?: Error) => void): Piece[] {
     const pieces: Piece[] = [];
-    const size = this.pieceSize();
+    const size = this.parts ? Math.min(this.pieceSize(), this.longestPart) : this.pieceSize();
     const parted = this.parts && data.length > size;
     if (parted) pieces.push({ data: partsHeader(data.length), fin: true });
     let at = 0;
@@ -427,9 +446,10 @@ export class Outbox {
   }
 
   /** A ping naming everything written so far: the heartbeat's, and each piece's. */
-  mark(): void {
+  mark(heartbeat = false): void {
     if (this.ws.readyState !== WebSocket.OPEN) return;
     const n = ++this.lastMark;
+    if (heartbeat) this.heartbeatPending = { payload: String(n), at: this.monotonicNow() };
     const now = this.now();
     const filled = this.filled || (this.queue.length > 0 && this.unanswered >= this.window);
     const from = this.writingFrom ?? now;
@@ -446,6 +466,25 @@ export class Outbox {
     this.writingFrom = undefined;
     this.filled = false;
     this.ws.ping(String(n));
+  }
+
+  resetHeartbeatRtt(): void {
+    this.heartbeatPending = undefined;
+    this.heartbeatReading = undefined;
+  }
+
+  heartbeatRtt(): ConnectionRtt | undefined {
+    if (this.ws.readyState !== WebSocket.OPEN) return undefined;
+    if (!this.heartbeatReading) return { status: "unknown", reason: "missing" };
+    const ageMs = this.monotonicNow() - this.heartbeatReading.at;
+    if (ageMs < 0) return { status: "unknown", reason: "missing" };
+    return ageMs <= 60_000
+      ? { status: "fresh", ms: this.heartbeatReading.ms, ageMs }
+      : { status: "stale", ageMs };
+  }
+
+  private monotonicNow(): number {
+    return (this.options.monotonicNow ?? (() => performance.now()))();
   }
 
   private pieceSize(): number {
@@ -492,6 +531,12 @@ export class Outbox {
    * its newest ping, never a ping it has not read.
    */
   private answer(data: Buffer): void {
+    const heartbeat = this.heartbeatPending;
+    if (heartbeat && data.equals(Buffer.from(heartbeat.payload))) {
+      const at = this.monotonicNow();
+      this.heartbeatPending = undefined;
+      this.heartbeatReading = { ms: at - heartbeat.at, at };
+    }
     if (!this.marks.length) return;
     const named = Number(data.toString("utf8"));
     const found = this.marks.findIndex((mark) => mark.n === named);

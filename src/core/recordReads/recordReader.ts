@@ -9,7 +9,9 @@ import type {
 import type { UsageWrapped, UsageWrappedQuery } from "@shared/usageWrapped";
 import type { HostChildProcess, HostChildSpawner } from "../host";
 import type { PlacedWorkAnswer, PlacedWorkRead } from "../routing/placedWork";
+import type { RecentFamilies } from "../storage/costLimitStore";
 import type { WarmableTable } from "../storage/queryIndexes";
+import type { SavedWorkPage } from "../storage/savedWork";
 import type {
   ClosedTaskSearch,
   ClosedTaskSearchInput,
@@ -17,6 +19,7 @@ import type {
   TaskSelectionInput,
 } from "../storage/taskSelection";
 import type {
+  CostLimitRecentInput,
   RecordAnswer,
   RecordChild,
   RecordParent,
@@ -86,6 +89,19 @@ export class RecordReader {
   /** Usage's Wrapped numbers; its models carry their recorded ids as names. */
   usageWrapped(input: { query: UsageWrappedQuery; now: number }): Promise<UsageWrapped> {
     return this.read({ kind: "usageWrapped", input }) as Promise<UsageWrapped>;
+  }
+
+  /**
+   * The cost limit row's count of recent task families (docs/usage.md,
+   * "The cost limit"), over the ledger as the core last wrote it.
+   */
+  costLimitRecent(input: CostLimitRecentInput): Promise<RecentFamilies> {
+    return this.read({ kind: "costLimitRecent", input }) as Promise<RecentFamilies>;
+  }
+
+  /** The commits the record says closed tasks' work was saved as, a page at a time (`savedWorkPage`). */
+  savedWork(after: number, limit: number): Promise<SavedWorkPage> {
+    return this.read({ kind: "savedWork", input: { after, limit } }) as Promise<SavedWorkPage>;
   }
 
   /** Reads one rowid-bounded slice of a table so deferred index creation hits warm pages. */

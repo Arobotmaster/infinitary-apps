@@ -123,6 +123,20 @@ const calls = workflows.flatMap((file) => {
   );
 });
 
+/** main.yml, release.yml and every workflow they reach through a call, whatever else calls it. */
+function mainAndReleaseReach(): Set<string> {
+  const reached = new Set<string>();
+  const visit = (file: string) => {
+    if (reached.has(file)) return;
+    reached.add(file);
+    for (const job of Object.values(load(file).jobs))
+      if (job.uses?.startsWith(LOCAL)) visit(job.uses.slice(LOCAL.length));
+  };
+  visit("main.yml");
+  visit("release.yml");
+  return reached;
+}
+
 describe("every workflow", () => {
   it("pins remote actions and reusable workflows to full commit IDs", () => {
     function check(uses: string | undefined, where: string) {
@@ -166,12 +180,17 @@ describe("every workflow", () => {
   it("refuses a caller that grants a called job less than it asks for", () => {
     const phone = load("phone.yml");
     // ios-release.yml's call as run 41761851122 read it. The request job asks actions: read too, for the chooser's
-    // read of the batch workflow's runs (INF-7643).
+    // read of the batch workflow's runs (INF-7643), and the job replacing an older request, which a call skips,
+    // asks to cancel runs.
     expect(permissionGaps({ contents: "read" }, phone)).toEqual([
+      "replace-older-request asks actions: write, granted none",
       "request asks actions: read, granted none",
       "scene-evidence asks actions: read, granted none",
     ]);
-    expect(permissionGaps({ contents: "read", actions: "read" }, phone)).toEqual([]);
+    expect(permissionGaps({ contents: "read", actions: "read" }, phone)).toEqual([
+      "replace-older-request asks actions: write, granted read",
+    ]);
+    expect(permissionGaps({ contents: "read", actions: "write" }, phone)).toEqual([]);
     // Write is more than read; read-all grants no write.
     // Its wait job asks for no token, so only the two that cancel the run do.
     const alphaWait = load("alpha-wait.yml");
@@ -427,15 +446,7 @@ describe("every workflow", () => {
   // once more (docs/testing.md, "GitHub refusing a job's token";
   // tests/checkout-patience.test.ts runs the wait against a stand-in).
   it("waits out GitHub refusing the job's token at every checkout of main's check and a release", () => {
-    const reached = new Set<string>();
-    const visit = (file: string) => {
-      if (reached.has(file)) return;
-      reached.add(file);
-      for (const job of Object.values(load(file).jobs))
-        if (job.uses?.startsWith(LOCAL)) visit(job.uses.slice(LOCAL.length));
-    };
-    visit("main.yml");
-    visit("release.yml");
+    const reached = mainAndReleaseReach();
     const wait = load("main.yml").jobs.sort?.steps?.find(
       (step) => step.name === "Wait until GitHub takes the job's token",
     )?.run;
@@ -510,6 +521,61 @@ describe("every workflow", () => {
       runs("skipped", { failure: false, cancelled: false }),
       runs("failure", { failure: false, cancelled: true }),
     ]).toEqual([true, true, false, false, false]);
+  });
+
+  // Release run 49087941150, Alpha from main run 183, lost its ARM64 Linux
+  // build at the catalog fetch: its hosted runner could not reach GitHub for
+  // about four minutes, and actions/download-artifact's client sends a
+  // request once when its connection fails ("Failed to ListArtifacts: Unable
+  // to make request: ETIMEDOUT"), while the run's other builds fetched the
+  // same catalog. So every catalog fetch of a release may fail, the next step
+  // waits until GitHub's artifact service answers the job again, and the same
+  // fetch runs once more (docs/testing.md, "GitHub not answering an artifact
+  // fetch"; tests/artifact-fetch-patience.test.ts runs the wait against a
+  // stand-in).
+  it("waits out GitHub's artifact service not answering at every catalog fetch of a release", () => {
+    const wait = load("linux-packages.yml").jobs["build-arm64"]?.steps?.find(
+      (step) => step.name === "Wait until GitHub's artifact service answers",
+    );
+    expect(wait?.uses).toMatch(/^actions\/github-script@/);
+    expect(wait?.with?.script).toContain("process.env.ACTIONS_RESULTS_URL");
+    const patient: string[] = [];
+    for (const file of mainAndReleaseReach()) {
+      for (const [id, job] of Object.entries(load(file).jobs)) {
+        const steps = job.steps ?? [];
+        for (let at = 0; at < steps.length; at++) {
+          const step = steps[at];
+          if (!step?.uses?.startsWith("actions/download-artifact@")) continue;
+          if (step.with?.name !== "release-notes-catalog") continue;
+          const where = `${file}:${id} step ${at + 1}`;
+          expect(step.id, `${where} names its fetch`).toMatch(/^[a-z-]+$/);
+          expect(step["continue-on-error"], `${where} may fail`).toBe(true);
+          const failed = `\${{ !cancelled() && steps.${step.id}.outcome == 'failure' }}`;
+          const [waits, again] = [steps[at + 1], steps[at + 2]];
+          expect(waits, `${where} waits for the artifact service next`).toEqual({
+            ...wait,
+            if: failed,
+          });
+          expect(again, `${where} fetches once more after the wait`).toMatchObject({
+            if: failed,
+            uses: step.uses,
+          });
+          expect(again?.with, `${where} fetches the same again`).toEqual(step.with);
+          expect(again?.["continue-on-error"], `${where} fails the job the second time`).toBe(
+            undefined,
+          );
+          patient.push(`${file}:${id}`);
+          at += 2;
+        }
+      }
+    }
+    // The job that failed in that run, and every other build that packages the catalog.
+    expect(patient.sort()).toEqual([
+      "linux-packages.yml:build",
+      "linux-packages.yml:build-arm64",
+      "release.yml:release",
+      "windows.yml:build",
+    ]);
   });
 
   // A value a shell step reads comes through its environment, never pasted

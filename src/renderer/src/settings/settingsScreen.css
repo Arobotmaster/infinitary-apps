@@ -159,6 +159,12 @@
   gap: var(--space-3);
   border-block-start: 1px solid var(--line-1);
 }
+[data-off-panel-blocked] {
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+  white-space: nowrap;
+}
 [data-off-panel] > span[title]:not([data-remove-words]) {
   flex: 1;
   min-width: 0;

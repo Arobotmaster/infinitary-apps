@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "hand-over-keeps-linked-files",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Your first mate taking over a computer's work no longer moves files out of working copies or your own skills",
+      "body": "When your first mate arrives on a computer that already ran work for you, it takes that computer's tasks as its own. It now leaves alone every folder a task's files link to. Before, it could move the files out of a task's working copy, such as a project's skill files, or out of a skill folder of your own, leaving those folders empty.",
+      "noPicture": "No screen changes: a computer's work is taken over as before, and linked folders keep their files.",
+      "noDocsSite": "Your other computers already says what your first mate takes over from a computer; this fix keeps files outside those tasks where they are.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

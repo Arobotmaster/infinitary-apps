@@ -22,6 +22,7 @@ import type {
   GithubWriteInput,
   ReadWorkflowInput,
 } from "../forge";
+import { unstepped } from "../freeze/passSteps";
 import { hostEnv } from "../hostEnv";
 import { knowledgeBinding } from "../knowledge/knowledgeTools";
 import {
@@ -34,7 +35,7 @@ import {
 } from "../paths";
 import type { PanelPlaceResult } from "../personal/personalExtensions";
 import { renderPlaceText } from "../pi/panelTools";
-import { forOlderComputer } from "../secrets/elsewhere";
+import { forOlderComputer, withoutRunFiles } from "../secrets/elsewhere";
 import { followCompletions } from "../session/followCompletions";
 import {
   type LimitedRequest,
@@ -68,12 +69,15 @@ import { deliverableOf } from "./workShape";
 const SECRET_USE_CONFIRMATION = contractChange("secret-use-confirmation");
 /** Allow for this task on a computer that runs work (`secret-task-yes-elsewhere.md`). */
 const SECRET_TASK_YES_ELSEWHERE = contractChange("secret-task-yes-elsewhere");
+/** A receipt's count of removed files, and an in-place pre-check (`secret-run-files.md`). */
+const SECRET_RUN_FILES = contractChange("secret-run-files");
 
 /**
  * A task's uses as `machine` reads them: the typed confirmation refusal only
  * where that computer listed `secret-use-confirmation`, `forOlderComputer`'s
  * answer otherwise; and the computer marked `inPlace`, so its runs can be
- * allowed for their task, only where it listed `secret-task-yes-elsewhere`.
+ * allowed for their task, only where it listed `secret-task-yes-elsewhere`;
+ * and where a run's files go only where it listed `secret-run-files`.
  */
 export function usesForComputer<T extends Pick<SecretUsesElsewhere, "use">>(
   uses: T,
@@ -82,12 +86,14 @@ export function usesForComputer<T extends Pick<SecretUsesElsewhere, "use">>(
 ): T {
   const inPlace = machines?.listsChange?.(machine, SECRET_TASK_YES_ELSEWHERE) === true;
   const confirmation = machines?.listsChange?.(machine, SECRET_USE_CONFIRMATION) === true;
-  if (!inPlace && confirmation) return uses;
+  const runFiles = machines?.listsChange?.(machine, SECRET_RUN_FILES) === true;
+  if (!inPlace && confirmation && runFiles) return uses;
   return {
     ...uses,
     use: async (computer, input) => {
       const answer = await uses.use(inPlace ? { ...computer, inPlace: true } : computer, input);
-      return confirmation ? answer : forOlderComputer(answer);
+      const read = confirmation ? answer : forOlderComputer(answer);
+      return runFiles ? read : withoutRunFiles(read);
     },
   };
 }
@@ -834,17 +840,20 @@ export class CrewToolHooks {
   /**
    * The live-build checks a crewmate on the personal workspace gets (Step 4):
    * absent on every other posture, so the tools never appear where there is
-   * no panel to check.
+   * no panel to check. Its own writes and edits are told to the workspace,
+   * so a turn's commit carries the folders this task wrote and leaves out
+   * those another live task wrote.
    */
   private panelToolHooks(
     task: TaskRuntime,
     personal: PersonalLiveDelegate | undefined,
-  ): Pick<CrewmateSpec, "onLintPanel" | "onPlacePanel" | "onCapturePanel"> {
+  ): Pick<CrewmateSpec, "onLintPanel" | "onPlacePanel" | "onCapturePanel" | "edits"> {
     if (!personal) return {};
     return {
       onLintPanel: (input) => personal.lint(input),
       onPlacePanel: (input) => this.placePanel(task, personal, input.id),
       onCapturePanel: (input) => personal.capture({ id: input.id, taskId: task.id }),
+      edits: (path) => personal.wrote(task.id, path),
     };
   }
 
@@ -904,6 +913,7 @@ export class CrewToolHooks {
         task.lastTurnCutOff = event.cutOff;
         task.lastTurnContextOverflow = event.contextOverflow;
         task.lastTurnRefused = event.refused;
+        task.lastTurnServerReason = event.serverReason;
         task.lastTurnBypassWithheld = event.bypassWithheld;
         task.lastTurnCut = event.cut;
         task.lastTurnUnexpected = event.unexpected;
@@ -960,7 +970,13 @@ export class CrewToolHooks {
       (repoId) => this.core.options.repos.get(repoId)?.name,
       (taskId) => servedNewestBody(this.core.cards, taskId),
       (taskId) => servedResolutionForTask(this.core.cards, taskId),
-      this.taskQueryReach(),
+      {
+        ...this.taskQueryReach(),
+        // INF-14038: crew reads held 44.7 s of alpha.202's stalls, which the
+        // pass record could not time; tallied, since crews read many a minute.
+        step: (run) =>
+          (this.core.options.step ?? unstepped)("crew-task-read", run, { tally: true }),
+      },
     );
   }
 

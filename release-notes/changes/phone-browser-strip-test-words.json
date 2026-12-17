@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-browser-strip-test-words",
+      "reason": "Test-only repair: the iPhone browser line check reads the line's laid-out words instead of the strip's width, which the line's fixed room keeps the same, and stops its session only after the strip is gone so a failure names its own wait. No app behavior changes."
+    }
+  ]
+}

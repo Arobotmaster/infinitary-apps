@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "browser-google-keys-hidden",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Google keys a website shows you stay out of your crewmate's reach",
+      "body": "When you take over a crewmate's browser and a Google page shows you an API key or an OAuth client secret, the crewmate no longer reads it once you hand the browser back. It reads that a key was hidden, as it already does for keys from other well-known services.",
+      "noPicture": "Only what a crewmate reads changes; your own view of the page is the same.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

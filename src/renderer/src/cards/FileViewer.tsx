@@ -307,7 +307,7 @@ export function FileViewer({
     ) : (kind === "video" || kind === "sound") && media ? (
       clock(media.duration)
     ) : kind === "picture" && picture ? (
-      `${formatNumber(picture.width)} × ${formatNumber(picture.height)}`
+      <span dir="ltr">{`${formatNumber(picture.width)} × ${formatNumber(picture.height)}`}</span>
     ) : (
       ""
     );

@@ -11,7 +11,8 @@ import type { FreshAuthentication } from "../../core/secrets/approvals";
  * (`LogonUserW`), and only for this same Windows user: another account's
  * password confirms nothing. A dismissed, failed or impossible confirmation
  * approves nothing, and a Hello the person dismissed never falls back to the
- * password.
+ * password. An empty password confirms nobody: once the person's own empty
+ * entry shows theirs is, this PC counts as unable to confirm until one is set.
  */
 
 /** What `UserConsentVerifier.CheckAvailabilityAsync` answers (`UserConsentVerifierAvailability`). */
@@ -35,8 +36,17 @@ export type WindowsAuthenticationApi = {
   helloAvailability(): Promise<number | undefined>;
   /** Hello's answer, or "unstarted" where Windows could not show it at all. */
   helloVerify(reason: string, window: WindowHandle | undefined): Promise<number | "unstarted">;
-  /** Whether the person typed this Windows user's own password. */
-  passwordConfirm(reason: string, window: WindowHandle | undefined): Promise<boolean>;
+  /**
+   * Whether the person typed this Windows user's own password, or "empty"
+   * where they typed none and Windows answered that this user has none.
+   */
+  passwordConfirm(reason: string, window: WindowHandle | undefined): Promise<boolean | "empty">;
+  /**
+   * When this user's password was last set, in milliseconds, right to about a
+   * second; 0 where it never was, and undefined where this PC does not keep
+   * the account or Windows does not say.
+   */
+  passwordSet(): Promise<number | undefined>;
 };
 
 export type WindowsAuthenticationOptions = {
@@ -51,6 +61,15 @@ const PASSWORD_INSTEAD = new Set<number>([
   HELLO_AVAILABILITY.disabledByPolicy,
 ]);
 
+/** Windows tells a password's age in whole seconds, so two readings of one password differ a little. */
+const SAME_PASSWORD_MS = 2_000;
+
+/**
+ * When the password a person's empty entry showed to be empty was set, for each
+ * set of bindings: Secrets, a copy's lock and a reset share what one learned.
+ */
+const foundEmpty = new WeakMap<WindowsAuthenticationApi, number>();
+
 export function createWindowsFreshAuthentication(
   options: WindowsAuthenticationOptions = {},
   api: WindowsAuthenticationApi | undefined = loadWindowsAuthenticationApi(),
@@ -63,6 +82,15 @@ export function createWindowsFreshAuthentication(
       return undefined;
     }
   };
+  const passwordSet = () => api.passwordSet().catch(() => undefined);
+  const lacksPassword = async (): Promise<boolean> => {
+    const found = foundEmpty.get(api);
+    if (found === undefined) return false;
+    const availability = await api.helloAvailability();
+    if (availability !== undefined && !PASSWORD_INSTEAD.has(availability)) return false;
+    const set = await passwordSet();
+    return set !== undefined && Math.abs(set - found) <= SAME_PASSWORD_MS;
+  };
   const confirmOnce = async (reason: string): Promise<boolean> => {
     const availability = await api.helloAvailability();
     if (availability === HELLO_AVAILABILITY.available) {
@@ -72,12 +100,17 @@ export function createWindowsFreshAuthentication(
       // Busy: someone is using the sensor; this confirmation fails rather than switch to the password.
       return false;
     }
-    return api.passwordConfirm(reason, window());
+    // Read before the dialog, so a password set while it was up is never taken for the empty one.
+    const set = await passwordSet();
+    const answer = await api.passwordConfirm(reason, window());
+    if (answer === "empty" && set !== undefined) foundEmpty.set(api, set);
+    return answer === true;
   };
   let queue: Promise<unknown> = Promise.resolve();
   return {
-    // The password is always there to ask, so a PC whose bindings load can confirm.
-    available: async () => true,
+    // The password is there to ask until an empty entry shows there is none.
+    available: async () => !(await lacksPassword()),
+    lacksPassword,
     confirm: (reason) => {
       const turn = queue.then(() => confirmOnce(reason)).catch(() => false);
       queue = turn;
@@ -315,6 +348,10 @@ const CREDUIWIN_ENUMERATE_CURRENT_USER = 0x200;
 const CRED_PACK_PROTECTED_CREDENTIALS = 0x1;
 const LOGON32_LOGON_INTERACTIVE = 2;
 const LOGON32_PROVIDER_DEFAULT = 0;
+/** ERROR_ACCOUNT_RESTRICTION: the password is the empty one, and Windows' policy on empty passwords refuses it. */
+const ACCOUNT_RESTRICTION = 1327;
+/** NameSamCompatible: `PLACE\user`, the place being this PC's own name for an account it keeps. */
+const NAME_SAM_COMPATIBLE = 2;
 const TOKEN_QUERY = 0x8;
 /** TokenUser */
 const TOKEN_USER_CLASS = 1;
@@ -322,7 +359,7 @@ const TOKEN_USER_CLASS = 1;
 const NAME_CHARS = 514;
 const PASSWORD_CHARS = 257;
 
-function bindPassword(): Pick<WindowsAuthenticationApi, "passwordConfirm"> {
+function bindPassword(): Pick<WindowsAuthenticationApi, "passwordConfirm" | "passwordSet"> {
   const credui = koffi.load("credui.dll");
   const advapi = koffi.load("advapi32.dll");
   const kernel = koffi.load("kernel32.dll");
@@ -378,10 +415,22 @@ function bindPassword(): Pick<WindowsAuthenticationApi, "passwordConfirm"> {
   const equalSid = advapi.func("EqualSid", "bool", ["uintptr_t", "uintptr_t"]);
   const currentProcess = kernel.func("GetCurrentProcess", "void *", []);
   const closeHandle = kernel.func("CloseHandle", "bool", ["uintptr_t"]);
+  const lastError = kernel.func("GetLastError", "uint32", []);
+  const { isThisUser, passwordSet } = bindAccount();
 
   const call = <T>(fn: { async: (...args: unknown[]) => void }, ...args: unknown[]) =>
     new Promise<T>((resolve, reject) => {
       fn.async(...args, (error: unknown, result: T) => (error ? reject(error) : resolve(result)));
+    });
+  /** Windows' error for a sign-in, 0 where it let the person in. */
+  const signIn = (...args: unknown[]) =>
+    new Promise<number>((resolve, reject) => {
+      logon.async(...args, (failed: unknown, signedIn: boolean) => {
+        // koffi holds the call's own error for this callback only, and any other call here replaces it.
+        const error = lastError() as number;
+        if (failed) reject(failed);
+        else resolve(signedIn ? 0 : error || -1);
+      });
     });
   const handleIn = (buffer: Buffer) => buffer.readBigUInt64LE(0);
   /**
@@ -401,6 +450,7 @@ function bindPassword(): Pick<WindowsAuthenticationApi, "passwordConfirm"> {
   };
 
   return {
+    passwordSet,
     passwordConfirm: async (reason, window) => {
       const outBuffer = Buffer.alloc(8);
       const outSize = Buffer.alloc(4);
@@ -448,9 +498,9 @@ function bindPassword(): Pick<WindowsAuthenticationApi, "passwordConfirm"> {
         );
         if (!unpacked) return false;
         const [name, place] = accountOf(wide(user), wide(domain));
+        const typedNone = password.readUInt16LE(0) === 0;
         const token = Buffer.alloc(8);
-        const loggedOn = await call<boolean>(
-          logon,
+        const error = await signIn(
           name,
           place,
           password,
@@ -458,13 +508,16 @@ function bindPassword(): Pick<WindowsAuthenticationApi, "passwordConfirm"> {
           LOGON32_PROVIDER_DEFAULT,
           token,
         );
-        if (!loggedOn) return false;
+        if (error !== 0)
+          return typedNone && error === ACCOUNT_RESTRICTION && isThisUser(name, place)
+            ? "empty"
+            : false;
         const theirs = handleIn(token);
         const own = Buffer.alloc(8);
         try {
           if (!openToken(currentProcess(), TOKEN_QUERY, own)) return false;
           try {
-            return sameUser(theirs, handleIn(own));
+            return sameUser(theirs, handleIn(own)) && (typedNone ? "empty" : true);
           } finally {
             closeHandle(handleIn(own));
           }
@@ -477,6 +530,65 @@ function bindPassword(): Pick<WindowsAuthenticationApi, "passwordConfirm"> {
         free(packed);
       }
     },
+  };
+}
+
+/** This user's account where this PC itself keeps it; a domain's or Microsoft Entra's is kept elsewhere. */
+function bindAccount() {
+  const kernel = koffi.load("kernel32.dll");
+  const netapi = koffi.load("netapi32.dll");
+  const secur = koffi.load("secur32.dll");
+  const userName = secur.func("GetUserNameExW", "uint8", ["int", "void *", "void *"]);
+  const computerName = kernel.func("GetComputerNameW", "bool", ["void *", "void *"]);
+  const userInfo = netapi.func("NetUserGetInfo", "uint32", [
+    "str16",
+    "str16",
+    "uint32",
+    koffi.out(koffi.pointer(koffi.pointer("void"))),
+  ]);
+  const freeInfo = netapi.func("NetApiBufferFree", "uint32", ["void *"]);
+  /** How a USER_INFO_1 starts, which is all this reads of it. */
+  const UserInfo = koffi.struct("InfinitaryUSER_INFO_1", {
+    name: "void *",
+    password: "void *",
+    passwordAge: "uint32",
+  });
+
+  const named = (read: (text: Buffer, count: Buffer) => unknown): string => {
+    const text = Buffer.alloc(NAME_CHARS * 2);
+    const count = Buffer.alloc(4);
+    count.writeUInt32LE(NAME_CHARS, 0);
+    return read(text, count) ? wide(text).toUpperCase() : "";
+  };
+  const localUser = (): { place: string; user: string } | undefined => {
+    const [place, user] = named((text, count) => userName(NAME_SAM_COMPATIBLE, text, count)).split(
+      "\\",
+    );
+    const here = named((text, count) => computerName(text, count));
+    return place && user && place === here ? { place, user } : undefined;
+  };
+
+  return {
+    isThisUser: (name: string, place: string | null): boolean => {
+      const own = localUser();
+      return (
+        own?.user === name.toUpperCase() && (place === "." || place?.toUpperCase() === own.place)
+      );
+    },
+    passwordSet: () =>
+      new Promise<number | undefined>((resolve, reject) => {
+        const own = localUser();
+        if (!own) return resolve(undefined);
+        const out: [unknown] = [null];
+        userInfo.async(null, own.user, 1, out, (failed: unknown, status: number) => {
+          if (failed) return reject(failed);
+          if (status !== 0 || out[0] == null) return resolve(undefined);
+          const { passwordAge } = koffi.decode(out[0], UserInfo) as { passwordAge: number };
+          freeInfo(out[0]);
+          // Windows tells an age of 0 for a password nobody ever set, as on an account made with none.
+          resolve(passwordAge === 0 ? 0 : Date.now() - passwordAge * 1_000);
+        });
+      }),
   };
 }
 

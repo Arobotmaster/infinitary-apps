@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { GATED_PLACEHOLDER, STANDARD_PLACEHOLDER } from "@shared/firstRun";
+import * as m from "@shared/i18n/messages.generated";
 import { localSeatDescription } from "@shared/localOrchestrator";
 import {
   LOCAL_ORCHESTRATOR_OFF_LINE,
@@ -65,7 +65,7 @@ test.afterAll(async () => {
 
 test("the seat closes the gate and the feed says where it is", async () => {
   const { page } = launched;
-  await expect(page.getByPlaceholder(hintOnThisComputer(STANDARD_PLACEHOLDER))).toBeEnabled({
+  await expect(page.getByPlaceholder(hintOnThisComputer(m.shellPromptVoice))).toBeEnabled({
     timeout: 20_000,
   });
   await expect(page.locator("[data-first-run-gate]")).toHaveCount(0);
@@ -74,7 +74,7 @@ test("the seat closes the gate and the feed says where it is", async () => {
 
 test("a captain turn is served by the local endpoint as the named model", async () => {
   const { page } = launched;
-  const input = page.getByPlaceholder(hintOnThisComputer(STANDARD_PLACEHOLDER));
+  const input = page.getByPlaceholder(hintOnThisComputer(m.shellPromptVoice));
   await input.fill("hello from the local seat");
   await input.press("Enter");
   await expect
@@ -183,7 +183,9 @@ test.describe
         // The stage is showing the cards the seat's turns produced, so the
         // gate's caption stays under them; the input is where the gate is
         // felt: disabled, with the gated line.
-        await expect(page.getByPlaceholder(GATED_PLACEHOLDER)).toBeDisabled({ timeout: 20_000 });
+        await expect(page.getByPlaceholder(m.shellPromptConnectFirst())).toBeDisabled({
+          timeout: 20_000,
+        });
         await expect(feedLine(page, LOCAL_ORCHESTRATOR_OFF_LINE)).toBeVisible({ timeout: 20_000 });
       });
     });

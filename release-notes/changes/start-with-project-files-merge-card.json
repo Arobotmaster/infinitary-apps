@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "start-with-project-files-merge-card",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Infinitary opens with a merge card open for a change to a project's own rules",
+      "body": "When a merge card was open for a change that adds or edits a file in a repository's .infinitary folder, such as an Automation rule or the folder's settings file, Infinitary stopped at every start with \"Cannot access 'scheduler' before initialization\" and never opened. It now opens with that merge card where you left it, naming each rule the change reaches.",
+      "noPicture": "Before the fix the window never opened; the merge card it now shows looks the same as before the restart.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -5,6 +5,8 @@ import {
   SAMPLE_ADDRESS,
   SAMPLE_APPROVAL,
   SAMPLE_HOOKS,
+  SAMPLE_INSTALL_SOURCES,
+  SAMPLE_MCP,
   SAMPLE_REMOTE_KINDS,
   SAMPLE_SIGNING_KEY,
   SAMPLE_SWITCHES,
@@ -39,9 +41,12 @@ import {
 // policySamples.plist.integration.test.ts. The organization-hooks part's
 // follow-up adds `hooks` and `allowManagedHooksOnly` to every sample, as the
 // guide's "Run your organization's hooks" shows them.
+// The MCP and skill keys' admin guide part adds the loopback and skill
+// switches to every sample, and the MCP server lists and the places to add
+// runbooks and panels from apart from the rest, as the guide shows them.
 
 describe("the policy file samples", () => {
-  it("read as a policy folder: the switches and approval keys from managed-policy.json, the hooks, the address and the remote access list from its drop-ins", async () => {
+  it("read as a policy folder: the switches and approval keys from managed-policy.json, the hooks, the places to add from, the MCP server lists, the address and the remote access list from its drop-ins", async () => {
     const { sources, addresses } = await readLocalPolicy({ folders: [SAMPLES] }, systemPolicyIo());
     expect(sources).toEqual([
       {
@@ -57,6 +62,22 @@ describe("the policy file samples", () => {
         location: join(SAMPLES, "managed-policy.d", "hooks.json"),
         state: "read",
         values: SAMPLE_HOOKS,
+        unknownKeys: [],
+        unknownValues: [],
+      },
+      {
+        kind: "drop-in",
+        location: join(SAMPLES, "managed-policy.d", "install-sources.json"),
+        state: "read",
+        values: SAMPLE_INSTALL_SOURCES,
+        unknownKeys: [],
+        unknownValues: [],
+      },
+      {
+        kind: "drop-in",
+        location: join(SAMPLES, "managed-policy.d", "mcp-servers.json"),
+        state: "read",
+        values: SAMPLE_MCP,
         unknownKeys: [],
         unknownValues: [],
       },
@@ -267,7 +288,8 @@ function hooksExample(): string {
 /**
  * What an administrator types into each field, as the guide's samples give
  * it: the sample address and key, the kinds to allow, the allowed modes one
- * a line, each review list's rules one a line, and the hooks example.
+ * a line, each review list's rules one a line, the hooks example, each
+ * MCP entry's JSON text one a line, and the places to add from one a line.
  */
 const TYPED: Record<string, string | string[]> = {
   PolicyAddress_Address: SAMPLE_ADDRESS.address,
@@ -280,6 +302,9 @@ const TYPED: Record<string, string | string[]> = {
   AutoReview_SoftDeny: SAMPLE_APPROVAL.autoReview.soft_deny,
   AutoReview_HardDeny: SAMPLE_APPROVAL.autoReview.hard_deny,
   Hooks_Json: hooksExample(),
+  AllowedMcpServers_Entries: SAMPLE_MCP.allowedMcpServers,
+  DeniedMcpTools_Entries: SAMPLE_MCP.deniedMcpTools,
+  AllowedInstallSources_Entries: SAMPLE_INSTALL_SOURCES.allowedInstallSources,
 };
 
 describe("the Windows policy templates", () => {
@@ -309,6 +334,8 @@ describe("the Windows policy templates", () => {
         values: {
           ...SAMPLE_VALUES,
           allowRemoteAccess: SAMPLE_REMOTE_KINDS,
+          ...SAMPLE_MCP,
+          ...SAMPLE_INSTALL_SOURCES,
           hooks: SAMPLE_WINDOWS_HOOKS,
           allowManagedHooksOnly: true,
         },
@@ -382,6 +409,8 @@ describe("the Windows policy templates", () => {
         ...Object.keys(SAMPLE_VALUES),
         "allowRemoteAccess",
         ...Object.keys(SAMPLE_HOOKS),
+        ...Object.keys(SAMPLE_MCP),
+        ...Object.keys(SAMPLE_INSTALL_SOURCES),
         ...POLICY_LOCAL_KEYS,
       ].sort(),
     );

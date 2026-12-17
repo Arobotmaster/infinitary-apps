@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-body-accessibility-rebuilt",
+      "reason": "On Android a card body's accessibility tree is rebuilt once as it first draws, so its words reach a screen reader every time instead of going missing on about one card in five; the Mac and the iPhone are unchanged, and no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

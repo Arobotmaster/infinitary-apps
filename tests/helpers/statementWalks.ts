@@ -42,6 +42,8 @@ export const ONE_TIME_CALLERS: Record<string, string> = {
   "src/core/folderMove/taskFolders.ts repairMovedTaskFolders":
     "runs at an open only after a folder move, and rewrites nothing once the rows name the new folder",
   "src/core/tasks/taskArchive.ts TaskArchive.purge": "the D-13 purge deletes every task at once",
+  "src/core/homeMove/handOver.ts handOverWork":
+    "runs once per move, when a first mate arrives over a computer's work service and takes its tasks over",
   "src/core/knowledge/directions.ts StandingDirections.carry":
     "carries the older record's standing directions into the knowledge collection once, then removes the old tables",
 };

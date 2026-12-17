@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "antigravity-limit-pauses-crew",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Crewmates on Antigravity pause when your plan's five-hour or weekly limit runs out",
+      "body": "When your Google AI plan reaches its five-hour or weekly limit in the middle of a crewmate's turn, Infinitary now checks Antigravity's own usage report and pauses the crewmates on that account until the limit resets. Before, the limit message could be saved as the task's result, and the account kept getting turns that only repeated it. A message that merely mentions a limit pauses nothing unless the usage report shows the limit spent.",
+      "noPicture": "No view changes: the account's existing paused state and reset time show as for any spent allowance.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

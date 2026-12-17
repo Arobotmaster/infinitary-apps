@@ -45,7 +45,8 @@ name: phone
 # keeps full discovery: its first failed job stops no other. A call naming a device and a wait-clock or tool request
 # keep a job of their device, or of every device.
 # INF-7175: a dealt job holds only some parts, so the `part-times` job joins the times each dealt job kept into the one
-# part-times.json a check of every part kept before it was dealt, the phone release's among them.
+# part-times.json a check of every part kept before it was dealt, the phone release's among them, and INF-7181 their
+# work into its part-work.json.
 # Only an affected request of the whole change on every device takes this title, so a later request finds it as a pass;
 # every other run keeps the workflow's name, and a call keeps its caller's.
 run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.affected && inputs.parts == '' && inputs.device == '' && !inputs.waits && !inputs.tools && inputs.evidence_run == '' && 'phone · affected request' || 'phone' }}
@@ -134,17 +135,40 @@ permissions:
   contents: read
 
 # INF-3380 (the captain's direction A, "the workflow files cancel the older run themselves"):
-# a first-attempt request on a task branch shares a group with the branch's requests of the
-# same selection, so the next one cancels the older run, waiting or running. Another selection,
-# such as INF-3205's one-device replacement proof or a request with another site_visit, runs beside it. Main, a rerun and every call
-# (github.workflow is then the caller's name; the phone release's two device calls among them)
-# keep a group of their own run, attempt and device. Cancelling, never queueing, keeps INF-487's
-# fix: no run waits behind another run in the group, only for a free phone guest.
-concurrency:
-  group: ${{ github.workflow == 'phone' && github.ref != 'refs/heads/main' && github.run_attempt == '1' && format('phone-request-{0}-device={1}-affected={2}-base={3}-parts={4}-waits={5}-starve={6}-perf={7}-recording={8}-observer={9}-evidence={10}-since={11}-tools={12}-visit={13}', github.ref, inputs.device, inputs.affected, inputs.base, inputs.parts, inputs.waits, inputs.starve, inputs.perf, inputs.recording, inputs.guest_observer, inputs.evidence_run, inputs.last_pass, inputs.tools, inputs.site_visit && '1' || '0') || format('phone-run-{0}-{1}-{2}', github.run_id, github.run_attempt, inputs.device) }}
-  cancel-in-progress: ${{ github.workflow == 'phone' }}
+# a first-attempt request on a task branch replaces the branch's older request of the same
+# selection, waiting or running. Another selection, such as INF-3205's one-device replacement
+# proof or a request with another site_visit, runs beside it. Main, a rerun and every call
+# (github.workflow is then the caller's name; the phone release's calls among them) are never
+# replaced. The run carries no concurrency group: a group named for the selection grew with its
+# parts, and GitHub failed a request of fifteen parts at creation with no job (run 49831634718)
+# once the name reached 400 characters, which no expression can shorten. The
+# replace-older-request job below does the replacing with the selection's hash instead, as
+# journeys.yml's does (INF-3635). Cancelling, never queueing, keeps INF-487's fix: no run waits
+# behind another run, only for a free phone guest.
 
 jobs:
+  # Every input but task and reason chooses what the request checks.
+  replace-older-request:
+    name: Manual request · Replace an older request of the same phone check
+    if: github.workflow == 'phone' && github.ref != 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').light_gate || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
+    # Replacing is housekeeping: it never decides whether the requested parts passed.
+    continue-on-error: true
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/replace-older-request
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/replace-older-request
+        with:
+          check: phone
+          selection: ${{ toJSON(inputs) }}
+          leave-out: task reason
+
   # INF-2576 (the captain's choice "A, write the rules and add the phone workflow guard"): a
   # request on a branch that would run every part names its task and reason, as a full Linux
   # sweep does, and is refused on a light Linux machine before it waits for a phone guest
@@ -551,19 +575,22 @@ jobs:
           path: ${{ runner.temp }}/swift-packages
           key: ${{ steps.swift-packages.outputs.cache-primary-key }}
       # INF-7175: a dealt job's gate keeps the minutes of each ordinary pass it ran to its end (pass-times.json,
-      # scripts/phone-test-plan.ts), which the `part-times` job joins; a failed upload only leaves that record out.
-      - name: Keep the passes' times for the joined part times
+      # scripts/phone-test-plan.ts), and INF-7181 the same passes' work (pass-work.json), which the `part-times` job
+      # joins; a failed upload only leaves those records out.
+      - name: Keep the passes' times and work for the joined records
         if: ${{ always() && matrix.passes }}
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: phone-pass-times-${{ matrix.key }}
-          path: ${{ runner.temp }}/phone/pass-times.json
+          name: phone-pass-records-${{ matrix.key }}
+          path: |
+            ${{ runner.temp }}/phone/pass-times.json
+            ${{ runner.temp }}/phone/pass-work.json
           if-no-files-found: ignore
           retention-days: 1
       # Keep diagnostics independently of screenshot-heavy xcresult bundles,
       # so a failed gate can be diagnosed within the workflow reader's limits.
-      # A full gate's part times ride along (part-times.json, scripts/test-phone.ts).
+      # A full gate's part times and work ride along (part-times.json and part-work.json, scripts/phone-test-plan.ts).
       # INF-2053: each part's live simulator log (tests/helpers/phoneLogs.ts) runs to tens of
       # megabytes, and a full gate's twelve took these logs past the app's 64 MiB artifact
       # download; they are kept whole in an artifact of their own below.
@@ -575,6 +602,7 @@ jobs:
           path: |
             ${{ runner.temp }}/phone/**/*.log
             ${{ runner.temp }}/phone/**/part-times.json
+            ${{ runner.temp }}/phone/**/part-work.json
             !${{ runner.temp }}/phone/**/simulator-live.log
           if-no-files-found: ignore
           retention-days: 3
@@ -625,9 +653,11 @@ jobs:
   # (part-times.json), which scripts/phone-part-times.json is refreshed from. It joins the times the dealt jobs kept
   # once they end, failed ones included, as one full gate counts a failed part's time; a job that never kept its times
   # leaves the record out and names the passes it lacks. The record holds no check: a failed step only leaves it out.
+  # INF-7181: it joins each part's work on each device the same way (part-work.json), which scripts/phone-work.json's
+  # recorded amounts are raised from.
   part-times:
     needs: [request, native-phone]
-    name: ${{ format('{0} · Join the phone part times', inputs.trigger || 'Manual request') }}
+    name: ${{ format('{0} · Join the phone part times and work', inputs.trigger || 'Manual request') }}
     if: ${{ !cancelled() && needs.request.outputs.jobs != '' && needs.request.outputs.jobs != '[]' && (inputs.source_commit != '' || !inputs.affected && inputs.parts == '') }}
     # The phone release's call runs it on GitHub's hosted Ubuntu, as its request job.
     runs-on: ${{ inputs.source_commit != '' && 'ubuntu-24.04' || fromJSON(vars.LINUX_QUEUES || '{}').light || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
@@ -643,15 +673,15 @@ jobs:
           node-version: 24
       # A folder per dealt job's artifact, or a lone job's straight in the folder; a pattern that matches none downloads
       # nothing and passes.
-      - name: Fetch the times each dealt job kept
+      - name: Fetch the times and work each dealt job kept
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          pattern: phone-pass-times-*
-          path: ${{ runner.temp }}/phone-pass-times
-      - name: Join the dealt jobs' part times
+          pattern: phone-pass-records-*
+          path: ${{ runner.temp }}/phone-pass-records
+      - name: Join the dealt jobs' part times and work
         continue-on-error: true
-        run: node scripts/join-phone-part-times.ts --jobs "$JOBS" --from "$RUNNER_TEMP/phone-pass-times" --out "$RUNNER_TEMP/part-times.json"
+        run: node scripts/join-phone-part-times.ts --jobs "$JOBS" --from "$RUNNER_TEMP/phone-pass-records" --out "$RUNNER_TEMP/part-times.json" --work-out "$RUNNER_TEMP/part-work.json"
         env:
           JOBS: ${{ needs.request.outputs.jobs }}
       - name: Keep the joined part times
@@ -660,6 +690,14 @@ jobs:
         with:
           name: phone-part-times
           path: ${{ runner.temp }}/part-times.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Keep the joined part work
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: phone-part-work
+          path: ${{ runner.temp }}/part-work.json
           if-no-files-found: ignore
           retention-days: 14
   # INF-1066: result bundles can exceed the workflow reader's download bound.

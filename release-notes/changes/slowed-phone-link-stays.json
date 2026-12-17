@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "slowed-phone-link-stays",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A phone whose connection slows no longer goes out of reach while a long list still arrives",
+      "body": "When your phone moves from a fast connection to a much slower one while the computer that runs your first mate is sending it something long, such as your card list, it now stays in reach until all of it has arrived. Before, it could hear nothing for longer than it waits, go out of reach part way and start over. A phone whose connection goes silent still goes out of reach within about 20 seconds.",
+      "noPicture": "No view changes: a phone whose connection slowed stays in reach instead of going out of reach and coming back.",
+      "noDocsSite": "No docs site page describes when a phone drops a slow connection to the computer that runs the first mate.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

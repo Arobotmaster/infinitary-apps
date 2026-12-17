@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "closed-pull-request-checks-leave-branch",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A closed pull request's checks no longer hold a change waiting for its batch",
+      "body": "On GitHub, when a change that merges in a batch had a pull request of its own that was closed without merging, that pull request's failed checks no longer keep the change's checks red. The checks of the change's own branch decide, so its merge card goes up once they pass.",
+      "noPicture": "Nothing on screen looks different: the change is which checks count for the change, so a merge card that stayed held now goes up.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

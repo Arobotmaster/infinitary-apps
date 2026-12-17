@@ -1,7 +1,7 @@
 {
   "crewAPart": "Một phần",
   "crewFirstmateLabel": "Thuyền phó - {state}",
-  "crewModelNames": "Tên mô hình của thủy thủ đoàn",
+  "crewLabels": "Nhãn thủy thủ đoàn",
   "crewNextComputers": "Các máy tính tiếp theo",
   "crewNextProjects": "Các dự án tiếp theo",
   "crewOrbitLabel": "Thủy thủ đoàn - {working} đang làm, {idle} đang nghỉ",

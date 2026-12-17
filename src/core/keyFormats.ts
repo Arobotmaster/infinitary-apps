@@ -23,6 +23,12 @@ export const KEY_FORMATS = {
   privateKey: /-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+PRIVATE KEY-----/g,
   awsKeyId: /\bAKIA[0-9A-Z]{16}\b/g,
   slack: /\bxox[abprs]-[A-Za-z0-9-]+/g,
+  // Google's OAuth client secret, which a person may bring to the Google
+  // integration (docs/secrets.md).
+  googleClientSecret: /\bGOCSPX-[A-Za-z0-9_-]+/g,
+  // A Google API key is always AIza and 35 more characters; the exact length
+  // keeps a word that only starts with AIza readable.
+  googleApiKey: /\bAIza[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g,
 } as const;
 
 /** What a key a signed-in task browser hides reads as, in place. */

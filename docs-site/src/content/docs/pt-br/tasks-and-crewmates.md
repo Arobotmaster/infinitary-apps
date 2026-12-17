@@ -5,13 +5,13 @@ source:
   "#where-a-task-stands":
     "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "b439081ad954bb46"
+    "ebf508fa38b04a21"
   "#the-task-board":
     "3e251e34b174a872"
   "#a-tasks-card":
     "4364e2928c2d27d5"
   "#a-task-split-into-parts":
-    "c785bee0ef72aedb"
+    "9be64c333b17ce3a"
   "#tags":
     "6bed00f97966b8f6"
   "#steering-a-crewmate":
@@ -91,6 +91,11 @@ Por exemplo, uma tarefa do Backlog nesse computador mostra <svg class="task-mark
 Uma tarefa dividida em partes lista as partes embaixo dela.
 Assim que uma das partes começa, a tarefa passa a aparecer em Trabalhando, com as partes abertas embaixo dela.
 Uma tarefa na fila mantém ali a marca de Na fila, enquanto uma tarefa do Backlog cujas partes fazem o trabalho mostra a marca da parte aberta mais urgente, como Aguardando você enquanto o cartão de uma parte espera.
+Isso inclui o trabalho aberto sob uma parte concluída, como as construções de um plano que foi fechado como respondido.
+
+Uma tarefa com partes mostra quantas tarefas abaixo dela estão concluídas, como 4/9, em todos os níveis: suas partes, as partes delas, e assim por diante.
+Pressione esse número para recolher a tarefa: aparece então, sob o título, uma barra com um segmento para cada uma dessas tarefas, primeiro as concluídas, depois as que estão trabalhando em laranja, as que aguardam você em azul e o restante como contornos.
+Deixe o ponteiro sobre um segmento para ler o resumo dessa tarefa, e clique nele para abri-la.
 
 Enquanto uma tarefa está aberta ou em andamento, uma prioridade urgente, alta ou baixa acrescenta uma marca ao lado da marca de status: <svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5 8 4.5 12 8.5 M4 12.5 8 8.5 12 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Urgente**, <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10 8 6 12 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Alta**, <svg class="task-mark task-mark-dim" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 8 10 12 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Baixa**.
 Uma tarefa com prioridade normal não mostra nenhuma.
@@ -153,6 +158,7 @@ Para abrir o cartão de uma parte, clique nela, ou chegue até ela pelo teclado 
 
 Uma tarefa do seu backlog cujas partes fazem o trabalho nunca pede o próprio **Iniciar**.
 Em vez disso, o topo da aba **Info** dela diz o que as partes aguardam, como "A última parte dela aguarda você tocar em Iniciar", e a tarefa se encerra sozinha quando as partes dela se encerrarem.
+Ele também conta o trabalho aberto sob uma parte concluída, como as construções de um plano que foi encerrado como respondido.
 
 Quando você aprova um plano de duas ou mais partes que não está sob nenhuma outra tarefa, as partes dele são registradas sob o próprio plano.
 O plano continua encerrado como respondido, e fixá-lo mantém as partes abertas dele juntas sob ele em **Fixadas**.

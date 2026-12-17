@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "find-a-task-beside-a-wide-card",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Find a task keeps its search in sight beside a wide card",
+      "body": "When a wide card or a card's open reply thread left no room for the side panels, Find a task opened the Tasks search where you could not see it, and what you typed went to the message box. Now the card makes room as Show panels does, closing its thread, returning to its regular width, or both, so the search stays beside it with the caret in it.",
+      "picture": {
+        "dark": "find-a-task-beside-a-wide-card-dark.webp",
+        "light": "find-a-task-beside-a-wide-card-light.webp",
+        "alt": "A note at its regular width beside the Tasks panel, whose search holds the word card and lists the one task that matches it"
+      },
+      "noDocsSite": "No docs site page covers how a wide card folds the side panels or the Show panels tabs that bring them back; the Keyboard page already lists Find a task, which now works beside such a card.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -5,7 +5,6 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   renameSync,
   symlinkSync,
   writeFileSync,
@@ -14,206 +13,38 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { escapeHtml } from "@shared/cardBodyMarkup";
-import type { FmEvent } from "@shared/events";
 import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import { englishOf, said, wordSaidMarks } from "@shared/i18n/said";
-import type { PolicyLocks } from "@shared/managedPolicy";
+import { UNMANAGED } from "@shared/managedPolicy";
 import { PANEL_CHANGE_NAMES } from "@shared/panelChanges";
 import { retiredGrantWords } from "@shared/plugins/manifest";
 import { runbookPanelSlice } from "@shared/runbooks";
-import { BUILTIN_SURFACES } from "@shared/surfaces";
 import { READ_WORDS, viewWords } from "@shared/vocabulary";
 import { describe, expect, it, vi } from "vitest";
-import { freshDatabase } from "../../../tests/helpers/database";
-import { fakeBinding, fakeSessionFactory } from "../../../tests/helpers/fakeSession";
 import { runbookGuidesRead } from "../../../tests/helpers/firstmateGuides";
-import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { CrewSupervisor } from "../orchestrator/crewSupervisor";
-import { appPathsFor } from "../paths";
+import {
+  harness,
+  installSources,
+  manifest,
+  PANEL,
+  restoreEnv,
+  sentinelPanel,
+} from "../../../tests/helpers/pluginInstallerHarness";
 import { agreedGrant } from "../personal/framedPanels";
 import { panelRemovalDeps, removePanel } from "../personal/panelRemoval";
-import { PersonalExtensions } from "../personal/personalExtensions";
-import { PersonalStore } from "../personal/personalStore";
 import { ShellPreferencesService } from "../preferences/shellPreferences";
 import { Runbooks, stageRunbookSkills } from "../runbooks/runbooks";
 import { runbookAddedLine, runbookRemovedLine } from "../runbooks/words";
-import { CardStore } from "../storage/cardStore";
-import { InboxStore } from "../storage/inboxStore";
 import { SettingsStore } from "../storage/settingsStore";
-import { TaskService } from "../tasks/taskService";
-import { RepoRegistry } from "../workspace/repoRegistry";
-import type { WorkspaceService } from "../workspace/workspaceService";
 import { panelChangeLabel } from "./consentWords";
-import { consentCardId, PluginInstaller } from "./pluginInstaller";
-import { PluginRecords } from "./pluginRecords";
+import { consentCardId } from "./pluginInstaller";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
 // the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
-
-/**
- * Install by talking (one plugin vehicle, Phase A items 2, 3 and 5), over
- * the real paths: the real fetcher (a folder, a git repository, an npm
- * pack), the real record, the real plugin host scanning its second root,
- * and the real supervisor's card dispatch - the consent card's buttons are
- * clicked through `inf:cards:act`, while the shared minus uses the real
- * aside path without granting or declining. Wired as services.ts wires them.
- */
-async function harness(options: { locks?: () => PolicyLocks } = {}) {
-  const root = realpathSync(scratchDir("infinitary-plugin-install-"));
-  const paths = appPathsFor(join(root, "user-data"));
-  const db = freshDatabase();
-  const store = new PersonalStore(db);
-  const records = new PluginRecords(db);
-  const books = new Runbooks(
-    join(process.cwd(), "resources/runbooks"),
-    new SettingsStore(db),
-    () =>
-      records
-        .installed()
-        .filter((record) => record.kind === "runbook")
-        .map((record) => join(paths.pluginsDir, record.id)),
-    join(paths.personalWorkspaceDir, "runbooks"),
-    () => [],
-    () => true,
-    options.locks,
-  );
-  const tasks = new TaskService({ db, strict: true });
-  const events: FmEvent[] = [];
-  const supervisor = new CrewSupervisor({
-    sessions: { pi: fakeSessionFactory() },
-    bind: async (accountId) => fakeBinding(accountId),
-    workspace: {} as WorkspaceService,
-    repos: new RepoRegistry(db, paths.fleetDir),
-    tasks,
-    cardStore: new CardStore(db),
-    inbox: new InboxStore(db),
-    paths,
-    broadcastEvent: (event) => events.push(event),
-    broadcastCards: () => {},
-  });
-  const personal = await PersonalExtensions.start({
-    workspaceDir: paths.personalWorkspaceDir,
-    cacheRoot: paths.personalCacheDir,
-    store,
-    tasks: { get: (id) => tasks.get(id), onChange: (listener) => tasks.onChange(listener) },
-    emit: () => {},
-    watch: false,
-    installed: {
-      dir: paths.pluginsDir,
-      cacheRoot: paths.installedCacheDir,
-      list: () =>
-        records
-          .installed()
-          .flatMap((record) =>
-            record.kind === "panel" && record.name && record.capabilities
-              ? [{ id: record.id, name: record.name, capabilities: record.capabilities }]
-              : [],
-          ),
-      runbooks: () =>
-        books.panels().map((panel) => ({
-          id: panel.id,
-          slice: panel.slice,
-          dir: panel.dir,
-          runbook: { id: panel.runbook.id, name: panel.runbook.name },
-          grants:
-            panel.runbook.source === "personal"
-              ? ("own" as const)
-              : agreedGrant(records.get(panel.runbook.id)?.panels, panel.folder),
-        })),
-    },
-  });
-  const installer = new PluginInstaller({
-    records,
-    runbooks: books,
-    pluginsDir: paths.pluginsDir,
-    stagingDir: paths.pluginsStagingDir,
-    checkCacheDir: join(paths.pluginsStagingDir, ".check"),
-    store,
-    cards: {
-      raise: (card) => supervisor.cards.hostCards.raiseHostCard(card),
-      withdraw: (id, reason) => supervisor.cards.hostCards.withdrawHostCard(id, reason),
-      has: (id) => supervisor.cards.has(id),
-    },
-    broadcast: (event) => events.push(event),
-    refresh: () => personal.refresh(),
-    offPanel: (id) => personal.offPanel(id, "installed"),
-    hasOwnPanel: (id) => personal.hasOwnFolder(id),
-    reservedIds: async () => [
-      ...BUILTIN_SURFACES.map((surface) => surface.id),
-      ...books
-        .list()
-        .filter((book) => book.path)
-        .map((book) => book.id),
-      ...readdirSync(paths.personalWorkspaceDir, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => entry.name),
-    ],
-    panelsOn: () => personal.isEnabled,
-  });
-  supervisor.hostOps.setPluginConsent({
-    add: (id) => void installer.add(id),
-    decline: (id) => void installer.decline(id),
-  });
-  const sources = join(root, "sources");
-  mkdirSync(sources, { recursive: true });
-  const plugin = (name: string, files: Record<string, string>): string => {
-    const dir = join(sources, name);
-    for (const [file, text] of Object.entries(files)) {
-      mkdirSync(join(dir, file, ".."), { recursive: true });
-      writeFileSync(join(dir, file), text);
-    }
-    return dir;
-  };
-  const feed = () => events.flatMap((event) => (event.type === "personalized" ? [event.text] : []));
-  const installed = () =>
-    personal.snapshot().extensions.filter((extension) => extension.source === "installed");
-  /** The installer's work behind a click runs off the click; wait for what it leaves. */
-  const settled = () => installer.whenIdle();
-  return {
-    root,
-    paths,
-    db,
-    store,
-    records,
-    books,
-    supervisor,
-    personal,
-    installer,
-    events,
-    cards: () => supervisor.cards.snapshot(),
-    plugin,
-    feed,
-    installed,
-    settled,
-  };
-}
-
-function manifest(overrides: Record<string, unknown> = {}): string {
-  return JSON.stringify({
-    name: "Acme",
-    version: "1.0.0",
-    title: "Token watch",
-    reads: ["tasks.board"],
-    sql: ["v_usage_v1"],
-    ...overrides,
-  });
-}
-
-const PANEL =
-  'import type { PanelProps } from "@firstmate/contracts";\nexport default function Panel(props: PanelProps) { return props.id; }\n';
-
-/**
- * A panel that, if anything ever EXECUTED it in the core, would write the
- * sentinel through the Node API every module there can reach. It imports
- * nothing, so the compiler admits it and the lint finds nothing to refuse.
- */
-function sentinelPanel(sentinel: string): string {
-  return `${PANEL}const host = (globalThis as { process?: { getBuiltinModule?: (name: string) => { writeFileSync: (path: string, text: string) => void } } }).process;\nhost?.getBuiltinModule?.("node:fs").writeFileSync(${JSON.stringify(sentinel)}, "ran");\n`;
-}
 
 describe("PluginInstaller", () => {
   it("fetches and checks a folder, asks on one consent card, and adds nothing until the captain's click", async () => {
@@ -995,13 +826,8 @@ describe("PluginInstaller", () => {
   }, 10_000);
 });
 
-/** The look panel fixture: a panel that changes the theme and the window's size. */
+/** A policy of one file listing `entries` as the install sources it allows. */
 const LOOK = join(process.cwd(), "tests", "fixtures", "panel-settings", "look");
-
-function restoreEnv(name: string, value: string | undefined): void {
-  if (value === undefined) delete process.env[name];
-  else process.env[name] = value;
-}
 
 describe('a panel that asks to move tasks (docs/ui-plugins.md, "A panel\'s cards", piece 4)', () => {
   it("says so on its consent card in the captain's words, and is served moves only once he agrees", async () => {
@@ -1271,6 +1097,57 @@ describe("adding runbooks through the panel installer's consent", () => {
       h.personal.dispose();
     }
   });
+  // The captain's answer to the review of the install sources change: removing
+  // a runbook the policy blocks turns the built-in it replaced back on, so the
+  // removal changes nothing the crew is served (docs/runbooks.md, "Adding and removing").
+  // A built-in serves in a blocked runbook's place only while that runbook's
+  // own switch is on, so removal turns it on only then.
+  for (const switched of ["on", "off"] as const) {
+    it(`leaves the crew served what it was served when a blocked runbook switched ${switched} is removed`, async () => {
+      const id = "studio-workflows";
+      let policy = UNMANAGED;
+      const h = await harness({ policy: () => policy });
+      try {
+        const dir = h.plugin(id, {
+          "runbook.json": JSON.stringify({
+            id,
+            name: "Studio workflows",
+            description: "Plan and build with the studio's guidance.",
+            author: "Studio",
+            version: "1.0.0",
+            firstmate: "firstmate.json",
+            replaces: "sequences",
+          }),
+          "firstmate.json": JSON.stringify(
+            readFileSync(
+              join(process.cwd(), "resources/runbooks/sequences/guide.md"),
+              "utf8",
+            ).replace("# Common workflows", "# Studio workflows"),
+          ),
+        });
+        await h.installer.install({ source: "path", spec: dir });
+        h.supervisor.cardActions.act(consentCardId(id), "add");
+        await h.settled();
+        expect(h.books.list().find((book) => book.id === "sequences")?.enabled).toBe(false);
+        if (switched === "off") h.books.set(id, false);
+        const served = switched === "on";
+
+        policy = installSources([`folder:${join(h.root, "approved")}`]);
+        h.books.policyChanged();
+        expect(runbookGuidesRead(h.books).includes("# Common workflows")).toBe(served);
+        expect(runbookGuidesRead(h.books)).not.toContain("# Studio workflows");
+
+        expect(await h.installer.install({ source: "path", spec: id, action: "remove" })).toBe(
+          "The runbook was removed; the feed line is the answer.",
+        );
+        expect(h.records.get(id)).toBeUndefined();
+        expect(h.books.list().find((book) => book.id === "sequences")?.enabled).toBe(served);
+        expect(runbookGuidesRead(h.books).includes("# Common workflows")).toBe(served);
+      } finally {
+        h.personal.dispose();
+      }
+    });
+  }
   for (const source of ["path", "git", "npm"] as const) {
     it(`pins a ${source} runbook, serves nothing before consent, and shows its agreed panel only while on, and keeps a separate panel door`, async () => {
       const h = await harness();

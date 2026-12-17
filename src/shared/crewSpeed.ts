@@ -3,16 +3,13 @@ import { z } from "zod";
 /** Speed is separate from intelligence, reasoning, account choice and care. */
 export const crewSpeedSchema = z.enum(["standard", "fast", "ultrafast"]);
 export type CrewSpeed = z.infer<typeof crewSpeedSchema>;
-export const CREW_SPEEDS: readonly CrewSpeed[] = ["standard", "fast", "ultrafast"];
 export const SPEED_NAMES: Record<CrewSpeed, string> = {
   standard: "Standard",
   fast: "Fast",
   ultrafast: "Ultrafast",
 };
-export const SPEED_ALLOWANCE_WARNING =
-  "Ultrafast uses 8× your plan’s allowance or 6× purchased credits. Fast uses 2.5× allowance or 2× credits.";
-export const SPEED_SCOPE =
-  "Crew work and its conversation summaries only. Your first mate and Decisions stay Standard.";
+/** How long an account's speed metadata or a reply's served speed counts: the daily catalog pass. */
+export const SPEED_FRESH_MS = 24 * 60 * 60 * 1000;
 export const speedSelectionSchema = z.object({
   requested: crewSpeedSchema,
   sent: crewSpeedSchema,

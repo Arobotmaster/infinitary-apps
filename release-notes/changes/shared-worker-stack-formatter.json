@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "shared-worker-stack-formatter",
+      "reason": "Test infrastructure only: the icon and packaged-files tests run in their own workers, and the shared unit workers' leak guard now refuses a file that replaces the stack formatter, so the statement census names source lines whatever ran before it. Nothing in the app changes."
+    }
+  ]
+}

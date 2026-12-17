@@ -391,7 +391,12 @@ export function DeviceRow({
           </div>
         )}
       {isPhone(device) && tailnets && (
-        <PhoneTailscaleRow tailnet={tailnets.of(device)} home={home} phone={label} />
+        <PhoneTailscaleRow
+          tailnet={tailnets.of(device)}
+          home={home}
+          phone={label}
+          system={device.system}
+        />
       )}
       {!isPhone(device) && device.id === selfDeviceId && (
         <LocalTailscaleRow
@@ -511,6 +516,16 @@ function computerNotices({
     </Button>
   );
   const notices: Notice[] = [];
+  // This computer's own work service, put back after its work could not
+  // join the first mate (docs/devices.md, "Work a move left beside the first
+  // mate"): nothing for the captain to do, since the next update tries again.
+  if (device.joinFailed)
+    notices.push({
+      id: "join-failed",
+      text: m.settingsDevicesWorkJoinFailed(),
+      tone: "warn",
+      hook: { "data-device-join-failed": "" },
+    });
   if (device.removal === "when-back")
     notices.push({
       id: "removal",
@@ -578,14 +593,14 @@ function computerNotices({
       text: here(
         deviceWords.otherVersion(
           other,
-          installedThere(device),
+          installedThere(device, other),
           device.systemPackage,
           device.packageOrder,
         ),
       ),
       tone: other.takesWork ? undefined : "warn",
       act:
-        !settling && device.removal !== "when-back" && !installedThere(device)
+        !settling && device.removal !== "when-back" && !installedThere(device, other)
           ? act(m.settingsDevicesMatch(), () => onUpdate(device), {
               disabled: busy === "link",
               "aria-label": m.settingsDevicesMatchNamed({ device: label }),

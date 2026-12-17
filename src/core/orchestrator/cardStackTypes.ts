@@ -1,3 +1,4 @@
+import type { CardResolved } from "@shared/cardLeave";
 import type {
   Card,
   CardMessage,
@@ -50,7 +51,7 @@ export type CardServiceHost = {
   /** An answer task closes on its card's resolution (Task B); whether it did. */
   closeAnsweredTask(
     card: Card,
-    action: string,
+    resolved: CardResolved,
     by: CardActor,
     /** What else the captain's choice carried, for the first mate's closing notice. */
     carried?: ChoiceCarriedRecord,

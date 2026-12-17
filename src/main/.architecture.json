@@ -1,6 +1,6 @@
 {
   "name": "main",
-  "about": "The main process: app.ts and the files beside it start the core and wire these folders to the window and the system.",
+  "about": "The main process: app.ts and the files beside it start the core and wire these folders to the window and the system. A link stands for a value import or a use its why names, so a part that imports only another part's types may have no link to it, even when it calls an object of those types handed in at start.",
   "parts": [
     {
       "name": "host",
@@ -116,7 +116,7 @@
     {
       "from": "view",
       "to": "host",
-      "why": "confirms and writes signed copies on the requesting Mac"
+      "why": "confirms and signs approvals through the native approver it is handed"
     },
     {
       "from": "view",
@@ -157,6 +157,11 @@
       "from": "frames",
       "to": "panels",
       "why": "serves the app's panels in the frame library"
+    },
+    {
+      "from": "frames",
+      "to": "core",
+      "why": "caps an added panel's files and bytes"
     },
     {
       "from": "security",

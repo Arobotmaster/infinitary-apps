@@ -20,6 +20,7 @@
   "projectFilesFaultsTitle": "Fallos en los archivos del proyecto en {commit}",
   "projectFilesHeldRule": "La regla {rule} conserva su última versión aplicada.",
   "projectFilesHeldSettings": "Los ajustes conservan su última versión aplicada.",
+  "projectFilesLearnMore": "Más información",
   "projectFilesMergeAdd": "Fusionar añade la regla {rule}, desactivada.",
   "projectFilesMergeBoth": "Fusionar cambia la instrucción de la regla {rule} y su nombre u horarios.",
   "projectFilesMergeChecksOff": "Al fusionar, este repositorio deja de exigir comprobaciones en las solicitudes de incorporación de cambios.",

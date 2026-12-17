@@ -325,6 +325,52 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
       words:
         '[fm-op] queued task 479823ee "Restructure the wakes file" could not start: no account can run it',
     },
+    {
+      // A retry no change stands behind fails as its last start did (INF-13490).
+      name: "one the first mate started, still open, for the same reason again",
+      wake: {
+        facts: {
+          kind: "queued-start-failed",
+          task: TASK,
+          error: "The starting ref could not be bundled.",
+          asked: true,
+          open: true,
+          attempt: "b8a1c1c0-5f0e-4a55-9a3b-0a5a4b0f2f11",
+          again: true,
+        },
+      },
+      words:
+        '[fm-op] task 479823ee "Restructure the wakes file", which you started, could not start again, for the same reason as its last failed start: The starting ref could not be bundled. It is still open with nothing running, so spawn no replacement: change what stopped it before update_task start_now tries it again, or update_task drop removes it.',
+    },
+    {
+      name: "on the captain's Start, for the same reason again",
+      wake: {
+        facts: {
+          kind: "queued-start-failed",
+          task: TASK,
+          error: "no account can run it",
+          by: "captain",
+          attempt: "b8a1c1c0-5f0e-4a55-9a3b-0a5a4b0f2f11",
+          again: true,
+        },
+      },
+      words:
+        '[fm-op] the captain pressed Start on task 479823ee "Restructure the wakes file", and it could not start again, for the same reason as its last failed start: no account can run it',
+    },
+    {
+      name: "on its own wait, for the same reason again",
+      wake: {
+        facts: {
+          kind: "queued-start-failed",
+          task: TASK,
+          error: "no account can run it",
+          attempt: "b8a1c1c0-5f0e-4a55-9a3b-0a5a4b0f2f11",
+          again: true,
+        },
+      },
+      words:
+        '[fm-op] queued task 479823ee "Restructure the wakes file" could not start again, for the same reason as its last failed start: no account can run it',
+    },
   ],
   "captain-start": [
     {
@@ -339,7 +385,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         },
       },
       words:
-        '[fm-op] the captain pressed Start on task 479823ee INF-2696 "Restructure the wakes file". It shows Starting and waits for you. Apply every standing direction that bears on it with update_task (merging, delivery, care, model, runs_on), passing direction with each direction\'s id, then update_task start_now. Never decline their Start; if no direction applies, just start_now.',
+        '[fm-op] the captain pressed Start on task 479823ee INF-2696 "Restructure the wakes file". It shows Starting and waits for you. Apply every standing direction that bears on it with update_task (delivery, care, model, runs_on; merging only when the merge decision use is off), passing direction with each direction\'s id, then update_task start_now. Never decline their Start; if no direction applies, just start_now.',
     },
     {
       // The captain's choice on the plan chain's review: Start on a saved plan's build behaves as
@@ -363,7 +409,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         facts: { kind: "captain-start", task: { ...TASK, key: "INF-2696" }, move: "queue", at: AT },
       },
       words:
-        '[fm-op] the captain queued task 479823ee INF-2696 "Restructure the wakes file". Apply every standing direction that bears on it with update_task (merging, delivery, care, model, runs_on), passing direction with each direction\'s id. Do not start it: the host starts it when its wait ends.',
+        '[fm-op] the captain queued task 479823ee INF-2696 "Restructure the wakes file". Apply every standing direction that bears on it with update_task (delivery, care, model, runs_on; merging only when the merge decision use is off), passing direction with each direction\'s id. Do not start it: the host starts it when its wait ends.',
     },
   ],
   // The captain's "shouldn't queued starts still go through first mate?" (INF-9500's plan):
@@ -374,7 +420,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
       name: "its one wording",
       wake: { facts: { kind: "ready-start", task: { ...TASK, key: "INF-2696" }, at: AT } },
       words:
-        '[fm-op] queued task 479823ee INF-2696 "Restructure the wakes file" is ready to start for the first time. It shows Starting and waits for you. Apply every standing direction that bears on it with update_task (merging, delivery, care, model, runs_on), passing direction with each direction\'s id, then update_task start_now. Hold it only when a direction says when such work starts: update_task start_policy on-request with that reason, or link it to the task it waits on. If no direction applies, just start_now; a turn that does neither starts it as it is.',
+        '[fm-op] queued task 479823ee INF-2696 "Restructure the wakes file" is ready to start for the first time. It shows Starting and waits for you. Apply every standing direction that bears on it with update_task (delivery, care, model, runs_on; merging only when the merge decision use is off), passing direction with each direction\'s id, then update_task start_now. Hold it only when a direction says when such work starts: update_task start_policy on-request with that reason, or link it to the task it waits on. If no direction applies, just start_now; a turn that does neither starts it as it is.',
     },
   ],
   // INF-8452, the captain's "assigned to first mate": a start the first mate
@@ -461,6 +507,27 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
       },
       words:
         "[fm-op] the captain filed an offer row from INF-2696's approval card as INF-2697, offer reproduce with choice later, kept for later: work on issue #7, https://github.com/octo/meter/issues/7, which the app read open where the project lives. That address is the app's own reading, never the reader's words; INF-2697's brief does not carry it. INF-2697's work came from a run of the automation \"Outside intake\" (rule 5f1c2b7e-intake). Follow that rule's prompt for it; if the prompt is not in your context whole, read it first with app_state read automation.rule, args {\"id\":\"5f1c2b7e-intake\"}.",
+    },
+    {
+      // INF-13741: the From now on sentence names the offer whose standing
+      // answer was kept, as contract revision reader-offers.md words it.
+      name: "with From now on ticked",
+      wake: {
+        facts: {
+          kind: "build-row-filed",
+          task: { id: "b9299a73", key: "INF-2697" },
+          reader: { id: TASK.id, key: "INF-2696" },
+          issue: 7,
+          url: "https://github.com/octo/meter/issues/7",
+          offer: "plan",
+          choice: "later",
+          rule: { id: "5f1c2b7e-intake", name: "Outside intake" },
+          start: false,
+          kept: true,
+        },
+      },
+      words:
+        "[fm-op] the captain filed an offer row from INF-2696's approval card as INF-2697, offer plan with choice later, kept for later: work on issue #7, https://github.com/octo/meter/issues/7, which the app read open where the project lives. That address is the app's own reading, never the reader's words; INF-2697's brief does not carry it. INF-2697's work came from a run of the automation \"Outside intake\" (rule 5f1c2b7e-intake). Follow that rule's prompt for it; if the prompt is not in your context whole, read it first with app_state read automation.rule, args {\"id\":\"5f1c2b7e-intake\"}. The captain also ticked From now on, so the app kept that choice as the automation's standing answer for offer plan: later rows of that offer from its runs are filed with no card. To change or clear it, use app_change automation-edit standingStarts when the captain asks.",
     },
   ],
   "event-watch-gone": [

@@ -90,8 +90,11 @@ export { AGY_OLDEST_SERVED, ANTIGRAVITY_WORDS } from "./antigravityWords";
  * What it can honestly deliver (`ANTIGRAVITY_CONTROL_PROFILE`): a steer
  * waits for the next turn; a turn is stopped with `session/cancel`;
  * background work runs inside the program, out of the host's sight; and
- * only a spent plan arrives typed, as the `refusal` stop, so every other
- * failure is prose.
+ * a failure is prose. The program types no reached limit: it ends the turn
+ * with a step of its own, its message as `PROGRAM_ERROR_STEP` words and
+ * then `end_turn`, or answers the prompt with a -32603 error. Either form
+ * asks the program's own usage report, and only a Gemini limit that report
+ * reads as spent holds the account (`spentUntil`, INF-11837).
  */
 
 /** A steer waits for the next turn: nothing proved one into a running crewmate's turn. */
@@ -119,6 +122,17 @@ export const ANTIGRAVITY_MODEL_PROVIDER = "google-antigravity";
  * setting for it and reports usage only when a prompt is answered.
  */
 const CHARS_PER_OUTPUT_TOKEN = 4;
+
+/**
+ * How the program words a failed turn's error step, as agy 1.5's ACP server
+ * sends it (`sendStepUpdatesForGen`: a newline, a warning sign, a space and
+ * the step's message, in one message chunk). Only a trigger to read the
+ * usage report: the words never hold an account.
+ */
+const PROGRAM_ERROR_STEP = "\n\u26a0 ";
+
+/** JSON-RPC's internal error, which the program answers a failed prompt with, carrying its message. */
+const ACP_INTERNAL_ERROR = -32603;
 
 /** The Agent Client Protocol version the client speaks. */
 const ACP_PROTOCOL_VERSION = 1;
@@ -174,6 +188,13 @@ export type AntigravitySessionDeps = {
    * the account is withheld as a failed turn's cut-off would withhold it.
    */
   onCutOff?: (accountId: string, cutOff: CutOff) => void;
+  /**
+   * A turn on the account ended as the program ends a failed one: read the
+   * account's usage report now and answer when its spent Gemini allowance
+   * resets, or undefined when the report shows room or cannot be read
+   * (`AntigravityAllowance.spentUntil`). Absent, no turn is held on it.
+   */
+  spentUntil?: (accountId: string) => Promise<number | undefined>;
   /** Platform override for tests; defaults to `hostPlatform()`. */
   platform?: NodeJS.Platform;
 };
@@ -223,6 +244,8 @@ type Running = {
   afterTool: boolean;
   /** Characters of answer and thinking streamed in the current model request. */
   streamed: number;
+  /** The program sent a failed step's message (`PROGRAM_ERROR_STEP`). */
+  programError?: boolean;
 };
 type Turn = { kind: "idle" } | Running;
 
@@ -899,6 +922,7 @@ export class AntigravitySession implements ModelSession {
       case "agent_message_chunk": {
         const text = contentText(update.content);
         if (!text) return;
+        if (text.startsWith(PROGRAM_ERROR_STEP)) turn.programError = true;
         this.read(turn);
         this.record.text(text);
         this.emit({ type: "assistant_delta", taskId, text });
@@ -1065,13 +1089,48 @@ export class AntigravitySession implements ModelSession {
         this.finish(turn, { error: live.acp.stoppedText(), cut: cutOf(turn) });
         return false;
       }
+      if (caught instanceof AcpError && caught.code === ACP_INTERNAL_ERROR) {
+        const resetsAt = await this.spentUntil(turn);
+        if (resetsAt !== undefined) {
+          this.finish(turn, {
+            error: ANTIGRAVITY_WORDS.spent,
+            cutOff: { class: "no_headroom", resetsAt },
+          });
+          return false;
+        }
+      }
       this.fail(turn, caught);
       return false;
     }
     if (this.turn !== turn) return true;
     turn.usage = usageOf(answer);
+    const stop = isRecord(answer) ? answer.stopReason : undefined;
+    if (stop === "end_turn" && turn.programError) {
+      const resetsAt = await this.spentUntil(turn);
+      if (resetsAt !== undefined) {
+        this.read(turn);
+        this.finish(turn, {
+          usage: turn.usage,
+          error: ANTIGRAVITY_WORDS.spent,
+          cutOff: { class: "no_headroom", resetsAt },
+        });
+        return true;
+      }
+    }
     this.settle(turn, answer);
     return true;
+  }
+
+  /**
+   * When the turn's account comes back, by a usage report read now, for a
+   * turn that ended as the program ends a failed one; undefined when the
+   * report shows room or cannot be read, or the turn was cancelled meanwhile.
+   */
+  private async spentUntil(turn: Running): Promise<number | undefined> {
+    const binding = this.spec.binding;
+    if (binding.backend !== "antigravity" || !this.deps.spentUntil) return undefined;
+    const resetsAt = await this.deps.spentUntil(binding.accountId).catch(() => undefined);
+    return this.turn === turn && !turn.cancel ? resetsAt : undefined;
   }
 
   /** Ends a turn on the answer that carries its end. */
@@ -1088,7 +1147,9 @@ export class AntigravitySession implements ModelSession {
         this.finish(turn, { usage, cancelled: true, cut: cutOf(turn) });
         return;
       case "refusal":
-        // The one typed failure the program sends: a spent plan (INF-3776).
+        // The protocol's refusal, read as a spent plan since INF-3776, though
+        // agy 1.5 never sends it (INF-11837); a limit it reaches comes as
+        // prose, read in `send`.
         this.finish(turn, {
           usage,
           error: ANTIGRAVITY_WORDS.spent,

@@ -34,6 +34,7 @@
   "uiCardPutEveryCardAside": "Mettre toutes les cartes de côté",
   "uiCardPutEveryCardAsideRest": "Mettre toutes les cartes de côté · chacune attend dans Tâches, revient dès qu’elle change",
   "uiCardRestore": "Restaurer la carte",
+  "uiCardStackMarkShownRead": "Marquer cette carte comme lue",
   "uiCardStackNew": {
     "plural": "count",
     "one": "{count} nouvelle",
@@ -80,6 +81,7 @@
   "uiPictureViewerPicturesFrom": "Images de {title}",
   "uiPictureViewerPlay": "Lire",
   "uiPictureViewerPrevious": "Image précédente",
+  "uiPictureViewerRemove": "Retirer du message",
   "uiPictureViewerReplay": "Revoir",
   "uiPictureViewerSaveFailed": "Impossible d’enregistrer l’image",
   "uiPictureViewerSaveToDownloads": "Enregistrer dans Téléchargements",
@@ -158,6 +160,12 @@
   },
   "uiTaskResourceRunHigh": "priorité haute",
   "uiTaskResourceRunLow": "priorité basse",
+  "uiTaskResourceRunProgramEnded": {
+    "plural": "processes",
+    "one": "Programme terminé sur {computer} · {processes} processus restant",
+    "many": "Programme terminé sur {computer} · {processes} processus restants",
+    "other": "Programme terminé sur {computer} · {processes} processus restants"
+  },
   "uiTaskResourceRunUnavailable": "État d’exécution indisponible sur {computer}",
   "uiTaskResourceRunUrgent": "urgente",
   "uiTaskResourceRunWaited": {

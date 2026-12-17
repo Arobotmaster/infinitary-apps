@@ -170,6 +170,40 @@ describe("a crewmate stuck at its provider", () => {
     `API Error: Opus 5.5's safeguards flagged this message (https://www.anthropic.com/legal/aup). This sometimes happens with safe, normal conversations. Claude Code can't respond to this message with Opus 5.5.\n\nTry rephrasing the request in a new session or change your model.\n\nRequest ID: req_011ChUxbPbKQy3Pva5Rv2${n}\n\nMessage ID: msg_011ChUxbQKivYZGMiX4Fk${n}`;
   const refused = { refused: { category: "reasoning_extraction" } };
 
+  // Outside issue #1393: a custom connection's refused turns all read one
+  // status, and the server's reason beside them tells their causes apart.
+  it("counts a custom connection's refusals by their server reason, and shows the reason", async () => {
+    const harness = await stopped();
+    const { supervisor, crewmate, taskId, tasks, inbox, ops } = harness;
+    await supervisor.steer.steerCrewmate(taskId, "carry on with the handoff");
+    await settle();
+    const words = "The server refused the request (400).";
+    const bound = { serverReason: "The block is bound to a different conversation." };
+    const tooLarge = { serverReason: "max_tokens: 64000 > 32000" };
+
+    await failTurn(crewmate, taskId, words, tooLarge);
+    for (let refusal = 1; refusal <= STUCK_REFUSAL_LIMIT; refusal++) {
+      await sweepWhenDue(harness, taskId);
+      expect(inbox.stuck(taskId)).toBeUndefined();
+      await failTurn(crewmate, taskId, words, bound);
+    }
+    expect(inbox.stuck(taskId)).toMatchObject({ refusals: STUCK_REFUSAL_LIMIT });
+    expect(
+      tasks
+        .timeline(taskId)
+        .filter((event) => event.kind === "failed")
+        .map((event) => event.data?.serverReason),
+    ).toEqual([tooLarge.serverReason, bound.serverReason, bound.serverReason, bound.serverReason]);
+    // The outage counts every failed try; the stuck count only the alike ones.
+    expect(feedOf(harness).at(-1)).toMatch(
+      /^Stuck at its provider: the provider refused the crewmate's request, 4 tries in a row since .+ - the app stopped retrying, and your first mate is choosing what to do · The server said: The block is bound to a different conversation\.$/,
+    );
+    expect(stuckWakes(ops)).toHaveLength(1);
+    expect(stuckWakes(ops)[0]).toContain(
+      `${words}. The server's reason: "The block is bound to a different conversation.".`,
+    );
+  });
+
   it("stops at the third safety-filter refusal by its typed fact, whatever message each names, and restarts on the answer", async () => {
     const harness = await stopped();
     const { supervisor, crewmate, taskId, tasks, inbox, ops, specs } = harness;

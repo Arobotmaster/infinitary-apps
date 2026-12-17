@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "busy-home-keeps-devices",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Computers and phones stay connected after the computer that runs your first mate was busy",
+      "body": "When the computer that runs your first mate was too busy to respond for half a minute or more, it could drop a computer or phone connected to it as soon as it caught up, even one that had kept answering, and that device had to connect again. It now reads what each device sent while it was busy first, so only a device that stopped answering is dropped.",
+      "noPicture": "No view changes: a connected computer or phone stays in reach instead of going out of reach and coming back.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

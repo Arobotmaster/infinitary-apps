@@ -7,7 +7,18 @@ import { afterAll, afterEach, expect } from "vitest";
 // CI. Clearing it first makes the guard see the write on every computer.
 delete process.env.NoDefaultCurrentDirectoryInExePath;
 const environment = { ...process.env };
-const globals = { Date, dateNow: Date.now, random: Math.random, setTimeout, setInterval };
+// Vitest's module runner maps each stack to source lines through
+// Error.prepareStackTrace. A file that replaces it, as builder-util's
+// source-map-support install does, leaves every later file in the worker
+// naming compiled lines, in its failures and in the statement census.
+const globals = {
+  Date,
+  dateNow: Date.now,
+  random: Math.random,
+  setTimeout,
+  setInterval,
+  prepareStackTrace: Error.prepareStackTrace,
+};
 
 function assertNoLeaks() {
   const names = new Set([...Object.keys(environment), ...Object.keys(process.env)]);
@@ -17,6 +28,10 @@ function assertNoLeaks() {
   expect(Math.random).toBe(globals.random);
   expect(globalThis.setTimeout).toBe(globals.setTimeout);
   expect(globalThis.setInterval).toBe(globals.setInterval);
+  expect(
+    Error.prepareStackTrace,
+    "this file replaced Error.prepareStackTrace for the whole worker: list it in vitest.config.ts's isolatedUnit",
+  ).toBe(globals.prepareStackTrace);
 }
 
 afterEach(assertNoLeaks);

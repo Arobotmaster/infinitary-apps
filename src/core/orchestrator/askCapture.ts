@@ -55,6 +55,8 @@ export type OpenTurnAsk = {
   typedUnder?: AskTypedUnder | undefined;
   /** The message this one replaces, taken back as this one is saved. */
   correctionOf?: string | undefined;
+  /** Spoken on a call with the first mate (docs/live-voice.md). */
+  spoken?: true | undefined;
 };
 
 export type EndTurnInput = {
@@ -142,6 +144,7 @@ export class AskCapture {
       ...(input.retryOf ? { retryOf: input.retryOf } : {}),
       ...(input.typedUnder ? { typedUnder: input.typedUnder } : {}),
       ...(input.correctionOf ? { correctionOf: input.correctionOf } : {}),
+      ...(input.spoken ? { spoken: true as const } : {}),
     });
     this.currentAskId = record.id;
     return record;
@@ -219,15 +222,17 @@ export class AskCapture {
   }
 
   /**
-   * The messages the running action's delivery is saved for: those it named,
-   * none when it names an origin and no message, since that work answers the
-   * run, click or report instead (INF-8162), and otherwise every one `read`.
+   * The messages the running action's delivery is saved for: those it named;
+   * none when it gives `ask_id` "" (INF-8248) or names an origin and no
+   * message (INF-8162), since that work answers none of the captain's
+   * messages; and every one `read` only when it left its source to the turn,
+   * or runs outside every action's pin.
    */
   credited(read: Iterable<string>): readonly string[] {
     const named = this.namedAsks();
     if (named.length) return named;
     const scope = this.actionAsk.getStore();
-    return scope?.origin && !scope.askId ? [] : [...read];
+    return !scope || scope.omitted ? [...read] : [];
   }
 
   /**

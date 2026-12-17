@@ -3,6 +3,7 @@ import type {
   DecisionAnswer,
   DecisionCaller,
   DecisionCheck,
+  DecisionLastAnswer,
   DecisionModelCatalogRow,
   DecisionModelId,
   DecisionOffering,
@@ -44,6 +45,7 @@ import {
   DECISION_CHECK_STATE,
   decisionCheckOutcome,
 } from "./decisionCheck";
+import { MERGE_DECISION_DEADLINE_MS } from "./mergeQuestion";
 
 /**
  * The decision-model class (S7a, captain-approved design
@@ -154,8 +156,8 @@ export type ServedChoice = {
 
 /**
  * What a key-based native model serves for a question set, and the way each
- * of its calls fails: every question as a choice with the abstention withheld
- * (the model's own distribution is over the real options), each stamped with
+ * of its calls fails: every question as a choice, omitting abstention
+ * unless the question explicitly offers it, each stamped with
  * the version of the bytes served, and one failure builder for the whole set.
  */
 export function nativeServing(
@@ -173,7 +175,9 @@ export function nativeServing(
         type: "choice" as const,
         instructions: question.instructions,
         criteria: Object.fromEntries(
-          Object.entries(question.criteria).filter(([option]) => option !== question.abstain),
+          Object.entries(question.criteria).filter(
+            ([option]) => question.explicitAbstention || option !== question.abstain,
+          ),
         ),
       },
     ]),
@@ -249,6 +253,9 @@ export function nativeChoiceAnswer(input: {
  * are `undefined`, which the caller records as an unparsed failure.
  */
 export function parseOption(answer: string, options: readonly string[]): string | undefined {
+  // An option carrying an opaque identifier is a capability reference: accept only its exact spelling, never words found in prose.
+  if (options.some((option) => option.includes(":")))
+    return options.find((option) => option === answer.trim());
   const allowed = new Set(options.map((option) => option.toLowerCase()));
   // A hyphenated word stays whole, so an option such as `block-data` reads
   // back as itself and never as one of its parts.
@@ -419,6 +426,7 @@ export class AdaptedDecisionModel implements DecisionModel {
     const named = parseDecisionOffering(this.options.offering?.() ?? "auto");
     const turn = await this.turns.turn({
       attribution: caller.taskId ?? caller.purpose,
+      ...(caller.use === "merge" ? { timeoutMs: MERGE_DECISION_DEADLINE_MS } : {}),
       instruction,
       text: renderAdapterState(state),
       signal,
@@ -458,6 +466,7 @@ export class AdaptedDecisionModel implements DecisionModel {
     const named = parseDecisionOffering(this.options.offering?.() ?? "auto");
     const turn = await this.turns.turn({
       attribution: caller.taskId ?? caller.purpose,
+      ...(caller.use === "merge" ? { timeoutMs: MERGE_DECISION_DEADLINE_MS } : {}),
       instruction,
       text: renderAdapterState(state),
       signal,
@@ -541,6 +550,7 @@ export type DecisionModelsOptions = {
    * default" is enforced in code rather than by remembering to check.
    */
   createNative?: (row: DecisionModelCatalogRow, key: string) => DecisionModel;
+  mergeUseOff?: () => void;
   recordUsage?: (input: { taskId: string } & DecisionUsage) => void;
   /**
    * One feed line, when a native model's key is rejected by its own vendor.
@@ -557,7 +567,7 @@ export type DecisionModelsOptions = {
  */
 export class DecisionModels {
   /** The last answer each native model gave, for its row's mono line. */
-  private readonly last = new Map<string, { value: string; tokens: number; at: number }>();
+  private readonly last = new Map<string, DecisionLastAnswer>();
   /** Whether the vendor rejected this key. Cleared when a new key is stored. */
   private readonly rejected = new Set<string>();
   /** Built once per stored key, until the key, the pick or the egress moves. */
@@ -690,6 +700,7 @@ export class DecisionModels {
           });
       }
     }
+    if (request.id === "merge" && !request.on) this.options.mergeUseOff?.();
     this.useSets += 1;
     this.options.settings.setDecisionUses({
       ...saved,
@@ -973,12 +984,16 @@ export class DecisionModels {
         ...(burned.observed ? { observed: true as const } : {}),
       });
     }
-    if (model.native) this.recordNative(model, run);
+    if (model.native) this.recordNative(model, caller.use, run);
     return run.answers;
   }
 
   /** What a native call came to, so the row can say ready or key rejected. */
-  private recordNative(model: DecisionModel, run: DecisionRun): void {
+  private recordNative(
+    model: DecisionModel,
+    use: DecisionUseId | undefined,
+    run: DecisionRun,
+  ): void {
     const first = Object.values(run.answers)[0];
     if (!first) return;
     const id = model.id;
@@ -1000,10 +1015,16 @@ export class DecisionModels {
     // A working answer clears a standing rejection: the row is a state, not
     // a memory, and a replaced key that works says so on its first answer.
     this.rejected.delete(id);
+    // Every answer, with the use that asked: the row words them all, so a
+    // second question's verdict is never hidden behind the first's.
     this.last.set(model.pick ?? id, {
       value: first.value,
       tokens,
       at: Date.now(),
+      ...(use ? { use } : {}),
+      answers: Object.entries(run.answers)
+        .filter(([, answer]) => answer.outcome !== "failed")
+        .map(([question, answer]) => ({ question, value: answer.value })),
     });
   }
 }

@@ -41,6 +41,7 @@ import {
   parseEffectLabels,
   parsePlainLabelRows,
   parseSectionLabels,
+  parseStakesLabels,
   parseTaskWordLabels,
   REVIEW_VERDICTS,
   type ReviewEvent,
@@ -78,6 +79,7 @@ function card(overrides: Partial<ObservedCard> & { id: string }): ObservedCard {
     clear: null,
     prLinks: null,
     affects: null,
+    stakes: null,
     sections: null,
     taskWords: null,
     ...overrides,
@@ -428,6 +430,32 @@ describe("the hand-scored copy sample", () => {
     );
   });
 
+  it("scores the stakes rule only on the cards recommending for or against a change (INF-13270)", () => {
+    // INF-13270's approved plan: a card recommending for or against a change
+    // says in the open how serious the problem is and what people would
+    // notice, lose or risk, measured by the replay check. A card recommending
+    // no change is out of the denominator, whatever its change-effect verdict.
+    const scores = scoreSession(
+      observation({
+        cards: [
+          card({ id: "a", stakes: true, affects: false }),
+          card({ id: "b", stakes: null, affects: true }),
+          card({ id: "c", stakes: false, affects: true }),
+          card({ id: "d", stakes: true, affects: null }),
+        ],
+      }),
+    );
+    expect(scores.change_stakes_share).toEqual({ value: 2 / 3, numerator: 2, denominator: 3 });
+    const text = [
+      '{"key":"aaaaaaaaaaaa","affects":true,"affects_note":"first sentence"}',
+      '{"key":"bbbbbbbbbbbb","stakes":false,"stakes_note":"names no risk"}',
+    ].join("\n");
+    expect([...parseStakesLabels(text).entries()]).toEqual([["bbbbbbbbbbbb", false]]);
+    expect(() => parseStakesLabels('{"key":"aaaaaaaaaaaa","stakes":"yes"}')).toThrow(
+      "stakes verdict is not true or false",
+    );
+  });
+
   it("scores the two decision rules apart, each only on the cards it applies to (INF-2715)", () => {
     // INF-2715's approved plan: each question in the section it is about, and
     // file only for the backlog, measured by the replay check. A card that is
@@ -525,6 +553,8 @@ describe("the hand-scored copy sample", () => {
       if (row.clear === false) expect(row.clear_note?.trim(), row.key).toBeTruthy();
       // A change-effect verdict (INF-2326) names the opening it read.
       if (row.affects !== undefined) expect(row.affects_note?.trim(), row.key).toBeTruthy();
+      // A change-stakes verdict (INF-13270) names the words it read.
+      if (row.stakes !== undefined) expect(row.stakes_note?.trim(), row.key).toBeTruthy();
       // A decision-rule verdict (INF-2715) names the placement or the words it read.
       if (row.sections !== undefined) expect(row.sections_note?.trim(), row.key).toBeTruthy();
       if (row.task_words !== undefined) expect(row.task_words_note?.trim(), row.key).toBeTruthy();

@@ -731,6 +731,21 @@ describe("buildCrewmateSystemPrompt (contract v2.0: policy only, one note per ba
     }
   });
 
+  // INF-13677's approved plan, part `commands-words-less-output`: Claude's client takes an
+  // optional description on every Bash call, and real Claude sessions wrote one on each task
+  // command line at about 150 output tokens a trial; only a Claude seat served commands is told
+  // it needs none, since a tools seat runs no task command and Pi's bash takes no description.
+  // The line names only the app's tool commands, so a load run or browser line keeps the
+  // description the Crewmate tab shows as its reading.
+  it("tells only a Claude crewmate served commands that an app tool command needs no description", () => {
+    const line =
+      "A bash call running only commands listed as the app's tools needs no description: its command line says what it does.";
+    expect(withAppToolWords("commands", () => crewmateBackendNote("claude"))).toContain(line);
+    expect(withAppToolWords("tools", () => crewmateBackendNote("claude"))).not.toContain(line);
+    for (const backend of ["pi", "antigravity"] as const)
+      expect(withAppToolWords("commands", () => crewmateBackendNote(backend))).not.toContain(line);
+  });
+
   // INF-3060: ten Claude crewmates in a day called report, emit_card,
   // note_progress or tasks by the short name the note listed, and the client
   // answered "No such tool available".

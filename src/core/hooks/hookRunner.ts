@@ -7,6 +7,7 @@ import { hostPlatform } from "../platform";
 import { endWindowsTree } from "../tasks/windowsTree";
 import { keptCopyPath, runLine } from "./hookCommand";
 import type { HookEnd } from "./hookWire";
+import { missingWindowsProgram } from "./windowsProgram";
 
 /**
  * Runs one approved hook (docs/hooks.md, "Where it runs"): its kept
@@ -14,7 +15,9 @@ import type { HookEnd } from "./hookWire";
  * copy, with Claude Code's input on standard input and
  * `CLAUDE_PROJECT_DIR` naming the working copy. It runs under its task's
  * process root, so stopping the task ends it, and past its time limit it is
- * killed and counts as not finished.
+ * killed and counts as not finished. On Windows a line whose program
+ * cmd.exe would not find counts as not started without running
+ * (`missingWindowsProgram`).
  */
 
 /** The most a hook may print that is read, per stream. */
@@ -56,6 +59,14 @@ export async function runHook(
     context.platform,
   );
   if (line === undefined) return { ran: false, why: "copy", detail: missing.join(", ") };
+  const windows = (context.platform ?? hostPlatform()) === "win32";
+  const env = hostEnv({ CLAUDE_PROJECT_DIR: context.cwd });
+  const absent = windows ? await missingWindowsProgram(line, { cwd: context.cwd, env }) : undefined;
+  // i18n-exempt: served to the crewmate model as why its call stopped.
+  if (absent !== undefined) return { ran: false, why: "start", detail: `${absent} was not found` };
+  if (context.signal?.aborted)
+    // i18n-exempt: served to the crewmate model as why its call stopped.
+    return { ran: false, why: "start", detail: "the call was cancelled" };
   return new Promise<HookEnd>((done) => {
     let stdout = "";
     let stderr = "";
@@ -67,13 +78,12 @@ export async function runHook(
       context.signal?.removeEventListener("abort", onAbort);
       done(end);
     };
-    const windows = (context.platform ?? hostPlatform()) === "win32";
     let child: ReturnType<typeof spawn>;
     try {
       child = spawn(line, {
         shell: true,
         cwd: context.cwd,
-        env: hostEnv({ CLAUDE_PROJECT_DIR: context.cwd }),
+        env,
         stdio: ["pipe", "pipe", "pipe"],
         // Its own process group, so a hook ended early ends with every program it started.
         detached: !windows,
@@ -125,7 +135,8 @@ export async function runHook(
       if (code === null)
         // i18n-exempt: served to the crewmate model as why its call stopped.
         finish({ ran: false, why: "start", detail: `it ended on ${signal ?? "a signal"}` });
-      // The system shell answers 126 or 127 when the program cannot start or is not found.
+      // sh answers 126 or 127 when the program cannot start or is not found, as
+      // Git Bash does on Windows; cmd.exe answers 1, so its program was looked up first.
       else if (code === 126 || code === 127)
         // i18n-exempt: served to the crewmate model as why its call stopped.
         finish({ ran: false, why: "start", detail: stderr.trim() || `exit ${code}` });

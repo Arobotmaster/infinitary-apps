@@ -71,6 +71,7 @@ export function startHomeSessionFactories({
         runBash: (input) => jobs.run(input),
         speedCapabilities: (accountId, id) =>
           accountId ? served.speeds(accountId, id) : undefined,
+        onServedSpeed: (accountId, id, speed) => served.noteServedSpeed(accountId, id, speed),
       }),
     ),
     claude: bounds.factory(

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "copilot-journey-allowance-stand-in",
+      "reason": "Serves the Copilot sign-in journey's allowance read from a local stand-in instead of GitHub, whose answer changed; it changes only how the app is tested."
+    }
+  ]
+}

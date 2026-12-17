@@ -20,6 +20,7 @@
   "projectFilesFaultsTitle": "Problèmes dans les fichiers du projet au commit {commit}",
   "projectFilesHeldRule": "La règle {rule} garde sa dernière version appliquée.",
   "projectFilesHeldSettings": "Les réglages gardent leur dernière version appliquée.",
+  "projectFilesLearnMore": "En savoir plus",
   "projectFilesMergeAdd": "La fusion ajoute la règle {rule}, désactivée.",
   "projectFilesMergeBoth": "La fusion modifie la consigne de la règle {rule} ainsi que son nom ou ses horaires.",
   "projectFilesMergeChecksOff": "La fusion cesse d’exiger les vérifications des demandes de tirage pour ce dépôt.",

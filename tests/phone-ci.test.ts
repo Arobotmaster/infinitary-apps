@@ -187,8 +187,9 @@ const BUILD_ONCE = "Build the app once for this check's jobs";
 const SHARE_BUILD = "Share the build with this check's other jobs";
 const FETCH_BUILD = "Fetch the build this check's first job shared";
 const SHARED_BUILD_STEPS = [BUILD_ONCE, SHARE_BUILD, FETCH_BUILD];
-// INF-7175: only a dealt job keeps its passes' times for the joined part times; a call's job keeps its own record.
-const PASS_TIMES = "Keep the passes' times for the joined part times";
+// INF-7175: only a dealt job keeps its passes' times for the joined part times, and INF-7181 their work for the joined
+// part work; a call's job keeps its own records.
+const PASS_TIMES = "Keep the passes' times and work for the joined records";
 // INF-9620 part 2: the unsigned libtailscale compile runs only when the tailscale part or a release call runs.
 const TAILSCALE_BUILD_STEPS = [
   "Provision Go for the embedded Tailscale build",
@@ -838,16 +839,31 @@ describe("a failing phone check", () => {
       "iphone/talk-tasks-round-3/9-xcodebuild.log",
       "ipad/rest/phone.xcresult/Staging/1_Test/Diagnostics/InfinitaryUITests-71653F01-C0E0-418C-AAA9-959D2FAC473C-Configuration-Test Scheme Action-Iteration-1/scheduling.log",
     ];
+    // INF-7181: a full gate's part work rides beside its part times, as docs/testing.md says the logs carry it; the
+    // passes' own records and each part's work.json, which the full gate's records hold, stay out.
     const files = [
       ...commandLogs,
       ...simulatorLogs,
       "part-times.json",
+      "part-work.json",
+      "pass-times.json",
+      "pass-work.json",
+      "iphone/rest/work.json",
       "ipad/rest/phone.xcresult/Info.plist",
     ];
-    expect(uploaded("phone-logs", files)).toEqual([...commandLogs, "part-times.json"]);
-    // INF-2582: a release call of one device keeps that device's part times under its folder.
-    const deviceTimes = ["ipad/part-times.json", "iphone/part-times.json"];
-    expect(uploaded("phone-logs", deviceTimes)).toEqual(deviceTimes);
+    expect(uploaded("phone-logs", files)).toEqual([
+      ...commandLogs,
+      "part-times.json",
+      "part-work.json",
+    ]);
+    // INF-2582: a release call of one device keeps that device's part times and work under its folder.
+    const deviceRecords = [
+      "ipad/part-times.json",
+      "iphone/part-times.json",
+      "ipad/part-work.json",
+      "iphone/part-work.json",
+    ];
+    expect(uploaded("phone-logs", deviceRecords)).toEqual(deviceRecords);
     expect(uploaded("phone-simulator-logs", files)).toEqual(simulatorLogs);
   });
 });

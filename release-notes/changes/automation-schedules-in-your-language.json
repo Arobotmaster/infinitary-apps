@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "automation-schedules-in-your-language",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Automation schedules and Insert buttons read in your language",
+      "body": "In Settings → Automation on your computer and your phones, a schedule such as Every day at 8:00 AM, Mondays at 9:30 AM or Every hour, its weekday names and the Insert buttons under the prompt now read in the language you chose for the app. The Automation panel also says in that language when your automations cannot be read. In English, several chosen days now read Mon, Wed and Fri, and a rule that runs each minute reads Every minute. A rule that runs when something happens in an integration still names that event in English.",
+      "picture": {
+        "dark": "automation-schedules-in-your-language-dark.webp",
+        "light": "automation-schedules-in-your-language-light.webp",
+        "alt": "Settings → Automation in German: a rule's schedule reads Montags um 9:30, and the Insert buttons read in German"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

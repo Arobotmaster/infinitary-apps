@@ -6,6 +6,7 @@ import {
   homeMoveManifestSchema,
   LOCK_HALF_KEY_CHARS,
   recordPathSchema,
+  signInsMissingSchema,
 } from "./homeMove";
 import { phoneStandbysSchema } from "./standbyPhone";
 import { PLACED_COPY_CHUNK_BYTES } from "./work";
@@ -450,16 +451,7 @@ export const standbyReadySchema = z.object({
    * Settings, Subscriptions, a host's where projects live in Settings,
    * Integrations. Absent from a home from before (`standby-secrets`).
    */
-  missing: z
-    .object({
-      providers: z
-        .array(z.object({ id: z.string().min(1).max(64), name: z.string().min(1).max(64) }))
-        .max(32),
-      forges: z
-        .array(z.object({ host: z.string().min(1).max(200), name: z.string().min(1).max(64) }))
-        .max(16),
-    })
-    .optional(),
+  missing: signInsMissingSchema.optional(),
 });
 export type StandbyReady = z.infer<typeof standbyReadySchema>;
 

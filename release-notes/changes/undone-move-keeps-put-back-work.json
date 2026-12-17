@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "undone-move-keeps-put-back-work",
+      "kind": "fix",
+      "area": "devices",
+      "title": "An undone move no longer removes a task's work it already put back",
+      "body": "When your first mate's move to a computer that runs your work does not finish, that computer puts its own work back. If the app stopped part way through putting it back, or just after, its next start put everything back a second time, which could remove a task's working copy, changes not yet committed included. Now the next start puts back only what was left.",
+      "noPicture": "No screen changes: what an undone move leaves on the computer changes, not any view.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

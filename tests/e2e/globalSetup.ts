@@ -4,6 +4,7 @@ import { takeHeavyRunPlace } from "../../scripts/heavy-run-place";
 import { leaveRunnerSession } from "../helpers/runnerSession";
 import { closeRunTempRoot, leakReport, openRunTempRoot } from "../helpers/runTempRoot";
 import { E2E_RUN_ROOT } from "../helpers/scratchDirs";
+import { CLOSED_PROVIDERS_ENV } from "./closedProviders";
 import { checkMicrophone } from "./micPreflight";
 import { runDir, tidyRunEvidence } from "./runEvidence";
 
@@ -19,6 +20,9 @@ import { runDir, tidyRunEvidence } from "./runEvidence";
  */
 export default async function globalSetup(config: FullConfig): Promise<() => Promise<void>> {
   leaveRunnerSession();
+  // A work computer's helper runs in a worker's own process, and the commands
+  // a spec starts inherit that process: neither takes `hermeticEnv`.
+  Object.assign(process.env, CLOSED_PROVIDERS_ENV);
   // INF-1541 piece 4 and INF-1664: a local run waits in its computer's load line and holds its
   // place to the end; in CI, or in a shell with no line, it starts at once (INF-2137).
   const runPlace = await takeHeavyRunPlace("journeys", { workers: config.workers });

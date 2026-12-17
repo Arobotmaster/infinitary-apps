@@ -1,7 +1,8 @@
 /**
  * Which outside items an intake round owes a look, in batches (docs/outside-intake.md, "The list").
  * It reads only metadata the list step saved with `infinitary-forge-axi read --fields ... > file`:
- * numbers, times, logins, author associations, labels and comment counts, never an item's words.
+ * numbers, times, logins, author associations, labels and comment counts, never an item's words;
+ * and the items already in flight from the task record answers it saved (in-flight.mjs).
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -9,6 +10,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { decode } from "@toon-format/toon";
+import { inFlightFrom, readTaskAnswers } from "./in-flight.mjs";
 
 export const BATCH_SIZE = 20;
 
@@ -166,6 +168,9 @@ export function readSaved(dir) {
   return saved;
 }
 
+/** A path as one shell word, quoted only when it holds more than path characters. */
+const shellWord = (text) => (/^[\w@%+=:,./-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`);
+
 function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -178,13 +183,23 @@ function main() {
     },
   });
   const command = positionals[0] ?? "batches";
-  if (!values.dir || !["batches", "logins"].includes(command)) {
+  if (!values.dir || !["batches", "logins", "in-flight"].includes(command)) {
     console.error(
-      "Usage: owed-items.mjs logins --dir DIR\n       owed-items.mjs batches --dir DIR --since <ISO time|none today> [--in-flight 12,34] [--json]",
+      "Usage: owed-items.mjs logins --dir DIR\n       owed-items.mjs in-flight --dir DIR\n       owed-items.mjs batches --dir DIR --since <ISO time|none today> [--in-flight 12,34] [--json]",
     );
     process.exit(2);
   }
   try {
+    if (command === "in-flight") {
+      const flight = inFlightFrom(readTaskAnswers(values.dir));
+      if (flight.reads.length) {
+        for (const read of flight.reads) console.log(`${read.command} > ${shellWord(join(values.dir, read.file))}`);
+        return;
+      }
+      console.log(`In flight: ${flight.items.length} items from ${flight.tasks.length} live tasks.`);
+      if (flight.handCheck.length) console.log(`No Items line, read by hand: ${flight.handCheck.map((t) => t.key).join(", ")}`);
+      return;
+    }
     const saved = readSaved(values.dir);
     if (command === "logins") {
       const logins = loginsToRead(saved);
@@ -194,7 +209,14 @@ function main() {
     if (!values.since) throw new Error("--since takes the brief's Previous round started time, or none today");
     const since = /^none today$/i.test(values.since.trim()) ? null : values.since.trim();
     if (since !== null && Number.isNaN(at(since))) throw new Error(`--since ${since} is not a time`);
-    const inFlight = values["in-flight"].split(/[\s,#]+/).filter(Boolean).map(Number);
+    const flight = inFlightFrom(readTaskAnswers(values.dir));
+    if (flight.reads.length) {
+      throw new Error(
+        `${flight.reads.length} task record reads are not saved, such as ${flight.reads[0].file}: run owed-items.mjs in-flight --dir DIR and save each read it prints`,
+      );
+    }
+    const byHand = values["in-flight"].split(/[\s,#]+/).filter(Boolean).map(Number);
+    const inFlight = [...flight.items, ...byHand];
     const result = owedItems({ ...saved, since, inFlight, batchSize: Number(values["batch-size"]) });
     if (values.json) {
       console.log(JSON.stringify(result));
@@ -205,6 +227,9 @@ function main() {
       `Listed ${result.listed} (${result.noReply} with no crew reply) in ${result.batches.length} batches; not listed: ${s.waitingOnAuthor} waiting on author, ${s.canWrite} by accounts that can write, ${s.automation} by automation, ${s.inFlight} in flight, ${s.unchanged} unchanged.`,
     );
     result.batches.forEach((batch, i) => console.log(`Batch ${i + 1}: ${batch.join(", ")}`));
+    if (flight.handCheck.length) {
+      console.log(`No Items line, read by hand for --in-flight: ${flight.handCheck.map((t) => t.key).join(", ")}`);
+    }
   } catch (error) {
     console.error(error.message);
     process.exit(2);

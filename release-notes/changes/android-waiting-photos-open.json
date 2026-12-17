@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-waiting-photos-open",
+      "reason": "On Android, a tap on a photo waiting in the message box, a card's field or a task's steer box opens it full screen, where the other waiting photos page and Remove from message takes it out, and only the cross on its corner removes it; no Android build is released to anyone yet, so nobody using Infinitary can see it, and the docs site has no Android page to name."
+    }
+  ]
+}

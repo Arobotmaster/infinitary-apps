@@ -7,7 +7,7 @@ source:
   "#a-question-answered":
     "874d102d02fd1a48"
   "#a-plan-before-building":
-    "cf8a5a58fd5cc4fc"
+    "5e49c9f051684600"
   "#research":
     "906ba319089d713f"
   "#a-schedule":
@@ -61,6 +61,8 @@ Consulta [Tarjetas y decisiones](/es/cards-and-decisions/).
 Un tripulante lee tu proyecto y trae el plan como una tarjeta.
 Solo pregunta las decisiones que te corresponde tomar, y dice lo que decidió por sí mismo.
 Antes de que aparezca la tarjeta, compara el plan con lo que tu proyecto ya hace, con el trabajo terminado o en curso y con tus decisiones anteriores, y pliega lo que encontró en una parte llamada «Cómo encaja».
+Cualquier tarjeta que recomiende empezar, archivar u omitir un cambio hace lo mismo, y dice a la vista cuando el cambio no deshace ninguna de tus decisiones anteriores.
+Una tarjeta que recomienda a favor o en contra de un cambio dice junto a su recomendación lo grave que es el problema, y qué notarían, perderían o arriesgarían tú y los demás si la sigues.
 **Aprobar y construir** empieza el trabajo, y **Guardar y aplazar** guarda el plan para más adelante.
 
 Pide un prototipo o una maqueta, y la tarjeta contiene una vista previa que puedes probar y ajustar antes de que se construya nada.

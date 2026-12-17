@@ -40,14 +40,17 @@ import { LINUX_APP_FILE } from "./farSystems";
 export type PublishedKind = "zip" | "appimage" | "deb";
 
 /**
- * What is looked up: a kind kept here, or a Linux system package whose
- * download only the builds file names (`downloadFor`), with no file of its own here.
+ * What is looked up: a kind kept here, or a download only looked up
+ * (`downloadFor`), with no file of its own here: a Linux system package, or
+ * the Windows installer a window following its home's version runs.
  */
-export type PublishedWant = {
-  system: "macos" | "linux" | "windows";
-  chip: DeviceChip;
-  kind: PublishedKind | SystemPackageKind;
-};
+export type PublishedWant =
+  | {
+      system: "macos" | "linux" | "windows";
+      chip: DeviceChip;
+      kind: PublishedKind | SystemPackageKind;
+    }
+  | { system: "windows"; chip: DeviceChip; kind: "exe" };
 
 /** A published build kept here, its bytes checked against `sha256`. */
 export type PublishedBuild = { path: string; sha256: string };
@@ -101,6 +104,8 @@ export function publishedAssetName(version: string, want: PublishedWant): string
   if (want.kind === "zip" && want.system === "macos") return `Infinitary-${version}-universal.zip`;
   if (want.kind === "zip" && want.system === "windows" && want.chip === "x64")
     return `Infinitary-${version}-windows-x64.zip`;
+  if (want.kind === "exe" && want.chip === "x64")
+    return `Infinitary-${version}-windows-x64-setup.exe`;
   if (
     want.system === "linux" &&
     (want.chip === "x64" || want.chip === "arm64") &&
@@ -115,6 +120,7 @@ export function publishedAssetName(version: string, want: PublishedWant): string
 function keptName(want: PublishedWant): string {
   if (want.kind === "appimage") return LINUX_APP_FILE;
   if (want.kind === "deb") return "infinitary.deb";
+  if (want.kind === "exe") return "Infinitary-setup.exe";
   return "Infinitary.zip";
 }
 

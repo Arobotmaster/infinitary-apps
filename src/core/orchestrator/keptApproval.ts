@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { removalAnswer } from "@shared/checkRepair";
 import { failedBatch } from "@shared/checkSnapshot";
 import { hasChangeRequests } from "@shared/forge";
-import { said, saidLine } from "@shared/i18n/said";
+import { englishOf, said, saidLine } from "@shared/i18n/said";
 import { deliveryForRecord, opensPullRequest, ownsBatches } from "@shared/repos";
 import { forgeLocationOf } from "../forge";
 import { currentChange } from "../storage/changeProjection";
@@ -96,7 +96,7 @@ export const PULL_NOT_THE_TASKS =
  */
 function endsWith(ended: MergeAuthorization): ((item: MergeAuthorization) => boolean) | undefined {
   if (ended.holds) return () => true;
-  if (ended.status === "revoked") return (item) => item.issuer === "autonomy";
+  if (ended.status === "revoked") return (item) => item.issuer !== "captain";
   return undefined;
 }
 
@@ -264,7 +264,13 @@ export class KeptApproval {
     approval: MergeApproval,
     proceedWithOpen: boolean,
     reviewId?: string,
-    declared: { after?: "close" | "continue"; issuer?: "autonomy"; fromWords?: true } = {},
+    declared: {
+      after?: "close" | "continue";
+      issuer?: "autonomy" | "direction";
+      direction?: MergeAuthorization["direction"];
+      questionHead?: string;
+      fromWords?: true;
+    } = {},
   ): "standing" | "queued" | undefined {
     const record = this.host.tasks.get(taskId);
     if (!record || TaskService.isClosed(record)) return undefined;
@@ -288,9 +294,11 @@ export class KeptApproval {
       if (offer) recordCarefulApproval(this.host.tasks, record, offer, now);
     }
     const approvedBy = (authorization: MergeAuthorization) =>
-      authorization.issuer === "autonomy"
-        ? `The app approved merging ${changeName(record, authorization.target.prNumber)} at ${authorization.approvedHead}, because this task merges on its own.`
-        : `The captain approved merging ${changeName(record, authorization.target.prNumber)} at ${authorization.approvedHead}.`;
+      authorization.issuer === "direction" && authorization.direction
+        ? `${englishOf(said("mergeDirectionSource", { id: `d:${authorization.direction.id}`, words: authorization.direction.words }))} (${authorization.approvedHead})`
+        : authorization.issuer === "autonomy"
+          ? `The app approved merging ${changeName(record, authorization.target.prNumber)} at ${authorization.approvedHead}, because this task merges on its own.`
+          : `The captain approved merging ${changeName(record, authorization.target.prNumber)} at ${authorization.approvedHead}.`;
     if (minted && standing && !samePull(standing, minted)) {
       for (const item of standing.queued ?? [])
         if (samePull(item, minted)) this.removeQueueMark(taskId, item);
@@ -350,7 +358,7 @@ export class KeptApproval {
       this.endAuthorization(
         taskId,
         "superseded",
-        declared.issuer === "autonomy"
+        declared.issuer !== undefined
           ? "its crewmate put up a new merge card"
           : "the captain clicked merge on another card",
       );
@@ -535,7 +543,13 @@ export class KeptApproval {
     generation: number,
     now: number,
     reviewId?: string,
-    declared: { after?: "close" | "continue"; issuer?: "autonomy"; fromWords?: true } = {},
+    declared: {
+      after?: "close" | "continue";
+      issuer?: "autonomy" | "direction";
+      direction?: MergeAuthorization["direction"];
+      questionHead?: string;
+      fromWords?: true;
+    } = {},
   ): MergeAuthorization | undefined {
     const repo = record.repoId ? this.host.repos.get(record.repoId) : undefined;
     const review = reviewId
@@ -579,6 +593,19 @@ export class KeptApproval {
     const offerId = approval.offerId;
     if (!offer || !offerId || !record.repoId || !record.branch) return undefined;
     const { baseline } = offer;
+    if (declared.questionHead && declared.questionHead !== baseline.headSha) return undefined;
+    const reading =
+      declared.issuer === "direction"
+        ? this.host.mergeDecision?.(record, reviewId, baseline.headSha)
+        : undefined;
+    if (
+      declared.issuer === "direction" &&
+      (!declared.direction ||
+        declared.direction.head !== baseline.headSha ||
+        reading === "checking" ||
+        reading?.row !== declared.direction.row)
+    )
+      return undefined;
     const stackBase =
       repo && !review && !pull?.review
         ? originalStackBase(this.host.tasks, record, repo, baseline.headSha)
@@ -589,6 +616,8 @@ export class KeptApproval {
       id: randomUUID(),
       generation,
       issuer: declared.issuer ?? "captain",
+      ...(declared.questionHead ? { questionHead: declared.questionHead } : {}),
+      ...(declared.direction ? { direction: declared.direction } : {}),
       ...(declared.fromWords ? { fromWords: true } : {}),
       at: now,
       card: {
@@ -644,6 +673,7 @@ export class KeptApproval {
           ? {
               receipt: {
                 head: receipt.head,
+                ...(receipt.already ? { already: true as const } : {}),
                 ...(receipt.sha ? { sha: receipt.sha } : {}),
                 at: now,
               },
@@ -924,6 +954,23 @@ export class KeptApproval {
         if (now?.id !== authorization.id || now.generation !== authorization.generation) {
           return `${approvalOwner(authorization.issuer)} merge approval ended`;
         }
+        const reading =
+          now.questionHead || now.direction
+            ? this.host.mergeDecision?.(record, now.review?.id, dispatchHead)
+            : undefined;
+        if (
+          reading === "checking" ||
+          reading?.choice.startsWith("ask:") ||
+          (now.questionHead && now.questionHead !== dispatchHead)
+        )
+          return englishOf(said("mergeDirectionStale"));
+        if (
+          now.issuer === "direction" &&
+          (!now.direction ||
+            now.direction.head !== dispatchHead ||
+            reading?.row !== now.direction.row)
+        )
+          return englishOf(said("mergeDirectionStale"));
         const identity = this.authorizationIdentity(record, now);
         if (identity) {
           this.endAuthorization(taskId, "invalidated", identity, { feed: true });

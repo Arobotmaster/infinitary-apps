@@ -42,6 +42,7 @@ export class CrewRenewals {
     error: string,
     since: number,
     refusals: number,
+    serverReason?: string,
   ): Promise<void> {
     let moveTo: string | undefined;
     let provider: string | undefined;
@@ -62,6 +63,7 @@ export class CrewRenewals {
         { id: task.id, title: task.title, key: record.key || task.id, crewmate: task.crewmate },
         {
           error,
+          ...(serverReason ? { serverReason } : {}),
           since,
           refusals,
           ...(moveTo ? { moveTo } : {}),

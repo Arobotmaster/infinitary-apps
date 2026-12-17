@@ -108,3 +108,54 @@ export function fencedSpans(text: string): FencedSpan[] {
   }
   return spans;
 }
+
+const ESCAPED = /[.*+?^${}()|[\]\\]/g;
+
+function literal(text: string): string {
+  return text.replace(ESCAPED, "\\$&");
+}
+
+/** What `withoutFences` takes out for one label, in the order it takes them. */
+function fencePieces(label: string): RegExp[] {
+  const name = literal(label);
+  const value = "[0-9a-f]{16}";
+  const opening = `\\[\\[${name} fence=${value} read=\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z\\]\\]`;
+  const closing = `\\[\\[/${name} fence=${value}\\]\\]`;
+  const [before = "", after = ""] = fenceReminder(label, "\u0000").split("\u0000").map(literal);
+  const reminder = `${before}${value}${after}`;
+  return [
+    // An answer's first reminder, on its own line above the opening mark.
+    new RegExp(`${reminder}\\n(?=${opening})`, "g"),
+    // Its last, on its own line below the closing mark.
+    new RegExp(`(?<=${closing})\\n${reminder}`, "g"),
+    // A reminder a cut parted from its marks.
+    new RegExp(`\\n?${reminder}`, "g"),
+    // A list's reminder, on its own line below the list.
+    new RegExp(`\\n?${literal(fencedListReminder(label))}`, "g"),
+    // An answer's marks sit on lines of their own; a line's, beside its words.
+    new RegExp(`${opening}\\n?`, "g"),
+    new RegExp(`\\n?${closing}`, "g"),
+  ];
+}
+
+const piecesByLabel = new Map<string, RegExp[]>();
+
+/**
+ * The text as a person reads it, with one label's marks and the reminders
+ * beside them taken out and the words left (docs/agents-reach.md, "An
+ * unsafe data reader"). The marks and reminders speak to an agent; the
+ * person sees whose words these are on the record that shows them. Each
+ * mark or reminder goes with the one line break `fencedAnswer` or a list
+ * put beside it, so the words keep their own lines and the text around
+ * them. A copy of a mark broken in the words (`unmarked`), and a mark cut
+ * short, are not marks, so they stay as saved.
+ */
+export function withoutFences(text: string, label: string): string {
+  if (!text.includes(label)) return text;
+  let pieces = piecesByLabel.get(label);
+  if (!pieces) {
+    pieces = fencePieces(label);
+    piecesByLabel.set(label, pieces);
+  }
+  return pieces.reduce((shown, piece) => shown.replace(piece, ""), text);
+}

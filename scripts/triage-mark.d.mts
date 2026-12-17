@@ -1,6 +1,14 @@
-/** What each disposition does: labels to add, and whether and why it closes. */
+/** What each disposition does: labels to add and take off, whether and why it closes, and which kind of item it applies to. */
 export const DISPOSITIONS: Readonly<
-  Record<string, { add: readonly string[]; close?: "not_planned" | "completed"; pullOnly?: boolean }>
+  Record<
+    string,
+    {
+      add: readonly string[];
+      remove?: readonly string[];
+      close?: "not_planned" | "completed";
+      only?: "issue" | "pull";
+    }
+  >
 >;
 /** The disposition a comment's mark names, or null for none or one not on the list. */
 export function readMark(body: string | null | undefined): string | null;

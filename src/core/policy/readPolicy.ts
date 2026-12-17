@@ -36,6 +36,7 @@ import {
 import { z } from "zod";
 import { hostEnv } from "../hostEnv";
 import { hostPlatform } from "../platform";
+import { windowsPowerShellEnv } from "../storage/ownerOnly";
 
 /**
  * Where an administrator's policy is read from (docs/managed-policy.md,
@@ -158,13 +159,10 @@ export function powershellEnv(env: NodeJS.ProcessEnv, powershell: string): NodeJ
   const kept: NodeJS.ProcessEnv = {};
   for (const [name, value] of Object.entries(env)) {
     const upper = name.toUpperCase();
-    if (upper.startsWith("COR_") || upper.startsWith("COMPLUS_") || upper === "PSMODULEPATH")
-      continue;
+    if (upper.startsWith("COR_") || upper.startsWith("COMPLUS_")) continue;
     kept[name] = value;
   }
-  // i18n-exempt: a folder name Windows gives, never words shown to a person
-  kept.PSModulePath = win32.join(win32.dirname(powershell), "Modules");
-  return kept;
+  return windowsPowerShellEnv(kept, powershell);
 }
 
 export function systemPolicyIo(): PolicyIo {
@@ -445,7 +443,23 @@ export function sourceOf<T extends PolicyRules = typeof POLICY_KEY_RULES>(
       values[key] = known;
       continue;
     }
-    const items = listItems(value);
+    if (rule.kind === "records") {
+      // Each rule as written: an object, or its JSON text; a Windows string
+      // holds the whole list as JSON text, as Chrome's own policies hold one.
+      const items = listItems(recordTexts(value));
+      if (!items?.every((item) => rule.item.safeParse(item).success)) return unreadable;
+      values[key] = items.flatMap((item) => {
+        const read = rule.unread?.(item) ?? { item, parts: [] };
+        for (const part of read.parts) unknown(key, part);
+        return read.item === undefined ? [] : [read.item];
+      });
+      continue;
+    }
+    // A list of entries reads each object, or its JSON text, as one text first.
+    const entry = "entry" in rule ? rule.entry : undefined;
+    const items = listItems(
+      entry && Array.isArray(value) ? value.map((item) => entry(item) ?? item) : value,
+    );
     if (!items) return unreadable;
     values[key] = items.filter((item) => rule.item.safeParse(item).success || unknown(key, item));
   }
@@ -520,6 +534,37 @@ export function policyHooksOf(value: unknown): PolicyHooks | null {
     hooks[event] = read;
   }
   return hooks;
+}
+
+/**
+ * A list of rules as text, one item each: an object is its JSON with its
+ * fields in one order (`headerRuleText`), a text item stays as written, and
+ * a text holding a JSON list is that list. Anything else stays as it came,
+ * for `listItems` to refuse.
+ */
+function recordTexts(value: unknown): unknown {
+  if (typeof value === "string") {
+    try {
+      return recordTexts(JSON.parse(value) as unknown);
+    } catch {
+      return value;
+    }
+  }
+  if (!Array.isArray(value)) return value;
+  return value.map((written) => {
+    let item: unknown = written;
+    if (typeof written === "string") {
+      try {
+        item = JSON.parse(written);
+      } catch {
+        return written;
+      }
+    }
+    if (typeof item !== "object" || item === null || Array.isArray(item)) return written;
+    const { urls, name, value: text, ...rest } = item as Record<string, unknown>;
+    // A field this version does not know is kept, so the rule reads as none.
+    return JSON.stringify({ urls, name, value: text, ...rest });
+  });
 }
 
 /**

@@ -23,7 +23,9 @@ import {
   listsChange,
 } from "../connection/contractChanges";
 import { frameRoom } from "../connection/orderFrame";
+import { saveThereFor } from "../devices/saveThere";
 import type { OutsideDue, PlacedOutsideVisit } from "../integrations";
+import type { SaveThere } from "../orchestrator/crewUpdates";
 import { type AppPaths, crewmatePlacedDir, crewmateSessionsDir } from "../paths";
 import { errorText } from "../personal/errorText";
 import type { ServedPool } from "../routing/computerPool";
@@ -766,6 +768,10 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
 
   signInWait(machine: string): ReturnType<CrewMachines["signInWait"]> {
     return this.accounts.signInWait(machine);
+  }
+
+  saveThere(machine: string): SaveThere | undefined {
+    return saveThereFor(this.options.devices, machine);
   }
 
   ready(machine: string, taskId: string): boolean {

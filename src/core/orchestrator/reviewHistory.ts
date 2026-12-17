@@ -1,4 +1,5 @@
 import { cardAnswerLines } from "@shared/cardAnswerLines";
+import { withdrawsAsk } from "@shared/cardLeave";
 import { type CardAnswer, choiceCarriedRecordSchema } from "@shared/cards";
 import { gapPermission, type LiveValidation } from "@shared/liveValidation";
 import { isHostAssessment } from "@shared/planCritique";
@@ -62,17 +63,21 @@ export type ReviewHistoryReader = {
   graph: { children(id: string): TaskRecord[]; basisHolds(ref: string): boolean };
 };
 
-/** A card resolution that is not an answer: the captain put the card away without choosing. */
-const NOT_AN_ANSWER = new Set(["dismissed", "closed"]);
+/**
+ * The endings that were no answer before `card_resolved` carried `how`:
+ * `closed` an author's withdrawal or a duplicate flag, `dismissed` an old
+ * put-away. An event that carries `how` is read by it alone, since a
+ * declared choice may share either spelling (INF-1898).
+ */
+const NOT_AN_ANSWER_BEFORE_HOW = new Set(["dismissed", "closed"]);
 
 export function isCaptainAnswer(event: TaskEvent): boolean {
   const action = event.data?.action;
-  return (
-    event.kind === "card_resolved" &&
-    event.actor === "captain" &&
-    typeof action === "string" &&
-    !NOT_AN_ANSWER.has(action)
-  );
+  const how = event.data?.how;
+  if (event.kind !== "card_resolved" || event.actor !== "captain") return false;
+  if (typeof action !== "string") return false;
+  if (typeof how === "string") return !withdrawsAsk(how);
+  return !NOT_AN_ANSWER_BEFORE_HOW.has(action);
 }
 
 function answerCarried(event: TaskEvent): string[] {

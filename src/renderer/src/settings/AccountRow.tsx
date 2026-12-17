@@ -324,7 +324,7 @@ export function AccountRow({
   onCheckModels?: () => void;
   /** How this account's last Check for new models stands, told under the row. */
   modelCheck?: ModelCheckLine;
-  /** Its Use on item and checklist (docs/subscriptions-tab.md, "Use on"); absent where the row offers none. */
+  /** Its Use on item and projects picker (docs/subscriptions-tab.md, "Use on"); absent where the row offers none. */
   useOn?: UseOnOffer;
   onAnswerUseOn?: () => void;
   /**

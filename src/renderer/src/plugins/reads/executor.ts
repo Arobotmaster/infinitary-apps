@@ -40,6 +40,8 @@ export type ReadApi = {
   ) => () => void;
   /** Every read runs again: the source of truth could not replay a gap (docs/view.md). */
   onResync?: (listener: () => void) => () => void;
+  /** Every read whose last run failed runs again (./resync.ts): the link came back, or the person asked. */
+  onRetryFailed?: (listener: () => void) => () => void;
 };
 
 export type ReadListener = {
@@ -157,6 +159,10 @@ export class ReadExecutor {
     let inFlight = false;
     let inFlightLesser = false;
     let dirty = false;
+    // The last read failed and nothing was delivered since: a retry owes the readers a value.
+    let failed = false;
+    // A retry came while a read was under way, which may yet be refused with the link it was asked on.
+    let retry = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Counts every value delivered. A read that started before a pushed
     // value landed resolves to an older snapshot than the subscriber
@@ -171,6 +177,7 @@ export class ReadExecutor {
       epoch += 1;
       current = value;
       hasValue = true;
+      failed = false;
       const shown = this.api.present?.(readName, value, grant) ?? value;
       each((listener) => listener.onValue(shown));
     };
@@ -184,6 +191,7 @@ export class ReadExecutor {
         return;
       }
       inFlight = true;
+      retry = false;
       inFlightLesser = narrows !== undefined && wholeReaders.size === 0;
       const started = epoch;
       const held = entry.held && hasValue && !heldUnfit ? entry.held.of(current) : undefined;
@@ -193,14 +201,15 @@ export class ReadExecutor {
         .then((value) => {
           if (disposed) return;
           if (started !== epoch) {
-            // A push landed first; a reader still waiting for the whole value reads again.
-            if (wantsWhole()) dirty = true;
+            // A push or a repaint landed first; a value a failed read still owes, or a
+            // reader still waiting for the whole value, is read again.
+            if (failed || wantsWhole()) dirty = true;
             return;
           }
           let next = value;
           if (held !== undefined && entry.held) {
             next = entry.held.after(current, value);
-            if (next === current) return;
+            if (next === current && !failed) return;
             if (next === null) {
               // The answer does not fit what is held: read it whole.
               heldUnfit = true;
@@ -208,11 +217,14 @@ export class ReadExecutor {
               return;
             }
           }
-          if (hasValue && sameValue?.(current, next)) return;
+          // Readers told their read failed are told it was read, though nothing moved.
+          if (hasValue && !failed && sameValue?.(current, next)) return;
           deliver(next);
         })
         .catch((caught: unknown) => {
           if (!disposed) {
+            failed = true;
+            if (retry) dirty = true;
             const error: FrameError = {
               code: "read_failed",
               message: caught instanceof Error ? caught.message : String(caught),
@@ -300,6 +312,14 @@ export class ReadExecutor {
       detach.push(() => clearInterval(poll));
     }
     if (this.api.onResync) detach.push(this.api.onResync(schedule));
+    if (this.api.onRetryFailed) {
+      detach.push(
+        this.api.onRetryFailed(() => {
+          if (inFlight) retry = true;
+          else if (failed) schedule();
+        }),
+      );
+    }
 
     const stop = () => {
       if (disposed) return;

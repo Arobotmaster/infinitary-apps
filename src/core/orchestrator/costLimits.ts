@@ -37,6 +37,8 @@ export type CostLimitsHost = {
   raiseCard(card: Card): void;
   /** Take a card down unanswered. */
   takeDown(cardId: string, resolution: string): void;
+  /** The cards open on the stack now. */
+  openCards(): Iterable<Card>;
   /** Deliver what is due on a task's lane now. */
   sweepTaskLane(taskId: string, now: number): Promise<void>;
   /** Run the ready sweep now, so held starts go. */
@@ -295,6 +297,24 @@ export class CostLimits {
     if (!record || !this.options.costLimits?.store.hold(taskId)) return;
     if (overridePasses(record.delivery, "cost-limit", record.delivery?.headSha))
       this.release(taskId);
+  }
+
+  /**
+   * At launch, what a closed task's hold left comes down: its card, whose
+   * every choice is refused once its task closed (`CardActions.act`), and
+   * its saved row, which `heldBy` already skips. A close through `TaskClose`
+   * retires the card, but a version whose program closed itself left it up
+   * (#526), and an unresolved card is restored as it was. Only this owner's
+   * cards: other host cards on a closed task are their owners' to judge.
+   */
+  clearClosed(): void {
+    for (const card of [...this.host.openCards()]) {
+      if (card.author !== "host" || !card.taskId || card.id !== costCardId(card.taskId)) continue;
+      const record = this.options.tasks.get(card.taskId);
+      if (!record || !TaskService.isClosed(record)) continue;
+      this.options.costLimits?.store.clearHold(card.taskId);
+      this.host.takeDown(card.id, "obsolete");
+    }
   }
 
   private release(taskId: string): void {

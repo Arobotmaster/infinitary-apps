@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-only-batch-sweep",
+      "reason": "Repository CI skips desktop checks for phone-only merge batches without changing the apps or their release checks."
+    }
+  ]
+}

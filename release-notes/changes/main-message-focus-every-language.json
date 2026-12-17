@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "main-message-focus-every-language",
+      "kind": "fix",
+      "area": "message-box",
+      "title": "Focus finds the message box in every language",
+      "body": "With a language other than English chosen, the message box now takes focus again when the control you were on goes away, and F6 and ⇧F6 stop on it as one of the window's parts. Before, focus went nowhere in those moments and F6 passed the message box by.",
+      "noPicture": "Nothing new is drawn: the message box looks as before and now takes focus.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

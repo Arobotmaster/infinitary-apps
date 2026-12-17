@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-1832-polish-words",
+      "reason": "Adds the Polish words for the three messages a batched change added for a Windows account with no password (the waiting card's line, the Settings line naming the missing password and the Settings line offering another device to approve), which the Polish language's own note covers."
+    }
+  ]
+}

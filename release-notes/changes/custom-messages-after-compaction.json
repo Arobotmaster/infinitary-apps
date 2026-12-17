@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "custom-messages-after-compaction",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Long tasks on a custom Anthropic Messages connection go on after their conversation is shortened",
+      "body": "On a custom connection that speaks Anthropic's Messages format, a crewmate's long conversation could fail on every turn once it was shortened, because Claude refused the reasoning kept from before the summary. That reasoning is now left out of what the connection sends, so the task carries on. A request such a server refuses now counts as a refusal, and its feed line and the first mate both show the server's own reason: after three alike for the same reason, the task stops retrying and the first mate is offered a fresh conversation or another model.",
+      "noPicture": "Only words change: a refused turn's feed line now ends with the server's own reason.",
+      "noDocsSite": "The docs site does not describe how a custom connection's conversation is shortened or how its failures read.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

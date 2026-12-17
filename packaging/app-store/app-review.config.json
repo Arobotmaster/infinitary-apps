@@ -147,6 +147,15 @@
           "listing",
           "ru.md"
         ]
+      },
+      {
+        "locale": "pl",
+        "sourcePath": [
+          "packaging",
+          "app-store",
+          "listing",
+          "pl.md"
+        ]
       }
     ],
     "screenshotSpecs": [

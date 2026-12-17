@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-conversation-tile-opens-answered-card",
+      "reason": "On Android a tile in the Conversation now opens its card on Home, an answered card included as a past card, and the Conversation comes back on the view it was left on once that card leaves, as on the iPhone; no Android build is released to anyone until the Play setup's first upload, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

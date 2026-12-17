@@ -739,8 +739,16 @@ export type HostMessage =
   /**
    * The document may report its drawing. `latePictures`: the host's pictures can arrive long after the body,
    * so the drawing waits only for the fonts its layout asked for, never for the page's load (INF-1562).
+   * `rebuildAccessibility`: the host's engine can keep stale parts of the body's accessibility tree, so the document
+   * has it rebuilt once, as it first reports its drawing (docs/android.md, "Home").
    */
-  | { fm: typeof FRAME_BRIDGE_VERSION; type: "initialize"; document: string; latePictures?: true }
+  | {
+      fm: typeof FRAME_BRIDGE_VERSION;
+      type: "initialize";
+      document: string;
+      latePictures?: true;
+      rebuildAccessibility?: true;
+    }
   | (FrameResponse & { ok: true; result?: unknown })
   | (FrameResponse & { ok: false; error: FrameError })
   | ({ fm: typeof FRAME_BRIDGE_VERSION; type: "data"; sub: number } & ReadTransfer)

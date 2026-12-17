@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Check what's waiting's mark, a tray, in the dark palette's accent on the app icon's tile; a 108dp layer, drawn inside the 72dp a mask shows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M36,56 H46 L49,61 H59 L62,56 H72 M42,40 H66 L72,56 V65 A3,3 0 0 1 69,68 H39 A3,3 0 0 1 36,65 V56 Z"
+        android:strokeColor="#FF7FDCFF"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

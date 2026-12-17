@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark of .claude/skills/infinitary-design/assets/app-icon.svg, in its own 1024 units. Android masks a 108dp layer
+     to its middle 72dp, so the viewport is 1536 and the art starts 256 in: the tile then fills what the mask shows, and the
+     mark, 852 units across its corner dots, stays inside the 66dp circle no mask cuts. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1536"
+    android:viewportHeight="1536">
+    <group
+        android:translateX="256"
+        android:translateY="256">
+        <path
+            android:pathData="M716,512 L614,688.7 L410,688.7 L308,512 L410,335.3 L614,335.3 Z"
+            android:strokeColor="#3FB0EA"
+            android:strokeWidth="42"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M512,130 L842.8,321 L842.8,703 L512,894 L181.2,703 L181.2,321 Z"
+            android:strokeColor="#7FDCFF"
+            android:strokeWidth="60"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#7FDCFF"
+            android:pathData="M468,130 a44,44 0 1,0 88,0 a44,44 0 1,0 -88,0 Z
+                M798.8,321 a44,44 0 1,0 88,0 a44,44 0 1,0 -88,0 Z
+                M798.8,703 a44,44 0 1,0 88,0 a44,44 0 1,0 -88,0 Z
+                M468,894 a44,44 0 1,0 88,0 a44,44 0 1,0 -88,0 Z
+                M137.2,703 a44,44 0 1,0 88,0 a44,44 0 1,0 -88,0 Z
+                M137.2,321 a44,44 0 1,0 88,0 a44,44 0 1,0 -88,0 Z
+                M466,512 a46,46 0 1,0 92,0 a46,46 0 1,0 -92,0 Z" />
+    </group>
+</vector>

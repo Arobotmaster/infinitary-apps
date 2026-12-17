@@ -172,6 +172,11 @@ jobs:
     needs: paths
     if: ${{ needs.paths.outputs.android == 'true' }}
     name: Pull request · Contributor's Android checks
+    # android.yml's request-replacing job asks to cancel runs, and GitHub refuses a call whose grant is short of any
+    # called job's ask, even one that skips; an outside pull request's token stays read-only whatever this grants.
+    permissions:
+      contents: read
+      actions: write
     uses: ./.github/workflows/android.yml
     with:
       trigger: Pull request

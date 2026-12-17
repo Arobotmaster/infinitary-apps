@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-emulator-stop-limit",
+      "reason": "The Android check's journeys jobs stop their emulator within a minute after the journeys, so an emulator that never exits no longer holds a job to its time limit; only how the project checks its Android app changes."
+    }
+  ]
+}

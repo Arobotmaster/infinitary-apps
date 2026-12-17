@@ -196,7 +196,14 @@ export function phoneTakeOverControls(home: PhoneTakeOverHome) {
           await restart();
           return { ok: true, takeOver };
         case "GET standby-state":
-          return { homeNumber, takeOver, asked, logged: standby?.logged ?? [] };
+          // The journey runner forwards each listed port to the Android emulator, which dials the standby at 127.0.0.1.
+          return {
+            homeNumber,
+            takeOver,
+            asked,
+            logged: standby?.logged ?? [],
+            listens: standby?.entry.listens ?? [],
+          };
         default:
           return undefined;
       }

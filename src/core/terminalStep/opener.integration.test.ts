@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { POWERSHELL_7_MODULE_PATH } from "../../../tests/fixtures/powershell7ModulePath";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { runInTerminal } from "./opener";
 
@@ -115,6 +116,29 @@ describe.skipIf(process.platform === "win32")("opening a step in a terminal", ()
       status: "not-run",
       reason: "closed",
     });
+  });
+
+  // A Windows terminal is Windows PowerShell, which cannot load a module Windows ships when it is
+  // handed the module path PowerShell 7 gives the programs it starts, here the app. The stand-in
+  // terminal keeps what it was handed.
+  it("hands a Windows terminal no module path of PowerShell 7's", async () => {
+    const root = scratchDir("infinitary-terminal-opener-");
+    const record = join(root, "module-path");
+    const program = join(root, "open");
+    writeFileSync(
+      program,
+      `#!/bin/sh\nprintf '%s' "\${PSModulePath-none}" > '${record}'\nprintf 'not-run closed\\n' > "$(dirname "$1")/status"\n`,
+      { mode: 0o700 },
+    );
+    vi.stubEnv("PSModulePath", POWERSHELL_7_MODULE_PATH);
+    try {
+      expect(await runInTerminal(RUN, { platform: "win32", standIn: program, pollMs: 50 })).toEqual(
+        { status: "not-run", reason: "closed" },
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(readFileSync(record, "utf8")).toBe("none");
   });
 
   it("says no terminal opened when the opener fails", async () => {

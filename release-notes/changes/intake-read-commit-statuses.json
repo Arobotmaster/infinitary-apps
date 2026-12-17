@@ -1,0 +1,6 @@
+{
+  "entries": [],
+  "exclusions": [
+    { "id": "intake-read-commit-statuses", "reason": "Repo rule only: docs/outside-intake.md names the commit status read the Outside intake round takes a pull request's two required statuses from, since their workflows' check runs pass even when the status fails; no app behavior changes." }
+  ]
+}

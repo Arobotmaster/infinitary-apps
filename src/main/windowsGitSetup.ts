@@ -5,6 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { windowsPowerShellEnv } from "@core/storage/ownerOnly";
 import {
   findWindowsGit,
   GIT_FOR_WINDOWS,
@@ -156,7 +157,10 @@ export function readSignature(
           "$s = Get-AuthenticodeSignature -LiteralPath $env:INFINITARY_GIT_SETUP; " +
             "@{ status = [string]$s.Status; subject = [string]$s.SignerCertificate.Subject } | ConvertTo-Json -Compress",
         ],
-        { env: { ...env, INFINITARY_GIT_SETUP: file }, windowsHide: true },
+        {
+          env: { ...windowsPowerShellEnv(env, powershell), INFINITARY_GIT_SETUP: file },
+          windowsHide: true,
+        },
       );
       let out = "";
       child.stdout.on("data", (chunk) => {

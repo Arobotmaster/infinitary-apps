@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "android-swipe-to-decide",
+      "reason": "The Android app gains Swipe to decide, as on the iPhone: a switch under Settings, Appearance, off by default, turns Home's cards into a deck answered by throwing them sideways with a 4-second Undo; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

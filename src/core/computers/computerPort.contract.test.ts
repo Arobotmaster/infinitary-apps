@@ -196,6 +196,8 @@ async function homeWorld(prefix: string) {
             : undefined,
         speeds: () => undefined,
         speedExpiresAt: () => undefined,
+        servedSpeed: () => undefined,
+        noteServedSpeed: () => {},
       },
       settings,
       slots: { forgetProvider: () => {}, reconcile: () => {} },

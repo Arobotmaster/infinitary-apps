@@ -869,6 +869,37 @@ describe("the command the window starts, on Windows", () => {
     expect(runAgentAtLogin(context)).toBe(false);
   });
 
+  // INF-13729's finding 2: a move sets Start at login on the new computer, then starts the first mate.
+  it("answers Start at login once Task Scheduler took the task, so a start after it registers it last", async () => {
+    const { context } = windows();
+    let took = () => {};
+    const taking = new Promise<void>((resolve) => {
+      took = resolve;
+    });
+    let answered = false;
+    const set = setRunAgentAtLogin(
+      {
+        ...context,
+        schtasks: Object.assign(
+          async () => {
+            await taking;
+            return { ok: true, output: "SUCCESS" };
+          },
+          { lookup: async () => "there" as const },
+        ),
+      } as RunAgentContext,
+      true,
+    ).then(() => {
+      answered = true;
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(answered).toBe(false);
+    took();
+    await set;
+    expect(await startRunAgent(context)).toBe("running");
+    expect(runAgentAtLogin(context)).toBe(true);
+  });
+
   it("registers the task again for a program that moved, keeping start-at-boot's settings and trigger", async () => {
     const { context } = windows();
     const file = runTaskFile(context.dataDir);

@@ -20,11 +20,13 @@ import { appPathsFor } from "../paths";
 import type { AccountVault } from "../pi/accountVault";
 import { PiAccountBackend } from "../pi/piAccountBackend";
 import { PiAuthService } from "../pi/piAuth";
+import { standInProviders } from "../pi/providerAddress";
 import { quotaEntryForPiProvider } from "../quota/auth";
 import { stampSnapshot } from "../quota/creditsSwitch";
 import { createQuotaHttp, type QuotaHttp } from "../quota/http";
 import { PushedQuotaStore, pushedProviderViews } from "../quota/pushedQuota";
 import { mergeStaleProviders } from "../quota/quotaService";
+import { readStandIns } from "../standIns";
 
 /**
  * A computer that runs work's own sign-ins (docs/helper.md, "Its own
@@ -64,6 +66,8 @@ export type ComputerAccounts = {
   antigravityMoved?: () => AntigravityMoved | undefined;
   speedCapabilities?: (accountId: string, id: string) => readonly CrewSpeed[] | undefined;
   speedExpiresAt?: (accountId: string, id: string) => number | undefined;
+  /** Keeps a faster crew reply's served speed for the sign-ins report (`ServedModels.noteServedSpeed`). */
+  noteServedSpeed?: (accountId: string, id: string, speed: CrewSpeed) => void;
   /** What this computer can sign in to, with why it cannot (Claude Code not installed). */
   providers: () => ProviderView[];
   /**
@@ -155,6 +159,9 @@ export async function startComputerAccounts(
   const now = options.now ?? Date.now;
   const accountsDir = join(options.dataDir, "accounts");
   const baseDir = join(options.dataDir, "pi-base");
+  const standIns = readStandIns(options.packaged ?? false, process.env);
+  // Before the first Pi runtime here, as the home does (`createServices`).
+  standInProviders(standIns.providerOrigin);
   const base = await PiAuthService.create({
     authDir: baseDir,
     authPath: join(baseDir, "auth.json"),
@@ -228,7 +235,16 @@ export async function startComputerAccounts(
   const words = sensor.pushedWords(pushed);
   const fetch = sensor.reading(
     sensor.sensor({
-      http: options.http ?? createQuotaHttp(),
+      // The stand-in allowance addresses an unpackaged run names, as the
+      // home's own (`startHomeQuota`), for the real transport alone: a test
+      // that stands in its own `http` already holds every request, at the
+      // providers' own addresses.
+      ...(options.http
+        ? { http: options.http }
+        : {
+            http: createQuotaHttp(),
+            ...(standIns.quotaEndpoints ? { endpoints: standIns.quotaEndpoints } : {}),
+          }),
       overlay: words.overlay,
       refusalEnded: words.refusalEnded,
       pushed: (at) =>

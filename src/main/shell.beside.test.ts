@@ -977,19 +977,34 @@ describe("the window beside a command's first mate", () => {
     expect(at.startCore).not.toHaveBeenCalled();
   });
 
+  // Outside report #1012: beside the command its own agent started, Settings' Your first mates
+  // greyed out Join by its address while the shell joined by an address there. The list offers
+  // it wherever the shell does (docs/view.md, "Joining by its address").
+  it("lists Join by its address beside the command it started, where the shell joins by one", async () => {
+    const command = commandRun();
+    await command.open().settled();
+    const at = besideShell(command.doorDir, { starts: true });
+    await at.start();
+    expect(at.shell.followsAdded()).toMatchObject({ joins: true });
+    expect(at.shell.firstMatesView().joinsByAddress).toBe(true);
+  });
+
   // The review of INF-5409: joining reads the owned run once, so a command that ends between the
   // check and the stop leaves a stop for that run alone, never one for whatever runs there next.
   it("stops only the run it read as its own, even when that run ends as it joins", async () => {
     const pro = await otherMac();
     const command = commandRun();
     await command.open().settled();
-    const reads = [OWNED];
+    // The Your first mates list reads the run too, so the run ends only once the join has read it.
+    let reads: OwnedRun[] | null = null;
     const at = besideShell(command.doorDir, {
       starts: true,
-      ownedRun: () => reads.shift() ?? null,
+      ownedRun: () => (reads ? (reads.shift() ?? null) : OWNED),
     });
     await at.start();
-    await expect(at.shell.join(await pro.link())).resolves.toEqual({ ok: true });
+    const link = await pro.link();
+    reads = [OWNED];
+    await expect(at.shell.join(link)).resolves.toEqual({ ok: true });
     await expect.poll(() => at.shell.thisMac().role).toBe("view");
     expect(at.starter.stop.mock.calls).toEqual([[{ forget: true, run: OWNED }]]);
     expect(at.starter.stopped).toEqual([OWNED]);
@@ -1017,6 +1032,7 @@ describe("the window beside a command's first mate", () => {
       pastes: true,
       outside: false,
     });
+    expect(at.shell.firstMatesView().joinsByAddress).toBe(false);
     await expect(at.shell.joinAt("kun@studio")).resolves.toEqual({ refused: "failed" });
     await grantFrom(pro, workDir);
     expect(await at.shell.followAdded()).toBe(false);

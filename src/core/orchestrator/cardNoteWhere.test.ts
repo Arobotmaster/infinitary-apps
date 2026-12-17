@@ -162,6 +162,32 @@ describe("a note names its place in words (INF-11399 part note-place-words)", ()
     });
   });
 
+  it("finds a whole table row by its cells' words apart, or run together as an older view sends them", () => {
+    // The row is written over lines, with a cell's words spaced twice and one cell empty.
+    const card = {
+      ...PICKS_CARD,
+      body:
+        "<h3>Last run</h3><table><tbody><tr><td>Unit tests</td><td>Passed</td></tr>" +
+        "<tr>\n<td>Browser  tests</td>\n<td></td><td>Failed</td></tr></tbody></table>",
+    } as Card;
+    const index = cardNavigationParts(card.body).findIndex((part) => part.key.includes("Browser"));
+    const row = (excerpt: string): CardNote => ({
+      ...noteOn(card, index, "", 1),
+      kind: "table row",
+      excerpt,
+      span: undefined,
+    });
+    const [apart] = withNoteWhere(card, [row("Browser tests · Failed")]);
+    expect(apart?.where).toEqual({ found: true, heading: "Last run" });
+    expect(pointedAtLines(apart ? [apart] : [])[1]).toContain(
+      `- table row "Browser tests · Failed", body line 1, under heading "Last run"`,
+    );
+    const [together] = withNoteWhere(card, [row("\nBrowser  tests\nFailed")]);
+    expect(together?.where).toEqual({ found: true, heading: "Last run" });
+    const [other] = withNoteWhere(card, [row("Browser tests · Linux · Failed")]);
+    expect(other?.where).toEqual({ found: false, why: "moved" });
+  });
+
   it("says the place was not found when the part is gone or its characters moved", () => {
     const card = { ...PICKS_CARD } as Card;
     const note = noteOn(card, 3, "Start a plan now", 1);

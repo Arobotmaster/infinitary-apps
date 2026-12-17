@@ -8,13 +8,13 @@ import Testing
 /// URLSession; the computer it hands the return to is a stand-in that records what it was given.
 @Suite struct PhoneSignInReturnTests {
     @Test func handsTheBrowsersReturnToTheComputerAndAnswersItsPage() async throws {
-        let port = try freePort()
         let given = Given()
-        let listener = try #require(await PhoneSignInReturnListener.start(port: port) { path in
+        let listener = try #require(await PhoneSignInReturnListener.start(port: systemChosen) { path in
             await given.add(path)
             return PhoneSignInAnswer(status: 200, page: "<p>Signed in to Google</p>")
         })
         defer { listener.stop() }
+        let port = try #require(listener.port)
         let (body, response) = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)/?state=s1&code=4%2F0Aan&scope=email")!)
         #expect((response as? HTTPURLResponse)?.statusCode == 200)
         #expect(String(decoding: body, as: UTF8.self) == "<p>Signed in to Google</p>")
@@ -22,23 +22,23 @@ import Testing
     }
 
     @Test func passesOnTheComputersRefusal() async throws {
-        let port = try freePort()
-        let listener = try #require(await PhoneSignInReturnListener.start(port: port) { _ in
+        let listener = try #require(await PhoneSignInReturnListener.start(port: systemChosen) { _ in
             PhoneSignInAnswer(status: 404, page: "<p>Not this sign-in's return</p>")
         })
         defer { listener.stop() }
+        let port = try #require(listener.port)
         let (_, response) = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)/?state=other&code=c")!)
         #expect((response as? HTTPURLResponse)?.statusCode == 404)
     }
 
     @Test func refusesAnythingButGetAndPassesNothingOn() async throws {
-        let port = try freePort()
         let given = Given()
-        let listener = try #require(await PhoneSignInReturnListener.start(port: port) { path in
+        let listener = try #require(await PhoneSignInReturnListener.start(port: systemChosen) { path in
             await given.add(path)
             return PhoneSignInAnswer(status: 200, page: "")
         })
         defer { listener.stop() }
+        let port = try #require(listener.port)
         var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/?state=s&code=c")!)
         request.httpMethod = "POST"
         request.httpBody = Data("code=c".utf8)
@@ -82,9 +82,6 @@ private func listeningSocket() throws -> (socket: Int32, port: UInt16) {
     return (socket, UInt16(bigEndian: address.sin_port))
 }
 
-/// A port free now: one the system chose, given back.
-private func freePort() throws -> UInt16 {
-    let held = try listeningSocket()
-    close(held.socket)
-    return held.port
-}
+/// Asks for a port of the system's choice, which the listener then holds. A number a plain socket picked and gave back
+/// will not do: another socket can take it first, and Network.framework refuses some ports a plain socket binds.
+private let systemChosen: UInt16 = 0

@@ -1,6 +1,5 @@
 import type { AccountView } from "@shared/accounts";
 import {
-  AUTOMATION_UNREADABLE,
   type AutomationList,
   type AutomationRule,
   type AutomationRun,
@@ -457,9 +456,9 @@ export function automationPage(input: { list: AutomationList; home: string }): P
   const unreadable = list.state === "unavailable";
   const running = list.rules.filter((rule) => rule.state === "enabled").length;
   return {
-    summary: automationSummary(list.rules, unreadable).join(" · "),
+    summary: automationSummary(list.rules, unreadable),
     lead: m.settingsPhoneAutomationLead(),
-    ...(unreadable ? { unreadable: AUTOMATION_UNREADABLE } : {}),
+    ...(unreadable ? { unreadable: m.settingsAutomationUnreadable() } : {}),
     rules: list.rules.map((rule) => {
       const action = ruleAction(rule);
       return {
@@ -1098,6 +1097,7 @@ export function runbooksPage(input: { books: RunbookView[]; home: string }): Pho
     ...(book.error ? { error: book.error } : {}),
     // The phone's row has one line beside a runbook it cannot switch: the policy's words ride it.
     ...(book.policyOff && !book.error ? { error: m.settingsRunbooksPersonalPolicy() } : {}),
+    ...(book.policyBlocked && !book.error ? { error: m.settingsRunbooksBlockedPolicy() } : {}),
     ...(book.policyLocked && !book.error
       ? {
           error: m.settingsPolicyRefused({

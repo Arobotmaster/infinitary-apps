@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "board-bounded-check-split",
+      "reason": "Tests only: the bounded check of a board built a page per turn runs its 215 cases as five tests, one per write, so each fits the unit test time limit on a loaded Linux check; nothing in the app changes."
+    }
+  ]
+}

@@ -102,7 +102,7 @@ for (const order of ["left out, then base moved", "base moved, then left out"] a
  * the first part's repair is accepted: the first part approved, the second
  * built and approved on it, then the default branch moved and the first part
  * brought onto it with its own words changed. The second part's checkout is
- * current.
+ * current, and its approved version is on the origin its replay pushes to.
  */
 function chainRepo() {
   const cwd = scratchDir("infinitary-follow-base-");
@@ -122,6 +122,10 @@ function chainRepo() {
   const firstApproved = commit("first.txt", "first", chainTitle("first"));
   git("checkout", "-q", "-b", "second");
   const secondApproved = commit("second.txt", "second", chainTitle("second"));
+  const hosted = scratchDir("infinitary-follow-base-origin-");
+  git("init", "-q", "--bare", hosted);
+  git("remote", "add", "origin", hosted);
+  git("push", "-q", "origin", "second");
   git("checkout", "-q", "main");
   commit("dial.txt", "dial", "chore: add the dial");
   git("checkout", "-q", "first");

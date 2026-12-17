@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
+import type { CutOff } from "@shared/authFailure";
 import type { WorkShape } from "@shared/routingPolicy";
 import { describe, expect, it } from "vitest";
 import type { AgyScenario } from "../../../tests/helpers/agyStandIn";
@@ -22,6 +23,7 @@ import { AntigravityHome } from "./antigravityHome";
 import { antigravityAvailableModels } from "./antigravityModels";
 import { ANTIGRAVITY_WORDS } from "./antigravitySession";
 import type { UsageRead } from "./antigravityUsage";
+import { parseGeminiLimits, parseUsageReport } from "./usageReport";
 
 /**
  * Intent: INF-7957's approved plan restores Antigravity crewmates "so saved
@@ -290,5 +292,226 @@ describe("a new Antigravity account on this computer", () => {
     });
     expect(events.map((event) => event.type)).not.toContain("turn_failed");
     expect(events.at(-1)).toEqual({ type: "turn_closed", text: "Tidied the notes." });
+  });
+});
+
+/**
+ * Intent: INF-14321 - an Antigravity account that reaches a plan limit,
+ * five-hour or weekly, gets no crewmate turns until that limit resets,
+ * though the program never sends the protocol's refusal stop, and no
+ * account is held on ordinary words that only look like a limit. The
+ * program's two real forms are INF-11837's read of agy 1.5.25 and 1.5.26: a
+ * failed step's message chunk then `end_turn`, or a -32603 prompt error.
+ * The usage report is the program's real capture
+ * (`tests/fixtures/antigravity/usage-report.json`) with its resets moved
+ * ahead of today and, for a paid plan, the five-hour Gemini limit Google's
+ * /usage page documents; its window name is not published, so the bucket
+ * carries a stand-in name the meter does not show.
+ */
+describe("an Antigravity account that reaches a plan limit", () => {
+  const HOUR = 3_600_000;
+
+  /** The program's usage report as `agy -p /usage` prints it, with the Gemini limits' left and resets given. */
+  function usageReport(
+    left: { weekly: number; fiveHour?: number },
+    resets: { weekly: number; fiveHour?: number },
+  ) {
+    const report = JSON.parse(readFileSync("tests/fixtures/antigravity/usage-report.json", "utf8"));
+    const [gemini] = report.command.data.groups;
+    gemini.buckets[0].remaining_fraction = left.weekly;
+    gemini.buckets[0].reset_time = printed(resets.weekly);
+    if (left.fiveHour !== undefined) {
+      gemini.buckets.push({
+        id: "gemini-five-hour",
+        name: "Five Hour Limit Remaining",
+        window: "five-hour-as-yet-unseen",
+        remaining_fraction: left.fiveHour,
+        reset_time: printed(resets.fiveHour ?? 0),
+      });
+    }
+    return JSON.stringify(report);
+  }
+
+  /** The usage read's answer to a printed report, as `readUsageReport` reads it. */
+  function readOf(stdout: string): UsageRead {
+    const windows = parseUsageReport(stdout, Date.now());
+    const limits = parseGeminiLimits(stdout);
+    if (!windows) return { status: "unreadable", detail: "no plan windows" };
+    return { status: "ok", windows, ...(limits ? { limits } : {}) };
+  }
+
+  /** A time the report names, in whole seconds as the program prints them. */
+  const ahead = (ms: number) => Math.floor(Date.now() / 1000) * 1000 + ms;
+  const printed = (at: number) => new Date(at).toISOString().replace(".000Z", "Z");
+
+  async function limitWorld(scenario: AgyScenario, first: string) {
+    const vault = accountVault();
+    await vault.status(SAVED_ID);
+    const { quota, selector, placed, router } = routing(vault);
+    const model = router.preview("tidy the notes", UNCLEAR, { placed })?.result.choice?.id ?? "";
+    const offered = programChoice("model");
+    const agy = program({
+      models: offered.options.map((option) => ({ id: option.value, name: option.name })),
+      currentModel: offered.currentValue,
+      ...scenario,
+    });
+    let report = first;
+    let reads = 0;
+    const home = new AntigravityHome({
+      launch: agy.launch,
+      home: agy.person,
+      readUsage: async () => {
+        reads += 1;
+        return readOf(report);
+      },
+    });
+    const hold = (id: string, cutOff: CutOff) =>
+      recordCutOff(
+        {
+          providerOf: (accountId) => vault.get(accountId)?.providerId,
+          latest: () => undefined,
+          // The sensor reads the weekly window alone, as the meter shows it.
+          sensedLeft: () => 97.8,
+          hold: (accountId, held, seen) => vault.noteCutOff(accountId, held, seen),
+          holding: (accountId) => vault.cutOff(accountId)?.class === "no_headroom",
+          refuse: () => {},
+          refresh: () => {},
+        },
+        id,
+        cutOff,
+        Date.now(),
+      );
+    home.connect(vault, { record: () => {} }, quota, hold, {
+      served: { refresh: async () => undefined },
+      accountsDir: scratchDir("infinitary-vault-"),
+    });
+    const session = await home.sessions("9.9.9-test", { refresh: async () => undefined }).open(
+      codingSpec({
+        binding: { backend: "antigravity", accountId: SAVED_ID },
+        cwd: agy.cwd,
+        recordDir: agy.recordDir,
+        model: { provider: ANTIGRAVITY_PROVIDER_ID, id: model },
+      }),
+    );
+    const events: SessionEvent[] = [];
+    session.subscribe((event) => {
+      events.push(event);
+      // The host records a failed turn's cut-off on its account (`crewToolHooks`).
+      if (event.type === "turn_failed" && event.cutOff) hold(SAVED_ID, event.cutOff);
+    });
+    return {
+      vault,
+      home,
+      session,
+      events,
+      reads: () => reads,
+      prints: (next: string) => {
+        report = next;
+      },
+      // Whether the account serves crewmate work now (`AccountSelector.serving`).
+      serves: () => selector.serving(SAVED_ID),
+      prompt: async (...texts: string[]) => {
+        try {
+          for (const text of texts) await session.prompt(text);
+        } finally {
+          session.dispose();
+          await session.closed();
+        }
+      },
+    };
+  }
+
+  it("holds the account until the five-hour limit's reset when the program ends the turn on its failed step", async () => {
+    const resets = { weekly: ahead(100 * HOUR), fiveHour: ahead(2 * HOUR) };
+    const world = await limitWorld(
+      {
+        turns: [[{ say: "Reading the notes first." }, { errorStep: "5-hour usage limit reached" }]],
+      },
+      usageReport({ weekly: 0.978, fiveHour: 0 }, resets),
+    );
+    expect(world.serves()).toBe(true);
+    await world.prompt("Tidy the notes.");
+
+    expect(world.events).toContainEqual({
+      type: "turn_failed",
+      taskId: expect.any(String),
+      error: ANTIGRAVITY_WORDS.spent,
+      cutOff: { class: "no_headroom", resetsAt: resets.fiveHour },
+    });
+    // The notice is no finished turn's closing words, so it is never taken as a result.
+    expect(world.events.at(-1)).toEqual({ type: "turn_closed" });
+    expect(world.vault.cutOff(SAVED_ID)).toMatchObject({ class: "no_headroom" });
+    expect(world.serves()).toBe(false);
+
+    // A reading with the five-hour limit still spent keeps the hold, though the weekly has room.
+    await world.home.press();
+    expect(world.vault.cutOff(SAVED_ID)?.class).toBe("no_headroom");
+    // The reading that shows it back ends the hold before its reset.
+    world.prints(usageReport({ weekly: 0.978, fiveHour: 1 }, resets));
+    await world.home.press();
+    expect(world.vault.cutOff(SAVED_ID)).toBeUndefined();
+    expect(world.serves()).toBe(true);
+  });
+
+  it("holds the account until the weekly reset when the program answers the prompt with its error", async () => {
+    const weekly = ahead(100 * HOUR);
+    const world = await limitWorld(
+      { turns: [[{ promptError: "weekly usage limit reached" }]] },
+      usageReport({ weekly: 0 }, { weekly }),
+    );
+    await world.prompt("Tidy the notes.");
+
+    expect(world.events).toContainEqual(
+      expect.objectContaining({
+        type: "turn_failed",
+        cutOff: { class: "no_headroom", resetsAt: weekly },
+      }),
+    );
+    expect(world.vault.cutOff(SAVED_ID)).toMatchObject({ class: "no_headroom" });
+    expect(world.serves()).toBe(false);
+  });
+
+  it("holds nothing on the model's own words, even while the report shows the limit spent", async () => {
+    const world = await limitWorld(
+      { turns: [[{ say: "The notes say:\n\u26a0 5-hour usage limit reached." }]] },
+      usageReport(
+        { weekly: 0.978, fiveHour: 0 },
+        { weekly: ahead(100 * HOUR), fiveHour: ahead(2 * HOUR) },
+      ),
+    );
+    await world.prompt("Quote the notes.");
+
+    expect(world.events.map((event) => event.type)).not.toContain("turn_failed");
+    expect(world.events.at(-1)).toEqual({
+      type: "turn_closed",
+      text: "The notes say:\n\u26a0 5-hour usage limit reached.",
+    });
+    expect(world.vault.cutOff(SAVED_ID)).toBeUndefined();
+  });
+
+  it("holds nothing when the program's failed step or error meets a report with room", async () => {
+    const world = await limitWorld(
+      {
+        turns: [
+          [{ errorStep: "5-hour usage limit reached" }],
+          [{ promptError: "weekly usage limit reached" }],
+        ],
+      },
+      usageReport(
+        { weekly: 0.978, fiveHour: 0.4 },
+        { weekly: ahead(100 * HOUR), fiveHour: ahead(2 * HOUR) },
+      ),
+    );
+    const before = world.reads();
+    await world.prompt("Go on.", "Go on.");
+
+    // Each failed form asked the report once.
+    expect(world.reads() - before).toBeGreaterThanOrEqual(2);
+    expect(world.events.filter((event) => event.type === "turn_failed")).toEqual([
+      expect.objectContaining({ error: "weekly usage limit reached" }),
+    ]);
+    expect(world.events.some((event) => event.type === "turn_failed" && event.cutOff)).toBe(false);
+    expect(world.vault.cutOff(SAVED_ID)).toBeUndefined();
+    expect(world.serves()).toBe(true);
   });
 });

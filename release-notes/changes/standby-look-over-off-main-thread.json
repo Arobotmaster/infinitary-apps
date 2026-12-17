@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "standby-look-over-off-main-thread",
+      "kind": "fix",
+      "area": "devices",
+      "title": "No more long pauses while another computer keeps a copy of your first mate",
+      "body": "While another computer keeps a copy of your first mate, this computer looks over every file of your first mate's record once a minute for changes it may have missed. On a large record that look made the app stop answering clicks and keys for seconds at a time. It now looks on a separate thread, so the app keeps answering, and each look starts a minute after the last one ends.",
+      "noPicture": "The fix changes where a background look runs, not how any view looks.",
+      "noDocsSite": "No docs site page describes how a computer that keeps a copy looks for changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

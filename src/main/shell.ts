@@ -726,9 +726,10 @@ export class Shell {
     return {
       shown,
       rows,
+      // `joinable` holds as this computer's own first mate and beside a command its starter
+      // owns, which `joinAt` accepts too (outside report #1012).
       joinsByAddress:
-        (this.mode?.kind === "home" && this.joins.joinable()) ||
-        (this.mode?.kind === "view" && this.options.signIn !== undefined),
+        this.joins.joinable() || (this.mode?.kind === "view" && this.options.signIn !== undefined),
       keeps: this.keepsNow,
     };
   }

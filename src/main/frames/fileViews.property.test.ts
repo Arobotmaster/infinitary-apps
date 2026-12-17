@@ -15,6 +15,12 @@ import { answerFrameRequest } from "./frameProtocol";
  * and a PDF's view answers no file address at all, across any order of
  * opening, closing, replacing a kept copy and asking any address.
  *
+ * And the rule a reported bug broke: "an answer carries every byte of the
+ * range asked, to its end". Chromium's player reads no Content-Range on this
+ * scheme and takes an answer's length as the rest of the file, so an answer
+ * cut short of the range ended a recording there, two seconds into a 5 MB
+ * one.
+ *
  * Why a property test: the requests are addresses and byte ranges, too many
  * to run every one, and the rule is about values the frame scheme answers,
  * not about an order of actors a spec check would explore.
@@ -61,7 +67,7 @@ describe("formal verification: a file view reaches only the one file it opened",
   it(`holds across ${RUNS} generated runs of ${STEPS} steps (seed ${SEED})`, async () => {
     const rng = random(SEED);
     // How far the generated runs reached, so a run that only met refusals cannot pass.
-    const reached = { files: 0, documents: 0, refused: 0, pdfAsked: 0, cut: 0 };
+    const reached = { files: 0, documents: 0, refused: 0, pdfAsked: 0, cut: 0, crossed: 0 };
     for (let run = 0; run < RUNS; run++) {
       const kept: Record<string, Buffer> = { ...KEPT };
       const read = async (_card: string, file: string, offset: number): Promise<CardFilePiece> => {
@@ -82,7 +88,7 @@ describe("formal verification: a file view reaches only the one file it opened",
         () => (run * 1000 + minted++).toString(16).padStart(32, "0"),
       );
       // What the test knows on its own: each open view's file as it was when opened, and its kind.
-      const opened = new Map<string, { copy: Buffer; pdf: boolean }>();
+      const opened = new Map<string, { name: string; copy: Buffer; pdf: boolean }>();
       const ever: string[] = [];
       for (let step = 0; step < STEPS; step++) {
         const roll = rng.next();
@@ -90,7 +96,7 @@ describe("formal verification: a file view reaches only the one file it opened",
           const name = rng.pick(Object.keys(kept));
           const view = await views.open("card", name);
           if (!("refused" in view)) {
-            opened.set(view.id, { copy: kept[name] as Buffer, pdf: view.kind === "pdf" });
+            opened.set(view.id, { name, copy: kept[name] as Buffer, pdf: view.kind === "pdf" });
             ever.push(view.id);
             // The open view's document admits its own file address and no other view's.
             const document = await answerFrameRequest(view.url, hosts(views));
@@ -117,12 +123,23 @@ describe("formal verification: a file view reaches only the one file it opened",
           const url = rng.next() < 0.4 ? fileViewFileUrl(id) : rng.pick(addresses(id));
           const size = 3 * CARD_FILE_PIECE_BYTES;
           const start = rng.int(size);
-          const range = rng.pick([
-            null,
-            `bytes=${start}-`,
-            `bytes=${start}-${start + rng.int(CARD_FILE_PIECE_BYTES)}`,
-            `bytes=-${rng.int(4096) + 1}`,
-            "bytes=0-0",
+          const span = rng.int(CARD_FILE_PIECE_BYTES);
+          const suffix = rng.int(4096) + 1;
+          // Each ask with the first and last byte it asks of a file of `bytes`, worked out from HTTP's words.
+          const { range, first, last } = rng.pick([
+            { range: null, first: () => 0, last: (bytes: number) => bytes - 1 },
+            { range: `bytes=${start}-`, first: () => start, last: (bytes: number) => bytes - 1 },
+            {
+              range: `bytes=${start}-${start + span}`,
+              first: () => start,
+              last: (bytes: number) => Math.min(start + span, bytes - 1),
+            },
+            {
+              range: `bytes=-${suffix}`,
+              first: (bytes: number) => Math.max(0, bytes - suffix),
+              last: (bytes: number) => bytes - 1,
+            },
+            { range: "bytes=0-0", first: () => 0, last: () => 0 },
           ]);
           const method = rng.pick(["GET", "GET", "GET", "HEAD", "POST"]);
           const answer = await answerFrameRequest(url, hosts(views), undefined, {
@@ -163,11 +180,26 @@ describe("formal verification: a file view reaches only the one file it opened",
           expect(
             answer.headers.get("content-range")?.endsWith(`/${view.copy.length}`) ?? true,
           ).toBe(true);
+          // Every byte of the range asked, to its end: the answer says so before
+          // its first byte, and only a copy replaced under the view cuts it.
+          const wanted = { first: first(view.copy.length), last: last(view.copy.length) };
+          const length = wanted.last - wanted.first + 1;
+          expect(answer.headers.get("content-length"), `${url} ${range}`).toBe(String(length));
+          if (range)
+            expect(answer.headers.get("content-range"), `${url} ${range}`).toBe(
+              `bytes ${wanted.first}-${wanted.last}/${view.copy.length}`,
+            );
+          if (cut) expect(kept[view.name], `${url} ${range} was cut`).not.toBe(view.copy);
+          else expect(body.length, `${url} ${range}`).toBe(length);
+          if (!cut && body.length > CARD_FILE_PIECE_BYTES - (from % CARD_FILE_PIECE_BYTES))
+            reached.crossed++;
         }
       }
     }
+    // Only the walkthrough runs past one piece, so fewer answers cross one.
+    const fewest: Record<string, number> = { cut: 0, crossed: 20 };
     for (const [what, count] of Object.entries(reached))
-      expect(count, what).toBeGreaterThan(what === "cut" ? 0 : 50);
+      expect(count, what).toBeGreaterThan(fewest[what] ?? 50);
   });
 });
 

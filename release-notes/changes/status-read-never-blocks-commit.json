@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "status-read-never-blocks-commit",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Your own commits no longer fail while the app checks your project folder",
+      "body": "If you committed in a project's folder at the moment the app was checking it for unsaved changes, such as right after a change merged, your commit could fail with an index.lock error. The app now checks the folder without locking it.",
+      "noPicture": "The check runs in the background and shows nothing on screen.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -19,7 +19,8 @@ export const DECISION_APPROVAL_VERSION = 2;
  * switch here before any model or key is read. Adding a use is adding an
  * entry: its kind says how it is switched, and `approval` says which
  * approval screen a Jev or OpenRouter approval must have seen before this
- * use reaches that model.
+ * use reaches that model. The typecheck then asks for its answers' words on
+ * the Decisions row (`decisionAnswerWords.ts`).
  *
  * A program's ask() is not a use: it asks for JSON in a shape it chooses,
  * which a decision model cannot be relied on to give, so it is answered by
@@ -48,6 +49,7 @@ export const DECISION_USE_IDS = [
   "tags",
   "inside-job",
   "action-review",
+  "merge",
 ] as const;
 export type DecisionUseId = (typeof DECISION_USE_IDS)[number];
 
@@ -172,6 +174,13 @@ export const DECISION_USES: readonly DecisionUse[] = [
         englishOf(said("settingsDecisionUseInsideJobCost")),
       ],
     },
+  },
+  {
+    id: "merge",
+    name: englishOf(said("settingsDecisionUseMergeName")),
+    reads: englishOf(said("settingsDecisionUseMergeReads")),
+    kind: "default-on",
+    approval: DECISION_APPROVAL_VERSION,
   },
   {
     id: "action-review",

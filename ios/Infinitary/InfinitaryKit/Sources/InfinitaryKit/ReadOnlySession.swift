@@ -74,15 +74,15 @@ import Observation
     @ObservationIgnored private var syncedBoard: PhoneBoard?
     @ObservationIgnored private var syncedTurn: PhoneLastTurn?
     /// The captain's changes this phone already shows and its computer has not yet confirmed, in the order sent.
-    public private(set) var ledger = PhoneIntentLedger()
+    public internal(set) var ledger = PhoneIntentLedger()
     /// Why a change shown at the tap was taken back: the home refused it, or could not confirm it after reconnecting.
     public var changeNotice: PhoneChangeNotice?
     /// INF-2553, the captain's pick: an iPhone on its side shows no notice pill, so the same words stay on the place's
     /// own line (`PhoneIntent.place`) until that place's next change or the upright pill shows them, never cleared unseen.
-    public private(set) var takenBack: [String: String] = [:]
-    @ObservationIgnored private var restorers: [Int: @MainActor () -> Void] = [:]
+    public internal(set) var takenBack: [String: String] = [:]
+    @ObservationIgnored var restorers: [Int: @MainActor () -> Void] = [:]
     /// Each welcome counts, so a change whose result was lost is settled by a snapshot read after the next one.
-    @ObservationIgnored private var welcomes = 0
+    @ObservationIgnored private(set) var welcomes = 0
     /// The journal's newest push when the last welcome came: the pushes up to it are replayed catch-up.
     @ObservationIgnored private var welcomeSeq = 0
     /// Only the home's busy snapshot or numbered firstmate_state event establishes a conversational turn.
@@ -717,48 +717,10 @@ import Observation
         notified = Dictionary(uniqueKeysWithValues: live.map { ($0.id, $0.awaiting != nil) })
         awaited = Set(snapshot.filter { $0.awaiting == "answer" || ($0.awaiting != nil && awaited.contains($0.id)) }.map(\.id))
         primed = true
+        // The computer's Notifications switch covers only computers; this notice follows the phone alone.
         guard let newest = news.last, contact == "in-reach" else { return }
-        let current = generation
-        Task {
-            let enabled = try? await request(.notifications, as: Bool.self)
-            guard enabled == true, current == generation, contact == "in-reach" else { return }
-            // A new card the stage drew while this question was out is already read.
-            if let current = cards.first(where: { $0.id == newest.id }), (sharedCardSeen || !reply) && hasSeen(current) { return }
-            notice = PhoneNotice(cardID: newest.id, title: newest.title, reply: reply)
-        }
-    }
-
-    // MARK: INF-2553, the captain's direction B: every tap shows at once and settles on the home's evidence.
-
-    /// Sends a card change and shows it at once. A refusal takes it back with the home's words in `changeNotice` and
-    /// runs `restore`; a lost result keeps it shown until a snapshot read after reconnecting settles it. Nothing is
-    /// queued or sent again.
-    @discardableResult
-    public func change(_ kind: PhoneIntent.Kind, _ channel: PhoneCardRequest, _ args: [PhoneJSON],
-                       restore: (@MainActor () -> Void)? = nil) async throws -> PhoneJSON {
-        let id = begin(kind, restore)
-        do {
-            let result = try await ask(channel, args)
-            if let refusal = result["refusal"].text { refuse(id, refusal); throw PhoneRequestError(refusal) }
-            accept(id)
-            if channel == .act { noteUsage(.cardAnswered) }
-            return result
-        } catch { settle(id, after: error); throw error }
-    }
-
-    /// The same for a message, a start, an interrupt or a steer, each answered as accepted or not.
-    public func change(_ kind: PhoneIntent.Kind, _ channel: PhoneRequest, args: [Any],
-                       restore: (@MainActor () -> Void)? = nil) async throws {
-        let id = begin(kind, restore)
-        do {
-            let answer: PhoneAnswer = try await request(channel, args: args)
-            if !answer.ok {
-                let words = answer.text ?? PhoneMessages.phoneSessionChangeFailed()
-                refuse(id, words); throw PhoneError.refused(words)
-            }
-            accept(id)
-            if channel == .converse { noteUsage(.messageSent) }
-        } catch { settle(id, after: error); throw error }
+        if (sharedCardSeen || !reply) && hasSeen(newest) { return }
+        notice = PhoneNotice(cardID: newest.id, title: newest.title, reply: reply)
     }
 
     /// A task record's own read, which also settles the intents it speaks about; the record draws `shown(_:)` of it.
@@ -781,95 +743,6 @@ import Observation
         if let standing { saw(.crew(standing)) }
         if case .unchanged = read { return nil }
         return standing
-    }
-
-    /// Takes back the newest message (INF-6763's plan, part 3): the strip reads it Reverted at the tap, and settles on
-    /// the last turn the computer sends next. A refusal takes the mark back with the phone's words for it.
-    public func takeBack(ask: String) async {
-        guard canTakeBack else { return }
-        let id = begin(.takeBack(ask: ask), nil)
-        do {
-            let result: PhoneTakeBackResult = try await request(.takeBack, args: [["askId": ask]])
-            guard result.holds else { refuse(id, PhoneMessages.refuseNoMessageToRevert()); return }
-            accept(id)
-            readTurn()
-        } catch { settle(id, after: error) }
-    }
-
-    /// A message that replaces the newest one (`replaces` on `inf:converse`): the computer takes that one back as it
-    /// keeps this one, so the strip shows both at the tap, and a refusal takes both back.
-    public func replace(_ ask: String, with send: PhoneIntent.Kind, args: [Any],
-                        restore: (@MainActor () -> Void)? = nil) async throws {
-        let mark = begin(.takeBack(ask: ask), nil)
-        do {
-            try await change(send, .converse, args: args, restore: restore)
-            accept(mark)
-        } catch {
-            if ledger.intent(mark)?.state == .sent {
-                if case PhoneError.unconfirmed = error { ledger.lose(mark, welcome: welcomes) }
-                else if error is CancellationError { ledger.lose(mark, welcome: welcomes) }
-                else { ledger.drop(mark); refold() }
-            }
-            throw error
-        }
-    }
-
-    /// A record's task or transcript as the screens show it, with the pending intents drawn over it.
-    public func shown(_ task: PhoneTask) -> PhoneTask { PhoneIntentFold.task(task, ledger.intents) }
-    public func shown(_ crew: PhoneCrew) -> PhoneCrew { PhoneIntentFold.crew(crew, ledger.intents) }
-
-    /// A message to the first mate is on its way: the last turn shows it, marked sending.
-    public var messageSending: Bool { ledger.intents.contains { if case .send = $0.kind { true } else { false } } }
-
-    /// How long an accepted change may wait for the snapshot that shows it.
-    static let acceptedWait: Duration = .seconds(15)
-
-    private func begin(_ kind: PhoneIntent.Kind, _ restore: (@MainActor () -> Void)?) -> Int {
-        let id = ledger.add(kind)
-        if let restore { restorers[id] = restore }
-        changeNotice = nil
-        if let place = ledger.intent(id)?.place { takenBack[place] = nil }
-        refold()
-        return id
-    }
-
-    /// The home accepted it. The snapshot that holds the change retires it; one that never comes lets it go quietly.
-    private func accept(_ id: Int) {
-        ledger.accept(id)
-        guard ledger.intent(id)?.state == .accepted else { restorers.removeValue(forKey: id); return }
-        // Ids are never reused, so a reconnect in between leaves the wait to end as it would have.
-        Task { [weak self] in
-            try? await Task.sleep(for: Self.acceptedWait)
-            guard let self, self.ledger.intent(id)?.state == .accepted else { return }
-            self.ledger.drop(id); self.restorers.removeValue(forKey: id); self.refold()
-        }
-    }
-
-    private func settle(_ id: Int, after error: Error) {
-        guard ledger.intent(id)?.state == .sent else { return }
-        switch error {
-        case PhoneError.unconfirmed, is CancellationError: ledger.lose(id, welcome: welcomes)
-        case PhoneError.unavailable: refuse(id, changeRefusal ?? error.localizedDescription)
-        default: refuse(id, error.localizedDescription)
-        }
-    }
-
-    private func refuse(_ id: Int, _ words: String) {
-        guard let intent = ledger.drop(id) else { return }
-        restorers.removeValue(forKey: id)?()
-        say(words, at: intent)
-        refold()
-    }
-
-    private func say(_ words: String, at intent: PhoneIntent) {
-        changeNotice = PhoneChangeNotice(words: words, place: intent.place)
-        if let place = intent.place { takenBack[place] = words }
-    }
-
-    /// The upright pill showed the notice, so its place's line has nothing left unseen to say.
-    public func noticeShown(_ change: PhoneChangeNotice) {
-        guard changeNotice == change, let place = change.place else { return }
-        takenBack[place] = nil
     }
 
     /// A snapshot from the home: retire what it holds, void what changed under it, and take back with today's
@@ -926,7 +799,7 @@ import Observation
         if !fold.panelPushes.isEmpty { onPanelPush?(fold.panelPushes) }
     }
 
-    private func refold() {
+    func refold() {
         cards = PhoneIntentFold.cards(syncedCards, ledger.intents)
         threads = PhoneIntentFold.threads(syncedThreads, ledger.intents)
         board = PhoneIntentFold.board(syncedBoard, ledger.intents)
@@ -1766,7 +1639,7 @@ import Observation
     }
 
     /// Reads the last turn again: a take back sends no push of its own, and its mark settles on the next last turn.
-    private func readTurn() {
+    func readTurn() {
         guard let socket else { return }
         Task { try? await self.refresh(PhoneRequest.lastTurn.rawValue, on: socket) }
     }

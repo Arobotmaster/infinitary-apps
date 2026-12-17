@@ -30,6 +30,11 @@ On Windows the client runs every command in Git Bash, so the app sets only the p
 A prefix the person set for their own client stays theirs, so a command left running from that crewmate's shell is not refused; a command folder whose path the client would split at ` -` gets no prefix.
 `claudeSession.test.ts` (and its record, upgrade and guardrail groups in `claudeSession.record.test.ts`) holds the two settings and a person's own prefix kept, and `captainCommands.test.ts` a program left running from a shell started the client's way, refused after the shell ended.
 
+The client keeps its own scratch, a folder per session with its background commands' output and its scratchpad, in `claude-<uid>` inside `CLAUDE_CODE_TMPDIR`, else inside `/tmp`, and never removes it; `TMPDIR` does not move it.
+A crewmate's session names its task's temporary folder there (`SessionSpec.scratch`, set by `crewmateSessionSpec` at the home and by `SessionHost` on a computer that runs work), so the task's close removes the scratch with that folder (`docs/task-retention.md`, "A task's temporary folder").
+The variable reaches the commands the client runs too, so a Claude client a command starts keeps its scratch there as well.
+`claudeCrewScratch.integration.test.ts` holds it on the real client.
+
 ## Notes
 
 `claudeEnvFor` unconditionally sets `CLAUDE_CODE_ENTRYPOINT=infinitary`, replacing absent, empty and inherited labels with the app's own identity without mutating the supplied environment.
@@ -44,6 +49,9 @@ The client passes the label on to every command it runs, and the account evaluat
 
 `runClaude` uses piped stdin, stdout and stderr, with no terminal or PTY.
 For sign-in, `claudeAuth.ts` lets the client open the browser.
+Its first step, "Checking Claude Code...", goes before the client check, the organization settings read and the store's lease, so the screen leaves Connecting at once and offers Cancel while they run; a Cancel pressed meanwhile starts no login.
+A `claude auth login` that prints no sign-in link within 30 seconds (`LOGIN_IDLE_MS`) is stopped and the person told to update Claude Code and try again, rather than waiting out the five-minute limit.
+Every run starts with `windowsHide`, so a status, sign-in or sign-out run opens no console window on Windows.
 The app does not open that page again on its own; the person can, and can paste a code the page shows or cancel.
 One Claude sign-in runs at a time.
 Connect never uses a login already there, on this computer or on a computer that runs work, where the code is pasted back: it signs in afresh into the account's own folder ("Each Claude account's own folder", below).
@@ -171,7 +179,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   The conversation serves the bound list with each answer too long to read whole saved to a file, on the computer that runs it: `crewmateSessionSpec` on this Mac, `SessionHost` on a computer that runs work, beside the crewmate's shell there ("Complete task reads through the tool-result cap", below).
   `prepare_change` shares this spec: on a paired computer, `inf:work:prepare-change` transfers inspected media to the home behind `CHANGE_PRESENTATIONS_SINCE` (`docs/forge.md`, "Saved change stories").
   The task's browser is no tool: the client's own shell carries the task's command, `infinitary-browser-axi`, in its environment (`docs/axi-commands.md`).
-  While the Claude runtime's switch is on, the spec serves none of the bridged app tools and the shell carries them as commands instead (`docs/axi-commands.md`, "The switch"); every setting starts off.
+  While the Claude runtime's switch is on, the spec serves none of the bridged app tools and the shell carries them as commands instead (`docs/axi-commands.md`, "The switch"); it is on in alpha builds and off in release builds.
   `crewmateTaskTools.test.ts` holds both runtimes to the spec by what they serve and do, and shows that a new entry reaches both and the pin; `claudeToolSurface.test.ts` still captures what the real client sends.
   The transport rules above still bind every entry: the description under the cap, ASCII only, and a rule a Claude crewmate must see in the description or a top-level parameter's description.
   The first mate's live set is on the same spec: `FIRSTMATE_TOOLS` names the whole set, and `claudeToolsOf` generates a Claude seat's set from the very list the Pi seat is served (the Claude seat below serves exactly that list).
@@ -266,6 +274,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
     Rolling sessions keep discovered client paths; a missing path searches the project folders asynchronously, sharing concurrent discovery and retrying misses when the client writes later.
     Completion following awaits that discovery before its baseline and each scan, and its owner awaits the final scan before closing the completion index.
     Known-path copies remain immediate; attachment, explicit refresh and retirement wait for discovery, so a new task never walks all Claude project folders on the main thread.
+    A crew task read looks the same way (`src/core/observe/transcriptSource.ts`): it checks the folders the client names after the worktree, its real path's included, and walks the project folders for a session under any other name once per session and account folder, after the read, so a task whose file is gone never walks them again.
     Beside it, `<id>.served.jsonl` stamps the contract (version, prompt, instructions, tools shas) and each prompt's acknowledged uuids (`docs/provenance-capture.md`).
     A resume reads the client's own transcript; an id it has none for (a crash before the first turn, or the client's 30-day sweep) starts fresh under a new id, and the app's copy of the old session stays.
     A crewmate's session that opens under another id than the one it was asked to resume, with no renewal to say why, is carried as one that could not be reopened (`CrewSessions.openCrewmate`).
@@ -474,6 +483,8 @@ Crewmates keep their own path above: they have file tools.
 
 A Claude Code policy can refuse permission bypass: managed settings with `permissions.disableBypassPermissionsMode: "disable"`, put on the computer by an administrator or sent from the Claude organization's server-managed settings.
 Before each client starts, the session reads that policy and asks only for a mode it allows: bypass, else auto mode for a crewmate, else ask-first mode ([harness policies](harness-policies.md#claude-codes-policy)).
+The read is the client library's settings reader (`readClaudeWorkSettings`, `claudeAccess.ts`) over the computer's managed tier, handed the server-managed settings the client will apply: the client keeps its organization's in `remote-settings.json` in the account's own Claude folder and applies that copy at start, and the library's reader never reads that file itself, so the app reads it there and hands it over (`readServerManagedCache`).
+The client writes that copy only for an account its organization may send settings to, and deletes it at sign-in and sign-out, so a copy present stands for that check; a missing copy, or one that is not a JSON object, is no policy, as the client reads it.
 A crewmate's session asks for the same mode whatever the crew's approval mode is, since Infinitary's action gate decides each of its calls through a `PreToolUse` hook in every client mode, and through `canUseTool` in auto and ask-first mode ([action gate](action-gate.md), "Claude"); in auto mode the policy's review rules go to the client as its `autoMode` settings and Infinitary's reviewer stands aside.
 In bypass the session passes no `canUseTool`, since the SDK then approves a call a managed `ask` rule holds; with none the client refuses that call itself.
 The client starts in whatever mode it accepts without an error and says so only in its init message's `permissionMode`; in ask-first mode every tool without an allow rule is refused with "Claude requested permissions to use ..., but you haven't granted it yet.", unless the session answers the client's prompts itself, as a crewmate's action gate does.
@@ -481,23 +492,30 @@ The client starts in whatever mode it accepts without an error and says so only 
 - A crewmate under a policy that allows auto mode runs in it: the client's own reviewer decides each command and edit under the company's rules, and an action it holds for a person's yes goes to the action gate as a held call, which runs only on the captain's yes on a consent card naming it.
 - The first mate's seat and the question's one-shots call only the app's tools, so they stay in ask-first mode with the allow rule `mcp__infinitary` (`CLAUDE_TOOL_SERVER_RULE`, `claudeSessionOptions.ts`).
   A policy that also sets `allowManagedPermissionRulesOnly` ignores that rule, so they ask for auto mode instead, where the reviewer lets the app's tools run; with auto mode off too, the app's tools are refused.
-- The rolling session compares the init message's `permissionMode` with the mode it asked for (`notePermissionMode`, `claudeRollingSession.ts`); a mode in which the session's tools cannot run calls the deps' `onBypassWithheld` with the account.
+- The rolling session compares the `permissionMode` of the init message, and of each status message that reports a new mode, with the mode it asked for (`notePermissionMode`, `claudeRollingSession.ts`; `claudeModeVerdict`, `claudePermissionMode.ts`).
+- A session that asked for bypass and whose client runs in another mode met a policy the read before its start did not hold: the client's first fetch of its organization's settings, which happens as it starts and turns bypass off in a running client, or settings it applies and keeps no copy of, such as ones that wait for a person's consent in a run with no person to ask.
+  Every later client of that session asks for the mode a policy turning bypass off allows, from its next prompt.
+  A crewmate's client has no prompt answerer, since it asked for bypass, so the session moves it to auto mode at once (`setPermissionMode`, with the review rules as `autoMode` flag settings) and the turn goes on.
+  A client that will not move, or leaves auto mode again, stops the turn with `CLAUDE_BYPASS_TURNED_OFF_TEXT`, and the crewmate's ordinary retry starts a client whose prompts the action gate answers.
+  The first mate's seat and a fenced session go on as they are, and their next prompt starts a client asking for the allowed mode.
+- After the session asked for auto or ask-first mode, a mode in which its tools still cannot run calls the deps' `onBypassWithheld` with the account.
   The core puts up one note per run of the app, `card-claude-bypass-withheld` (`claudeBypassWithheldCard`, `HostCardStack.addClaudeBypassCard`), naming the policy and its ways out: an administrator of that policy allows auto mode or permission bypass, or the first mate and crew run on a model that is not Claude.
   A crewmate's turn that fails with `bypassWithheld` puts up the same note, and a crewmate on a computer that runs work, whose client reports to that computer alone, puts up that computer's own note, once a run for each computer: `card-claude-bypass-withheld-<computer>` (`claudeBypassThereCard`) names that computer, says the policy is there and its crew is under it, and gives the way out there, since the first mate at the home is not under that policy.
-- A crewmate's coding session in ask-first mode goes on: the action gate answers each of the client's prompts, running a read or an inside edit and holding every other call for the captain's yes.
+- A crewmate's coding session in ask-first mode, asked for auto or ask-first mode, goes on: the action gate answers each of the client's prompts, running a read or an inside edit and holding every other call for the captain's yes.
   A session in any other mode it cannot work in stops its turn: the turn fails with `CLAUDE_BYPASS_WITHHELD_TEXT` and `bypassWithheld: true` on its `turn_failed` event.
   The crew lane is stuck at its provider at that first refusal rather than after three ([inbox](inbox.md)), and its feed line names the policy (`feedClaudeBypassWithheld`); the first mate's stuck wake carries the same text and chooses what to do.
   A read-only (fenced) session goes on, since the client still runs reads in ask-first mode.
 - Settings, General names a policy on the first mate's computer that sets the crew's mode ([harness policies](harness-policies.md#in-settings)).
 
 `claudeBypassPolicy.integration.test.ts` holds this on the client the product would run, boxed with a local provider stub that also answers the auto mode reviewer, through a wrapper that hands the client the policy with its own `--managed-settings` flag: in each mode the policy's `deny` and `ask` rules, the reviewer's block and, on a Mac, its sandbox keep holding, and its MCP server lists leave the app's tools and a crewmate's commands running; a control run without the policy reports nothing.
+Its server-managed cases run the client as an organization's sign-in does (`claudeOrganizationClient`), with the policy as the client's own copy in the account's folder and the app's reader as in production: a crewmate asks for auto mode, the first mate for ask-first mode, and a client that saves or applies the policy only as it starts moves to auto mode with the crewmate's command running, its next client asking for auto mode.
 The journey `claude-bypass-policy.spec.ts` seats the first mate on that client in the hermetic app under a policy that turns bypass and auto mode off: its answer card arrives with no note, and Settings names ask-first mode for the crew.
 
 ## Access a company set up
 
 A Claude account also connects through access set up for Claude Code rather than a Claude subscription: a token command (Claude Code's `apiKeyHelper`) and the address it is sent to (`env.ANTHROPIC_BASE_URL`), as a company's gateway hands them out.
 They come from two places, read with the client library's own settings reader (`resolveSettings`, `src/core/claude/claudeAccess.ts`), the same merge the client runs at start.
-The organization's tier is the managed settings the client reads at start - the installed file and its drop-in folder, a device-management profile, the Windows registry and the server-managed cache - except settings an administrator's `policyHelper` program computes, which the reader does not run.
+The organization's tier is the managed settings the client reads at start - the installed file and its drop-in folder, a device-management profile and the Windows registry - except settings an administrator's `policyHelper` program computes, which the reader does not run, and the server-managed settings, which the reader reads only when handed them: the policy read before each client start hands it the account's own copy ([a policy that turns bypass off](#a-policy-that-turns-bypass-off)), and this access read hands it none.
 A token command only such a program sets is not seen here, so the account reads its subscription sign-in as before.
 The person's own tier is their user settings file; a project's settings stay unread.
 Infinitary never runs the command and never sees what it prints: the client does both.

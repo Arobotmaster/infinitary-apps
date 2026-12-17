@@ -773,6 +773,11 @@ export function openDecisionModels(): void {
   openSettingsAt("subscriptions", '[data-decision-row="answerer"] button');
 }
 
+/** Settings' Live voice group, its actions menu in focus (docs/live-voice.md). */
+export function openLiveVoiceModels(): void {
+  openSettingsAt("subscriptions", "[data-live-voice-row] button");
+}
+
 /** The tab's first control: a row's disclosure, or an add chip with nothing connected. */
 const INTEGRATIONS_FIRST = "[data-integration-toggle], [data-integration-add]";
 

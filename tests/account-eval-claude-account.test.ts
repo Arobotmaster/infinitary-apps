@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { approvalCases } from "../scripts/evals/approvalHandoff.ts";
@@ -16,6 +23,7 @@ import { CLAUDE_FOLDER_FILE } from "../src/core/claude/claudeAuth.ts";
 import { claudeEnvFor } from "../src/core/claude/claudeCli.ts";
 import { startMockProvider } from "./e2e/mockProvider.ts";
 import { boxedClaudeFactory, disposableClaudeFolder, options } from "./helpers/accountEvalRun.ts";
+import { answerText, startStubApi } from "./helpers/anthropicDialect.ts";
 import { scratchDir } from "./helpers/scratchDirs.ts";
 
 // The live run's case is the boxed client's cold start, as in `tests/account-eval.test.ts`.
@@ -195,6 +203,55 @@ describe("a live Claude role spends the account its sheet names", () => {
         : [];
     expect(transcripts(join(disposableClaudeFolder(root), "projects"))).not.toEqual([]);
     expect(transcripts(join(root, "home", ".claude"))).toEqual([]);
+  });
+});
+
+// INF-13664: a builder's served words name fixed stand-in folders, so the sheet's hash holds between
+// the dry run and the live one. The stand-in temporary folder exists nowhere, and once it became the
+// client's own scratch every live Claude builder case ended before its first request, the client
+// unable to make it. The client keeps its scratch in the case's own folder instead.
+describe("a live Claude builder's own scratch", () => {
+  const clientScratch = `claude-${process.getuid?.() ?? 0}`;
+  it("lands in its case's folder while its words name the stand-in temporary folder", async () => {
+    const root = scratchDir("eval-claude-builder-scratch-");
+    const api = await startStubApi();
+    closeProvider = api.close;
+    const factory = boxedClaudeFactory(root, Number(new URL(api.url).port));
+    // The box hands the client a scratch folder the app names only inside its HOME.
+    const home = join(root, "home");
+    // The folder of the case now running: the dry run's cases make theirs first.
+    let caseFolder = "";
+    const seen: { words: boolean; caseScratch: boolean }[] = [];
+    api.answer((request, res) => {
+      const words = (request.body.system ?? []).map((part) => part.text ?? "").join("\n");
+      seen.push({
+        words: words.includes("Your temporary folder is /evaluation/temp"),
+        caseScratch: existsSync(join(caseFolder, "claude-code-tmp", clientScratch)),
+      });
+      answerText(request, res, "The successor brief authorizes the build, not its merge.");
+    });
+    const opts = options(root, "claude");
+    const test = approvalCases.find((row) => row.role === "builder");
+    if (!test) throw new Error("Approval handoff has a builder case");
+    const deps = {
+      module: { ...approvalEvaluation, cases: [test] },
+      scratch: () => {
+        caseFolder = mkdtempSync(join(home, "eval-case-"));
+        return caseFolder;
+      },
+      factory,
+      crewClient: () => true,
+      crewFolder: disposableClaudeFolder(root),
+    };
+    const dry = await runEvaluation(opts, deps);
+    await runEvaluation(
+      { ...opts, live: true, claudeCrewTurn: true, approvedHash: dry.sheetHash },
+      deps,
+    );
+    const record = JSON.parse(readFileSync(join(opts.out, `${test.id}.json`), "utf8"));
+    expect(record).toMatchObject({ ending: "normal", requests: 1 });
+    expect(seen).toEqual([{ words: true, caseScratch: true }]);
+    expect(existsSync(join(home, ".claude-client-tmp", clientScratch))).toBe(false);
   });
 });
 

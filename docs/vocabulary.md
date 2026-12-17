@@ -1,7 +1,9 @@
 # The vocabulary (plain-language pass)
 
 The code side of the plain-language pass.
-The rule and its say / never-say table live in the design skill's `copy/Vocabulary.prompt.md`.
+The design skill’s [Vocabulary](../.claude/skills/infinitary-design/copy/Vocabulary.prompt.md) owns the rule and its say / never-say table.
+Its computer naming row covers local screens, other screens, shared copy and the docs site.
+The [glossaries](../.claude/skills/infinitary-design/copy/glossary/README.md) carry the same distinction for translations.
 
 ## Notes
 
@@ -17,10 +19,11 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   They came out of a trial of ASD-STE100 on five real cards: the full standard was not adopted, because its dictionary rejects the table's own words ("pass", "fail", "fix", "now", "why") and its text may not be reproduced, so no word list of it lives in the code or the prompts.
   MEASURED, never linted: `clear_copy_share` in the replay gate scores a hand reading filed in one row per recorded card of `tests/fixtures/plain-language/labels.jsonl` (`clear`, with `clear_note` naming the habit that broke).
 - A pull request a card body names by its number is a link to its page (FI3-1307; the design skill's `copy/Vocabulary.prompt.md` table row and `components/cards/TaskRecord`, "Pull request links"): `CARD_AUTHORING` asks the author for `<a class="inf-mono" href="its page">PR #N</a>` with a page a tool answered, and `pr_link_share` in the replay gate scores a hand reading filed in the same rows of `tests/fixtures/plain-language/labels.jsonl` (`pr_links`, with `pr_links_note` naming the number that stayed text).
-- A card about a change (INF-2326; home in the design skill's `copy/Vocabulary.prompt.md`, "A card about a change"; `CARD_AUTHORING` carries it): it says near its start whether people using the project will notice it.
-  MEASURED, never linted: `change_effect_share` in the replay gate scores a hand reading filed in the same rows of `tests/fixtures/plain-language/labels.jsonl` (`affects`, with a note).
+- A card about a change (INF-2326; home in the design skill's `copy/Vocabulary.prompt.md`, "A card about a change"; `CARD_AUTHORING` carries it): it says near its start whether people using the project will notice it, naming any loss beside any gain, and a card recommending for or against a change also says how serious the problem is and what people would notice, lose or risk (INF-13270).
+  MEASURED, never linted: `change_effect_share` and `change_stakes_share` in the replay gate score hand readings filed in the same rows of `tests/fixtures/plain-language/labels.jsonl` (`affects` and `stakes`, each with a note).
 - How a card names a task's start (INF-2715; the design skill's `copy/Vocabulary.prompt.md` table row; `CARD_AUTHORING` carries it): file means the backlog alone, where work waits for Start; start is for work begun now, or with its moment for work that starts by itself ("starts once INF-12 merges"); a decision proposing new tasks lets the captain file or start each.
   The first mate's reply and feed line after `create_task` follow it ("Filed INF-12 in the backlog", "waits in the backlog", "starts when INF-11 finishes"; `src/core/orchestrator/firstmateTaskTools.ts`, `intake.ts`).
   MEASURED, never linted: `task_verb_share` and `section_question_share` in the replay gate score two more hand readings in the same rows (`task_words` and `sections`, each with a note).
-- What a device is called (FI3-1440, the captain's "computer everywhere" for the Linux plan): `src/shared/deviceNames.ts` is the one owner of the words for this computer and every other device - "this computer", "another computer", "the computer where your first mate lives", and "a computer" or "a phone" by the system a device said (`deviceNoun`) - and every string the app shows or the models read takes them from it.
+- What a device is called (FI3-1440, the captain's "computer everywhere" for the Linux plan): `src/shared/deviceNames.ts` owns the shared device terms in code: "this computer", "another computer", "the computer where your first mate lives", and "a computer" or "a phone" by the system a device reports (`deviceNoun`).
+  The design skill’s computer naming row decides when to use a computer’s name instead.
   Saved ids keep their older names (the `mac` device kind, `this-mac` for where a task runs), and macOS's own names for its settings stay where the sentence points at macOS.

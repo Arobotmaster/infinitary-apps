@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -129,6 +129,71 @@ describe("the per-version freeze tally", () => {
     const next = new FreezeTally(path, NEXT);
     expect(await next.takeEarlier()).toEqual([]);
     next.stop();
+  });
+
+  // INF-14038, the captain's pick: alpha.202's stalls with no JavaScript
+  // frames held 25.5 s, and the tally could not say how much of it was
+  // garbage collection. Each location sums its stalls' collection time.
+  it("sums each location's garbage collection time from its stalls' collections", async () => {
+    const path = join(scratchDir("infinitary-freeze-tally-gc-"), "freeze-tally.json");
+    const tally = new FreezeTally(path, OLD, build(OLD));
+    tally.startRun();
+    tally.add({ ...stall(1, [], 412), gc: { ms: 96, fullMs: 88, count: 3 } });
+    tally.add({ ...stall(2, [], 301), gc: { ms: 41, fullMs: 0, count: 2 } });
+    tally.add(stall(3, [], 260));
+    tally.add(stall(4, FEED, 180));
+    tally.stop();
+    const next = new FreezeTally(path, NEXT);
+    const [summary] = await next.takeEarlier();
+    next.stop();
+    expect(summary?.locations).toMatchObject([
+      { frames: [], stalls: 3, stallMs: 973, gcMs: 137 },
+      { frames: FEED, stalls: 1, stallMs: 180, gcMs: 0 },
+    ]);
+  });
+
+  it("leaves the collection time absent on a location kept before it was counted", async () => {
+    const path = join(scratchDir("infinitary-freeze-tally-gc-old-"), "freeze-tally.json");
+    writeFileSync(
+      path,
+      JSON.stringify({
+        versions: [
+          {
+            version: OLD,
+            runs: 1,
+            runningMs: 60_000,
+            stalls: 1,
+            stallMs: 412,
+            cpuMs: 402,
+            interrupted: 0,
+            locations: [
+              {
+                frames: [],
+                stalls: 1,
+                stallMs: 412,
+                cpuMs: 402,
+                longestMs: 412,
+                firstAt: "2026-11-07T08:00:20.000Z",
+                lastAt: "2026-11-07T08:00:20.000Z",
+                waited: 0,
+                late: 0,
+              },
+            ],
+            example: stall(1, [], 412),
+          },
+        ],
+      }),
+    );
+    const tally = new FreezeTally(path, OLD, build(OLD));
+    tally.startRun();
+    tally.add({ ...stall(2, [], 301), gc: { ms: 41, fullMs: 0, count: 2 } });
+    tally.stop();
+    const next = new FreezeTally(path, NEXT);
+    const [summary] = await next.takeEarlier();
+    next.stop();
+    expect(summary?.locations).toHaveLength(1);
+    expect(summary?.locations[0]).toMatchObject({ stalls: 2, stallMs: 713 });
+    expect(summary?.locations[0]).not.toHaveProperty("gcMs");
   });
 
   // INF-10149, the captain's pick: written whole on the main thread every

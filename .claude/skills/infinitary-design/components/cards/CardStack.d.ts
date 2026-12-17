@@ -9,6 +9,8 @@ export interface CardStackProps {
   unreadAfter?: number;
   onPrev?: () => void;
   onNext?: () => void;
+  /** When the visible card is the only new one, "1 new" is a button whose press marks that card read. */
+  onSeeShown?: () => void;
   /** The arrows' key hints (IconButton `keys` and `aria-keyshortcuts`): the window's keys that page the same way. */
   prevKeys?: { keys?: string; "aria-keyshortcuts"?: string };
   nextKeys?: { keys?: string; "aria-keyshortcuts"?: string };

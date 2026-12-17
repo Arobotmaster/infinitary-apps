@@ -138,6 +138,7 @@ export function renderRecipes(input: RecipeInput): { pkgbuild: string; nix: stri
   const nix = fill(readFileSync(join(root, "packaging/linux/nix/package.nix.in"), "utf8"), {
     PNAME: PACKAGE_NAMES[channel].nix,
     VERSION: input.version,
+    DEBNAME: input.debName,
     URL: input.url,
     HASH: `sha256-${Buffer.from(input.sha256, "hex").toString("base64")}`,
     MUSLLIBC: chipFields.muslLibc,

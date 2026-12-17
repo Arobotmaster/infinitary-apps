@@ -143,6 +143,13 @@ export type ComputerForges = z.infer<typeof computerForgesSchema>;
 export const computerServedModelSchema = z.object({
   speeds: z.array(crewSpeedSchema).optional(),
   speedsUntil: z.number().int().nonnegative().optional(),
+  /**
+   * The speed a reply to a faster crew request last served on this account
+   * and model, and when, for a provider whose replies are its speed
+   * availability (Grok, `grok-crew-speed.md`). An older computer sends none.
+   */
+  servedSpeed: crewSpeedSchema.optional(),
+  servedSpeedAt: z.number().int().nonnegative().optional(),
   reasoningCapabilities: reasoningCapabilitiesSchema.optional(),
   provider: z.string().min(1).max(256),
   id: z.string().min(1).max(256),

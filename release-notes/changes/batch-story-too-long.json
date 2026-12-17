@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "batch-story-too-long",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A story too long for a pull request no longer holds up its batch",
+      "body": "On a project with batched pull requests, a change whose story is longer than one pull request description holds where your project lives no longer keeps its batch from opening. A batch of that change alone opens without the story, and Activity says once that the story is too long to carry, in a batch of one change or several. Before, such a batch of one was refused on every try, and in a larger batch Activity said the story would be added as soon as it could be, which never happened. A crewmate confirming such a story is now asked to shorten it first.",
+      "picture": {
+        "dark": "batch-story-too-long-dark.webp",
+        "light": "batch-story-too-long-light.webp",
+        "alt": "Activity with the preview of its newest line: batch #1780 is open without the story of one change, which is longer than one description or comment holds where the project lives, so the batch cannot carry it"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

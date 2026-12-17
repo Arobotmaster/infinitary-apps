@@ -37,6 +37,8 @@ export type CrewRosterOptions = {
   /** Task ids are `<idPrefix>-<index>`. */
   idPrefix?: string;
   title?: (index: number) => string;
+  /** Each crewmate's short title, as its title's author wrote it; none when absent. */
+  shortTitle?: (index: number) => string | undefined;
   /** A crewmate's own progress note, the newest row of that record's Activity. */
   note?: (index: number) => string | undefined;
   /**
@@ -172,6 +174,7 @@ export async function crewRoster(count: number, options: CrewRosterOptions = {})
     seedTask(tasks, {
       id: `${idPrefix}-${i}`,
       title: title(i),
+      ...(options.shortTitle?.(i) ? { shortTitle: options.shortTitle(i) } : {}),
       status: "idle",
       worktreeDir,
       model,

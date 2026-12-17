@@ -9,7 +9,7 @@ source:
   "#more-than-one-claude-subscription":
     "4d8701f23ec98b6f"
   "#your-google-ai-plan-through-antigravity":
-    "0a5175a6617a3ed8"
+    "477c93a7179ac950"
   "#read-your-plans-allowance":
     "1ec09ec4907e7315"
   "#claude-code-access-through-a-hub":
@@ -17,9 +17,11 @@ source:
   "#amazon-bedrock-through-your-organization":
     "7018e53e6dc805ec"
   "#choose-which-account-does-what":
-    "8049cabb52c45143"
+    "6a1e6a723f6a7bfc"
   "#new-models":
     "b1f2cf4c64080fe7"
+  "#crew-speed":
+    "5ecb43eed8fed359"
   "#when-an-allowance-runs-out":
     "16dffff33b0481de"
   "#saved-codex-resets":
@@ -46,6 +48,8 @@ source:
     "10c7499e6c2c21a0"
   "#image-generation":
     "c71828a1d99f3fb1"
+  "#live-voice":
+    "8437309c70e55224"
   "#long-conversations":
     "f756a03c1df3f4c5"
 title: Suscripciones y asignación
@@ -133,7 +137,7 @@ Cada ordenador conecta una cuenta de Antigravity, que debe ser tu propio plan de
 Para usar otra cuenta de Google, inicia sesión en Antigravity CLI con esa cuenta en el ordenador; Infinitary la sigue.
 Detén antes cualquier trabajo de Antigravity en esa computadora, porque un Antigravity CLI en marcha puede volver a escribir la cuenta anterior.
 Si habías conectado más de una cuenta de Antigravity en un ordenador, Infinitary conserva la activa, quita las demás, borra los inicios de sesión de Antigravity que había guardado y una tarjeta lo indica.
-Infinitary pregunta a Antigravity qué modelos Gemini ofrece tu plan al iniciarse, cada pocas horas y cuando abres **Inteligencia** en Ajustes, sin enviar ningún mensaje, así que un modelo que Google añada a tu plan aparece por sí solo.
+Infinitary pregunta a Antigravity qué modelos Gemini ofrece tu plan justo después de que inicias sesión, al iniciarse, cada pocas horas y cuando abres **Inteligencia** en Ajustes, sin enviar ningún mensaje, así que un modelo que Google añada a tu plan aparece por sí solo.
 Los modelos Orchestrator de Antigravity se omiten porque solo funcionan dentro de Antigravity.
 Su cuota se lee cada cinco minutos mientras tu tripulación trabaja con ella, y cuando abres **Inteligencia** o pulsas **Actualizar**.
 
@@ -205,6 +209,7 @@ Sus ajustes van primero, cada uno con un interruptor que muestra si está activa
 - **En pausa** detiene todo el trabajo en esta cuenta mientras su interruptor está activado.
 - **Usar en** fija qué proyectos pueden usar esta cuenta: **Todos los proyectos**, la opción predeterminada, o **Proyectos elegidos**, que marcas en una lista que se abre bajo la fila.
   Una cuenta limitada muestra cuántos son, por ejemplo **2 proyectos**.
+  Busca por el nombre o la clave de un proyecto, o usa **Elegir todos los mostrados**.
 - **Desconectar** quita la cuenta de Infinitary.
 
 El trabajo de un proyecto usa solo cuentas en **Todos los proyectos** o que lo incluyen, en este ordenador y en tus otros ordenadores.
@@ -222,6 +227,19 @@ Una revisión no envía ningún prompt, así que no gasta nada de tu asignación
 Las conexiones de Amazon Bedrock y de API personalizada no se revisan así.
 Para comprobar una cuenta al momento, abre su menú **⋯** y elige **Buscar modelos nuevos**.
 No usa asignación, y la fila dice después **Comprobado ahora mismo** o por qué no se pudo comprobar.
+
+## Velocidad de la tripulación {#crew-speed}
+
+Los modelos de Codex y Grok pueden hacer que tu tripulación trabaje más rápido a un costo mayor.
+En **Modelos**, elige un modelo de Codex o Grok y luego su **Velocidad de la tripulación**: **Standard**, la predeterminada, o una velocidad mayor.
+También puedes pedirle a tu primer oficial que cambie la velocidad de una sola tarea.
+El trabajo de la tripulación y los resúmenes de sus conversaciones usan esa elección; tu primer oficial y Decisiones siguen en **Standard**.
+
+- **Codex** ofrece **Fast** y **Ultrafast**. Fast usa 2,5× la asignación de tu plan o 2× los créditos comprados, y Ultrafast 8× o 6×.
+- **Grok** ofrece **Fast**, que pide a Grok servicio prioritario en el mismo modelo. Grok lo cobra al doble de su tarifa por token, y con una suscripción de Grok puede usar unas 6 veces los créditos semanales de **Standard** en Grok 4.5 a 4.7, y el doble en otros modelos.
+
+Cada respuesta de Grok indica la velocidad con la que se sirvió, y el panel del modelo dice qué velocidad sirvió Grok por última vez en el último día.
+Si la velocidad elegida no está disponible, la tarea usa **Standard** en el mismo modelo y cuenta, y explica el motivo en su Actividad.
 
 ## Cuando se agota una asignación {#when-an-allowance-runs-out}
 
@@ -414,6 +432,21 @@ Los planes Free de Codex no crean imágenes, y cuando se agota la asignación de
 Tu tripulación crea imágenes con Grok solo mientras el medidor de Grok muestre créditos compartidos disponibles.
 Desactiva un interruptor y tu tripulación no crea imágenes con él.
 Tab llega a cada interruptor y Espacio lo activa o desactiva.
+
+## Voz en vivo {#live-voice}
+
+En **Inteligencia**, **Modelos** termina con **Voz en vivo**: el modelo con el que habla tu primer oficial cuando lo llamas.
+Enumera cada modelo de voz en vivo al que llegan tus inicios de sesión:
+
+- **Grok Voice** aparece mientras haya una suscripción de Grok conectada en esta computadora, y cada llamada cuenta para su asignación.
+- Los modelos en vivo de **Gemini** aparecen cuando agregas una clave de API de Gemini con **Agregar una clave de Gemini** en el menú de la fila. Infinitary guarda la clave en [Secretos](/es/secrets/) y enumera los modelos en vivo que Google ofrece a esa clave. Google cobra cada llamada a la cuenta de la clave.
+
+Elige **Modelos de voz en vivo** en el menú de la fila y escoge uno.
+La primera vez que escoges un modelo de Grok o de Google, una pantalla de aprobación dice qué envía una llamada y cuánto cuesta, y **Activar** la acepta.
+Infinitary hace entonces una breve llamada de prueba con palabras fijas, y se queda con el modelo solo si habló y además pidió hacer algo.
+Si la llamada de prueba falla, la fila dice por qué y conserva el modelo que tenías.
+**Desactivar las llamadas** en el mismo menú olvida la elección.
+Lo que usa una llamada, según lo informa su proveedor, cuenta en **Uso** como el trabajo de tu tripulación.
 
 ## Conversaciones largas {#long-conversations}
 

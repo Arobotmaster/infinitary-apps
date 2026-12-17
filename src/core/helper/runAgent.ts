@@ -276,13 +276,16 @@ export function runAgentAtLogin(context: RunAgentContext): boolean {
  * Start at login, for the command: a Mac's agent file moves between
  * `~/Library/LaunchAgents` and the data folder, and a Linux unit gains or
  * loses the link its user's login reads. The run going now is left as it is.
+ * The files say the switch before this returns, and on Windows the answer
+ * waits until Task Scheduler took the task or refused it.
  */
-export function setRunAgentAtLogin(context: RunAgentContext, enabled: boolean): void {
+export function setRunAgentAtLogin(context: RunAgentContext, enabled: boolean): Promise<void> {
   if ("schtasks" in context) {
     const kept = readRunTask(runTaskFile(context.dataDir));
-    // The file says the switch at once; Task Scheduler takes it in the background.
-    void registerWindowsTask(context, enabled, kept?.settings).catch(() => false);
-    return;
+    return registerWindowsTask(context, enabled, kept?.settings).then(
+      () => {},
+      () => {},
+    );
   }
   if ("launchctl" in context) {
     const [to, from] = enabled
@@ -290,10 +293,11 @@ export function setRunAgentAtLogin(context: RunAgentContext, enabled: boolean): 
       : [sessionAgentFile(context), loginAgentFile(context)];
     writeMacAgent(context, to, existsSync(from) ? from : to);
     rmSync(from, { force: true });
-    return;
+    return Promise.resolve();
   }
   if (enabled) ensureUnit(context);
   systemdOf(context).atLogin(unitFile(context), enabled);
+  return Promise.resolve();
 }
 
 /**

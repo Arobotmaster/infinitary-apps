@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "apt-mirror-network-wait",
+      "reason": "CI only: the Ubuntu package checks' download helper keeps its mirror list while the check machine reaches no mirror, and waits up to ten minutes for the network to come back before running apt again, instead of dropping every mirror as slow and failing the check; the packages and the app are unchanged."
+    }
+  ]
+}

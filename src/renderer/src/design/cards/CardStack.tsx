@@ -198,6 +198,11 @@ export type CardStackProps = {
   onNext?: () => void;
   /** A press on "N new": shows the next new card besides the shown one (INF-4541). */
   onNew?: () => void;
+  /**
+   * A press on "1 new" when the shown card is the only new one: sends that
+   * card's sighting at once, the press itself being someone there (INF-13019).
+   */
+  onSeeShown?: (() => void) | undefined;
   /** A new card besides the shown one that "N new" has not yet shown (`newCardIndex`). */
   newLeft?: boolean;
   /**
@@ -235,6 +240,7 @@ export function CardStack({
   onPrev,
   onNext,
   onNew,
+  onSeeShown,
   newLeft = true,
   turn,
   prevKeys,
@@ -363,9 +369,22 @@ export function CardStack({
                 }}
               >
                 {/* A new card besides the shown one: a press shows it. The shown
-                    card alone, its sighting not yet confirmed, is only counted. */}
+                    card alone, its sighting not yet confirmed, is marked read by
+                    a press; the resting list's count is only counted. */}
                 {unreadBefore + unreadAfter > 0 && !listing ? (
-                  <NewBadgeButton count={unread} onPress={onNew} keys={newKeys} />
+                  <NewBadgeButton
+                    count={unread}
+                    onPress={onNew}
+                    keys={newKeys}
+                    description={m.uiCardStackShowNew()}
+                  />
+                ) : onSeeShown && !listing ? (
+                  <NewBadgeButton
+                    count={unread}
+                    onPress={onSeeShown}
+                    keys={undefined}
+                    description={m.uiCardStackMarkShownRead()}
+                  />
                 ) : (
                   <Badge tone="accent" mono>
                     {m.uiCardStackNew({ count: unread })}
@@ -438,20 +457,23 @@ function NewBadgeButton({
   count,
   onPress,
   keys,
+  description,
 }: {
   count: number;
   onPress: (() => void) | undefined;
   keys: CommandKeyHint | undefined;
+  /** What a press does, read on rest and by a screen reader. */
+  description: string;
 }) {
   const [hover, setHover] = useState(false);
-  const restLabel = useRestLabel(m.uiCardStackShowNew(), { keys: keys?.keys });
+  const restLabel = useRestLabel(description, { keys: keys?.keys });
   return (
     <button
       {...restLabel}
       type="button"
       data-card-new=""
       aria-keyshortcuts={keys?.["aria-keyshortcuts"]}
-      aria-description={m.uiCardStackShowNew()}
+      aria-description={description}
       onClick={onPress}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}

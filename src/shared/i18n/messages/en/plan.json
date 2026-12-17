@@ -30,5 +30,11 @@
   "planStepAsksAfter": "Asks you after {need}",
   "planStepAsksAfterAll": "Asks you after all of these:",
   "planStepAsksAtApproval": "Asks you when you approve this plan",
+  "planStepAtApproval": "Asks you once you approve",
+  "planStepAtApprovalAfterWork": "Asks you once you approve and the work it waits on is done",
+  "planStepCardUpAfterWork": "Its own card comes up once the work it waits on is done",
+  "planStepCardUpNow": "Its own card is up now",
+  "planStepClosed": "Already closed, so it does not ask you again",
+  "planStepCommand": "The command it runs",
   "planStepYou": "You"
 }

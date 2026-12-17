@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-journeys-settings-row-press",
+      "reason": "The Android emulator journeys press a Settings row only while the finger is on it, so a row the computer's answer adds late cannot take the press; it changes only how the Android app is checked."
+    }
+  ]
+}

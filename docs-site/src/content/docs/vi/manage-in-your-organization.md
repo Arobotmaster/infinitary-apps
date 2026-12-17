@@ -1,7 +1,7 @@
 ---
 source:
   start:
-    "bbf3e56dc9f5cee8"
+    "996347c04e756ac3"
   "#what-you-can-turn-off":
     "76b616b8e61f2914"
   "#allow-only-some-kinds-of-remote-connection":
@@ -14,8 +14,22 @@ source:
     "e5a1fb566fedc593"
   "#run-your-organizations-hooks":
     "b8d462f8e5666041"
+  "#allow-only-some-mcp-servers":
+    "43eda37d3572713d"
+  "#the-addresses-of-infinitarys-own-mcp-connections":
+    "4c5abda72eb12768"
+  "#mcp-servers-on-this-computer":
+    "b192c7f15c4bcc97"
+  "#turn-off-skills-and-the-persons-own-resources":
+    "5fe18e9916fc6466"
+  "#limit-what-the-crews-browser-opens":
+    "4f28b2714f8f4613"
+  "#keep-sign-ins-to-your-organizations-accounts":
+    "e0c30b9396bd948f"
+  "#allow-runbooks-and-panels-only-from-places-you-choose":
+    "b9786bafc9b58378"
   "#download-the-samples":
-    "056a924464d3f6ae"
+    "08f91a2323145966"
   "#where-the-policy-lives":
     "02e77818291fbab3"
   "#on-a-mac":
@@ -33,9 +47,9 @@ source:
   "#how-each-computer-reads-it":
     "191d5d4a4676b70b"
   "#what-people-see-on-a-managed-computer":
-    "98a4862b3e42bdd3"
-  "#what-the-switches-leave-out":
-    "526cad75fc76f61d"
+    "d2f56843eb094f5c"
+  "#what-the-keys-leave-out":
+    "cd605f70e0780c4b"
   "#send-usage-errors-and-an-audit-log-to-your-collector":
     "f8a79c67f5187092"
   "#the-managed-settings-file":
@@ -57,9 +71,9 @@ source:
   "#carry-over-a-claude-code-or-codex-policy":
     "574e2da20251fd52"
   "#what-claude-code-and-antigravity-still-enforce":
-    "b094e23cbe728d2f"
+    "906c4068edf75cdb"
 title: Quản lý Infinitary trong tổ chức của bạn
-description: Dành cho quản trị viên. Tắt trình duyệt của thủy thủ đoàn, quyền truy cập từ xa, Chẩn đoán và báo cáo mức sử dụng của riêng một người, yêu cầu sự đồng ý trước khi thiết bị khác điều khiển một máy tính, giới hạn mức thủy thủ đoàn tự làm và chạy hook của riêng bạn trước mỗi thao tác của thủy thủ đoàn, trên các máy tính bạn quản lý, bằng hồ sơ cấu hình Mac, Chính sách Nhóm của Windows hoặc một tệp chính sách, và gửi mức sử dụng, lỗi và nhật ký kiểm tra tới bộ thu thập của riêng bạn.
+description: Dành cho quản trị viên. Tắt trình duyệt của thủy thủ đoàn, quyền truy cập từ xa, Chẩn đoán và báo cáo mức sử dụng của riêng một người, giới hạn các trang web mà trình duyệt của thủy thủ đoàn mở và các tài khoản nó đăng nhập vào, yêu cầu sự đồng ý trước khi thiết bị khác điều khiển một máy tính, giới hạn mức thủy thủ đoàn tự làm và chạy hook của riêng bạn trước mỗi thao tác của thủy thủ đoàn, giới hạn các máy chủ MCP mà thủy thủ đoàn kết nối tới, các kỹ năng mà nó đọc và nơi lấy quy trình và bảng của nó, trên các máy tính bạn quản lý, bằng hồ sơ cấu hình Mac, Chính sách Nhóm của Windows hoặc một tệp chính sách, và gửi mức sử dụng, lỗi và nhật ký kiểm tra tới bộ thu thập của riêng bạn.
 ---
 
 Trang này dành cho quản trị viên của các máy tính chạy Infinitary.
@@ -206,15 +220,187 @@ Trên Claude, hook mà cài đặt được quản lý của chính Claude Code 
 Mỗi mẫu đều có cả hai khóa: trong hồ sơ Mac, xóa hai dòng chú thích bao quanh chúng; trên Windows, bật **Run your organization's hooks**, với hook là văn bản JSON trên một dòng, và **Run only your organization's hooks**; với tệp, thêm `hooks.json` vào `managed-policy.d`.
 Thay lệnh của mẫu bằng đường dẫn của chương trình bạn đã cài, vì cho tới khi có chương trình ở đó, hook mẫu sẽ dừng mọi lệnh shell.
 
+## Chỉ cho phép một số máy chủ MCP {#allow-only-some-mcp-servers}
+
+`allowedMcpServers` liệt kê các máy chủ MCP được phép chạy, còn `deniedMcpTools` liệt kê các công cụ thủy thủ đoàn không được gọi trên chúng, theo dạng mục trong cài đặt được quản lý của Claude Code.
+Một mục nêu máy chủ bằng `serverUrl`, một địa chỉ trong đó `*` thay cho chuỗi ký tự bất kỳ, hoặc bằng `serverCommand`, chương trình và các đối số của nó đúng như khi chạy.
+`serverUrl` được so khớp riêng theo scheme, máy chủ, cổng và đường dẫn, nên `*` trong tên máy chủ không bao giờ lấn sang đường dẫn, và chữ hoa thường của tên máy chủ hay cổng mặc định được viết ra như `:443` đều không thay đổi gì.
+Mẫu không có đường dẫn bao gồm mọi đường dẫn trên máy chủ của nó, và mẫu không có cổng chỉ bao gồm cổng mặc định của scheme, nên hãy viết `:*` cho cổng bất kỳ; mẫu không có `://`, như `*`, được so với toàn bộ địa chỉ, nên `*` của nó lấn sang đường dẫn.
+
+```json
+{
+  "allowedMcpServers": [
+    { "serverUrl": "https://mcp.notion.com/*" },
+    { "serverUrl": "https://*.googleapis.com/*" },
+    { "serverCommand": ["npx", "-y", "@modelcontextprotocol/server-memory"] }
+  ],
+  "deniedMcpTools": [
+    { "serverUrl": "https://mcp.example.com/*", "tools": ["delete_page"] }
+  ]
+}
+```
+
+Khi nhiều nơi cùng đặt `allowedMcpServers`, một máy chủ chỉ chạy khi mọi danh sách đều nêu nó; danh sách rỗng không cho phép máy chủ nào, và nơi không đọc được cũng vậy.
+Công cụ bị bất kỳ nơi nào từ chối thì bị từ chối.
+Tên công cụ cũng có thể chứa `*`, nên `delete_*` từ chối mọi công cụ có tên bắt đầu bằng `delete_`.
+Notion, Linear, Atlassian, Slack và các dịch vụ của Google cũng kết nối qua máy chủ MCP, được so khớp theo những địa chỉ như `https://mcp.slack.com/mcp` và `https://gmailmcp.googleapis.com/mcp/v1`.
+Khi `allowedMcpServers` đang được đặt, lệnh nào đặt `PATH` hoặc một biến nạp mã khác, chẳng hạn `NODE_OPTIONS`, `LD_PRELOAD` hoặc `DYLD_INSERT_LIBRARIES`, đều bị từ chối, để lệnh trong danh sách chỉ chạy chương trình của chính nó.
+Máy chủ không có trong danh sách thì không thêm được, và máy chủ đã thêm trước đó sẽ dừng và hiện **Bị tổ chức của bạn chặn**, vẫn giữ khóa và phiên đăng nhập, cho đến khi người dùng gỡ nó hoặc bạn cho phép nó.
+Hàng của Google hiện **Bị tổ chức của bạn chặn** khi danh sách không cho phép dịch vụ nào của Google, và phiên đăng nhập vẫn được giữ; khi danh sách cho phép một số dịch vụ, các thao tác của đội trên những dịch vụ còn lại bị từ chối.
+Trên Windows, hãy viết mỗi mục dưới dạng văn bản JSON trên một dòng riêng, chẳng hạn `{"serverUrl":"https://mcp.notion.com/*"}`.
+Infinitary chỉ đọc các khóa này: `allowedMcpServers` và `deniedMcpServers` trong cài đặt được quản lý của Claude Code giới hạn Claude Code, không phải Infinitary.
+Mỗi mẫu đều có cả hai danh sách: trong hồ sơ Mac, xóa hai dòng chú thích bao quanh chúng, nơi mỗi mục là một `<dict>` trong một `<array>`; trên Windows, bật **Allow only some MCP servers** và **Block some MCP tools**; với tệp, thêm `mcp-servers.json` vào `managed-policy.d`.
+Hãy thay các mục của mẫu bằng mục của riêng bạn, vì cho tới khi bạn làm vậy, danh sách chỉ cho phép các máy chủ mà nó nêu tên.
+
+### Địa chỉ của các kết nối MCP riêng của Infinitary {#the-addresses-of-infinitarys-own-mcp-connections}
+
+Slack, các dịch vụ của Google và các lựa chọn Notion, Linear và Atlassian trong Cài đặt kết nối tại các địa chỉ này, nên một danh sách chỉ cho phép mỗi kết nối khi có một mục khớp với địa chỉ của nó:
+
+| Kết nối | Địa chỉ |
+| --- | --- |
+| Slack | `https://mcp.slack.com/mcp` |
+| Gmail | `https://gmailmcp.googleapis.com/mcp/v1` |
+| Google Calendar | `https://calendarmcp.googleapis.com/mcp/v1` |
+| Google Drive | `https://drivemcp.googleapis.com/mcp/v1` |
+| Google Docs | `https://docsmcp.googleapis.com/mcp/v1` |
+| Google Sheets | `https://sheetsmcp.googleapis.com/mcp/v1` |
+| Notion | `https://mcp.notion.com/mcp` |
+| Linear | `https://mcp.linear.app/mcp` |
+| Atlassian | `https://mcp.atlassian.com/v2/mcp` |
+
+`https://*mcp.googleapis.com/*` bao gồm cả năm dịch vụ của Google và không địa chỉ Google nào khác.
+Một tài khoản đăng nhập Google không có Drive chỉ kết nối tới Gmail và Calendar, và hàng của nó vẫn dùng được khi danh sách cho phép một trong hai.
+
+### Máy chủ MCP trên máy tính này {#mcp-servers-on-this-computer}
+
+`restrictLoopbackMcp` đặt thành `true` giới hạn một máy chủ MCP trên máy tính này ở một địa chỉ viết bằng `localhost` hoặc `127.0.0.1` và một cổng từ 1024 đến 65535, chẳng hạn `http://localhost:3000/mcp`.
+Mọi cách viết khác cho một địa chỉ trên máy tính này đều bị từ chối trước khi có bất kỳ kết nối nào: `[::1]`, một địa chỉ `127.` khác, `0.0.0.0`, một tên khác của máy tính này, một địa chỉ không có cổng, và một cổng dưới 1024.
+Một máy chủ đã được thêm trước đó tại một địa chỉ như vậy vẫn nằm trong danh sách với **Gỡ bỏ** nhưng không khởi động, và máy chủ đang chạy sẽ dừng, cho tới khi người dùng gỡ bỏ nó hoặc khóa không còn.
+Một trang đăng nhập trên máy tính này mà một máy chủ nêu ra cũng tuân theo cùng quy tắc.
+Một máy chủ mà Infinitary khởi động dưới dạng chương trình không được kết nối qua địa chỉ, nên khóa này không ảnh hưởng tới nó; `allowedMcpServers` giới hạn nó.
+Các điểm lắng nghe riêng của Infinitary trên máy tính này, chẳng hạn điểm mà một lần đăng nhập quay về, không phải máy chủ MCP và vẫn giữ nguyên.
+
+## Tắt kỹ năng và tài nguyên riêng của người dùng {#turn-off-skills-and-the-persons-own-resources}
+
+Thêm ba công tắc quyết định những gì một thủy thủ đọc ngoài tác vụ và mã của dự án.
+
+| Khóa | Những gì `true` tắt |
+| --- | --- |
+| `disablePersonalResources` | Chỉ dẫn và kỹ năng chung của riêng người dùng, và quy trình của riêng họ, kể cả bản sao của quy trình có sẵn. Một quy trình có sẵn mà một bản sao đã thay thế sẽ lại được dùng ở vị trí đó, và việc sao chép một quy trình có sẵn bị từ chối. |
+| `disableClaudePluginSkills` | Kỹ năng từ các plugin Claude Code mà người dùng đã bật. |
+| `disableRepositorySkills` | Kỹ năng từ các thư mục riêng của một dự án, trên mọi mô hình. `AGENTS.md` của dự án, hoặc `CLAUDE.md` của nó khi không có tệp kia, vẫn được nạp, và các quy trình mà Infinitary cung cấp cũng vậy. |
+
+Một cuộc trò chuyện của thủy thủ đoàn đọc các khóa này khi nó mở, nên một thay đổi có hiệu lực từ lần khởi động tiếp theo của tác vụ, và một cuộc trò chuyện đã mở giữ những gì nó đã đọc.
+Một tác vụ tuân theo chúng trên mọi máy tính mà nó chạy, và một máy tính chạy công việc dưới `disablePersonalResources` không đọc tài nguyên nào của người dùng, cả bản sao gửi từ máy tính của thuyền phó lẫn tài nguyên của chính nó.
+Antigravity tự nạp kỹ năng riêng của dự án, nên dưới `disableRepositorySkills` không thủy thủ nào bắt đầu trên mô hình Antigravity; các mô hình Claude và mô hình của các nhà cung cấp khác vẫn chạy.
+Một máy tính chạy công việc bằng phiên bản quá cũ để bỏ kỹ năng của dự án ra sẽ không nhận lượt nào dưới `disableRepositorySkills`, và tác vụ của nó chờ cho tới khi máy tính đó cập nhật; một máy tính quá cũ để bỏ kỹ năng từ plugin ra sẽ không nhận tài nguyên nào của người dùng.
+
+## Giới hạn những gì trình duyệt của thủy thủ đoàn mở {#limit-what-the-crews-browser-opens}
+
+Năm khóa nữa giới hạn trình duyệt của thủy thủ đoàn trên máy tính nơi nó chạy, mà không tắt nó.
+Một tác vụ trên một máy tính khác của cùng người đó cũng tuân theo chính sách nghiêm ngặt hơn giữa chính sách của máy tính đó và chính sách nơi thuyền phó sống cho các khóa này, như với mọi khóa khác.
+
+| Khóa | Những gì nó làm |
+| --- | --- |
+| `browserBlockedUrls` | Danh sách các địa chỉ mà không trang hay khung nào của trình duyệt của thủy thủ đoàn mở. |
+| `browserAllowedUrls` | Danh sách những địa chỉ duy nhất mà một trang hay khung được mở. Địa chỉ có trong cả hai danh sách vẫn bị chặn. |
+| `browserRequestHeaders` | Các tiêu đề (header) mà trình duyệt thêm vào mọi yêu cầu tới các địa chỉ mà mỗi quy tắc nêu. |
+| `disableBrowserDownloads` | `true` ngăn trình duyệt lưu bất kỳ tệp nào mà một trang web đưa ra. |
+| `disableBrowserHttpOverride` | `true` bỏ **Mở qua http**, nên trình duyệt không bao giờ mở một trang web công khai qua http thường. |
+
+Viết mỗi địa chỉ theo cách chính sách `URLBlocklist` của Chrome viết, để một danh sách bạn giữ cho Chrome có thể dán vào nguyên như vậy:
+
+- `example.com` bao gồm trang đó và mọi tên bên dưới nó, với bất kỳ lược đồ và đường dẫn nào;
+- `.example.com`, có dấu chấm ở đầu, chỉ bao gồm chính `example.com`;
+- `https://*` bao gồm mọi địa chỉ https, và `*` bao gồm mọi địa chỉ;
+- `example.com:8443` chỉ bao gồm cổng đó, và `example.com/admin` bao gồm đường dẫn đó cùng mọi đường dẫn bên dưới nó.
+
+`*.example.com` không khớp với gì cả, giống như trong Chrome; hãy viết `example.com` thay vào đó.
+Một địa chỉ có chuỗi truy vấn, hoặc một địa chỉ `file:`, được liệt kê trong Cài đặt là địa chỉ mà phiên bản này không đọc, và không khớp với gì cả.
+
+```json
+{
+  "browserBlockedUrls": ["example.com/admin", "files.example.net"],
+  "browserAllowedUrls": ["example.com", "github.com"],
+  "disableBrowserDownloads": true
+}
+```
+
+Các danh sách xét các trang và khung mà trình duyệt mở, giống như danh sách của Chrome: một hình ảnh hay tập lệnh mà một trang tải từ một địa chỉ bị chặn vẫn được tải.
+Khi nhiều nơi đặt danh sách chặn, mọi địa chỉ mà bất kỳ nơi nào liệt kê đều bị chặn.
+Khi nhiều nơi đặt danh sách cho phép, chỉ những địa chỉ mà nơi nào cũng liệt kê mới vẫn được cho phép, nên hãy viết cùng các mục ở mỗi nơi.
+Danh sách cho phép cũng khiến trình duyệt không mở được các trang của chính máy tính này, chẳng hạn một máy chủ phát triển hay một bản xem trước mà một tác vụ phục vụ; hãy liệt kê `localhost` và `127.0.0.1` để giữ chúng.
+Chrome thường được đặt với một `URLBlocklist` là `*` cùng các ngoại lệ trong `URLAllowlist`; ở đây một địa chỉ mà danh sách chặn nêu tên vẫn bị chặn, nên hãy chỉ đặt các ngoại lệ đó trong `browserAllowedUrls` và đừng đưa `*` vào `browserBlockedUrls`.
+Một nơi không đọc được sẽ tắt trình duyệt của thủy thủ đoàn.
+
+### Giữ việc đăng nhập trong các tài khoản của tổ chức bạn {#keep-sign-ins-to-your-organizations-accounts}
+
+Một số dịch vụ đăng nhập giữ trình duyệt trong các tài khoản riêng của tổ chức bạn khi mọi yêu cầu tới chúng mang một tiêu đề nêu tên các tài khoản đó.
+Mỗi quy tắc trong `browserRequestHeaders` là một đối tượng gồm các địa chỉ nó được gửi tới (`urls`, viết như trên), `name` của tiêu đề và `value` của nó:
+
+```json
+{
+  "browserRequestHeaders": [
+    {
+      "urls": ["google.com"],
+      "name": "X-GoogApps-Allowed-Domains",
+      "value": "example.com,example.org"
+    }
+  ]
+}
+```
+
+| Dịch vụ | Tiêu đề và giá trị | Địa chỉ | Trang của nhà cung cấp |
+| --- | --- | --- | --- |
+| Hạn chế đối tượng thuê v2 của Microsoft Entra | `sec-Restrict-Tenant-Access-Policy`: `<tenant ID>:<policy ID>` | `.login.microsoftonline.com`, `.login.microsoft.com`, `.login.windows.net`, `.login.live.com` và các máy chủ đăng nhập khác mà Microsoft liệt kê | [Thiết lập hạn chế đối tượng thuê v2](https://learn.microsoft.com/entra/external-id/tenant-restrictions-v2) |
+| Hạn chế đối tượng thuê v1 của Microsoft Entra | `Restrict-Access-To-Tenants`: các miền hoặc ID đối tượng thuê của bạn, phân tách bằng dấu phẩy; và `Restrict-Access-Context`: ID thư mục của bạn | `.login.microsoftonline.com`, `.login.microsoft.com`, `.login.windows.net` | [Hạn chế quyền truy cập vào một đối tượng thuê](https://learn.microsoft.com/entra/identity/enterprise-apps/tenant-restrictions) |
+| Google Workspace | `X-GoogApps-Allowed-Domains`: các miền của bạn, phân tách bằng dấu phẩy | `google.com` | [Chặn quyền truy cập vào tài khoản cá nhân](https://knowledge.workspace.google.com/admin/security/block-access-to-consumer-accounts) |
+| Slack | `X-Slack-Allowed-Workspaces-Requester`: ID không gian làm việc hoặc tổ chức của bạn; và `X-Slack-Allowed-Workspaces`: ID các không gian làm việc hoặc tổ chức được phép, phân tách bằng dấu phẩy | `slack.com` | [Phê duyệt không gian làm việc Slack cho mạng của bạn](https://slack.com/help/articles/360024821873) |
+| Dropbox | Tiêu đề và giá trị mà Dropbox cấp cho nhóm của bạn để kiểm soát mạng | Các địa chỉ mà Dropbox nêu | [Kiểm soát mạng](https://help.dropbox.com/security/network-control) |
+
+Tính năng kiểm soát mạng của Dropbox thuộc các gói doanh nghiệp, và Dropbox cấp tiêu đề cho từng nhóm thay vì nêu nó trên trang của mình, nên hãy hỏi Dropbox cả hai trước khi bạn viết quy tắc.
+Một dịch vụ cần hai tiêu đề thì dùng hai quy tắc với cùng các địa chỉ.
+
+Quy tắc từ mọi nơi được cộng dồn.
+Khi hai quy tắc cho một tiêu đề những giá trị khác nhau ở cùng một địa chỉ, trình duyệt không mở gì ở địa chỉ đó, vì gửi giá trị nào cũng sẽ nới lỏng giá trị kia, và Cài đặt nêu tên tiêu đề đó cùng các địa chỉ của nó.
+Chính trình duyệt đặt một số tiêu đề, như `Host` và `Cookie`, và một quy tắc nêu một trong số đó sẽ khiến nơi chứa nó không đọc được.
+
+Trên Mac, viết mỗi quy tắc dưới dạng một `<dict>` trong một `<array>`; trong tệp, dưới dạng các đối tượng ở trên; trên Windows, dưới dạng văn bản JSON của một quy tắc trong mỗi giá trị được đánh số của một khóa con `browserRequestHeaders`, như cách viết các chính sách danh sách của Chrome, hoặc dưới dạng một `REG_SZ` chứa toàn bộ mảng JSON.
+Danh sách chặn và danh sách cho phép được viết như mọi danh sách khác: một `<array>` gồm các mục `<string>` trên Mac, và một `REG_MULTI_SZ` hoặc một khóa con gồm các giá trị được đánh số trên Windows.
+
+## Chỉ cho phép quy trình và bảng từ những nơi bạn chọn {#allow-runbooks-and-panels-only-from-places-you-choose}
+
+`allowedInstallSources` liệt kê những nơi duy nhất mà thuyền phó có thể thêm quy trình hoặc bảng từ đó.
+Mỗi mục là một dòng văn bản:
+
+| Mục | Cho phép gì |
+| --- | --- |
+| `folder:/Library/Company/Runbooks` | Thư mục đó và mọi thứ bên trong, theo mọi liên kết. |
+| `git:github.com/your-company` | Địa chỉ Git trên máy chủ đó dưới đường dẫn đó, qua https hoặc ssh. |
+| `npm:@your-company` | Gói npm trong phạm vi đó, hoặc một gói theo đúng tên, từ registry của chính npm. |
+| `npm:@your-company https://npm.example.com/` | Như trên, từ registry của riêng bạn, bất kể cài đặt npm của người dùng. |
+
+```json
+{ "allowedInstallSources": ["git:github.com/your-company", "npm:@your-company"] }
+```
+
+Danh sách trống không cho phép nơi nào, và một nơi không đọc được cũng không cho phép nơi nào.
+Khi nhiều nơi đặt danh sách, nguồn phải khớp với một mục trong từng nơi.
+Infinitary kiểm tra nguồn trước khi tải bất cứ thứ gì, và kiểm tra lại khi người dùng nhấn **Thêm**.
+Quy trình hoặc bảng đã thêm trước đó từ một nơi ngoài danh sách sẽ ngừng hoạt động, và Cài đặt hiển thị nó là **Bị tổ chức của bạn chặn** với **Gỡ bỏ**.
+Các quy trình tích hợp sẵn vẫn hoạt động, và các quy trình và bảng do người dùng tự làm cũng vậy.
+Mỗi mẫu đều có danh sách này: trong hồ sơ Mac, xóa hai dòng chú thích bao quanh danh sách; trên Windows, bật **Allow runbooks and panels only from some places** và ghi mỗi mục trên một dòng; với tệp, thêm `install-sources.json` vào `managed-policy.d`.
+
 ## Tải các mẫu {#download-the-samples}
 
-Mỗi mẫu đặt cả năm công tắc thành `true`, chỉ cho phép **Rà soát tự động** và **Hỏi trước**, và đưa một quy tắc ví dụ vào mỗi danh sách rà soát.
+Mỗi mẫu đặt chín công tắc thành `true`: bốn công tắc trong [Những gì bạn có thể tắt](#what-you-can-turn-off), `requireLocalApproval`, `restrictLoopbackMcp` và ba công tắc trong [Tắt kỹ năng và tài nguyên riêng của người dùng](#turn-off-skills-and-the-persons-own-resources).
+Mẫu chỉ cho phép **Rà soát tự động** và **Hỏi trước**, và đưa một quy tắc ví dụ vào mỗi danh sách rà soát.
 Xóa một khóa, hoặc đặt một công tắc thành `false`, để giữ phần đó bật, và thay các quy tắc ví dụ bằng quy tắc của riêng bạn.
-Mỗi mẫu cũng có một ví dụ về hook của tổ chức bạn, được tách khỏi phần còn lại cho tới khi bạn cài chương trình mà nó chạy ([Chạy hook của tổ chức bạn](#run-your-organizations-hooks)).
+Mỗi mẫu cũng có ví dụ về hook của tổ chức bạn, về một danh sách máy chủ MCP và về một danh sách những nơi để thêm quy trình và bảng, được tách khỏi phần còn lại cho tới khi bạn viết của riêng mình ([Chạy hook của tổ chức bạn](#run-your-organizations-hooks), [Chỉ cho phép một số máy chủ MCP](#allow-only-some-mcp-servers), [Chỉ cho phép quy trình và bảng từ những nơi bạn chọn](#allow-runbooks-and-panels-only-from-places-you-choose)).
 
 - [Hồ sơ cấu hình Mac](/policy/infinitary.mobileconfig) (`infinitary.mobileconfig`)
 - [Mẫu quản trị Windows](/policy/Infinitary.admx) (`Infinitary.admx`) và [tệp ngôn ngữ tiếng Anh của nó](/policy/en-US/Infinitary.adml) (`en-US/Infinitary.adml`)
-- [Tệp chính sách](/policy/managed-policy.json) (`managed-policy.json`), và cho thư mục `managed-policy.d` của nó, một [tệp hook](/policy/managed-policy.d/hooks.json), một [tệp địa chỉ chính sách](/policy/managed-policy.d/policy-address.json) và một [tệp danh sách truy cập từ xa](/policy/managed-policy.d/remote-access.json) cho phép điện thoại và công việc trên máy tính khác
+- [Tệp chính sách](/policy/managed-policy.json) (`managed-policy.json`), và cho thư mục `managed-policy.d` của nó, một [tệp hook](/policy/managed-policy.d/hooks.json), một [tệp địa chỉ chính sách](/policy/managed-policy.d/policy-address.json), một [tệp danh sách truy cập từ xa](/policy/managed-policy.d/remote-access.json) cho phép điện thoại và công việc trên máy tính khác, một [tệp danh sách máy chủ MCP](/policy/managed-policy.d/mcp-servers.json) và một [tệp nguồn cài đặt](/policy/managed-policy.d/install-sources.json)
 
 ## Chính sách nằm ở đâu {#where-the-policy-lives}
 
@@ -338,16 +524,24 @@ Một nơi không đọc được, và các khóa hay giá trị mà phiên bả
   **Do tổ chức của bạn đặt** liệt kê các chế độ được phép và số quy tắc trong mỗi danh sách rà soát.
 - Khi có hook được đặt, **Hook** trong Cài đặt → **Chung** liệt kê hook của tổ chức bạn trong **Do tổ chức của bạn đặt**, chỉ đọc, mỗi hook kèm lệnh, giới hạn thời gian, nơi nó đến từ và việc nó có chạy hay không.
   Khi chỉ hook của tổ chức bạn được phép, **Hook** hiện **Tắt** cùng nơi đặt nó, và hook riêng của người đó không thể bật hay thay đổi.
+- Khi quy trình và bảng được thêm bị giới hạn, hàng **Nơi lấy quy trình và bảng** liệt kê các mục của bạn, và mỗi mục bị chặn hiển thị **Bị tổ chức của bạn chặn**, trong Cài đặt → **Quy trình** hoặc dưới **Bảng của bạn** trong Cài đặt → **Chung**.
+- Khi máy chủ MCP bị giới hạn, một máy chủ mà danh sách bỏ ra hiện **Bị tổ chức của bạn chặn** trong Cài đặt → **Tích hợp**, và một công cụ bị chặn được đánh dấu theo cùng cách trong các thao tác của máy chủ đó.
+  Khi `restrictLoopbackMcp` được đặt, **Máy chủ MCP trên máy tính này** hiện **Bị giới hạn**, và biểu mẫu MCP cho biết vì sao nó từ chối một địa chỉ.
+- Khi kỹ năng hoặc tài nguyên riêng của người dùng bị tắt, **Chỉ dẫn và kỹ năng chung**, **Kỹ năng từ plugin Claude Code** hoặc **Kỹ năng của dự án** hiện **Tắt** trong **Do tổ chức của bạn đặt**, và các quy trình riêng của người đó trong Cài đặt → **Quy trình** cho biết tổ chức của bạn đã tắt chúng.
 
 Xem [Cài đặt](/vi/settings/#general) để biết phần còn lại của Chung, và [Những gì rời khỏi máy tính của bạn](/vi/what-leaves-your-computer/) để biết mỗi phần gửi gì.
 
-## Những gì các công tắc không bao gồm {#what-the-switches-leave-out}
+## Những gì các khóa không bao gồm {#what-the-keys-leave-out}
 
 - Shell của một thủy thủ vẫn có thể chạy lệnh mở trình duyệt mặc định của người dùng, chẳng hạn `open` trên Mac hoặc `xdg-open` trên Linux.
 - Các công cụ tải trang web và tìm kiếm web của chính Claude, và mọi lệnh mạng mà shell của thủy thủ chạy, vẫn hoạt động khi trình duyệt của thủy thủ đoàn bị tắt.
 - Các liên kết và đăng nhập mà người dùng mở vẫn mở trong trình duyệt mặc định của họ.
 - Ứng dụng iPhone và iPad không tự đọc chính sách nào: nó hiển thị máy tính đã tắt quyền truy cập từ xa là ngoài tầm với, mà không nêu tên chính sách.
 - Khi quyền truy cập từ xa bị tắt, máy tính vẫn kết nối tới các nhà cung cấp AI bạn dùng và các máy chủ nơi lưu trữ dự án, và vẫn kiểm tra bản cập nhật.
+- Khi `disableRepositorySkills` bật, `AGENTS.md` hoặc `CLAUDE.md` của dự án vẫn tới được mọi thủy thủ một cách trọn vẹn, và shell của một thủy thủ vẫn có thể đọc bất kỳ tệp nào trong dự án, kể cả tệp của một kỹ năng.
+- `allowedMcpServers` và `deniedMcpTools` chỉ giới hạn kết nối MCP: GitHub, GitLab, GitHub Enterprise, Bitbucket và Lệnh Infinitary không phải kết nối MCP và vẫn giữ nguyên.
+- Shell của một thủy thủ có thể chạy bất kỳ chương trình nào mà chế độ phê duyệt của nó cho phép, kể cả một ứng dụng khách MCP hay chương trình riêng của một máy chủ, và không khóa MCP nào thấy điều đó; `allowedApprovalModes`, `autoReview` và `hooks` giới hạn những gì shell chạy.
+- Thủy thủ Claude không bao giờ nạp `.mcp.json` của dự án, các trình kết nối claude.ai của người dùng hay máy chủ MCP từ các plugin Claude Code của họ, bất kể chính sách nói gì.
 
 ## Gửi mức sử dụng, lỗi và nhật ký kiểm tra tới bộ thu thập của bạn {#send-usage-errors-and-an-audit-log-to-your-collector}
 
@@ -573,6 +767,7 @@ Mô hình trên một trong hai chương trình đó chịu hai chính sách, c�
 
 - **Claude Code** đọc cài đặt được quản lý của nó trong mọi phiên: quy tắc `deny` và `ask`, hook, sandbox, danh sách máy chủ MCP, quy tắc `autoMode` của chế độ tự động và các chế độ quyền mà nó chấp nhận.
   Infinitary chỉ yêu cầu nó một chế độ mà các cài đặt đó cho phép: bỏ qua quyền khi được phép, nếu không thì chế độ tự động, nếu không nữa thì chế độ hỏi trước, trong đó mọi thao tác trừ việc đọc hoặc chỉnh sửa bên trong bản sao riêng của thủy thủ đều chờ người dùng đồng ý trên một thẻ.
+  Cài đặt do máy chủ quản lý có thể chỉ đến Claude Code sau khi nó khởi động: khi các cài đặt đó tắt việc bỏ qua quyền, Claude Code của thủy thủ chuyển sang chế độ mà chúng cho phép và thủy thủ tiếp tục làm việc.
   Thao tác mà Claude Code giữ lại để chờ một người chỉ chạy sau khi người dùng đồng ý trên một thẻ.
   Khi chính sách Claude Code của bạn buộc dùng chế độ tự động, trình rà soát riêng của Claude quyết định từng thao tác, với các quy tắc `autoReview` của bạn được chuyển cho nó làm cài đặt `autoMode`, và trình rà soát của Infinitary không được hỏi thêm, nên hai lượt rà soát không bao giờ chồng lên nhau.
   Cài đặt → **Chung** nêu tên chính sách Claude Code tắt việc bỏ qua quyền, và cho biết các thủy thủ chạy Claude làm việc ở chế độ nào.

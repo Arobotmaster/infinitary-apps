@@ -22,6 +22,7 @@ import { LIVE_ATTACHMENT_LABEL_MAX, MERGE_NOT_NOW_ID } from "@shared/cards";
 import type { ChangePresentation } from "@shared/changePresentation";
 import type { LiveValidation } from "@shared/liveValidation";
 import { liveValidationSummary } from "@shared/liveValidationSummary";
+import type { MergeSkips } from "@shared/mergeReview";
 import { presentationValidation } from "@shared/presentationValidation";
 import { PROJECT_PAGE_RULE } from "@shared/projectPage";
 import { MERGE_NOT_NOW_WORDS, sendWriteWords, submitFeedbackWords } from "@shared/vocabulary";
@@ -555,6 +556,47 @@ describe("a crewmate's merge cards and refusals", () => {
     expect(h.own()[0]?.actions.find((action) => action.id === "merge")?.label).toBe(
       "Merge in the next batch",
     );
+  });
+
+  // Intent: a merge past the branch rules whose sign-in is exempt from every
+  // rule set holding the branch skips no rule, only failed checks, so its
+  // button never says it skips the rules; one that skips a rule still does.
+  it("labels a merge past the rules by what its click skips: the rules, or only failed checks", async () => {
+    const cases: [MergeSkips, string][] = [
+      [
+        { rules: [], failedChecks: ["critical-path"], exempt: ["main"] },
+        "Merge with failed checks",
+      ],
+      [
+        { rules: [{ ruleset: "main", rule: "required checks" }], failedChecks: ["critical-path"] },
+        "Merge, skipping the rules",
+      ],
+    ];
+    for (const [skips, label] of cases) {
+      const h = await crewmateOn();
+      seedDelivery(h.tasks, h.taskId, {
+        mergeReviews: [
+          {
+            id: "mr-1",
+            kind: "github",
+            host: "github.com",
+            owner: "o",
+            name: "r",
+            number: 23,
+            headSha: "4f2a9c1d7e3b8a6f5c0d2e9b1a7c4f3e8d6b2a10",
+            headRepo: "o/r",
+            base: "main",
+            branch: "release",
+            method: "squash",
+            title: "chore(main): release 0.4.0",
+            skips,
+            at: 1,
+          },
+        ],
+      });
+      await h.emitCard.run(MERGE_REQUEST);
+      expect(h.own()[0]?.actions.find((action) => action.id === "merge")?.label).toBe(label);
+    }
   });
 
   it("keeps a refused completion card on a task that owes one, and nothing on a task that ships no change", async () => {

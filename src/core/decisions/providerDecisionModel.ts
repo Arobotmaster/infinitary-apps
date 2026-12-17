@@ -50,7 +50,9 @@ export class ProviderDecisionModel implements DecisionModel {
           type: "choice" as const,
           instructions: question.instructions,
           criteria: Object.fromEntries(
-            Object.entries(question.criteria).filter(([option]) => option !== question.abstain),
+            Object.entries(question.criteria).filter(
+              ([option]) => question.explicitAbstention || option !== question.abstain,
+            ),
           ),
         },
       ]),

@@ -1,17 +1,17 @@
 ---
 source:
   start:
-    "2a45f040d3491b41"
+    "81e781a2166fb061"
   "#where-integrations-live":
-    "9267803a718b9a80"
+    "d14ffdb898f6a1da"
   "#github-gitlab-github-enterprise-and-bitbucket":
-    "aaf85f26d19f3420"
+    "b04272ea2607adcb"
   "#google-gmail-calendar-drive-docs-and-sheets":
     "c18e5e1e9d926033"
   "#mcp-servers":
     "c0484ebbf4f55513"
   "#on-a-computer-your-organization-manages":
-    "f9ae5a5fa215678d"
+    "ce24689b954296dc"
   "#a-server-that-asks-you-to-sign-in":
     "1a7eba7bde140bc3"
   "#slack":
@@ -23,7 +23,7 @@ source:
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
-    "f9bc5aa28ccae671"
+    "6291c4b87bb99d59"
   "#the-infinitary-command":
     "00ddff5c32438108"
   "#private-sites":
@@ -38,16 +38,21 @@ Tích hợp là một kết nối đến thứ gì đó bên ngoài các dự á
 Mỗi tích hợp được đăng nhập dưới tên bạn.
 Thuyền phó, thủy thủ đoàn, các tự động hóa và các bảng của bạn truy cập nó theo cùng một cách, qua cùng một đăng nhập và cùng các quy tắc.
 
-<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="Cài đặt, mục Tích hợp: một máy chủ Notes đã kết nối, mỗi thao tác đọc và thao tác thay đổi của nó đặt ở Hỏi bạn bên cạnh một công tắc đang bật, tiếp theo là các nút để thêm GitHub, Google, máy chủ MCP, Notion, Linear, Bitbucket, GitLab hoặc GitHub Enterprise, Lệnh Infinitary đang tắt và một danh sách Trang riêng tư trống." width="1180" height="709" />
-<img class="picture-light" src="/pictures/integrations-light.webp" alt="Cài đặt, mục Tích hợp: một máy chủ Notes đã kết nối, mỗi thao tác đọc và thao tác thay đổi của nó đặt ở Hỏi bạn bên cạnh một công tắc đang bật, tiếp theo là các nút để thêm GitHub, Google, máy chủ MCP, Notion, Linear, Bitbucket, GitLab hoặc GitHub Enterprise, Lệnh Infinitary đang tắt và một danh sách Trang riêng tư trống." width="1180" height="709" />
+<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="Cài đặt, mục Tích hợp: Nơi lưu trữ dự án, với nhóm của máy tính này gồm một đăng nhập GitHub, hàng Commit với tên của nó và các nút để thêm GitHub Enterprise, GitLab hoặc Bitbucket, tiếp theo là nhóm của một máy tính khác với đăng nhập GitHub riêng, rồi Kết nối với một máy chủ Notes chạy trên máy tính này và các nút để thêm Google, máy chủ MCP, Notion, Linear, Atlassian hoặc Slack." width="1100" height="665" />
+<img class="picture-light" src="/pictures/integrations-light.webp" alt="Cài đặt, mục Tích hợp: Nơi lưu trữ dự án, với nhóm của máy tính này gồm một đăng nhập GitHub, hàng Commit với tên của nó và các nút để thêm GitHub Enterprise, GitLab hoặc Bitbucket, tiếp theo là nhóm của một máy tính khác với đăng nhập GitHub riêng, rồi Kết nối với một máy chủ Notes chạy trên máy tính này và các nút để thêm Google, máy chủ MCP, Notion, Linear, Atlassian hoặc Slack." width="1100" height="665" />
 
 ## Các tích hợp nằm ở đâu {#where-integrations-live}
 
 Mở **Cài đặt**, rồi **Tích hợp**.
 Bạn cũng có thể tìm **Mở Tích hợp** trong tìm kiếm lệnh.
 
+Thẻ mục này có hai danh sách.
+**Nơi lưu trữ dự án** có một nhóm cho mỗi máy tính của bạn, máy tính của thuyền phó đứng đầu.
+Mỗi nhóm hiển thị các đăng nhập của máy tính đó vào GitHub, GitLab, GitHub Enterprise hoặc Bitbucket, và dưới mỗi đăng nhập là **Commit với tên**: tên và email mà các commit mới của tác vụ mang ở đó.
+**Kết nối** chứa mọi thứ khác mà thuyền phó và thủy thủ đoàn của bạn truy cập, từ mọi máy tính.
+
 Mỗi hàng là một kết nối.
-Hàng hiển thị tên kết nối, tài khoản nó đăng nhập hoặc thứ nó chạy, và số thao tác của nó đang bật.
+Hàng hiển thị tên kết nối, tài khoản nó đăng nhập hoặc nơi nó chạy, và số thao tác của nó đang bật.
 Mở một hàng để xem các thao tác của nó và những gì nó có thể báo cho các tự động hóa của bạn.
 
 Menu ở cuối mỗi hàng có:
@@ -57,7 +62,7 @@ Menu ở cuối mỗi hàng có:
 - **Sửa lệnh**, có cho máy chủ MCP cục bộ.
 - **Đăng xuất và gỡ bỏ**, hoặc **Gỡ bỏ** với máy chủ MCP.
 
-Các nút bên dưới danh sách kết nối thứ gì đó mới, chẳng hạn **GitHub**, **Google** hoặc **Máy chủ MCP**.
+Các nút bên dưới mỗi nhóm và bên dưới **Kết nối** kết nối thứ gì đó mới, chẳng hạn **GitHub**, **Google** hoặc **Máy chủ MCP**.
 Bạn cũng có thể nhờ thuyền phó kết nối một thứ gì đó.
 Việc đăng nhập luôn do bạn thực hiện, nên thuyền phó sẽ mang đến cho bạn một thẻ mở thẻ mục này.
 
@@ -78,7 +83,7 @@ Mỗi hàng có hai thao tác: một thao tác đọc, và một thao tác thay 
 Đó là những gì thuyền phó và thủy thủ đoàn dùng để tra cứu hoặc hành động ở đó ngoài công việc riêng của một tác vụ.
 Nhánh, pull request, các kiểm tra và việc gộp của một tác vụ thì theo cài đặt dự án của bạn.
 
-Nếu một máy tính khác chạy công việc cho bạn, đăng nhập GitHub riêng của máy đó, để clone và đẩy lên từ đó, cũng có một hàng ở đây.
+Nếu một máy tính khác chạy công việc cho bạn, máy đó có nhóm riêng ở đây, với đăng nhập GitHub riêng để clone và đẩy lên từ đó.
 Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
 
 Đăng xuất khỏi GitHub sẽ dừng việc clone dự án riêng tư và tạo pull request cho đến khi bạn đăng nhập lại.
@@ -199,6 +204,12 @@ Khi đó **Cài đặt**, **Chung** liệt kê **Máy chủ MCP trên máy tính
 Một địa chỉ khác trên máy tính này, chẳng hạn `http://[::1]:3000/mcp`, `http://127.0.0.2:3000/mcp` hoặc `http://localhost/mcp`, bị từ chối, và biểu mẫu cho biết lý do.
 Máy chủ bạn đã thêm trước đó ở địa chỉ như vậy vẫn nằm trong danh sách, bị tạm giữ, cho đến khi bạn gỡ nó hoặc tổ chức của bạn bỏ giới hạn.
 Giới hạn này cũng áp dụng cho trang đăng nhập trên máy tính này.
+
+Tổ chức của bạn cũng có thể chỉ cho phép một số máy chủ MCP và chặn một số công cụ của chúng.
+Điều này cũng áp dụng cho Notion, Linear, Atlassian, Slack và Google, vốn kết nối qua máy chủ MCP.
+Máy chủ không được phép thì không thêm được, và máy chủ bạn đã thêm trước đó hiện **Bị tổ chức của bạn chặn** và không khởi động, vẫn giữ khóa và phiên đăng nhập, cho đến khi bạn gỡ nó hoặc tổ chức của bạn cho phép nó.
+Công cụ bị chặn vẫn nằm trong danh sách hành động của máy chủ, được đánh dấu **Bị tổ chức của bạn chặn**, và thủy thủ đoàn không gọi được nó.
+Khi đó **Cài đặt**, **Chung** liệt kê **Máy chủ MCP được phép** và **Công cụ MCP bị chặn** dưới **Do tổ chức của bạn đặt**.
 
 ### Máy chủ yêu cầu bạn đăng nhập {#a-server-that-asks-you-to-sign-in}
 
@@ -325,7 +336,7 @@ Mọi địa chỉ khác sẽ chờ dưới dạng một hàng trên thẻ “M�
 Một số kết nối báo khi có điều gì đó xảy ra, và một tự động hóa có thể chờ điều đó.
 Một hàng đang mở liệt kê những mục này, được đánh dấu **báo**.
 
-- GitHub: **Một lần chạy workflow thất bại** và **Một lần chạy workflow kết thúc**, trong một kho lưu trữ bạn nêu tên, và **Có bản phát hành mới** ở đó, từ một phiên bản bạn nêu tên hoặc bất kỳ phiên bản mới nào.
+- GitHub: **Một lần chạy workflow thất bại**, **Một lần chạy workflow kết thúc** và **Một lần chạy workflow thành công**, trong một kho lưu trữ bạn nêu tên, và **Có bản phát hành mới** ở đó, từ một phiên bản bạn nêu tên hoặc bất kỳ phiên bản mới nào.
 - Gmail: **Có thư mới**.
 - Lịch: **Một sự kiện lịch thay đổi**.
 - Máy chủ MCP có hỗ trợ: **Một tài nguyên đã thay đổi**.

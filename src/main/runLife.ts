@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
-import { userInfo } from "node:os";
+import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import type { LocalDoorRun } from "@core/connection/localDoor";
-import { restartOwnJob } from "@core/helper/runAgent";
+import { forgetRunAgentFiles, restartOwnJob } from "@core/helper/runAgent";
 import { type RunPipes, watchRunForce } from "@core/helper/runForce";
+import { userUnitsDir } from "@core/helper/serviceLifecycle";
 import { watchRunStop } from "@core/helper/windowsTask";
 import { configureSettingsPath } from "@core/hostEnv";
 import { ownWindowsBirth } from "@core/placed/windowsProcesses";
@@ -90,6 +91,11 @@ export class RunLife {
   /** What the run ends with once its core stopped: its reason, its code and its last lines. */
   end: RunEnd = { reason: "quit", exitCode: 0, lines: [RUN_WORDS.stopped] };
   private endedUpdated = false;
+  /**
+   * The agent that started this run (`startedByAgent`), by its label and where its files are, read
+   * once it holds the folder; null for a run started by hand.
+   */
+  private agent: Parameters<typeof forgetRunAgentFiles>[0] | null = null;
 
   constructor(private readonly resets: { forgetRunEntries: () => void }) {}
 
@@ -116,6 +122,25 @@ export class RunLife {
     process.stdout.write(`${line}\n`);
     this.end = { reason: "quit", exitCode: 0, lines: [line] };
     this.stop();
+  }
+
+  /**
+   * Ends a run on a folder that controls a first mate on another computer,
+   * which has nothing to run here. One its own agent started would only end
+   * this way at every start, and launchd and systemd start a run that failed
+   * again ten seconds later, so it takes that agent's files away, as a run
+   * whose first mate moved does, and ends with 0, which nothing starts again.
+   * The files go by the agent's label, which names the one agent that started
+   * it, whatever data folder that agent's run opens. One started by hand ends
+   * with 1, saying why.
+   */
+  endControls(): void {
+    if (!this.agent) {
+      endRun(1, RUN_WORDS.controls);
+      return;
+    }
+    forgetRunAgentFiles(this.agent);
+    endRun(0, RUN_WORDS.controls);
   }
 
   /**
@@ -160,6 +185,14 @@ export class RunLife {
       word: options.agent,
       label: runLabelOf(work.place.flavor),
     });
+    this.agent = byAgent
+      ? {
+          label: runLabelOf(work.place.flavor),
+          dataDir: app.getPath("userData"),
+          homeDir: homedir(),
+          unitsDir: userUnitsDir(process.env, homedir()),
+        }
+      : null;
     // Restart it is offered over this run only while a force stop can end it (`watchRunForce`):
     // on Windows only with the birth a wake goes through, without which a frozen run stays frozen.
     const birth = byAgent && hostPlatform() === "win32" ? ownWindowsBirth() : null;

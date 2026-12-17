@@ -20,6 +20,7 @@
   "projectFilesFaultsTitle": "Problemas nos arquivos do projeto no commit {commit}",
   "projectFilesHeldRule": "A regra {rule} mantém a última versão aplicada.",
   "projectFilesHeldSettings": "Os ajustes mantêm a última versão aplicada.",
+  "projectFilesLearnMore": "Saiba mais",
   "projectFilesMergeAdd": "Mesclar adiciona a regra {rule}, desativada.",
   "projectFilesMergeBoth": "Mesclar altera o prompt da regra {rule} e o nome ou os horários dela.",
   "projectFilesMergeChecksOff": "A mesclagem deixa de exigir verificações nas solicitações de pull deste repositório.",

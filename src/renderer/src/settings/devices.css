@@ -602,6 +602,22 @@ select.fm-runs-on {
   color: var(--warn);
 }
 
+/* The Ready list's one choice, between its lines and Move now. */
+.fm-devices-move-login {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--fg-1);
+  cursor: pointer;
+}
+
+.fm-devices-move-login input {
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
 /* Under the line saying the computer answered at none of its addresses: each
    address dialed in mono with why in --fg-2, and the firewall's command in its
    own box, as Devices shows a home's firewall. */

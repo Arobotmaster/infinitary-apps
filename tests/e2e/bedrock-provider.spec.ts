@@ -357,7 +357,7 @@ test("a connected Bedrock account serves checked Claude models and shows a refus
     await dispatch(pinnedTitle, offering);
     await expect
       .poll(() => savedShape(pinnedTitle))
-      .toMatchObject({ placement_wait: { words: placementNamedModelWait(offering) } });
+      .toMatchObject({ placement_wait: { words: placementNamedModelWait(offering).words } });
     const selection = await page.evaluate(async (provider) => {
       const decisions = await window.infinitary.models.decisions();
       const accounts = await window.infinitary.accounts.list();

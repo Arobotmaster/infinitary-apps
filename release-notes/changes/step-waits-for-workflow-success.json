@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "step-waits-for-workflow-success",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A step that must wait for something now waits for it",
+      "body": "When you learn under a step's card that it has to wait, for example until a GitHub workflow run succeeds, your first mate now records that wait and can name it on the card, so you are not left guessing whether you can confirm yet. Automations and waits can also use a new GitHub event, A workflow run succeeds, which a failed run never sets off.",
+      "noPicture": "The card and the automation screens look the same; the change is what the first mate does under a step's card and one more GitHub event in the event list.",
+      "docsSite": ["integrations"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

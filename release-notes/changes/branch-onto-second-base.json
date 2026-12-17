@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "branch-onto-second-base",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Opening a branch onto a second base no longer rewrites its first pull request",
+      "body": "When a crewmate offered a branch that already had an open pull request onto another base, such as main after dev, the app found the first pull request by the branch alone and replaced its title and description. Infinitary now looks for the pull request with both that branch and that base, on GitHub, GitLab and Bitbucket. It opens a new one when there is none, and each pull request keeps its own title, description and story. Discarding the work closes all of them.",
+      "noPicture": "Nothing on screen changed; only which pull request the app opens or updates where the project lives.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

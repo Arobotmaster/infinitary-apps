@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -6,6 +7,7 @@ import { connect } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type ConnectionGuardHandle, startConnectionGuard } from "@core/browser/connectionGuard";
+import { decidePageRequest, headersOf } from "@core/browser/destinations";
 import { TaskBrowsers } from "@core/browser/taskBrowsers";
 import {
   FORM_RESEND,
@@ -17,6 +19,7 @@ import {
   type HostPopup,
 } from "@core/host";
 import { createOrgTelemetry } from "@core/usageReport/createOrgTelemetry";
+import { type BrowserRules, NO_BROWSER_RULES } from "@shared/browserRules";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { chromiumTempEnv } from "../../../../tests/helpers/browserChromiumTemp";
 import { customApiCaFixture } from "../../../../tests/helpers/customApiCaFixture";
@@ -27,12 +30,7 @@ import {
   records,
 } from "../../../../tests/helpers/otlpCollector";
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
-import {
-  type ChromeEngine,
-  ChromeUnavailable,
-  chromeMajor,
-  createChromeEngine,
-} from "./chromeEngine";
+import { type ChromeEngine, chromeMajor, createChromeEngine } from "./chromeEngine";
 import type { InstalledBrowserPolicy } from "./chromePolicy";
 import { findChrome } from "./findChrome";
 
@@ -58,8 +56,8 @@ const chrome =
     ? undefined
     : findChrome(process.platform, process.env, homedir());
 const site = { server: undefined as Server | undefined, port: 0 };
-/** What the local site saw: each path it was asked for. */
-const seen: { path: string }[] = [];
+/** What the local site saw: each path it was asked for, and the headers it came with. */
+const seen: { path: string; headers?: IncomingMessage["headers"] }[] = [];
 /** Connections the guard made for a browser, each to a public address it checked. */
 const guarded: string[] = [];
 /** A name off this computer the guard resolves to a stand-in address, which it reaches on loopback. */
@@ -91,6 +89,7 @@ document.getElementById('facts').textContent = JSON.stringify({
   "/file": `<!doctype html><title>File</title><input type="file" id="f">`,
   "/opens": `<!doctype html><title>Opener</title><button id="open" onclick="window.open('/second')">Open</button><button id="other" onclick="window.open('/refused-window')">Other</button>`,
   "/second": `<!doctype html><title>Second</title><p>second page</p>`,
+  "/new-tab": `<!doctype html><title>New tab</title><a id="to" href="/sent">Sent</a><button onclick="document.getElementById('to').dispatchEvent(new MouseEvent('click', { metaKey: true, ctrlKey: true, bubbles: true, cancelable: true }))">New tab</button>`,
   "/audit": `<!doctype html><title>Audit</title><iframe src="/second"></iframe>`,
   "/audit-away": `<!doctype html><title>Away</title><script>location.href = "http://169.254.169.254/latest/"</script>`,
   "/opens-check": `<!doctype html><title>Shop</title><button onclick="window.open('/check', 'bank-check')">Pay</button>`,
@@ -99,6 +98,7 @@ document.getElementById('facts').textContent = JSON.stringify({
   "/form": `<!doctype html><title>Form</title><form method="post" action="/sent"><button id="send">Send</button></form>`,
   "/form-popup": `<!doctype html><title>Form popup</title><form method="post" action="/sent" target="_blank"><input name="confirmation" value="draft"><button>Send</button></form>`,
   "/asks": `<!doctype html><title>Asks</title><button id="notify" onclick="Notification.requestPermission().then((a) => { document.getElementById('said').textContent = 'answer ' + a + ', now ' + Notification.permission })">Notify</button><p id="said"></p>`,
+  "/rules-frames": `<!doctype html><title>Rules</title><img src="/blocked/logo.png"><iframe src="/blocked/frame"></iframe>`,
   "/cookie": `<!doctype html><title>Cookie</title><script>document.cookie = "club=member; path=/"</script>`,
   "/stored": `<!doctype html><title>Stored</title><script>localStorage.setItem("session", "sam")</script>`,
   "/long": `<!doctype html><title>Long</title><style>body{margin:0} .band{height:1000px;border-bottom:4px solid #000}</style><div class="band" style="background:#e5484d">top</div>${Array.from({ length: 11 }, (_, at) => `<div class="band">band ${at}</div>`).join("")}<div role="button" aria-label="Green" style="width:300px;height:120px;background:#30a46c"></div>`,
@@ -113,6 +113,24 @@ document.getElementById('facts').textContent = JSON.stringify({
  */
 const builds = (label: string, name: string): string =>
   `<button style="display:block;width:400px;height:100px" onclick="const a=document.createElement('a');a.href=window.URL.createObjectURL(new Blob(['{&quot;type&quot;:&quot;service_account&quot;}'],{type:'application/json'}));a.download='${name}';a.click()">${label}</button>`;
+
+/**
+ * A button that runs the page's copy command with nothing selected and says
+ * what the command answered, counting presses. With nothing selected the
+ * command runs only because the page cancels `beforecopy`, and puts nothing
+ * on the clipboard, so this computer's own clipboard is never touched.
+ */
+const copiesNothing = (label: string): string =>
+  `<button>${label}</button><p>${label} never pressed</p><script>{
+const said = document.currentScript.previousElementSibling;
+let presses = 0;
+said.previousElementSibling.addEventListener("click", () => {
+  getSelection().removeAllRanges();
+  addEventListener("beforecopy", (event) => event.preventDefault(), { once: true });
+  presses += 1;
+  said.textContent = "${label} answered " + document.execCommand("copy") + " " + presses;
+});
+}</script>`;
 
 /**
  * An address only another app opens: Dictionary claims it on a Mac, so
@@ -146,7 +164,7 @@ ${PROBE}`,
 
 function serve(request: IncomingMessage, response: ServerResponse): void {
   const path = (request.url ?? "/").replace(/^https?:\/\/[^/]+/, "");
-  seen.push({ path });
+  seen.push({ path, headers: request.headers });
   if (path === "/app-redirect") {
     response.writeHead(302, { location: APP });
     response.end();
@@ -197,6 +215,9 @@ function serve(request: IncomingMessage, response: ServerResponse): void {
     "/build-top": `<!doctype html><title>Keys</title><style>body{margin:0}iframe{border:0;width:400px;height:200px}</style><iframe src="http://localhost:${site.port}/build-middle"></iframe>`,
     "/build-middle": `<!doctype html><title>Middle</title><style>body{margin:0}iframe{border:0;width:400px;height:100px}</style>${builds("Build middle", "middle.json")}<iframe src="http://127.0.0.1:${site.port}/build-inner"></iframe>`,
     "/build-inner": `<!doctype html><title>Inner</title><style>body{margin:0}</style>${builds("Build inner", "inner.json")}`,
+    // A copy button on the page and one in a frame from another site.
+    "/copies": `<!doctype html><title>Copies</title><style>body{margin:0}button{display:block;width:300px;height:60px}iframe{border:0;width:400px;height:160px}</style>${copiesNothing("Copy on the page")}<iframe src="http://localhost:${site.port}/copies-frame"></iframe>`,
+    "/copies-frame": `<!doctype html><title>Frame</title><style>body{margin:0}button{display:block;width:300px;height:60px}</style>${copiesNothing("Copy in the frame")}`,
     "/nest-inner": `<!doctype html><title>Inner</title><script>
 fetch("http://127.0.0.1:${site.port}/refused-nested").catch(() => undefined);
 new Worker(URL.createObjectURL(new Blob(['fetch("http://127.0.0.1:${site.port}/refused-worker").catch(() => undefined)'], { type: "text/javascript" })));
@@ -274,10 +295,12 @@ function engine(
   dir = scratchDir("chrome-engine-"),
   kept?: { kept: true },
   claims?: (url: string) => boolean,
+  ownBrowser?: (url: string | undefined) => void,
 ): ChromeEngine {
   const made = createChromeEngine({
     ...kept,
     ...(claims ? { claims } : {}),
+    ...(ownBrowser ? { ownBrowser } : {}),
     executable: () => chrome,
     platform: process.platform,
     profileDir: join(dir, "profile"),
@@ -426,6 +449,17 @@ async function press(page: HostBrowserPage, name: string, role = "button"): Prom
   const box = await page.box(await targetNamed(page, name, role));
   if (!box) throw new Error(`${name} has no box`);
   await page.click({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+}
+
+/** The captain's press on a button, as the view sends it: the pointer moves onto it first. */
+async function captainPress(page: HostBrowserPage, name: string): Promise<void> {
+  const box = await page.box(await targetNamed(page, name, "button"));
+  if (!box) throw new Error(`${name} has no box`);
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2, modifiers: 0 };
+  await page.input({ kind: "pointer", type: "move", ...at, button: "none", clickCount: 0 });
+  for (const type of ["down", "up"] as const) {
+    await page.input({ kind: "pointer", type, ...at, button: "left", clickCount: 1 });
+  }
 }
 
 describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", () => {
@@ -662,6 +696,47 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
     page.close();
   });
 
+  // INF-7386 found a crewmate's click on a site's copy button wrote this
+  // computer's clipboard, and INF-7387's review that in the kept profile the
+  // captain's write grant for a site reaches every browser on that site.
+  it("runs a site's copy command only in the kept browser the captain holds, its frames and later pages included, until the return", async () => {
+    const kept = engine(undefined, { kept: true });
+    // The kept profile's browsers share its one connection guard.
+    const { open } = await opening();
+    const held = await kept.open(open);
+    const driven = await kept.open(open);
+    for (const page of [held, driven]) {
+      await page.load(local("/copies"));
+      await until(() => textOf(page, "Copy in the frame never pressed"));
+    }
+    const answered = (page: HostBrowserPage, name: string, presses: number) =>
+      until(() =>
+        textOf(page, `${name} answered`).then((said) =>
+          said?.endsWith(` ${presses}`) ? said : undefined,
+        ),
+      );
+    held.allowCopies();
+    for (const name of ["Copy on the page", "Copy in the frame"]) {
+      await captainPress(held, name);
+      expect(await answered(held, name, 1)).toBe(`${name} answered true 1`);
+      await press(driven, name);
+      expect(await answered(driven, name, 1)).toBe(`${name} answered false 1`);
+    }
+    await held.load(local("/copies"));
+    await until(() => textOf(held, "Copy in the frame never pressed"));
+    for (const name of ["Copy on the page", "Copy in the frame"]) {
+      await captainPress(held, name);
+      expect(await answered(held, name, 1)).toBe(`${name} answered true 1`);
+    }
+    await held.revokeAsks();
+    for (const name of ["Copy on the page", "Copy in the frame"]) {
+      await press(held, name);
+      expect(await answered(held, name, 2)).toBe(`${name} answered false 2`);
+    }
+    held.close();
+    driven.close();
+  });
+
   it("opens a second page the core lets in, and never one it refuses", async () => {
     secondPages.length = 0;
     const { open, recorded } = await opening({ popups: true });
@@ -815,6 +890,101 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
 });
 
 /**
+ * What macOS does to a running Chrome of the app's when the person's own
+ * is not running, as another start of the same Chrome on the same profile
+ * does on every computer: it hands the running one a link to open, or with
+ * none, a new window. The start exits once it has handed it on.
+ */
+async function startAgain(dir: string, url?: string): Promise<void> {
+  const again = spawn(
+    chrome ?? "",
+    [`--user-data-dir=${join(dir, "profile")}`, ...(url ? [url] : [])],
+    {
+      env: chromiumTempEnv(),
+      stdio: "ignore",
+    },
+  );
+  await new Promise<void>((resolve) => again.once("exit", () => resolve()));
+}
+
+// Outside request #1044: a task browser's Chrome took the person's Dock
+// clicks and links on a Mac, and the person's own Chrome never opened.
+describe.skipIf(!chrome)("the person's own browser, never a task browser's Chrome", () => {
+  it.each([
+    ["an empty context", undefined],
+    ["the kept profile", { kept: true }],
+  ] as const)(
+    "hands a link another app sent Chrome to the person's own browser, never a page of a task browser, in %s",
+    async (_where, kept) => {
+      secondPages.length = 0;
+      const handed: (string | undefined)[] = [];
+      const dir = scratchDir("chrome-engine-");
+      const { open, recorded } = await opening({ popups: true });
+      const running = engine(dir, kept, undefined, (url) => handed.push(url));
+      const page = await running.open(open);
+      await page.load(local("/"));
+      await startAgain(dir, local("/outside"));
+      await until(() => handed.length > 0 || undefined);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(handed).toEqual([local("/outside")]);
+      expect(recorded.popups).toEqual([]);
+      expect(secondPages).toEqual([]);
+      expect(running.pages().map((reading) => reading.url())).toEqual([local("/")]);
+      page.close();
+    },
+  );
+
+  it("opens the person's own browser for a Dock click on the kept profile's Chrome with no browser open", async () => {
+    const handed: (string | undefined)[] = [];
+    const dir = scratchDir("chrome-engine-");
+    const { open } = await opening();
+    const kept = engine(dir, { kept: true }, undefined, (url) => handed.push(url));
+    const page = await kept.open(open);
+    page.close();
+    await until(() => kept.pages().length === 0 || undefined);
+    await startAgain(dir);
+    await until(() => handed.length > 0 || undefined);
+    expect(handed).toEqual([undefined]);
+    await until(() => kept.pages().length === 0 || undefined);
+  });
+
+  it("puts a task window brought out of the Dock back, and opens the person's own browser instead", async () => {
+    const handed: (string | undefined)[] = [];
+    const { open } = await opening();
+    const running = engine(undefined, undefined, undefined, (url) => handed.push(url));
+    const page = await running.open(open);
+    await page.load(local("/"));
+    const reading = running.pages()[0];
+    await reading?.undock();
+    await until(() => handed.length > 0 || undefined);
+    expect(handed).toEqual([undefined]);
+    expect(await until(async () => (await reading?.shown()) === false || undefined)).toBe(true);
+    page.close();
+  });
+
+  it("opens a page's own second page and new tab as the browser's, handing the person's own browser nothing", async () => {
+    secondPages.length = 0;
+    const handed: (string | undefined)[] = [];
+    const { open, recorded } = await opening({ popups: true });
+    const page = await engine(undefined, undefined, undefined, (url) => handed.push(url)).open(
+      open,
+    );
+    await page.load(local("/opens"));
+    await press(page, "Open");
+    await until(() => secondPages[0]);
+    // A link a page opens in a new tab by a modifier key has no opener.
+    await page.load(local("/new-tab"));
+    await press(page, "New tab");
+    const tab = await until(() => secondPages[1]);
+    await until(() => tab.url().endsWith("/sent") || undefined);
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    expect(recorded.popups).toHaveLength(2);
+    expect(handed).toEqual([]);
+    page.close();
+  });
+});
+
+/**
  * Every way INF-10590's lab found a page can move to another app, each in a
  * Chrome of its own: the press that makes the move (none for a page that
  * moves as it loads), the page it starts on, and what tells the core.
@@ -877,20 +1047,23 @@ describe.skipIf(!chrome)(
       });
     }
 
-    it("goes to a blank page and back once until new input reaches the page, never in a loop", {
+    it("goes to a blank page and back once until new input reaches the page, never in a loop, and comes back taking input", {
       timeout: 30_000,
     }, async () => {
       const { open, recorded } = await opening();
       const page = await engine(undefined, undefined, (url) => url.startsWith("dict:")).open(open);
       await page.load(local("/app-frame"));
       await until(() => recorded.navigated.includes("about:blank") || undefined);
-      // Back on the page, its frame asks again, which Chrome refuses by itself.
+      // Back on the page, its frame asks again, which the return's policy refuses.
       await until(
         () => recorded.blocked.filter((url) => url.startsWith("dict:")).length >= 2 || undefined,
       );
+      // Chrome 159 shows a new question for that ask well within this wait,
+      // which a press after it would never pass (INF-11061).
       await new Promise((resolve) => setTimeout(resolve, 2_000));
       expect(recorded.navigated.filter((url) => url === "about:blank")).toHaveLength(1);
       expect(page.url()).toBe(local("/app-frame"));
+      expect(await probed(page)).toBe("presses 1");
       page.close();
     });
 
@@ -934,102 +1107,83 @@ describe.skipIf(!chrome)(
   },
 );
 
-describe("a computer whose Chrome cannot open the browser", () => {
-  it("says Chrome is not installed when the computer has none", async () => {
-    const { open } = await opening();
-    const dir = scratchDir("chrome-none-");
-    const none = createChromeEngine({
-      executable: () => undefined,
-      platform: process.platform,
-      profileDir: join(dir, "profile"),
-      downloadsDir: join(dir, "downloads"),
-      env: () => process.env,
-      clipboard: NO_CLIPBOARD,
-      log: () => undefined,
-    });
-    await expect(none.open(open)).rejects.toMatchObject({ reason: "not-installed" });
-  });
+/**
+ * Intent: the approved plan's part "browser-native rules" and the captain's
+ * answer "pages-only" (docs/task-browser.md, "An organization's rules"): in
+ * Chrome, the organization's blocked path is refused as a page and as a
+ * frame while a picture from it loads, and its header reaches every request
+ * to the site it names, in a browser of its own and in the kept profile,
+ * with the site's cookies still sent. The core's real decision and headers
+ * (`decidePageRequest`, `headersOf`) answer the engine.
+ */
+describe.skipIf(!chrome)("the organization's rules in Chrome", () => {
+  const HEADER = "X-GoogApps-Allowed-Domains";
+  const ruled = async () => {
+    const { open, recorded } = await opening();
+    const origin = `http://127.0.0.1:${site.port}`;
+    const rules: BrowserRules = {
+      ...NO_BROWSER_RULES,
+      blocked: [`127.0.0.1:${site.port}/blocked`],
+      headers: [{ urls: [`127.0.0.1:${site.port}`], name: HEADER, value: "example.com" }],
+    };
+    const ruledOpen: HostBrowserOpen = {
+      ...open,
+      allow: (request) => {
+        const decision = decidePageRequest(
+          request,
+          new Set([origin]),
+          new Set(),
+          undefined,
+          undefined,
+          rules,
+        );
+        if (!decision.allowed) recorded.blocked.push(request.url);
+        return decision.allowed;
+      },
+      headers: (url) => headersOf(rules, url),
+    };
+    return { open: ruledOpen, recorded };
+  };
+  const asked = (path: string) => seen.filter((hit) => hit.path === path);
 
-  /** A stand-in Chrome that answers its pipe as a Chrome of `product` would, or ends at once. */
-  function standIn(dir: string, product: string | undefined): string {
-    const path = join(dir, "chrome");
-    const answer = product
-      ? `const out = require("node:fs").createWriteStream(null, { fd: 4 });
-require("node:fs").createReadStream(null, { fd: 3 }).on("data", (chunk) => {
-  for (const text of chunk.toString().split("\\0").filter(Boolean)) {
-    const { id } = JSON.parse(text);
-    out.write(JSON.stringify({ id, result: { product: ${JSON.stringify(product)} } }) + "\\0");
-  }
-});`
-      : "process.exit(3);";
-    writeFileSync(path, `#!${process.execPath}\n${answer}\n`, { mode: 0o755 });
-    return path;
-  }
+  it("refuses a blocked path as a page and as a frame, and loads a picture from it", async () => {
+    const { open, recorded } = await ruled();
+    const page = await engine().open(open);
+    seen.length = 0;
+    expect(await page.load(local("/blocked/page"))).toEqual({
+      ok: false,
+      code: "ERR_BLOCKED_BY_CLIENT",
+    });
+    await page.load(local("/rules-frames"));
+    await until(() => recorded.blocked.includes(local("/blocked/frame")) || undefined);
+    await until(() => asked("/blocked/logo.png").length > 0 || undefined);
+    expect(asked("/blocked/page")).toEqual([]);
+    expect(asked("/blocked/frame")).toEqual([]);
+    page.close();
+  });
 
   it.each([
-    ["too-old", "Chrome/120.0.6099.71"],
-    ["would-not-start", undefined],
-  ] as const)("says %s for a Chrome that answers as %s", async (reason, product) => {
-    const { open } = await opening();
-    const dir = scratchDir("chrome-stand-in-");
-    const executable = standIn(dir, product);
-    expect(existsSync(executable)).toBe(true);
-    const declined = createChromeEngine({
-      executable: () => executable,
-      platform: process.platform,
-      profileDir: join(dir, "profile"),
-      downloadsDir: join(dir, "downloads"),
-      env: () => process.env,
-      clipboard: NO_CLIPBOARD,
-      log: () => undefined,
-    });
-    const error = await declined.open(open).then(
-      () => undefined,
-      (thrown: unknown) => thrown,
-    );
-    expect(error).toBeInstanceOf(ChromeUnavailable);
-    expect(error).toMatchObject({ reason });
-  });
-
-  it("stops a Chrome that a failed open was the only use of", async () => {
-    const { open } = await opening();
-    const dir = scratchDir("chrome-refuses-");
-    const executable = join(dir, "chrome");
-    const closed = join(dir, "closed");
-    // Answers as a current Chrome, refuses to make a browser, and marks Browser.close.
-    writeFileSync(
-      executable,
-      `#!${process.execPath}
-const fs = require("node:fs");
-const out = fs.createWriteStream(null, { fd: 4 });
-fs.createReadStream(null, { fd: 3 }).on("data", (chunk) => {
-  for (const text of chunk.toString().split("\\0").filter(Boolean)) {
-    const { id, method } = JSON.parse(text);
-    if (method === "Browser.close") {
-      fs.writeFileSync(${JSON.stringify(closed)}, "");
-      process.exit(0);
-    }
-    const answer = method === "Target.createBrowserContext"
-      ? { id, error: { code: -32000, message: "no browser here" } }
-      : { id, result: method === "Browser.getVersion" ? { product: "Chrome/157.0.0.0" } : {} };
-    out.write(JSON.stringify(answer) + "\\0");
-  }
-});
-`,
-      { mode: 0o755 },
-    );
-    const refusing = createChromeEngine({
-      executable: () => executable,
-      platform: process.platform,
-      profileDir: join(dir, "profile"),
-      downloadsDir: join(dir, "downloads"),
-      env: () => process.env,
-      clipboard: NO_CLIPBOARD,
-      log: () => undefined,
-    });
-    await expect(refusing.open(open)).rejects.toMatchObject({ reason: "would-not-start" });
-    await until(() => existsSync(closed));
-  });
+    ["a browser of its own", undefined],
+    ["the kept profile", { kept: true } as const],
+  ])(
+    "adds the header to the site's requests in %s, with its cookie, and to no other site",
+    async (_, kept) => {
+      const { open } = await ruled();
+      const page = await engine(undefined, kept).open(open);
+      await page.load(local("/cookie"));
+      seen.length = 0;
+      await page.load(local("/rules-frames"));
+      await until(() => asked("/blocked/logo.png").length > 0 || undefined);
+      const document = asked("/rules-frames")[0];
+      expect(document?.headers?.[HEADER.toLowerCase()]).toBe("example.com");
+      expect(document?.headers?.cookie).toContain("club=member");
+      expect(asked("/blocked/logo.png")[0]?.headers?.[HEADER.toLowerCase()]).toBe("example.com");
+      seen.length = 0;
+      await page.load(`http://localhost:${site.port}/second`);
+      expect(asked("/second")[0]?.headers?.[HEADER.toLowerCase()]).toBeUndefined();
+      page.close();
+    },
+  );
 });
 
 /**

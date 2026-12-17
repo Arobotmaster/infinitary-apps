@@ -1,10 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { renderBuiltOnLine } from "../../src/core/orchestrator/intentBrief";
 import { openDatabase } from "../../src/core/storage/db";
 import { TaskStore } from "../../src/core/storage/taskRecords";
 import { scratchDir } from "../helpers/scratchDirs";
-import { seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
+import { hostRepo, seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
 import { launchApp, SHORT_TICK } from "./launch";
 import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
@@ -22,6 +21,7 @@ import { pressKey } from "./windowKeys";
 
 const PASSED = [{ name: "unit-tests", status: "completed", conclusion: "success" }];
 const RUNNING = [{ name: "unit-tests", status: "in_progress", conclusion: null }];
+const ORIGIN = "https://github.com/o/meterlab.git";
 
 /**
  * INF-4517 piece 3, the captain's "Approve and build" with a part starting
@@ -54,18 +54,9 @@ test("a chain of parts starts each part at the approval of the part under it and
   test.setTimeout(6 * 60_000);
   const userDataDir = scratchDir("infinitary-part-at-approval-");
   const { repoDir } = seedRepo(userDataDir);
-  const git = (...args: string[]) =>
-    execFileSync("git", ["-C", repoDir, ...args], { stdio: "pipe" })
-      .toString()
-      .trim();
   const github = await startGitHubStub();
-  github.headOf((branch) => git("rev-parse", `refs/heads/${branch}`));
-  github.onPutIn((sha) => {
-    git("merge", "--ff-only", sha);
-  });
-  github.onBranchDelete((branch) => {
-    git("branch", "-D", branch);
-  });
+  // GitHub's merge moves the default branch of its own repository, which each crewmate pushes to.
+  const hosted = hostRepo(github, repoDir, ORIGIN);
   github.setChecks(PASSED);
   github.setOpenedChecks(RUNNING);
   seedGitHubSignIn(userDataDir);
@@ -75,7 +66,7 @@ test("a chain of parts starts each part at the approval of the part under it and
     path: repoDir,
     name: "meterlab",
     setupKind: "clone",
-    origin: "https://github.com/o/meterlab.git",
+    origin: ORIGIN,
     runsOn: null,
     delivery: "queue-pr",
     rigor: "quick",
@@ -209,21 +200,21 @@ test("a chain of parts starts each part at the approval of the part under it and
       await expect.poll(() => github.pulls().length, { timeout: 60_000 }).toBe(next - 99);
       github.setPullChecks(next, PASSED);
       await expect.poll(() => github.merges().length, { timeout: 30_000 }).toBe(next - 99);
-      if (git("log", "--format=%s", "-1", "main") === partTitle("third")) break;
+      if (hosted("log", "--format=%s", "-1", "main") === partTitle("third")) break;
     }
     await expect
       .poll(() => [first, second, third].map((id) => saved(id)?.closedReason ?? null), {
         timeout: 30_000,
       })
       .toEqual(["merged", "merged", "merged"]);
-    expect(git("log", "--format=%s", "-3", "main").split("\n")).toEqual([
+    expect(hosted("log", "--format=%s", "-3", "main").split("\n")).toEqual([
       partTitle("third"),
       partTitle("second"),
       partTitle("first"),
     ]);
-    expect(git("show", "--name-only", "--format=", "main")).toBe("third.txt");
-    expect(git("show", "--name-only", "--format=", "main~1")).toBe("second.txt");
-    expect(git("show", "--name-only", "--format=", "main~2")).toBe("first.txt");
+    expect(hosted("show", "--name-only", "--format=", "main")).toBe("third.txt");
+    expect(hosted("show", "--name-only", "--format=", "main~1")).toBe("second.txt");
+    expect(hosted("show", "--name-only", "--format=", "main~2")).toBe("first.txt");
   } finally {
     await launched.close();
     await github.close();

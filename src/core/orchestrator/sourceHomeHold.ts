@@ -68,11 +68,9 @@ export function heldForSourceHome(
   const placement = before.placement;
   if (placement?.reservation === "pending" && !placement.preparationStarted)
     core.options.tasks.placement.releasePlacement(taskId, placement.snapshot.orderId, "ended");
-  core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait.words, wait.said);
-  const earlier = before.shape?.placement_wait;
-  if (earlier?.words === wait.words) core.options.tasks.placement.setPlacementWait(taskId, earlier);
-  else {
-    core.options.tasks.placement.setPlacementWait(taskId, wait);
+  core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait);
+  core.options.tasks.placement.setPlacementWait(taskId, wait);
+  if (before.shape?.placement_wait?.words !== wait.words) {
     core.options.broadcastEvent({
       type: "firstmate_note",
       taskId,

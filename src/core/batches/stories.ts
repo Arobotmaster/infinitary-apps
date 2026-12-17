@@ -1,6 +1,6 @@
 import type { BatchChange, BatchMember, OpenBatch } from "@shared/batches";
+import type { Said } from "@shared/i18n/said";
 import type { RepoView } from "@shared/repos";
-import type { NamingRule } from "@shared/runbooks";
 import {
   BATCH_STORIES_MARKER,
   type Forge,
@@ -11,9 +11,13 @@ import {
   presentationBodyLimit,
   presentationCommentLimit,
 } from "../forge";
-import { composedName } from "../workspace/naming";
 import type { BatchesOptions } from "./batches";
-import { BATCH_DESCRIPTION_WORDS, type BatchLimits, batchDescription } from "./description";
+import {
+  BATCH_DESCRIPTION_WORDS,
+  type BatchLimits,
+  batchDescription,
+  batchOfOneDescription,
+} from "./description";
 import { BATCH_WORDS } from "./words";
 
 /**
@@ -24,7 +28,7 @@ import { BATCH_WORDS } from "./words";
  * over.
  */
 export type StoriesOwner = {
-  options: Pick<BatchesOptions, "naming" | "note" | "story">;
+  options: Pick<BatchesOptions, "note" | "story">;
   label: (repo: RepoView, open: OpenBatch) => string;
 };
 
@@ -35,18 +39,22 @@ const keepsComments = (forge: Forge): forge is CommentingForge =>
   Boolean(forge.ownComments && forge.writeComment && forge.deleteComment);
 
 /**
- * The batch pull request's title. A batch of one carries its change's own.
- * A batch of several says how many it carries in the app's plain words, in
- * the form the active naming runbook gives a name the app writes itself; the
- * app holds no naming form of its own (docs/runbooks.md, "Built-ins").
+ * The changes whose story the batch's words do not carry this time:
+ * `missing` could not be written now, as a picture that could not be sent,
+ * and is tried again on each pass; `tooLong` is longer than the host keeps
+ * in the place left for it, so the batch cannot carry it at this version.
  */
-export function batchTitle(
-  members: readonly Pick<BatchChange, "title">[],
-  naming: NamingRule | null,
-): string {
+export type Uncarried = { missing: BatchMember[]; tooLong: BatchMember[] };
+
+/**
+ * The batch pull request's title. A batch of one carries its change's own.
+ * A batch of several says how many it carries in the app's plain words, without
+ * rewriting any member’s chosen name.
+ */
+export function batchTitle(members: readonly Pick<BatchChange, "title">[]): string {
   return members.length === 1
     ? (members[0] as Pick<BatchChange, "title">).title
-    : composedName(`merge ${members.length} approved changes`, naming);
+    : `merge ${members.length} approved changes`;
 }
 
 /**
@@ -76,15 +84,15 @@ export class BatchStories {
     forge: Forge,
     /** The branch the batch is offered onto; absent, the host's default branch. */
     into?: string,
-  ): Promise<{ change: ForgeChange; comments: string[]; missing: BatchMember[] }> {
-    const { body, comments, missing } = await this.body(open, forge);
+  ): Promise<{ change: ForgeChange; comments: string[]; uncarried: Uncarried }> {
+    const { body, comments, uncarried } = await this.body(open, forge);
     const change = await forge.openChange({
       branch: open.branch,
       title: this.title(open.members),
       body,
       ...(into ? { base: into } : {}),
     });
-    return { change, comments, missing };
+    return { change, comments, uncarried };
   }
 
   /**
@@ -102,9 +110,9 @@ export class BatchStories {
     trial = false,
   ): Promise<void> {
     if (!forge.updateChangeBody || open.number === undefined) return;
-    const held = await forge.changeFor(open.branch);
+    const held = await forge.changeFor(open.branch, { number: open.number });
     if (!held || held.number !== open.number || held.headSha !== open.head) return;
-    const { body, comments, missing } = await this.body(open, forge, trial);
+    const { body, comments, uncarried } = await this.body(open, forge, trial);
     const title = this.title(open.members);
     if ((held.body ?? "") !== body || held.title !== title) {
       try {
@@ -121,7 +129,7 @@ export class BatchStories {
       }
     }
     if (await this.continueIn(forge, open.number, comments, false))
-      this.wrote(repo, open, missing, trial ? trialMark(open.head) : open.head);
+      this.wrote(repo, open, uncarried, trial ? trialMark(open.head) : open.head);
   }
 
   /**
@@ -160,29 +168,36 @@ export class BatchStories {
   }
 
   /**
-   * The pull request holds the batch's words at this version. With every
-   * story in them, nothing is written again until the batch changes. A story
-   * that could not be written is said once for that version of its change,
-   * and the description is written again on each pass until it is there.
+   * The pull request holds the batch's words at this version. Each story it
+   * does not carry is said once for that version of its change: one too long
+   * for the host as such, and one that could not be written as missing, for
+   * which the description is written again on each pass until it is there.
+   * Once nothing is missing, nothing is written again until the batch changes.
    */
-  wrote(
+  wrote(repo: RepoView, open: OpenBatch, uncarried: Uncarried, mark: string = open.head): void {
+    const { missing, tooLong } = uncarried;
+    this.tell(repo, open, "long", tooLong, BATCH_WORDS.storyTooLong);
+    this.tell(repo, open, "missing", missing, BATCH_WORDS.noStory);
+    if (missing.length) return;
+    this.described.set(repo.id, mark);
+    if (tooLong.length === 0) this.storyless.delete(repo.id);
+  }
+
+  /** Say the changes not told yet at their version, in one Activity line. */
+  private tell(
     repo: RepoView,
     open: OpenBatch,
-    missing: readonly BatchMember[],
-    mark: string = open.head,
+    why: "long" | "missing",
+    members: readonly BatchMember[],
+    words: (project: string, label: string, titles: readonly string[]) => Said,
   ): void {
-    if (missing.length === 0) {
-      this.described.set(repo.id, mark);
-      this.storyless.delete(repo.id);
-      return;
-    }
     const told = this.storyless.get(repo.id) ?? new Set<string>();
-    const fresh = missing.filter((member) => !told.has(`${member.taskId} ${member.head}`));
+    const fresh = members.filter((member) => !told.has(`${why} ${member.taskId} ${member.head}`));
     if (fresh.length === 0) return;
-    for (const member of fresh) told.add(`${member.taskId} ${member.head}`);
+    for (const member of fresh) told.add(`${why} ${member.taskId} ${member.head}`);
     this.storyless.set(repo.id, told);
     this.host.options.note(
-      BATCH_WORDS.noStory(
+      words(
         repo.name,
         this.host.label(repo, open),
         fresh.map((member) => member.title),
@@ -202,7 +217,7 @@ export class BatchStories {
     open: OpenBatch,
     forge: Forge,
     trial = false,
-  ): Promise<{ body: string; comments: string[]; missing: BatchMember[] }> {
+  ): Promise<{ body: string; comments: string[]; uncarried: Uncarried }> {
     const stories = await Promise.all(
       open.members.map((member) => this.host.options.story(member, forge).catch(() => undefined)),
     );
@@ -226,13 +241,22 @@ export class BatchStories {
       ...(outside.length ? [BATCH_DESCRIPTION_WORDS.outside(outside)] : []),
       ...(kept.length ? [BATCH_DESCRIPTION_WORDS.generatedKept(kept)] : []),
     ];
-    if (open.members.length === 1)
+    if (open.members.length === 1) {
+      const { body, tooLong } = batchOfOneDescription(
+        stories[0],
+        notes,
+        this.limits(forge).description,
+      );
       return {
-        body: [stories[0]?.projectText, ...notes, stories[0]?.region].filter(Boolean).join("\n\n"),
+        body,
         comments: [],
-        missing: stories[0] ? [] : open.members,
+        uncarried: {
+          missing: stories[0] ? [] : open.members,
+          tooLong: tooLong ? open.members : [],
+        },
       };
-    const { body, comments, unplaced } = batchDescription(
+    }
+    const { body, comments, unplaced, tooLong } = batchDescription(
       open.members.map((member, index) => ({
         title: member.title,
         region: stories[index]?.region,
@@ -244,7 +268,12 @@ export class BatchStories {
     return {
       body,
       comments,
-      missing: open.members.filter((_member, index) => !stories[index] || unplaced.includes(index)),
+      uncarried: {
+        missing: open.members.filter(
+          (_member, index) => !stories[index] || unplaced.includes(index),
+        ),
+        tooLong: open.members.filter((_member, index) => tooLong.includes(index)),
+      },
     };
   }
 
@@ -257,6 +286,6 @@ export class BatchStories {
   }
 
   title(members: readonly BatchMember[]): string {
-    return batchTitle(members, this.host.options.naming());
+    return batchTitle(members);
   }
 }

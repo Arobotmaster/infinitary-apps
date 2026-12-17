@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-journey-reruns",
+      "reason": "Android CI reruns keep completed journey passes; nothing in the app changes."
+    }
+  ]
+}

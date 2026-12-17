@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The copies an opened card file waits in while its viewer shows it (CardFileViewer), and nothing else. -->
+<!-- The copies an opened card file waits in while its viewer shows it (CardFileViewer), and the picture Take photo lends the
+     system camera to write until the reply reads it (rememberTakePhoto); nothing else. -->
 <paths>
     <cache-path name="card-files" path="card-files/" />
+    <cache-path name="card-photos" path="card-photos/" />
 </paths>

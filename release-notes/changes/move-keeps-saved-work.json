@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "move-keeps-saved-work",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Moving your first mate to another computer keeps each closed task's saved work",
+      "body": "When you move your first mate to another computer, the work each closed task saved and never merged now comes along with its project. Before, that work stayed behind, so a task that builds on it could not start after the move.",
+      "noPicture": "No screen changes: the projects on the new computer hold the saved work they held before.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

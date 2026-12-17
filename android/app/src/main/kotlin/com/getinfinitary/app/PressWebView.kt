@@ -7,6 +7,11 @@ import android.webkit.WebView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 
 /**
  * A WebView whose page counts the captain's own tap: a card's body and a panel's page let a press leave the page (a
@@ -21,6 +26,26 @@ open class PressWebView(context: Context) : WebView(context) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_UP && !isFocused) requestFocus()
         return super.onTouchEvent(event)
+    }
+}
+
+/**
+ * For the view holding a [PressWebView]: on a touch screen, focus leaves the page only for what the person presses. A
+ * view that holds focus as it leaves the window, as a card's body does each time its card changes, makes Android ask the
+ * window to focus again, and Compose 1.13, still holding focus on the page's view, searches down from it and focuses the
+ * first field below, whose keyboard opens with nothing pressed (INF-13233). Compose's own fix for that order,
+ * `ComposeUiFlags.isViewFocusFixEnabled`, is off by default. A press asks for focus with Enter and still takes it; a search
+ * by direction otherwise comes only from arrow keys, which leave touch mode first, so they still move focus out.
+ */
+fun Modifier.focusLeavesPageOnPress(input: InputModeManager): Modifier = focusProperties {
+    // The interop view's own focus group set its exit first; it runs for every exit this one lets through.
+    val exit = onExit
+    onExit = {
+        val searched = when (requestedFocusDirection) {
+            FocusDirection.Up, FocusDirection.Down, FocusDirection.Left, FocusDirection.Right -> true
+            else -> false
+        }
+        if (searched && input.inputMode == InputMode.Touch) cancelFocusChange() else exit(this)
     }
 }
 

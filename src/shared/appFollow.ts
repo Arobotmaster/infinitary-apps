@@ -116,7 +116,7 @@ export function appFollowWhy(reason: AppFollowReason, version: string): string {
 /**
  * What a Devices row says of an app catching up with this computer's
  * version (docs/devices.md, "Updating the app open there"), under its
- * version line.
+ * version line: on `failed`, with the app's own words when it said any.
  */
 export function appFollowLine(report: AppFollowReport): string {
   const { version } = report;
@@ -132,6 +132,8 @@ export function appFollowLine(report: AppFollowReport): string {
     case "cannot":
       return `${m.devicesAppCannot({ version })} ${appFollowWhy(report.reason ?? "installation", version)}`;
     case "failed":
-      return m.devicesAppFailed({ version });
+      return report.problem
+        ? `${m.devicesAppFailed({ version })} ${m.devicesAppCardSaid({ problem: report.problem })}`
+        : m.devicesAppFailed({ version });
   }
 }

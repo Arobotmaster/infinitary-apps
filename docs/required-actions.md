@@ -3,6 +3,8 @@
 A code merge finishes the code task, not a captain-only contribution.
 Declare only a part the captain alone can give, following the fleet-work principle in `docs/principles.md`.
 Work the fleet can carry out after the merge is an after-merge step on the change's story instead, not a required captain action ("After-merge steps", `docs/task-graph.md`).
+Website work a task's browser can do is such a step too: that task's browser asks the captain for the sign-in, so the sign-in is not declared.
+Crew work an open task already does is not declared either: the author names that task's key in its report, so the same work does not reach the captain on a second card; a captain step another change also needs is still declared, with an explicit `sharedId`.
 A newly authored merge card declares `required_actions`, including `[]` when there are none.
 Old saved cards without the declaration remain historical unknowns.
 The declaration is display-only: it grants no execution permission.
@@ -29,6 +31,7 @@ This operation is not a card-only row, a crewmate or a child that holds the code
 The successful `merged` or `landed` close creates it in the same transaction, with a source/offer/action receipt that prevents duplicate activation.
 Local merges, direct changes, automatic merges and recognition of an outside merge share that close.
 A merge the app makes whose task continues creates it at the merge too, and the crewmate's merge-continued wake names each action's task, so the crewmate asks the captain for none of them again.
+The merge's settled wake to the first mate, and the first mate's own `settle_task` result, name each still-open action the merge raised by its task's key, and say to drop one another task already does with `replaced_by` naming that task; a merge that raised one wakes the first mate even when it filed no after-merge step (`TaskDeliveries.raisedRequiredActions`).
 Refused or unknown merges leave declarations pending; discard creates no actionable obligation.
 The first mate can declare immediately required actions on an attached or standalone card using the same primitive.
 
@@ -41,15 +44,30 @@ Prerequisites use existing blocks links; dropped prerequisites never clear a wai
 A card may leave `prerequisites` out of a step that has none, as a plan's step before any of its tasks exist; the app reads it as an empty list (`declaredRequiredActionsSchema`).
 The blocked action stays visible in its record, but its card appears only when prerequisites finish successfully.
 
+## The step's own card
+
+A step goes up on a card of its own, the first mate's, built from the step's own fields (`requiredActionCard`): its consequence, why only the captain can do it, its target, instructions, terminal command and criterion.
+Nothing else of the card that declared it reaches the step's card, and neither does an earlier card, which may be closed by then (outside issues #494 and #1076).
+So emit_card's served `required_actions` wording, which prepare_change's step line follows, tells the author that the instructions carry every value, command and file name verbatim, a terminal command in `terminal`, and never point at this or another card.
+No check reads the words: whether they stand on their own is the author's judgment, and a correction goes through "Correcting the words" below.
+
+The host carries one thing over: the declaring card's files.
+The step's card carries every file on the version of the card that the step's offer recorded, the one the captain merged or approved, read from that offer's observation (`CardStore.observationById`); a shared step carries each of its requirements' files once, in the order first named (`stepFiles`).
+A file's id names the task that kept its copy, so Save, View and the phone's Open read it from the step's card as they would from the declaring card (`CardFileReads`), and the step's task lists it in its Files tab.
+An offer whose card carried no files, or one recorded before offers were kept, gives none.
+
 ## A plan's steps
 
 A plan can hold a step only the captain can do, such as a purchase or a request in their name (INF-7250, finding 3).
 Opening an account on a website is not one: it is crew work in a task's browser, where the captain gives only the sign-in, a code, a payment or a choice ("A step on a website").
 A plan card declares such steps in `required_actions`, the same shape a merge card uses, and only the steps the captain alone can give: the plan's author names each one, and the app never judges whose a step is.
 The crewmate's card on an answer task keeps the declaration on the plan as its `requiredActionOffer` and starts nothing (`keepPlanSteps`); a revision of that card replaces the declaration with its own, and one that declares none takes the steps back, so the first mate starts only what the approved card showed.
-The card's strip leads them with "Steps only you can do", on the phone too, since no merge comes first; a card with a merge button, or the risk chart a merge card keeps once its buttons go, leads them with the merge's words (`stepsWaitForMerge`).
-On a plan card that declares parts, the host draws them in the body instead, right after when each part and step starts (`planStepsPanel`), and the Mac's and the phone's strip leave them out for a body that holds them (`planStepsInBody`, `PhoneCard.captainSteps`).
-A plan card without parts whose step carries a `when` gets the same panel where the chart would sit, and each step's line there names the answer it needs in the option's own words, so the captain reads the condition before approving (`planCardBody`).
+A step kept for approval is never only a title (INF-13003, finding 3): the host draws a plan card's steps in its body under "Steps only you can do", after the plan's words and questions and before its folded sections (`planStepsPanel`, `planCardBody`), and the Mac's and the phone's strip leave them out for a body that holds them (`planStepsInBody`, `PhoneCard.captainSteps`).
+On a plan card that declares parts the panel follows when each part and step starts; on one without parts each step's line says when it asks: once the captain approves, once they approve and the work it waits on is done, or after its outside event or tag.
+A step whose `when` names an answer reads that answer in the option's own words, so the captain reads the condition before approving.
+A step that runs in the captain's terminal shows its command whole under a fold, "The command it runs"; Copy and Run in Terminal stay on the step's own card.
+Any other card without a merge leaves its body as written, and its strip leads the steps with "Steps only you can do"; a card with a merge button, or the risk chart a merge card keeps once its buttons go, leads them with the merge's words (`stepsWaitForMerge`).
+The crewmate is told too: emit_card's answer names each step kept for approval as not runnable yet, and each step on another card without a merge as drawn only, since nothing on it files that step (`stepsAnswerWords`).
 A desktop view or a phone whose hello does not list the `plan-steps-in-body` change draws its own strip whatever the body holds, so the home sends it the body without that panel, in the card list and in a shown or past card (`legacyCardSnapshot`, `pastCardFor`, `withoutPlanStepsPanel`).
 A plan card that ended on the stack asks for nothing, so its body drops the panel too (`endedView`), while the saved card keeps it.
 
@@ -65,6 +83,18 @@ A plan saved for later starts its steps only when the captain starts its saved b
 A step's own card repeats why only the captain can do it.
 A step's card names the open work that waits on it, one catalog line each (`cardRequiredActionWaits`), and the gate sweep redraws the shown card's body when that work changes, since the pieces are filed after the step's card went up.
 Work that waits only on a step reads as waiting on the captain, as work they stopped does (`waitsOnStopped`, `docs/report-sort.md`), so the first mate is not woken to start it.
+
+## A step the captain needs now
+
+A look can need the captain's step before anything is approved, such as a read-only report only an administrator can run (INF-13003, finding 3).
+A crewmate marks such a step `now: true` on a card without a merge, on any task, and the host files it at once as the first mate's own steps on such a card are: an `operation` task with its own card, which shows the command with Copy and Run in Terminal and says where to press it (`keepPlanSteps`, `fileStepsNow`).
+The card that declared it lists it with "Its own card is up now", or, while a prerequisite is not done and its card is held, that its card comes up once that work is done; emit_card's answer names the step's task, so the crewmate can report with `waits_on` naming it and hear when it closes.
+Filing it leaves the task's kept declaration as it stands (`fileRequiredActionsNow`), so a change's merge-card steps stay its own.
+Showing the card again files nothing twice: while the step's task is open it takes the newer offer, as any re-filed step does, and once it has closed nothing files it again, the card says it already closed and the answer says so; asking again takes a new step id.
+The plan keeps only its other steps for the approval, and `start_plan` files only those; a part that needs a step filed now waits on that step's task instead.
+A revision that leaves the step out takes nothing back; the first mate drops a step no longer needed.
+The emit_card tool reads `now` off each step before the step's shape is saved, so the saved step, its card and every copy keep the shape they had; a computer that runs work hands the ids to its home as `stepsNow` (`src/shared/contract-changes/card-steps-now.md`), and refuses such a card while its home does not list that change.
+The card is refused when a step marked `now` sits on a merge card, whose steps wait for its merge, carries a `when`, `waits_for` or tag wait, which only a kept step takes, or waits on a part of the plan, which is filed only at the approval (`checkStepsNow`).
 
 ## A step's waits
 
@@ -145,16 +175,18 @@ The opener writes a fixed wrapper, the command embedded as data, into a fresh pr
   A computer that runs work opens it on the display and key file it started with, never on the hidden display it draws its own windows on (`terminalEnv`).
 - A Windows PC opens the PowerShell wrapper in Windows Terminal, or in a console window of its own when Windows Terminal is missing.
   A command that needs elevation carries it in its own text, such as `Start-Process -Verb RunAs`.
+  The terminal gets no module path, so Windows PowerShell builds its own, the person's own module folders included, as when they open it themselves; one handed down from PowerShell 7 would name PowerShell 7's own copies of the modules both ship, and Windows PowerShell cannot load its Security module from there (`docs/windows.md`, "Windows PowerShell").
   The wrapper starts with a UTF-8 byte-order mark, sets its console to UTF-8 and appends the output as UTF-8, since Windows PowerShell 5.1 reads a script without the mark in the system's code page.
 
 The wrapper is one function called on its last line, so the shell has read all of it before anything runs (`posixWrapper`, `powershellWrapper`).
 It prints the step's title, folder and version, refuses a folder that is missing, at another commit or with uncommitted edits before asking anything, prints the command and runs exactly that text in the person's login shell only after Return.
 End of input, a closed window or anything typed before Return runs nothing.
 The thread hears that it opened, then how it ended: the exit status and the last 200 lines of output, or why nothing ran; the private folder goes once the result is read.
-Exit 0 completes a step with completion `terminal`, as "Ran in your terminal" (`TaskDeliveries.completeCaptainAction`).
+Exit 0 completes a step with completion `terminal`, as "Ran in your terminal" (`TaskDeliveries.completeCaptainAction`); a card shown again during the run, by Show the card or once a wait set and cleared during it, comes down with it, as an observed completion's does.
 Any other outcome offers the step again, as It failed does; a non-zero exit and a folder that was not ready also wake the first mate once with the outcome (the `terminal-step` wake), while the captain's own no, a closed window or typed text, wakes no one.
 A terminal that ends with no word of its own, such as a killed one or a window closed without a hang-up signal, reads as a closed window before Return and as unknown once the command started; the wrapper's process number and a mark it leaves before the command tell the two apart.
 A run whose result can no longer arrive, because the app restarted while it waited, is offered again at the next start with an unknown outcome.
+A wait the first mate puts on the step while its run is out, such as work it needs, a tag or an outside event, keeps the run on the step, and when the run ends with the wait still holding, the step waits as blocked and its card comes back once the wait clears (`TaskDeliveries.dropTerminalRun`).
 
 ## Confirmation and deferral
 
@@ -179,8 +211,11 @@ Chat still sends a reply without choosing an action.
 While the thread awaits the first mate's answer, manual confirmation is paused; the action stays outstanding and Not now remains available.
 The first mate uses `emit_card` with the same id, `task_id` and `reply` for help or status; the host writes only the thread line, keeping the app-owned instructions and confirmation controls intact.
 An answer does not complete the action or run the captain's instructions.
+When the thread shows the step must wait for something first, the served step-reply guidance (`requiredActionGuide`, `src/core/orchestrator/firstmateContext.ts`) tells the first mate to record that wait in the same turn, as a `link_tasks` blocks link from the task that does or watches the work or an `update_task` `hold` with `on_event` naming an event that tells only the outcome the step needs, such as GitHub's "A workflow run succeeds" (`docs/integrations.md`, "GitHub's events"), for a run not yet started, since a run event never hears a run already going or a re-run, which takes the link from a crew task watching it instead, and to name the wait in the step's words with `update_task` `revise_required_action` when the captain should read it on the card.
+A first mate's `emit_card` that would rewrite the step's card is refused with the same two ways.
 When the captain asks to take a step card down, or another task does its work, the first mate uses `update_task` with `drop` and a reason.
 With `replaced_by`, the step closes as dropped and superseded, its action is cancelled, its card comes down, and live waits move to the replacement.
+The cancelled action keeps the replacement's key as `carriedBy`, so the step's result reads “Carried on by KEY” where a plain drop reads “Cancelled”.
 Without a replacement, a drop cancels the step without completing it or releasing its dependents.
 `settle_task` done cannot confirm a required action, even on the captain’s words.
 `update_task correct_required_action` reopens a mistaken confirmation while preserving its history; it does not reverse work already continued.

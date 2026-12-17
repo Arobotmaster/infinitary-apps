@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "work-joins-first-mate-after-a-move",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "A computer your first mate moved to earlier becomes one computer",
+      "body": "If your first mate moved to a computer that already ran work for it before moves took that work over, the computer was two devices with two sets of sign-ins. The first time your first mate starts after this update, it takes that work over: the computer's subscriptions, sign-ins and tasks become your first mate's own, and Activity says so once. If it cannot, that computer's row in Settings → Devices says so, its work keeps running as before, and your first mate tries again after its next update.",
+      "noPicture": "Settings → Devices already showed such a computer as one row, and after the join it is one device underneath, which no screen shows; the Activity line is one line of text. Only where the join cannot finish does the computer's own row come back, with one line.",
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,3 +1,4 @@
+import type { CardFile } from "@shared/cardFiles";
 import type { Card } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import { said, saidMark } from "@shared/i18n/said";
@@ -7,6 +8,7 @@ import {
   TERMINAL_STEP_OP,
   type TerminalStepPress,
 } from "@shared/terminalStep";
+import type { CardStore } from "../storage/cardStore";
 import { stepWaits } from "../tasks/stepWaits";
 import type { TaskService } from "../tasks/taskService";
 import { escapeCardText } from "./cardText";
@@ -27,10 +29,16 @@ export type RequiredActionProvenance = {
   waitEnded?: (taskId: string) => { tag?: string; unmerged?: string[] };
   /** A computer's name by the id a terminal step names it with; absent, the card shows the id. */
   computerName?: (id: string) => string;
+  /**
+   * The files on the version of the card a requirement's offer recorded, as the captain saw
+   * them (docs/required-actions.md, "The step's own card"); absent or undefined, none.
+   */
+  offerFiles?: (offerId: string) => readonly CardFile[] | undefined;
 };
 
 export function requiredActionProvenance(
   tasks: Pick<TaskService, "get" | "graph" | "delivery">,
+  cards?: Pick<CardStore, "observationById">,
 ): RequiredActionProvenance {
   return {
     filedFrom: (sourceId) => tasks.get(sourceId)?.key || sourceId,
@@ -43,7 +51,28 @@ export function requiredActionProvenance(
       };
     },
     computerName: (id) => tasks.delivery.terminalComputers.name(id),
+    ...(cards
+      ? {
+          offerFiles: (offerId: string) => {
+            const offer = cards.observationById(offerId);
+            return offer?.kind === "offer" ? offer.payload.files : undefined;
+          },
+        }
+      : {}),
   };
+}
+
+/**
+ * Every file the step's requirements' offers carried, each once in the order first named: a
+ * step goes up on a card of its own after the merge, so the files its words name must ride it.
+ * A file's id locates its kept copy under the task that kept it, so the step's card serves it.
+ */
+function stepFiles(action: CaptainAction, provenance?: RequiredActionProvenance): CardFile[] {
+  const files = new Map<string, CardFile>();
+  for (const { offer } of action.requirements)
+    for (const file of provenance?.offerFiles?.(offer) ?? [])
+      if (!files.has(file.id)) files.set(file.id, file);
+  return [...files.values()];
 }
 
 /** Instructions stay inert; completion and deferral alone carry host lifecycle effects. */
@@ -63,6 +92,7 @@ export function requiredActionCard(
   const site = crewBrowserSite(action);
   const ended = provenance?.waitEnded?.(taskId);
   const name = provenance?.computerName ?? ((id: string) => id);
+  const files = stepFiles(action, provenance);
   return {
     id: action.cardId,
     taskId,
@@ -72,6 +102,7 @@ export function requiredActionCard(
     meta: "Waiting on you",
     status: "ready",
     createdAt: now,
+    ...(files.length ? { files } : {}),
     body:
       (ended?.tag
         ? `<p>${saidMark(said("cardRequiredActionTagFound", { tag: ended.tag }))}</p>`

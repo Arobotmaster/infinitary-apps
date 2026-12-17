@@ -275,7 +275,11 @@ export type GitHubStub = {
    * that lands between the app's check and its put-in.
    */
   onMergeRequest: (apply: () => void) => void;
-  /** Move a local stand-in's main ref when GitHub accepts a put-in. */
+  /**
+   * Move the default branch of the project's repository to this version when GitHub merges.
+   * A throw is the branch refusing the move: the app reads the merge failed, with the thrown
+   * words, and the pull request stays open.
+   */
   onPutIn: (apply: (sha: string) => void) => void;
   /** Every pull request the app opened here, in the order opened, as GitHub holds each now. */
   pulls: () => StubOpenedPull[];

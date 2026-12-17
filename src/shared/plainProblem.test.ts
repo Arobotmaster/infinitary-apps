@@ -6,6 +6,7 @@ import {
   PLAIN_PROBLEM_FALLBACK,
   plainProblem,
   refusalWords,
+  turnRefusalWords,
   typedFailureOf,
 } from "./plainProblem";
 
@@ -361,5 +362,18 @@ describe("a crewmate's refused request", () => {
       refusalWords(claudeRefusal("req_011CVxyz")),
     );
     expect(refusalWords('{"detail":"Bad Request"}')).toBe('{"detail":"Bad Request"}');
+  });
+
+  // Outside issue #1393: a custom connection's refusals share a status, so its reason tells them apart.
+  it("counts a custom connection's refusals with different server reasons apart", () => {
+    const words = "The server refused the request (400).";
+    const bound = turnRefusalWords(words, {
+      serverReason: "The block is bound to a different conversation.",
+    });
+    expect(bound).toBe(
+      turnRefusalWords(words, { serverReason: "The block is bound to a different conversation." }),
+    );
+    expect(bound).not.toBe(turnRefusalWords(words, { serverReason: "max_tokens: too large" }));
+    expect(bound).not.toBe(turnRefusalWords(words, {}));
   });
 });

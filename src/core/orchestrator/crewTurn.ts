@@ -10,8 +10,9 @@ export type TurnPause = {
   /**
    * Its conversation did not open there again (`NotOpenThere`), or its
    * computer refused its words for want of its person's yes
-   * (`LocalYesRefusal`): no update paused it, and the let-go, the wait for a
-   * model or the task's Waiting for a yes line says why.
+   * (`LocalYesRefusal`), or it holds for an update no pause of this Mac's
+   * follows (`CrewUpdates.letGoHeld`): no update paused it, and the let-go,
+   * the wait for a model or the task's Waiting for a yes line says why.
    */
   notOpen?: true;
 };

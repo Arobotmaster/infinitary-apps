@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "gitlab-many-pipelines-read-complete",
+      "kind": "fix",
+      "area": "projects",
+      "title": "On GitLab, a merge request pushed many times no longer waits for good",
+      "body": "A merge request on GitLab that had run more than six pipelines, counting every version pushed to it, read its checks as incomplete for good, so the change kept waiting and never merged. Its checks now read the pipelines for the newest version, however many earlier pipelines the merge request ran. When the app cannot open every merged results pipeline that might belong to the newest version, the checks still read incomplete rather than passed.",
+      "noPicture": "No screen changes: the checks on a change's card read passed where they read incomplete before.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

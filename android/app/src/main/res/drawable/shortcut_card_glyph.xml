@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Open a waiting card's mark, a card in front of another, in the dark palette's accent on the app icon's tile; a 108dp layer, drawn inside the 72dp a mask shows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M45,36 H66 A3,3 0 0 1 69,39 V62 M42,42 H60 A3,3 0 0 1 63,45 V69 A3,3 0 0 1 60,72 H42 A3,3 0 0 1 39,69 V45 A3,3 0 0 1 42,42 Z"
+        android:strokeColor="#FF7FDCFF"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

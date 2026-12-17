@@ -21,7 +21,7 @@ Older polls cannot overwrite a save or its recovery; feedback remains until the 
 General switches and the model board are disabled during their writes.
 A refused decision-key save stops the dependent model-selection write, and the write-only key draft still clears at submission.
 
-The look (size, theme, wash, crew model names and the usage unit), Your panels, the first mate model, the sharing switches and the one-time ask, and account edits (prefer, rename, pause or resume, disconnect) use that boundary and a writer of their own too.
+The look (size, theme, wash, crew labels and the usage unit), Your panels, the first mate model, the sharing switches and the one-time ask, and account edits (prefer, rename, pause or resume, disconnect) use that boundary and a writer of their own too.
 A value the core pushes is saved state as well (`SettingSave.apply`), and like a poll it never replaces a save or its recovery.
 The look's writer lives in the shell store, because the usage-unit command writes it from anywhere.
 Its controls show a choice at once, each write sends the whole saved look with only that choice changed, and the window takes the saved look again once every write is answered; a refusal is told beside the control that made it, the usage unit's in Usage.
@@ -106,16 +106,19 @@ It covers subscriptions, key sign-ins, Custom API connections, Amazon Bedrock an
 `usedOn` is the one rule every routing path reads: an account serves a task only while it is on All projects or lists the task's project, and work tied to no project uses only an account on All projects.
 An account saved before the setting existed reads All projects.
 
-After a sign-in from Add account, if another account is already connected here or on a computer that runs work, the new row asks once where to use it, in the same checklist the menu opens, under the same "Use {account} on" legend naming the new account.
-All projects is selected; Selected projects opens the project boxes.
+After a sign-in from Add account, if another account is already connected here or on a computer that runs work, the new row asks once where to use it, in the same projects picker the menu opens, under the same "Use {account} on" legend naming the new account.
+All projects is selected; Selected projects opens the picker's search and project boxes.
 In Settings → Projects, Add project lists limited accounts with unchecked boxes before setup, whether the project starts empty, links a folder or comes from a remote repository.
 A checked account adds only the newly created project to its own saved list; adding a repository to an existing project makes no account changes.
 If access cannot be confirmed for a selected account, setup still opens the new project's page and names the affected accounts.
 
-The row menu's Use on item, in its settings group after Prefer for crew work, says what it is set to now and opens a checklist under the row (`accounts/UseOnPanel.tsx`): All projects or Selected projects, and while Selected, one box per project not archived, plus any archived one the account still names.
+The row menu's Use on item, in its settings group after Prefer for crew work, says what it is set to now and opens the shared projects picker under the row (`accounts/UseOnPanel.tsx` around `settings/ProjectsPicker.tsx`, the design skill's `ProjectsPicker`), the same one Settings → Panels uses for a panel's projects.
+It offers All projects or Selected projects; while Selected, it adds a search by name or key, an "N of M selected" count, Select all shown and Clear, and a scrolling list with one box per project not archived, plus any archived one the account still names, so a hundred projects stay workable.
+The projects already saved come first, and a chosen project stays chosen while the search hides it.
+Save sends only listed projects, so a project removed since the account named it drops out.
 Save is off until Selected names a project, and says so; Escape or Cancel closes it unsaved; an error the save met shows beside the buttons.
 A limited row shows a quiet mono tag, such as "2 projects", a Tab stop whose rest label names the projects (`docs/keyboard.md`, "Facts shown on rest").
-A Custom API connection, here or on a computer, has a Use on button beside its actions that opens the same checklist.
+A Custom API connection, here or on a computer, has a Use on button beside its actions that opens the same picker.
 This Mac saves it with `inf:accounts:use-on`; a computer that runs work saves its own with the `inf:sign-ins:use-on` order (`account-use-on`), and a computer whose Infinitary predates it shows the item dimmed with "update Infinitary there first".
 Add project appends the new project on the account’s own computer using `inf:sign-ins:allow-new-project`; without `project-setup-account-choices` on that computer, its box is dimmed with “Update Infinitary there first”.
 

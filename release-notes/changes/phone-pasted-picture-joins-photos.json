@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "phone-pasted-picture-joins-photos",
+      "kind": "fix",
+      "area": "message-box",
+      "title": "A pasted picture always joins your photos on your iPhone and iPad",
+      "body": "On your iPhone and iPad, a pasted picture sometimes landed inside the words of the message box, a card's reply box or a task's Crewmate box, covering them and leaving the picture unattached. Now a pasted picture always joins the box's photos beside your words.",
+      "picture": {
+        "dark": "phone-pasted-picture-joins-photos-dark.webp",
+        "light": "phone-pasted-picture-joins-photos-light.webp",
+        "alt": "An iPhone's message box with a pasted picture as a photo chip above the typed words"
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

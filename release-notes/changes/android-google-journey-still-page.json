@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-google-journey-still-page",
+      "reason": "The Android Google sign-in emulator journey waits until a scrolled page has stopped, and finds a control again when the page was drawn again, before it reads or presses it; only a test and its docs page change, so nobody using Infinitary sees it."
+    }
+  ]
+}

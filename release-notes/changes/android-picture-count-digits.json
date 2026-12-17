@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-picture-count-digits",
+      "reason": "On Android, the picture viewer's count writes the picture's place and the total in the same digits in Arabic; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

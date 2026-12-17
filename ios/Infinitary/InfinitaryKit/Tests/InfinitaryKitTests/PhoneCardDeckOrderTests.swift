@@ -183,7 +183,8 @@ struct PhoneCardDeckOrderTests {
         #expect(PhoneSwipeWait.of(card, cannot, inReach: true) == nil)
         #expect(PhoneSwipeWait.of(card, PhoneSwipeCardState(changing: true, revealed: false), inReach: true) == .sending)
         #expect(PhoneSwipeWait.of(card, PhoneSwipeCardState(revealed: false), inReach: true) == .loading)
-        #expect(PhoneSwipeWait.of(note, PhoneSwipeCardState(revealed: false, carryHolds: true), inReach: true) == nil)
+        // INF-14163: a note's button waits for the body as a choice does, so its throw says the same.
+        #expect(PhoneSwipeWait.of(note, PhoneSwipeCardState(revealed: false, carryHolds: true), inReach: true) == .loading)
         #expect(PhoneSwipeWait.of(card, PhoneSwipeCardState(carryHolds: true), inReach: true) == nil)
     }
 }

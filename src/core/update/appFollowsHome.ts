@@ -16,9 +16,10 @@ import type { UpdateChecker } from "./updateChecker";
  * start again as soon as it has the version, even with a window in front,
  * but never while words are left unsent there: those wait, and it starts
  * again once they are sent or cleared (the captain's "start the update now;
- * restart after the draft is resolved"). It tells the
- * home each step, and what it cannot do by itself, so the home's row and
- * card say it.
+ * restart after the draft is resolved"). A try that does not go through is
+ * tried again by itself a few times while the connection lasts
+ * (`TRY_AGAIN_AFTER_MS`). It tells the home each step, and what it cannot do
+ * by itself, so the home's row and card say it.
  */
 export type AppFollowsHomeOptions = {
   /** This app's own installed copy's updater. */
@@ -43,10 +44,21 @@ export type AppFollowsHomeOptions = {
   hearsHomeFirst?: () => boolean;
   /** Runs `run` again and again while a download moves; answers its stop. */
   every?: (ms: number, run: () => void) => () => void;
+  /** Runs `run` once after `ms`; answers its stop. */
+  after?: (ms: number, run: () => void) => () => void;
 };
 
 /** How often a download's progress is told to the home: the cadence a computer's own download is read at. */
 const PROGRESS_EVERY_MS = 1_000;
+
+/**
+ * How long the app waits before each try again of a connection whose try did
+ * not go through, such as a download the network cut while the home and this
+ * computer's work were starting again on a new version: the home hears
+ * `failed`, which raises its card, only once the last of these tries failed
+ * too (the captain's "why would it not go through by itself?").
+ */
+export const TRY_AGAIN_AFTER_MS = [30_000, 2 * 60_000, 10 * 60_000] as const;
 
 export class AppFollowsHome {
   /** The catching up under way, one at a time. */
@@ -74,6 +86,16 @@ export class AppFollowsHome {
   private connection = 0;
   /** A connection came while an attempt ran: read the home's version again once it ends. */
   private again = false;
+  /**
+   * Stops the look `whenFollowable` keeps after a `cannot` with
+   * `installation` that may clear here - a Windows PC's work keeping its
+   * first copy - which catches up again once it clears.
+   */
+  private stopLook: (() => void) | null = null;
+  /** This connection's tries that did not go through, counted against `TRY_AGAIN_AFTER_MS`. */
+  private failedTries = 0;
+  /** Stops the wait before the next try. */
+  private stopWait: (() => void) | null = null;
 
   constructor(private readonly options: AppFollowsHomeOptions) {}
 
@@ -91,6 +113,10 @@ export class AppFollowsHome {
   /** The connection to the home went: what it started ends, and the next connection reads again. */
   lost(): void {
     this.connection++;
+    this.stopLook?.();
+    this.stopLook = null;
+    this.endWait();
+    this.failedTries = 0;
     this.told = null;
     this.waiting = null;
     this.now = false;
@@ -99,6 +125,8 @@ export class AppFollowsHome {
   /** The row's Update on the home: catch up and start again as soon as the version is here and no words wait. */
   askedNow(): void {
     this.now = true;
+    // A try waiting to start again starts now.
+    this.endWait();
     this.resume();
   }
 
@@ -188,6 +216,10 @@ export class AppFollowsHome {
 
   private async catchUp(connection: number): Promise<void> {
     const { updates } = this.options;
+    // This catching up answers anew whether it may follow, and is the try a wait led to.
+    this.stopLook?.();
+    this.stopLook = null;
+    this.endWait();
     const home = await this.options.homeVersion().catch(() => null);
     if (!home || !this.current(connection)) return;
     const status = await updates.getStatus();
@@ -231,7 +263,21 @@ export class AppFollowsHome {
     });
     const ready = await updates.follow(home).finally(stop);
     if (!this.current(connection)) return;
+    if (
+      !ready.ok &&
+      "reason" in ready &&
+      ready.reason === "installation" &&
+      updates.whenFollowable
+    ) {
+      // Once it may, it catches up again and waits for nobody to use it, as at a connection
+      // (the captain's "Check again once the work keeps its copy, then follow when idle").
+      this.stopLook = updates.whenFollowable(() => {
+        this.stopLook = null;
+        if (this.current(connection)) this.resume();
+      });
+    }
     if (!ready.ok) {
+      if (!("reason" in ready) && this.tryAgain(connection, home)) return;
       this.tell(
         "reason" in ready
           ? {
@@ -292,11 +338,34 @@ export class AppFollowsHome {
       this.tell({ version, step: "waiting", ...(asked ? { pressed: true } : {}) });
       return;
     }
+    if (this.tryAgain(connection, version)) return;
     this.tell({
       version,
       step: "failed",
       ...(result.problem ? { problem: result.problem.slice(0, 400) } : {}),
     });
+  }
+
+  /**
+   * A try that did not go through starts again by itself after the next wait
+   * while this connection lasts, the home hearing meanwhile that it gets the
+   * version; false once every wait was used, when the home hears it failed.
+   */
+  private tryAgain(connection: number, version: string): boolean {
+    const wait = TRY_AGAIN_AFTER_MS[this.failedTries];
+    if (wait === undefined) return false;
+    this.failedTries++;
+    this.tell({ version, step: "getting", percent: 0 });
+    this.stopWait = (this.options.after ?? after)(wait, () => {
+      this.stopWait = null;
+      if (this.current(connection)) this.resume();
+    });
+    return true;
+  }
+
+  private endWait(): void {
+    this.stopWait?.();
+    this.stopWait = null;
   }
 
   private tell(report: AppFollowReport): void {
@@ -310,4 +379,9 @@ export class AppFollowsHome {
 function every(ms: number, run: () => void): () => void {
   const timer = setInterval(run, ms);
   return () => clearInterval(timer);
+}
+
+function after(ms: number, run: () => void): () => void {
+  const timer = setTimeout(run, ms);
+  return () => clearTimeout(timer);
 }

@@ -1,9 +1,13 @@
 import { createHash } from "node:crypto";
-import { type ServerIntegrationKind, serverIntegrationHost } from "@shared/forgeKinds";
+import {
+  SERVER_INTEGRATION_KINDS,
+  type ServerIntegrationKind,
+  serverIntegrationHost,
+} from "@shared/forgeKinds";
 import { type ForgesView, SERVER_VIEWS, serverHostName } from "@shared/forges";
-import { INTEGRATION_KIND_NAMES } from "@shared/integrations";
+import { INTEGRATION_KIND_NAMES, INTEGRATIONS_SIGN_IN_HOST } from "@shared/integrations";
 import type { IntegrationBinding } from "../binding";
-import { type GithubIntegrationOptions, githubIntegration } from "./github";
+import { GITHUB_ID, type GithubIntegrationOptions, githubIntegration } from "./github";
 
 /** A stable per-host id within the published integration id shape. */
 export function forgeIntegrationId(kind: ServerIntegrationKind, host: string): string {
@@ -11,6 +15,18 @@ export function forgeIntegrationId(kind: ServerIntegrationKind, host: string): s
   if (facts.publicHostIsServerRow && host === facts.publicHost) return kind;
   const digest = createHash("sha256").update(host).digest("hex").slice(0, 12);
   return `${facts.serverIdPrefix}-${host.replace(/[^a-z0-9]/g, "-").slice(0, 26)}-${digest}`;
+}
+
+/**
+ * Every integration id the sign-in to `host` can serve, for an automation
+ * rule that names one: GitHub's own row for github.com, and the per-host row
+ * each kind of server would give it.
+ */
+export function forgeHostIntegrationIds(host: string): string[] {
+  return [
+    ...(host === INTEGRATIONS_SIGN_IN_HOST ? [GITHUB_ID] : []),
+    ...SERVER_INTEGRATION_KINDS.map((kind) => forgeIntegrationId(kind, host)),
+  ];
 }
 
 /** Views over the forge's existing per-host sign-ins; no secrets or files move. */

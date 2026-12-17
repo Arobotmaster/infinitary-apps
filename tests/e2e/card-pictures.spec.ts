@@ -36,6 +36,7 @@ import {
 } from "./scenarios/cardPictures";
 import { clickInBody, pager, showCard, shownCard } from "./stack";
 import { focusOn, pressWindowKey } from "./windowKeys";
+import { DISPOSABLE_DESKTOP } from "./windowMenu";
 
 /**
  * The picture viewer, card pictures phase 3 of the locked plan: the binding
@@ -109,6 +110,8 @@ test.beforeAll(async () => {
   launched = await launchApp({
     withMockProvider: true,
     scenarios: [cardPictures, storyPictures],
+    // The native Copy check reads the clipboard back, which no other journey's app may replace.
+    ownScreen: true,
   });
   const { page } = launched;
   await encodeInBrowser(page, WORKING_COPY_PICTURES);
@@ -506,7 +509,7 @@ test("a right-click opens the picture's menu: Copy, Save to Downloads, and Esc c
   expect(sha256(readFileSync(join(downloads, savedAs)))).toBe(sha256(own));
 
   // Native Copy is exercised only on the disposable Linux CI desktop, never this computer's clipboard.
-  if (process.platform === "linux" && process.env.CI === "true") {
+  if (DISPOSABLE_DESKTOP) {
     await app.evaluate(({ clipboard }) => clipboard.clear());
     await page.mouse.click(inside.x, inside.y, { button: "right" });
     await menu.getByRole("menuitem", { name: m.uiPictureViewerCopyPicture() }).click();

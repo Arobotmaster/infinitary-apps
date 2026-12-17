@@ -1208,3 +1208,98 @@ describe("an organization's hooks", () => {
     expect(await fileSource(value)).toMatchObject({ state: "unreadable", values: {} });
   });
 });
+
+/**
+ * Intent: the approved plan's part "browser-native rules": header rules are
+ * read from every source as one item each, a Mac profile's dictionary, a JSON
+ * object or a Windows value's JSON text alike, and a rule the browser must
+ * not send (a header the browser owns) makes its source unreadable.
+ */
+describe("the crew's browser header rules", () => {
+  const SLACK = {
+    urls: ["slack.com"],
+    name: "X-Slack-Allowed-Workspaces",
+    value: "T0123ABCD,E0456EFGH",
+  };
+  const SLACK_TEXT = JSON.stringify(SLACK);
+  const fileSource = async (value: unknown) => {
+    const folder = scratchDir("policy-headers-");
+    writeFileSync(join(folder, "managed-policy.json"), JSON.stringify(value));
+    return (await readPolicySources({ folders: [folder] }, systemPolicyIo()))[0];
+  };
+
+  it("reads a JSON array of objects, each as its rule's text", async () => {
+    expect(
+      await fileSource({
+        browserRequestHeaders: [{ value: SLACK.value, name: SLACK.name, urls: SLACK.urls }],
+        browserBlockedUrls: ["example.com/admin", "*.example.com"],
+      }),
+    ).toMatchObject({
+      state: "read",
+      values: {
+        browserRequestHeaders: [SLACK_TEXT],
+        browserBlockedUrls: ["example.com/admin"],
+      },
+      unknownValues: [{ key: "browserBlockedUrls", value: "*.example.com" }],
+    });
+  });
+
+  it("lists a rule's address this version does not read and sends the header only to the rest", async () => {
+    // docs/managed-policy.md: an address the lists do not read is listed in Settings and matches nothing.
+    expect(
+      await fileSource({
+        browserRequestHeaders: [
+          { ...SLACK, urls: ["*.slack.com", "slack.com"] },
+          { ...SLACK, name: "X-Slack-Allowed-Workspaces-Requester", urls: ["*.slack.com"] },
+        ],
+      }),
+    ).toMatchObject({
+      state: "read",
+      values: { browserRequestHeaders: [SLACK_TEXT] },
+      unknownValues: [
+        { key: "browserRequestHeaders", value: "*.slack.com" },
+        { key: "browserRequestHeaders", value: "*.slack.com" },
+      ],
+    });
+  });
+
+  it.each([
+    ["a header the browser owns", [{ ...SLACK, name: "Cookie" }]],
+    ["a value with a line break", [{ ...SLACK, value: "a\r\nb" }]],
+    ["an item that is not a rule", ["slack.com"]],
+  ])("reads a source with %s as unreadable", async (_, rules) => {
+    expect((await fileSource({ browserRequestHeaders: rules }))?.state).toBe("unreadable");
+  });
+
+  it("reads numbered REG_SZ values of JSON text, and one REG_SZ of a JSON array", async () => {
+    const io = registryIo({
+      [MACHINE_POLICIES]: policies("HKEY_LOCAL_MACHINE", "Infinitary"),
+      [USER_POLICIES]: policies("HKEY_CURRENT_USER", "Infinitary"),
+      [MACHINE]: {
+        code: 0,
+        stdout: [
+          "",
+          MACHINE,
+          "",
+          `${MACHINE}\\browserRequestHeaders`,
+          `    1    REG_SZ    ${SLACK_TEXT}`,
+          "",
+        ].join("\r\n"),
+      },
+      [USER]: {
+        code: 0,
+        stdout: [
+          "",
+          USER,
+          `    browserRequestHeaders    REG_SZ    ${JSON.stringify([SLACK])}`,
+          "",
+        ].join("\r\n"),
+      },
+    });
+    const sources = await readPolicySources(REGISTRY, io);
+    expect(sources.map((source) => [source.state, source.values])).toEqual([
+      ["read", { browserRequestHeaders: [SLACK_TEXT] }],
+      ["read", { browserRequestHeaders: [SLACK_TEXT] }],
+    ]);
+  });
+});

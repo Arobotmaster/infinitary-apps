@@ -52,6 +52,7 @@ export function planPartsStrip(
   { tasks, repos }: Pick<CrewSupervisorOptions, "tasks" | "repos">,
   planId: string,
   input: { body?: string; planParts?: PlanPart[]; requiredActions?: RequiredAction[] },
+  now: ReadonlyMap<string, NowStep> = new Map(),
 ): string {
   const parts = input.planParts ?? [];
   if (!parts.length) return "";
@@ -337,12 +338,16 @@ export function planPartsStrip(
       id: step.id,
       number: saidMark(said("planStepYou")),
       label: `<strong>${escapeCardText(step.title)}</strong>`,
-      lines: `${list(
-        said("planStepAsksAtApproval"),
-        (need) => said("planStepAsksAfter", { need }),
-        said("planStepAsksAfterAll"),
-        needs,
-      )}${onlyIfLine(step.when)}`,
+      lines: `${
+        now.has(step.id)
+          ? line(said(NOW_STEP_WORDS[now.get(step.id) as NowStep]))
+          : list(
+              said("planStepAsksAtApproval"),
+              (need) => said("planStepAsksAfter", { need }),
+              said("planStepAsksAfterAll"),
+              needs,
+            )
+      }${onlyIfLine(step.when)}`,
       start: startOf(waits),
       waits,
       order: PLAN_ROWS + parts.length + [...steps.keys()].indexOf(step.id),
@@ -523,24 +528,39 @@ function rowItem(row: ChartRow, track: string): string {
  * A plan card's body as the host shows it (INF-7986's plan): the author's
  * words and questions, then when each part and step starts, then on a card
  * that merges nothing the steps only the captain can do, then the author's
- * folded sections. A card that declares no parts keeps its body as written,
- * unless one of its steps carries a `when`, a `waits_for` or a tag wait: then
- * the host draws the steps itself, so the captain reads each condition and
- * wait before approving, in the words the chart's step row uses.
+ * folded sections. A card that declares no parts draws its steps the same
+ * way when it keeps them for the plan's approval (`answer`), when one is
+ * filed now (`stepsNow`), or when one carries a `when`, a `waits_for` or a
+ * tag wait, so the captain reads under the body when each asks them, in the
+ * words the chart's step row uses (INF-13003, finding 3: a step kept for
+ * approval drew only its title at the top, and the captain asked where its
+ * command was). Any other card that declares no parts keeps its body as
+ * written.
  */
 export function planCardBody(
   options: Pick<CrewSupervisorOptions, "tasks" | "repos">,
   planId: string,
-  input: { body: string; planParts?: PlanPart[]; requiredActions?: RequiredAction[] },
+  input: {
+    body: string;
+    planParts?: PlanPart[];
+    requiredActions?: RequiredAction[];
+    stepsNow?: readonly string[];
+  },
   merges: boolean,
+  answer = false,
 ): string {
   const declared = input.requiredActions ?? [];
+  const when = { now: nowSteps(options.tasks, planId, declared, input.stepsNow), kept: answer };
   if (!input.planParts?.length)
-    return merges || !declared.some((step) => step.when || step.waits_for || step.moment)
+    return merges ||
+      !declared.length ||
+      (!answer &&
+        !when.now.size &&
+        !declared.some((step) => step.when || step.waits_for || step.moment))
       ? input.body
-      : placePlanStrips(input.body, planStepsPanel(declared, input.body, true));
-  const parts = planPartsStrip(options, planId, input);
-  const steps = merges ? "" : planStepsPanel(declared, input.body);
+      : placePlanStrips(input.body, planStepsPanel(declared, input.body, true, when));
+  const parts = planPartsStrip(options, planId, input, when.now);
+  const steps = merges ? "" : planStepsPanel(declared, input.body, false, when);
   return placePlanStrips(input.body, `${parts}${steps}`);
 }
 
@@ -577,22 +597,91 @@ export function placePlanStrips(body: string, strips: string): string {
  * their own lead for a body holding this one (`data-inf-plan-steps`). A
  * step's `when` reads in the words of the body's options it names. With
  * `events`, on a card with no parts and so no chart, a step's outside event
- * (`waits_for`) and tag wait read here as its chart row would read them.
+ * (`waits_for`) and tag wait read here as its chart row would read them, and
+ * a step kept for the plan's approval (`kept`) says when it asks. A step
+ * filed now (`now`) says where its own card stands (`nowSteps`). A step that runs in the
+ * captain's terminal shows its command under a fold, so what it would run is
+ * never hidden; Copy and Run in Terminal stay on its own card.
  */
 export function planStepsPanel(
   steps: readonly RequiredAction[],
   body = "",
   events = false,
+  {
+    now = new Map<string, NowStep>(),
+    kept = false,
+  }: { now?: ReadonlyMap<string, NowStep>; kept?: boolean } = {},
 ): string {
   if (!steps.length) return "";
   const labels = choiceLabels(body);
+  const asks = (step: RequiredAction): string => {
+    const filed = now.get(step.id);
+    if (filed) return saidMark(said(NOW_STEP_WORDS[filed]), "p");
+    const waits = events ? stepWaitsLine(step) : "";
+    if (waits || !kept || !events) return waits;
+    return saidMark(
+      said(step.prerequisites.length ? "planStepAtApprovalAfterWork" : "planStepAtApproval"),
+      "p",
+    );
+  };
+  const command = (step: RequiredAction): string =>
+    step.terminal
+      ? `<details><summary>${saidMark(said("planStepCommand"))}</summary><pre class="inf-mono">${escapeCardText(step.terminal.command)}</pre></details>`
+      : "";
   const items = steps
     .map(
       (step) =>
-        `<li><span>${escapeCardText(`${step.title} · ${step.target}`)}</span><p>${escapeCardText(step.consequence)}</p>${step.whyOnlyYou ? saidMark(said("cardWhyOnlyYou", { reason: step.whyOnlyYou }), "p") : ""}${events ? stepWaitsLine(step) : ""}${onlyIf(step.when, labels)}</li>`,
+        `<li><span>${escapeCardText(`${step.title} · ${step.target}`)}</span><p>${escapeCardText(step.consequence)}</p>${step.whyOnlyYou ? saidMark(said("cardWhyOnlyYou", { reason: step.whyOnlyYou }), "p") : ""}${asks(step)}${onlyIf(step.when, labels)}${command(step)}</li>`,
     )
     .join("");
   return `<section class="inf-plan-steps" data-inf-plan-steps>${saidMark(said("cardCaptainStepsLead"), "p", 'class="inf-plan-steps-k"')}<ul>${items}</ul></section>`;
+}
+
+/** Where a step filed now stands, as the card that declared it says. */
+export type NowStep = "up" | "after-work" | "closed";
+
+const NOW_STEP_WORDS = {
+  up: "planStepCardUpNow",
+  "after-work": "planStepCardUpAfterWork",
+  closed: "planStepClosed",
+} as const;
+
+/**
+ * Each step marked now, read from the record as the card is drawn: closed
+ * when its task from this source already closed, which no revision files
+ * again (`keepPlanSteps`); after its work while a prerequisite is not done,
+ * since its card is held until then (`presentRequiredAction`); else up.
+ */
+function nowSteps(
+  tasks: Pick<TaskService, "listWithRequirementFrom" | "resolve">,
+  sourceId: string,
+  steps: readonly RequiredAction[],
+  stepsNow: readonly string[] | undefined,
+): Map<string, NowStep> {
+  const out = new Map<string, NowStep>();
+  if (!stepsNow?.length) return out;
+  const held = tasks.listWithRequirementFrom(sourceId, []);
+  for (const step of steps) {
+    if (!stepsNow.includes(step.id)) continue;
+    const rows = held.filter((row) =>
+      row.delivery?.captainAction?.requirements.some(
+        (requirement) => requirement.source === sourceId && requirement.action.id === step.id,
+      ),
+    );
+    const waiting = step.prerequisites.some((ref) => {
+      const task = tasks.resolve(ref);
+      return task !== undefined && !TaskService.blockerCleared(task);
+    });
+    out.set(
+      step.id,
+      rows.length && rows.every((row) => TaskService.isClosed(row))
+        ? "closed"
+        : waiting
+          ? "after-work"
+          : "up",
+    );
+  }
+  return out;
 }
 
 /** A part's or step's tag wait in the words its row names it, or undefined when it waits for none. */

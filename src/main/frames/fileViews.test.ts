@@ -168,7 +168,7 @@ describe("a view's file", () => {
     expectBytesEqual(new Uint8Array(await answer.arrayBuffer()), WALKTHROUGH.subarray(100, 300));
   });
 
-  it("answers a range at most to the end of the piece it starts in, asking each piece once", async () => {
+  it("answers a range that crosses a piece whole, asking each piece once", async () => {
     const long = longRecording();
     const at = cardFiles({ "long.mp4": long });
     const views = new FileViews(at.read, () => PINS, minted());
@@ -180,13 +180,8 @@ describe("a view's file", () => {
         method: "GET",
         range: `bytes=${from}-${from + 19}`,
       });
-      expect(first.headers.get("content-range")).toBe(
-        `bytes ${from}-${CARD_FILE_PIECE_BYTES - 1}/${long.length}`,
-      );
-      expectBytesEqual(
-        new Uint8Array(await first.arrayBuffer()),
-        long.subarray(from, CARD_FILE_PIECE_BYTES),
-      );
+      expect(first.headers.get("content-range")).toBe(`bytes ${from}-${from + 19}/${long.length}`);
+      expectBytesEqual(new Uint8Array(await first.arrayBuffer()), long.subarray(from, from + 20));
       const next = await answerFrameRequest(fileViewFileUrl(view.id), hosts(views), undefined, {
         method: "GET",
         range: `bytes=${CARD_FILE_PIECE_BYTES}-${from + 19}`,
@@ -202,25 +197,27 @@ describe("a view's file", () => {
     ]);
   });
 
-  it("answers a player's open-ended first ask with its first piece alone", async () => {
+  // Reported bug: a 5 MB recording opened with View stopped about two seconds
+  // in. Chromium's player reads no Content-Range on this scheme, so it took
+  // the first piece's length as the whole file's.
+  it("answers a player's open-ended ask to the file's end, whatever piece it starts in", async () => {
     const long = longRecording();
     const at = cardFiles({ "long.mp4": long });
     const views = new FileViews(at.read, () => PINS, minted());
     const view = await views.open("card", "long.mp4");
     if ("refused" in view) throw new Error("the recording opened no view");
-    const answer = await answerFrameRequest(fileViewFileUrl(view.id), hosts(views), undefined, {
-      method: "GET",
-      range: "bytes=0-",
-    });
-    expect(answer.status).toBe(206);
-    expect(answer.headers.get("content-range")).toBe(
-      `bytes 0-${CARD_FILE_PIECE_BYTES - 1}/${long.length}`,
-    );
-    expectBytesEqual(
-      new Uint8Array(await answer.arrayBuffer()),
-      long.subarray(0, CARD_FILE_PIECE_BYTES),
-    );
-    expect(at.reads).toEqual([["long.mp4", 0]]);
+    for (const from of [0, CARD_FILE_PIECE_BYTES + 7]) {
+      const answer = await answerFrameRequest(fileViewFileUrl(view.id), hosts(views), undefined, {
+        method: "GET",
+        range: `bytes=${from}-`,
+      });
+      expect(answer.status).toBe(206);
+      expect(answer.headers.get("content-range")).toBe(
+        `bytes ${from}-${long.length - 1}/${long.length}`,
+      );
+      expect(answer.headers.get("content-length")).toBe(String(long.length - from));
+      expectBytesEqual(new Uint8Array(await answer.arrayBuffer()), long.subarray(from));
+    }
   });
 
   it("keeps a recording's first piece while it plays through, so Replay reads it once", async () => {

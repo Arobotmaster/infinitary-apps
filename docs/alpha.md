@@ -129,6 +129,7 @@ A Linux installation updates through the one update reader (`src/core/update/upd
   A pressed check reads the rule again, so a line run at a terminal shows at once; otherwise the reader reads it at most every 30 seconds.
 - **An AppImage.**
   The panel offers Install; the app downloads the build beside the AppImage it runs from, checks its checksum, saves the crew's work, replaces the file in one rename and starts the new one, with no password.
+  The new file is started from this process once this process has ended, not through the shell's relaunch helper, which would start it without the privileges its mount needs.
   An AppImage in a folder the person cannot write is refused in plain words.
 - **Arch, Omarchy and NixOS.**
   Their packages update through their own package manager, so the notice names the command: for Arch and Omarchy, fetch the channel's recipe, check its checksum and `makepkg -si`; for NixOS, `nix-env -iE` with the recipe's address and checksum.
@@ -175,7 +176,8 @@ A Windows installation updates through the same update reader, from the builds f
   A copy counts as opened again only when a window that was not there before shows on its data folder, which the hand-over also waits for after a finished installer's own restart of the person's own folder.
   A copy missing its program or its `resources\app.asar`, or one that shows no new window on that data folder within two minutes, is said in a message from the hand-over, with the release page to download the installer from, which it opens next.
 - **A window controlling another computer.**
-  It names a newer version of its own copy and its downloads page, and installs nothing: such a PC also runs that computer's work, which the installer would end mid-run (`docs/windows.md`, "Joining another computer").
+  Its Version row names a newer version of its own copy and its downloads page, and installs nothing.
+  Once that PC's work keeps a copy of its own (`docs/helper.md`, "A Windows PC's own copy"), the window follows the home's version by itself through this installer while nobody uses it, and unsent words in a window hold it (`docs/view.md`, "Following the home's version"); until then it follows nothing, since the installer would end the work it runs mid-run (`docs/windows.md`, "Joining another computer").
 - **Development and tests.**
   Only an unpackaged run reads `INFINITARY_UPDATE_BUILDS_URL` and `INFINITARY_UPDATE_WINDOWS_INSTALLER=1`, which stand in for the download source and for an installed copy; a run from source on Windows without them reads what a Mac reads.
 
@@ -401,6 +403,7 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   The cut stops at its first failed job, a rehearsal's too (INF-6038's approved plan): its `watch` job, `<trigger> · Watch for a stop`, reads the run every half minute (`scripts/batch-stop.mjs`, the cut's rule), and once any job before the upload failed or timed out, its `stop` jobs enter the concurrency group of every job that can still be running - the verify lanes, test groups and journey groups, the signing job, the Linux package build and install checks, the Windows build and check, the signed installer build (which also checks the fresh copies), the job finding the signed zip and the update check - with cancel-in-progress, the merge batch's stop ("The swept batch" in `docs/testing.md`).
   The cut does not request reused installer copies, so their separate check has no stop in the cut.
   Each cancelled job shows as cancelled, each stop passes, and the watch then fails itself, `Stopped the cut after <job> failed`, so the cut's red lines are the failed job and the watch, and the Mac and Windows machines are free about two minutes after the failure.
+  Its line says the cut's other jobs show as cancelled only when the reading that found the failure listed a job the stops cancel still queued or running (the watch's `running` output); when the failed job was the last one running, it says no other job was left running to stop.
   GitHub may end the stopped run cancelled rather than failed; GitHub's "A workflow run fails" event still tells a run that ended cancelled with a failed job in its latest attempt (`docs/integrations.md`, "GitHub's events"), so a stopped cut still reaches its repair.
   The signing job's always-run steps still run after a cancel, so its throwaway keychain is removed by the same path the restore step creates it at.
   A watch that cannot read the run passes and leaves the cut to run on; the upload and the publication are never stopped, since neither starts after a failure.

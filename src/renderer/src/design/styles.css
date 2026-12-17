@@ -249,11 +249,15 @@ html[data-rails-folded]
     padding var(--dur-med) var(--ease-out),
     visibility 0s linear var(--dur-med);
 }
+/* Only what a rail draws takes the pointer: its panels, the create-your-own-
+   panel slot and More. The rest of its column, such as the space above
+   collapsed headers at its foot, is the stage, where the crew under it are
+   read and pressed as anywhere else (docs/crew-orbits.md). */
 [data-rail] {
   flex: 0 0 auto;
   box-sizing: border-box;
   width: var(--rail-width);
-  pointer-events: auto;
+  pointer-events: none;
   min-width: 0;
   padding: var(--space-8) var(--space-3) max(var(--space-4), env(safe-area-inset-bottom));
   display: flex;
@@ -264,6 +268,9 @@ html[data-rails-folded]
   transition:
     width var(--dur-med) var(--ease-out),
     padding var(--dur-med) var(--ease-out);
+}
+[data-rail] > * {
+  pointer-events: auto;
 }
 [data-rail]:not(
   :has(> :is([data-side-panel], [data-create-panel-slot], [data-rail-more]):not([hidden]))

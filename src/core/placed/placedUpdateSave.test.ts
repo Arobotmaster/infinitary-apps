@@ -16,9 +16,10 @@ import { Computers } from "../devices/computers";
 import { ComputerWorkSaves } from "../devices/computerWorkSaves";
 import { pauseTasksFor, saveThereFor } from "../devices/saveThere";
 import { QUIT_SETTLE_MS } from "../orchestrator/crewRuntime";
-import type { SaveThere } from "../orchestrator/crewUpdates";
+import { HELD_ASK_AGAIN_MS, type SaveThere } from "../orchestrator/crewUpdates";
 import { renderWake } from "../orchestrator/wakes";
 import { RESTART_RESUMED_WORDS } from "../tasks/recordActivity";
+import { seedTask } from "../tasks/seedTask";
 
 /**
  * A computer that runs work saves its own crew's work before its home
@@ -642,6 +643,112 @@ describe("a computer that runs work saving its crew's work before its update", (
     expect(saved).toBeUndefined();
     later.abort();
     expect(await saving).toBe("withdrawn");
+  });
+
+  // Outside issue #1349: a new task sent to a computer that holds new turns
+  // for an update this Mac no longer follows stays open and goes once that
+  // save is let go (docs/helper.md, "Saving its work before an update").
+  describe("a new task sent while its computer still holds for an update this Mac does not follow", () => {
+    type At = Awaited<ReturnType<typeof world>>;
+    const prompts = (at: At) =>
+      at.ordered.filter((channel) => channel === "inf:session:prompt").length;
+    const failed = (at: At, id: string) =>
+      at
+        .home()
+        .tasks.timeline(id)
+        .some((event) => event.kind === "failed");
+    const dispatch = async (at: At, id: string) => {
+      seedTask(at.home().tasks, {
+        id,
+        title: "website",
+        prompt: "Fix the footer.",
+        status: "queued",
+        deviceId: at.deviceId,
+      });
+      await at.home().supervisor.starts.dispatchQueuedTask(id);
+    };
+    const holding = async (at: At) => {
+      const there = saveThereFor(at.home().devices, at.deviceId);
+      if (!there) throw new Error("the computer does not save its own work");
+      await there.save(new AbortController().signal);
+    };
+
+    it("lets the save go, keeps the task open with its working copy, and sends its words once", async () => {
+      const at = await world();
+      model([{ text: "Fixed the footer." }]);
+      const home = at.home();
+      // The computer holds, and no update of this Mac's follows it.
+      await holding(at);
+      const requests = api.requests.length;
+      const releases = () => at.ordered.filter((channel) => channel === WORK_RELEASE_ORDER).length;
+      const released = releases();
+      await dispatch(at, "t-held");
+
+      await expect.poll(() => home.tasks.get("t-held")?.outcome).toBe("Fixed the footer.");
+      expect(failed(at, "t-held")).toBe(false);
+      expect(home.tasks.get("t-held")?.status).toBe("active");
+      expect(at.holds().workingCopies).toContain("t-held");
+      // The refused turn, then the one its model took after the let-go.
+      expect(releases() - released).toBe(1);
+      expect(prompts(at)).toBe(2);
+      expect(api.requests.length - requests).toBe(1);
+      expect(home.events.some((event) => event.type === "turn_failed")).toBe(false);
+    });
+
+    it("asks the let-go again when the release after this Mac's update did not reach the computer", async () => {
+      const at = await world();
+      model([{ text: "Fixed the footer." }]);
+      const home = at.home();
+      const real = saveThereFor(home.devices, at.deviceId);
+      if (!real) throw new Error("the computer does not save its own work");
+      // The update's release is refused, so the computer goes on holding.
+      const there: SaveThere = { ...real, release: async () => undefined };
+      const saving = home.supervisor.updates.pauseForUpdate(at.deviceId, {
+        signal: new AbortController().signal,
+        there,
+      });
+      expect(await saving).toBe("saved");
+      home.supervisor.updates.resumeAfterUpdate(at.deviceId);
+      const requests = api.requests.length;
+      await dispatch(at, "t-lost");
+
+      await expect.poll(() => home.tasks.get("t-lost")?.outcome).toBe("Fixed the footer.");
+      expect(failed(at, "t-lost")).toBe(false);
+      expect(at.holds().workingCopies).toContain("t-lost");
+      expect(api.requests.length - requests).toBe(1);
+    });
+
+    it("waits before sending again when the computer cannot be asked to let go, rather than resending at once", {
+      timeout: 30_000,
+    }, async () => {
+      const at = await world();
+      model([{ text: "Fixed the footer." }]);
+      const home = at.home();
+      await holding(at);
+      const ask = home.devices.ask.bind(home.devices);
+      let refuse = true;
+      vi.spyOn(home.devices, "ask").mockImplementation((deviceId, channel, args) =>
+        refuse && channel === WORK_RELEASE_ORDER
+          ? Promise.reject(new Error("refused"))
+          : ask(deviceId, channel, args),
+      );
+      const sent = Date.now();
+      await dispatch(at, "t-wait");
+      await expect.poll(() => prompts(at)).toBe(1);
+      // Resending at once would order the turn dozens of times a second.
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      expect(prompts(at)).toBe(1);
+      expect(home.tasks.get("t-wait")?.status).toBe("active");
+      expect(failed(at, "t-wait")).toBe(false);
+
+      refuse = false;
+      await expect
+        .poll(() => home.tasks.get("t-wait")?.outcome, { timeout: HELD_ASK_AGAIN_MS * 2 })
+        .toBe("Fixed the footer.");
+      expect(Date.now() - sent).toBeGreaterThanOrEqual(HELD_ASK_AGAIN_MS);
+      expect(failed(at, "t-wait")).toBe(false);
+      expect(at.holds().workingCopies).toContain("t-wait");
+    });
   });
 });
 

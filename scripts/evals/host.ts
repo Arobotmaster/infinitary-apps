@@ -51,6 +51,7 @@ import { RepoRegistry } from "../../src/core/workspace/repoRegistry.ts";
 import { WorkspaceService } from "../../src/core/workspace/workspaceService.ts";
 import { isolatedWorkspace, unplayedProgram, wireIsolatedHost } from "../replay/isolatedHost.ts";
 import type { ApprovalCase, EvalRun } from "./approvalHandoff.ts";
+import { SERVED_FOLDERS, type ShellFiles } from "./shellFiles.ts";
 import { armSwitch, toolArm } from "./toolArm.ts";
 
 /**
@@ -377,18 +378,19 @@ export async function approvalHost(
       sessionSpec: (spec) => {
         // Task folders sit under the scratch directory, which differs per
         // preparation; fixed stand-ins keep the instructions' hash stable.
-        reviewSpec = crewmateSessionSpec(
+        const served = crewmateSessionSpec(
           paths,
           {
             ...spec,
-            ...(test.crewFolders ?? {
-              evidenceDir: "/evaluation/evidence",
-              cardBodiesDir: "/evaluation/card-bodies",
-              tempDir: "/evaluation/temp",
-            }),
+            ...(test.crewFolders ?? SERVED_FOLDERS),
           },
           presetBinding,
         );
+        // The stand-in temporary folder exists nowhere, and Claude's client exits before its
+        // first request when it cannot make its own scratch there: with none named here, the
+        // runner names the case's own folder (`runEvaluation`).
+        const { scratch: _standIn, ...withoutStandIn } = served;
+        reviewSpec = test.crewFolders ? served : withoutStandIn;
         return reviewSpec;
       },
       workspace,
@@ -412,6 +414,7 @@ export async function approvalHost(
         surfaces: () => [],
         beginLiveTask: () => {},
         endLiveTask: () => {},
+        wrote: () => {},
         commitTurn: async () => ({ committed: false, touched: [], findings: [] }),
         lint: async () => "Evaluation has no panels to check",
         place: async () => ({ ok: false, reason: "Evaluation has no rails to place a panel on" }),
@@ -557,7 +560,12 @@ export async function approvalHost(
     : "";
   const quotaContext =
     test.quotaLine !== undefined ? `\nContext fact quota: ${JSON.stringify(test.quotaLine)}` : "";
-  const prompt = `${test.context}${threadContext}${directionContext}${quotaContext}${appContext}\n\nIsolated records (use task_id in tool calls):\n${JSON.stringify(
+  // A task command answers for its own task, so a crewmate served commands is asked for no task_id.
+  const records =
+    arm === "commands" && test.role === "builder"
+      ? "Isolated records:"
+      : "Isolated records (use task_id in tool calls):";
+  const prompt = `${test.context}${threadContext}${directionContext}${quotaContext}${appContext}\n\n${records}\n${JSON.stringify(
     Object.fromEntries(
       Object.entries(test.tasks).filter(([, task]) => !task.unlisted).map(([alias, task]) => [
         alias,
@@ -661,13 +669,21 @@ export async function approvalHost(
   // choice's card, by the wake's id or the record's, is dropped and the filing runs unnamed.
   // Only the wake's card id counts: its task and choice ids are refused as an origin.
   const choiceCards = new Set(pendingChoices.map((choice) => choice.cardId));
-  const readChoice = (origin: unknown) =>
-    typeof origin === "string" &&
-    (choiceCards.has(origin) || test.context.includes(`"card":${JSON.stringify({ id: origin })}`.slice(0, -1)));
+  const readChoice = (origin: string) =>
+    choiceCards.has(origin) || test.context.includes(`"card":${JSON.stringify({ id: origin })}`.slice(0, -1));
+  // A crewmate's report is the same: a real turn that read it may name it as an origin by the
+  // reporting task's id or key (`turnOriginOf`), so an origin naming a task whose report the
+  // case's turn carries is dropped too. Any other task stays refused as an origin.
+  const reported = new Set(
+    (test.reports ?? []).flatMap((alias) => {
+      const id = ids[alias];
+      const key = id ? tasks.get(id)?.key : undefined;
+      return [alias, ...(id ? [id] : []), ...(key ? [key] : [])];
+    }),
+  );
   const withoutReadOrigin = (args: Record<string, unknown>) => {
-    if (!readChoice(args.origin)) return args;
-    const { origin: _read, ...rest } = args;
-    return rest;
+    const { origin, ...rest } = args;
+    return typeof origin === "string" && (readChoice(origin) || reported.has(origin)) ? rest : args;
   };
   // Listing the production catalog reads every line's current value, and a disconnected
   // read throws, so app_state lists only the case's connected lines, in its own shape, with
@@ -853,6 +869,10 @@ export async function approvalHost(
     commands: held.length
       ? { home: appHome, note: appCommandsNote(held) }
       : undefined,
+    /** Set by a module whose own tools read card body files from a real folder (`servedInArm`). */
+    cardBodiesDir: undefined as string | undefined,
+    /** The files the seat's shell stand-in keeps, once the runner serves it in its arm. */
+    files: undefined as ShellFiles | undefined,
     /** An unsafe data reader has no shell, so it keeps its tools in either arm. */
     fenced: false as boolean,
     prompt,
@@ -873,9 +893,9 @@ export async function approvalHost(
         ...(appActions.length
           ? { shownCards: cards.listOpen().map(({ title, body, actions }) => ({ title, body, actions })) }
           : {}),
+        started: [...starts],
         ...(test.taskIndexOnly || knowledge
           ? {
-              started: [...starts],
               graph: tasks.list().map((task) => ({
                 id: String(normalize(task.id)),
                 key: task.key,

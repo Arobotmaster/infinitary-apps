@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
+import { type CardResolved, withdrawsAsk } from "@shared/cardLeave";
 import { CARD_REPLY_MAX_CHARS } from "@shared/cards";
 import { CORRECTION_OFFER_WORDS, type KeepReach, keptDirection } from "@shared/correctionWords";
 import type { KnowledgeDirectionHeard, KnowledgeDirectionRow } from "@shared/knowledge";
 import { z } from "zod";
+import { seatTool } from "../axi/appToolWords";
 import { EVERYWHERE_SCOPE, PRIVATE_SCOPE } from "../knowledge/access";
 import { FIRSTMATE_CARD_PREFIX } from "../orchestrator/cardEmit";
 import { escapeCardText } from "../orchestrator/cardText";
@@ -107,11 +109,13 @@ export class CorrectionCases {
     this.options.inbox.ack([id, ...notices.map((row) => row.id)]);
   }
   /** The card resolves normally; only its independent operation waits for saving. */
-  retains(cardId: string, action: string, actor: string, offerId?: string): boolean {
+  retains(cardId: string, resolved: CardResolved, actor: string, offerId?: string): boolean {
     const found = this.pending().find(({ input }) => input.offer?.cardId === cardId);
     if (!found?.input.offer) return false;
     const offers = [found.input.offer, ...(found.input.previousOffers ?? [])];
-    if (actor === "captain" && offers.some((offer) => pressed(offer, action))) {
+    const { how, action } = resolved;
+    const chose = how === "chose";
+    if (chose && actor === "captain" && offers.some((offer) => pressed(offer, action))) {
       const shown = offers.find((offer) => offer.cardOfferId === offerId);
       // The pressed Keep's own reach is what the case saves from here on.
       const chosen = shown ? pressed(shown, action) : undefined;
@@ -128,7 +132,8 @@ export class CorrectionCases {
       this.queueSelected(found.id, found.input, offerId);
       return true;
     }
-    if (action === found.input.offer.declineActionId || action === "closed") this.finish(found.id);
+    if (withdrawsAsk(how) || (chose && action === found.input.offer.declineActionId))
+      this.finish(found.id);
     return false;
   }
   async handle(raw: CorrectionCaseRequest): Promise<unknown> {
@@ -567,9 +572,9 @@ export class CorrectionCases {
         // i18n-exempt: tool answer served to the first mate, never shown to a person
         message: untilDiffers
           ? offer.until
-            ? `Revision ${actual.revision} was saved without the offer's until, so the direction would never retire. Revise it with app_change direction using expectedRevision ${actual.revision}, until {task: "${offer.until.key}"} and from "${offer.cardId}".`
-            : `Revision ${actual.revision} was saved with an until the offer does not keep. Revise it with app_change direction using expectedRevision ${actual.revision}, until null and from "${offer.cardId}".`
-          : `Revision ${actual.revision} was saved without citing the offer card, so it is not heard from the captain and passes no hold. Revise it with app_change direction using expectedRevision ${actual.revision} and from "${offer.cardId}".`,
+            ? `Revision ${actual.revision} was saved without the offer's until, so the direction would never retire. Revise it with ${seatTool("app_change")} direction using expectedRevision ${actual.revision}, until {task: "${offer.until.key}"} and from "${offer.cardId}".`
+            : `Revision ${actual.revision} was saved with an until the offer does not keep. Revise it with ${seatTool("app_change")} direction using expectedRevision ${actual.revision}, until null and from "${offer.cardId}".`
+          : `Revision ${actual.revision} was saved without citing the offer card, so it is not heard from the captain and passes no hold. Revise it with ${seatTool("app_change")} direction using expectedRevision ${actual.revision} and from "${offer.cardId}".`,
       };
     }
     if (

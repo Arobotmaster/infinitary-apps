@@ -92,11 +92,13 @@ import {
 } from "@shared/workSetup";
 import type { MacApproverHost } from "../../core/secrets/approverKey";
 import type { SecretClipboard } from "../../core/secrets/clipboard";
+import { callsHere } from "../callsHere";
 import { BrowserWatches, isBrowserWatchChannel } from "./browserWatches";
 import { skippedAnswersFor } from "./cardAnswerSkipped";
 import { noteWordsUnheard, pressInputFor } from "./cardPressInput";
 import { crewmateFilesUnheard, crewmateLineTooLong } from "./crewmateTabFiles";
 import { crewTranscriptArgsFor } from "./crewTranscriptHeld";
+import { HeardCards } from "./heardCards";
 import { homeCardReads } from "./homeCardReads";
 import { signInRequestForHome } from "./legacySignInChannels";
 import { MacApprover } from "./macApprover";
@@ -467,8 +469,7 @@ export class ViewBackend {
   private readonly approver: MacApprover;
   private readonly pairedClipboard: PairedClipboard | undefined;
   private pairedCopyView: SecretsView | undefined;
-  /** The other Mac's cards as last heard, named here, before this Mac's approver shapes them. */
-  private cardsHeard: unknown;
+  private readonly cardsHeard = new HeardCards((cards) => this.approver.shown(cards));
   private readonly joined: JoinedHome;
   private readonly record: Joined;
   /**
@@ -548,8 +549,8 @@ export class ViewBackend {
         options.ownAuthentication?.() ?? macAuthentication(options.approver?.()),
       // The window's cards follow whether this Mac approves and which waiting brings hand kept keys.
       changed: () => {
-        if (this.cardsHeard !== undefined)
-          options.broadcast("inf:cards", this.approver.shown(this.cardsHeard));
+        const again = this.cardsHeard.again();
+        if (again !== undefined) options.broadcast("inf:cards", again);
         options.broadcast("inf:secrets:changed", {});
       },
     });
@@ -611,12 +612,30 @@ export class ViewBackend {
             ...(options.find ? { find: options.find } : {}),
             ...(options.dialTailscale ? { dialTailscale: options.dialTailscale } : {}),
           })),
-      // Every address that Mac offers, kept for the next time this Mac starts.
+      // Where a move, or that Mac between welcomes, says it listens now, kept
+      // for the next time this Mac starts.
       onRoutes: (routes) => {
         try {
           this.joined.routes(routes.at, routes.also);
         } catch (error) {
           console.warn(`[view] could not keep where the other computer listens: ${String(error)}`);
+        }
+      },
+      // What each welcome said - every address that Mac offers, and its name -
+      // kept for the next time this Mac starts, in one write: Windows refuses
+      // to replace a file another program opened right after the write before
+      // (docs/windows.md, "Joining another computer"). Every welcome tells all
+      // of it again, so one that cannot be kept is kept at the next.
+      onWelcome: (said) => {
+        try {
+          this.joined.heard({
+            ...(said.routes ? { routes: said.routes } : {}),
+            ...(said.name ? { name: said.name } : {}),
+          });
+        } catch (error) {
+          console.warn(
+            `[view] could not keep what the other computer said when it answered: ${String(error)}`,
+          );
         }
       },
       // A home a move left behind is never this Mac's again; a move is followed.
@@ -642,8 +661,10 @@ export class ViewBackend {
       },
       onPush: (channel, pushed, replayed) => {
         // The first mate's own cards name its computer where they say this computer.
-        if (channel === "inf:cards") this.cardsHeard = namedCards(pushed, () => this.homeName());
-        const payload = channel === "inf:cards" ? this.approver.shown(this.cardsHeard) : pushed;
+        const payload =
+          channel === "inf:cards"
+            ? this.cardsHeard.pushed(namedCards(pushed, () => this.homeName()))
+            : pushed;
         // A use or the captain's switch for this Mac changed there.
         if (channel === "inf:secrets:changed") void this.approver.refresh();
         if (channel === "inf:cards") this.notices.observe(payload);
@@ -665,6 +686,11 @@ export class ViewBackend {
       },
       onLive: (channel, payload) => {
         if (channel === "inf:browser:frame") this.browsers.show(payload);
+        // A call's state and speech: the window that started it plays it, by its call's id.
+        if (channel === "inf:call:live") {
+          callsHere.heard(payload);
+          options.broadcast("inf:call:live", payload);
+        }
         // The first mate's computer is going to sleep: Take over says so.
         if (channel === HOME_GOODBYE_LIVE) this.taking?.heardGoodbye();
         // Update app on this app's row there: catch up now, and start again once no words are left unsent.
@@ -1042,6 +1068,7 @@ export class ViewBackend {
     // The window's preload reads the answer against the contract, as it reads this Mac's own,
     // with the other Mac's own words naming it where they say this computer.
     const name = () => this.homeName();
+    const reading = this.cardsHeard.reading();
     try {
       const homeChanges = this.link.state().homeChanges;
       if (channel === "inf:forges:projects-listed")
@@ -1130,7 +1157,12 @@ export class ViewBackend {
         };
         if (copied) this.pairedCopyView = answer as SecretsView;
       }
-      return namedHere(channel, answer, name) as InvokeResponse<C>;
+      const named = namedHere(channel, answer, name);
+      // The window's first drawing is shaped as a push's: a use card offers only this Mac's answers,
+      // a setup card carries this Mac's code and Confirm here, a key bring card where to set it up.
+      return (
+        channel === "inf:cards:list" ? this.cardsHeard.listed(named, reading) : named
+      ) as InvokeResponse<C>;
     } catch (caught) {
       throw namedHereError(caught, name);
     }
@@ -1626,13 +1658,6 @@ export class ViewBackend {
   }
 
   private followed(state: HomeLinkState): void {
-    if (state.name) {
-      try {
-        this.joined.name(state.name);
-      } catch {
-        // Said again at the next welcome.
-      }
-    }
     if (state.removed) {
       this.options.onRemoved();
       return;

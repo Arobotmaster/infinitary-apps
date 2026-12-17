@@ -22,3 +22,8 @@ export const UPDATE_VERSIONS = {
 export function installerName(version: string): string {
   return `Infinitary-${version}-windows-x64-setup.exe`;
 }
+
+/** The name electron-builder gives a version's zip of the same app folder (electron-builder.win.yml). */
+export function zipName(version: string): string {
+  return `Infinitary-${version}-windows-x64.zip`;
+}

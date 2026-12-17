@@ -41,7 +41,9 @@ Windows' own cleanup never reaches `private-temp`, so the launch that holds the 
 
 Windows' own PowerShell (`%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`) reads each list with `Get-Acl` and writes only the access list, never the owner, with `Directory.SetAccessControl` (`powerShellAccess`).
 Lists travel as security descriptor strings (SDDL), a closed form that names accounts by number, so the judgment never reads an account's name in the PC's language.
+SDDL writes the PC's own built-in Administrator and Guest by two-letter names (`LA`, `LG`) whose numbers differ on every PC, so the same PowerShell run answers their numbers and the judgment reads them as those accounts (`readAnsweredList`); a person signed in as the built-in Administrator, as a hosted Windows Server runner is, reads their own folders as owned by `LA`.
 The folders and lists travel to PowerShell as JSON in its environment, never quoted into its script.
+That PowerShell loads modules only from its own modules folder (`windowsPowerShellEnv`): PowerShell 7 hands every program it starts a module path that names its own module folders first, and a Windows PowerShell started with that path cannot load `Get-Acl`, so without it an app started from a PowerShell 7 terminal could not read its data folder's list.
 Its answer comes back as plain ASCII JSON, every other letter escaped, since Windows PowerShell prints in the console's old code page; each answer is matched to what was asked by its order, never by the path printed back.
 A run that only reads ends after a minute; a run that writes a list has no limit, since Windows hands the list down to every file the folder holds, working copies included, and ending it part way would leave some with their old lists.
 A launch that finds the folder already owner-only runs PowerShell once.

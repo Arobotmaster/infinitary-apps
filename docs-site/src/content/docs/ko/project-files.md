@@ -1,0 +1,151 @@
+---
+source:
+  start:
+    "7d355e401c08d859"
+  "#the-folder":
+    "ee948bf540b9dd06"
+  "#settings":
+    "410f90d783108b00"
+  "#automations":
+    "1138c603a2a9f618"
+  "#when-a-change-takes-effect":
+    "d245630863d6f852"
+  "#what-stays-in-settings":
+    "7f09783d1a143859"
+  "#when-a-file-has-a-problem":
+    "a0f7f73d81d41b2d"
+  "#check-a-file-as-you-write-it":
+    "1623d7f40c75c64b"
+  "#next":
+    "d3a924d5333736bd"
+title: 프로젝트 파일
+description: 저장소의 자동화와 일부 설정을 .infinitary 폴더에 코드와 함께 두어, 그 저장소에서 일하는 모두가 함께 쓰게 해요.
+---
+
+저장소는 자신의 설정 일부와 자동화를 맨 위의 `.infinitary` 폴더에 코드와 함께 둘 수 있어요.
+그 저장소를 Infinitary에 추가한 사람은 모두 같은 설정과 자동화를 함께 쓰고, 그 변경은 다른 변경처럼 검토하고 병합해요.
+Infinitary는 이 폴더를 저장소의 기본 브랜치에서만 읽어요. 그래서 다른 브랜치에서 한 편집이나 아직 커밋하지 않은 편집으로는 아무것도 바뀌지 않아요.
+파일은 설정이나 자동화를 적을 수 있지만, 여러분 대신 무엇도 승인하지 않아요. 새 자동화는 여러분이 켤 때까지 기다려요.
+
+## 폴더 {#the-folder}
+
+```
+.infinitary/
+  settings.json
+  rules/
+    weekly-tidy.json
+    weekly-tidy.md
+```
+
+- `settings.json`은 저장소 자신의 설정을 정해요.
+- 자동화 하나는 `rules` 안의 파일 두 개예요. 이름과 실행 시점을 담은 `.json` 파일과, 메시지를 담은 `.md` 파일이에요.
+
+Infinitary는 폴더 안의 다른 파일은 읽지 않고, 다른 파일이 있으면 프로젝트 페이지에 그 이름을 보여 줘요.
+모든 파일은 없어도 되고, 파일 하나에는 텍스트를 최대 64 KB까지 담을 수 있어요.
+
+## 설정 {#settings}
+
+`settings.json`은 **설정 → 프로젝트**의 프로젝트 페이지에 있는 설정 중 네 가지를 정할 수 있어요.
+모두 없어도 돼요.
+
+```json
+{
+  "$schema": "https://docs.getinfinitary.com/schemas/project-settings.schema.json",
+  "scope": "The website and its blog.",
+  "rigor": "reviewed",
+  "requireChecks": true,
+  "workingBranch": "staging"
+}
+```
+
+- `scope`는 프로젝트의 **범위**예요. 일등항해사가 읽는, 그 프로젝트에 속하는 작업에 대한 설명이고 최대 4,000자예요.
+- `rigor`는 **주의 수준**이에요. `quick`, `standard`, `reviewed` 중 하나이며 각각 **빠르게**, **기본**, **신중하게**예요.
+  프로젝트의 새 작업은 이 주의 수준으로 시작해요.
+- `requireChecks`는 **끌어오기 요청 검사 요구**예요.
+  `false`는 저장소의 끌어오기 요청에서 검사가 돌지 않는다는 뜻이라, 변경이 검사를 기다리지 않고 병합돼요.
+- `workingBranch`는 **작업 브랜치**예요. 새 작업이 시작되고 들어가는 브랜치예요.
+  파일 자체는 계속 기본 브랜치에서 읽어요.
+
+파일이 지정한 설정은 프로젝트 페이지에 가져온 파일과 버전과 함께 표시되며, 파일에서만 바꿀 수 있어요.
+파일이 지정하지 않은 설정은 계속 설정에서 바꿀 수 있고, 파일에서 설정을 지우면 설정에 저장된 값으로 돌아가요.
+저장소가 여러 개인 프로젝트에서는 각 저장소의 파일이 자신의 설정만 정해요.
+
+## 자동화 {#automations}
+
+자동화 하나는 이름이 같은 파일 두 개예요. 그 이름이 자동화의 키로, 소문자 영문과 숫자로 된 단어를 하이픈으로 이은 것(예: `weekly-tidy`)이고 최대 64자예요.
+
+`rules/weekly-tidy.json`에는 이름(최대 80자)과 실행 시점을 적어요.
+
+```json
+{
+  "$schema": "https://docs.getinfinitary.com/schemas/project-rule.schema.json",
+  "name": "Weekly tidy",
+  "when": {
+    "kind": "weekly",
+    "days": ["monday"],
+    "times": ["09:00"],
+    "timeZone": "Europe/Berlin"
+  }
+}
+```
+
+`rules/weekly-tidy.md`는 메시지이고, 일등항해사가 그대로 받아요.
+
+```md
+List the tasks in this project that waited over a week.
+Say which ones to drop.
+```
+
+`when`에는 네 가지 종류 중 하나를 적어요. **설정**에서 고를 수 있는 일정 중 **어떤 일이 일어날 때**를 뺀 것과 같아요.
+
+| 종류 | 항목 | 예 |
+| --- | --- | --- |
+| `every` | `minutes`, 15 이상 | `{ "kind": "every", "minutes": 60 }` |
+| `daily` | `times`, 그리고 없어도 되는 `timeZone` | `{ "kind": "daily", "times": ["09:00", "17:30"] }` |
+| `weekly` | `days`, `times`, 그리고 없어도 되는 `timeZone` | `{ "kind": "weekly", "days": ["monday", "thursday"], "times": ["08:00"] }` |
+| `once` | `at`, 오프셋이 붙은 날짜와 시간 | `{ "kind": "once", "at": "2027-03-01T09:00:00+01:00" }` |
+
+- 시간은 `"17:30"`처럼 24시간제로 쓰고, 같은 날의 두 시간은 15분 이상 떨어져야 해요.
+- 요일은 영어 소문자로 `"sunday"`부터 `"saturday"`까지 써요.
+- `timeZone`은 `"America/New_York"` 같은 이름이에요.
+  없으면 매일이나 매주 실행되는 자동화는 일등항해사가 있는 컴퓨터의 시간대로 실행돼요.
+
+Infinitary는 각 자동화를 가져온 파일과 버전과 함께 **설정 → 자동화**에 보여 줘요.
+새 자동화는 초안으로 시작하고, 다른 자동화처럼 켜기 전에는 실행되지 않아요([켜기](/ko/automation/#turn-it-on) 참고).
+**설정**에는 이름, 시간, 메시지가 보이지만 거기서 편집할 수는 없어요. 대신 파일을 바꾸세요.
+일시 중지와 다시 시작은 그대로 할 수 있어요.
+삭제하려면 기본 브랜치에서 두 파일을 모두 지우세요.
+
+## 변경이 적용되는 때 {#when-a-change-takes-effect}
+
+- 병합 카드를 눌러 직접 병합한 변경은 기본 브랜치에 들어가면 적용돼요.
+  작업 브랜치에서 하나의 스쿼시 커밋으로 기본 브랜치에 들어가면 대신 **적용**을 기다려요.
+- 다른 변경은 기다려요. 다른 사람이 병합했거나, 묻지 않고 병합됐거나, 기본 브랜치에 바로 푸시된 변경 같은 것이에요.
+  프로젝트 페이지나 자동화 페이지에 **변경 전**, **변경 후**, **적용**이 보이고, **적용**을 고르기 전까지는 승인한 내용을 유지해요.
+- 폴더에서 이미 무언가를 정하고 있는 저장소를 추가하면, 그 설정은 **적용**을 기다리고 자동화는 초안으로 들어와요.
+
+폴더에 대한 변경을 병합하기 전에, 그 병합 카드가 병합하면 무엇이 바뀌는지 알려 줘요. 예를 들면 "병합하면 이 저장소의 주의 수준이 신중하게(으)로 설정됩니다." 같은 문장이에요.
+
+## 설정에 남는 것 {#what-stays-in-settings}
+
+파일은 자동화를 켜거나, 작업을 승인하거나, 누군가가 할 수 있는 일을 넓힐 수 없어요.
+태그, **변경이 가는 곳**, **병합 전에 묻기**, **결정 카드**, 비용 한도, 비밀 정보, 프로젝트가 실행되는 컴퓨터는 설정에 남아요.
+이 중 하나를 지정한 파일은 쓰이지 않고, 프로젝트 페이지에 그 파일이 정하려 한 설정의 이름이 나와요.
+
+## 파일에 문제가 있을 때 {#when-a-file-has-a-problem}
+
+Infinitary가 쓸 수 없는 파일은 **설정 → 프로젝트**의 프로젝트 페이지에 Infinitary가 읽은 버전과 함께 이름이 나와요. 예를 들어 올바른 JSON이 아닌 파일, 모르는 설정을 지정한 파일, 짝 파일이 없는 자동화 파일, 메시지가 빈 파일, 15분보다 자주 실행되는 파일이에요.
+일등항해사도 문제가 있는 버전마다 한 번씩 알림으로 알려 줘요.
+문제는 그 파일만 막아요. 자동화는 마지막으로 적용된 버전을, 설정도 마지막으로 적용된 값을 유지하고, 폴더의 나머지는 모두 계속 적용돼요.
+
+## 쓰면서 파일 확인하기 {#check-a-file-as-you-write-it}
+
+Visual Studio Code처럼 JSON Schema를 이해하는 편집기는, 파일이 `$schema`에 스키마를 적어 두면 그 파일을 확인하고 항목을 제안해요.
+
+- `settings.json`에는 `https://docs.getinfinitary.com/schemas/project-settings.schema.json`
+- 각 자동화의 `.json` 파일에는 `https://docs.getinfinitary.com/schemas/project-rule.schema.json`
+
+## 다음 {#next}
+
+- [프로젝트](/ko/projects/): 프로젝트를 추가하고 변경을 병합하는 방법을 골라요.
+- [자동화](/ko/automation/): 일정에 따라 메시지를 실행해요.

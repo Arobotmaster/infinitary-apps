@@ -10,6 +10,7 @@ import {
   browserDriverOf,
   CLOSE_PAGE_LABEL,
   canOpenAgain,
+  heldHttpOffer,
   NOT_NOW_LABEL,
   notSecureAddress,
   OPEN_AGAIN_LABEL,
@@ -752,7 +753,8 @@ export function TaskBrowserView({
     | undefined;
 }) {
   const [detail, setDetail] = useState<TaskDetail | null>(null);
-  const [unreadable, setUnreadable] = useState(false);
+  /** How many times the record's read failed since it last answered. */
+  const [failures, setFailures] = useState(0);
   const [fit, setFit] = useState(true);
   /** Why Open again could not open one now; cleared by the next try. */
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -800,13 +802,16 @@ export function TaskBrowserView({
 
   useEffect(() => {
     setDetail(null);
-    setUnreadable(false);
+    setFailures(0);
     return appReadExecutor().subscribe(
       "tasks.detail",
       { id: taskId },
       {
-        onValue: (value) => setDetail(value as TaskDetail),
-        onError: () => setUnreadable(true),
+        onValue: (value) => {
+          setDetail(value as TaskDetail);
+          setFailures(0);
+        },
+        onError: () => setFailures((n) => n + 1),
       },
     );
   }, [taskId]);
@@ -874,9 +879,11 @@ export function TaskBrowserView({
   // A page on an address the browser refuses shows the engine's own error:
   // the same line says what Infinitary blocked and why.
   const blocked =
-    fact?.state === "open" && fact.blocked
-      ? blockedWords(fact.site, fact.blocked, driver)
-      : undefined;
+    fact?.state === "open" && fact.policyBlocked
+      ? m.cardBrowserBlockedPolicy({ site: fact.site })
+      : fact?.state === "open" && fact.blocked
+        ? blockedWords(fact.site, fact.blocked, driver)
+        : undefined;
   const noticeWords =
     addressRefusal?.text ??
     unanswered ??
@@ -914,8 +921,8 @@ export function TaskBrowserView({
     ? undefined
     : addressRefusal
       ? addressRefusal.http
-      : unanswered === undefined && fact?.state === "open" && fact.blocked === "insecure"
-        ? fact.url
+      : unanswered === undefined
+        ? heldHttpOffer(fact)
         : undefined;
 
   const notice =
@@ -970,7 +977,8 @@ export function TaskBrowserView({
       <RecordPaneChrome
         reading={facts?.status ?? null}
         pillTone={detail ? recordPillToneOf(detail) : "neutral"}
-        taskKey={detail ? detail.key : unreadable ? "this record could not be read" : null}
+        failures={failures}
+        taskKey={detail?.key ?? null}
         title={facts?.title ?? ""}
         tabs={
           <TaskTabStrip
@@ -1030,7 +1038,7 @@ export function TaskBrowserView({
           <div style={{ color: "var(--fg-1)", fontSize: "var(--text-base)", fontWeight: 500 }}>
             {refusal ??
               words?.lead ??
-              (detail || unreadable ? m.cardBrowserNone({ place: place.this }) : "")}
+              (detail || failures > 0 ? m.cardBrowserNone({ place: place.this }) : "")}
           </div>
           {words && !refusal && (
             <div style={{ color: "var(--fg-2)", fontSize: "var(--text-sm)" }}>{words.detail}</div>

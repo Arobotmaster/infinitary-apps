@@ -9,9 +9,15 @@ import { ownComputerName } from "@core/devices/computerName";
 import { homeFinder } from "@core/devices/findHome";
 import { JoinedHome } from "@core/devices/joinedHome";
 import { dueMove, type FolderMove } from "@core/folderMove/due";
-import { startInBackground } from "@core/helper/background";
+import {
+  pauseInBackground,
+  readInstalled,
+  resumeInBackground,
+  startInBackground,
+} from "@core/helper/background";
 import { grantFollowed } from "@core/helper/fromWindow";
-import { hostPath } from "@core/hostEnv";
+import { JoinHeldError } from "@core/homeMove/joinHere";
+import { hostEnv, hostPath } from "@core/hostEnv";
 import { type Core, startCore } from "@core/index";
 import { isAllowedOpenExternalUrl } from "@core/openExternal";
 import { appPathsFor } from "@core/paths";
@@ -56,6 +62,7 @@ import type { ReleaseNotesView } from "@shared/releaseTracking";
 import { remoteAllowed } from "@shared/remoteAccess";
 import { app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session } from "electron";
 import { hostDesktop, hostPlatform } from "../core/platform";
+import { relaunchInstalledCopy } from "./appImageRestart";
 import { nameAppMenu } from "./appMenu";
 import {
   betweenStops,
@@ -65,9 +72,10 @@ import {
   START_HERE_ARG,
   startedHere,
 } from "./besideRun";
+import { callsHere } from "./callsHere";
 import { type CardOverlayHost, cardOverlayAbsence, startCardOverlay } from "./cardOverlayWindow";
 import { disableChromiumFeatures } from "./chromiumFeatures";
-import { commandStarter, moveLoginToCommand } from "./commandStarter";
+import { commandStarter, letViewAgentGo, moveLoginToCommand } from "./commandStarter";
 import { windowFileViews } from "./frames/fileViews";
 import { frameFontFiles } from "./frames/fontFiles";
 import { frameLibPins } from "./frames/frameLibFiles";
@@ -112,6 +120,7 @@ import {
   ownedRunOf,
   processAlive,
   programIdentity,
+  RUN_REFUSED_EXIT,
   RUN_WORDS,
   runOptions,
   stopRunningCommand,
@@ -141,7 +150,7 @@ import { handleVoiceModelProtocol } from "./voice/voiceProtocol";
 import { appWindows, confirmationWindow, mainWindowOpen, startWindowsOver } from "./windows";
 import { ensureWindowsGit, GIT_SETUP_WORDS, windowsGitDeps } from "./windowsGitSetup";
 import { windowsAppUserModelId } from "./windowsStartup";
-import { workContext } from "./workContext";
+import { workContext, workEntryStart, workKeepsOwnCopy } from "./workContext";
 
 /**
  * The Electron host (daemon study D1): the window, the security lockdown,
@@ -350,8 +359,24 @@ export async function startApp(
   const relaunchNote =
     isDev && isolatedUserDataDir ? settingFrom(process.env, "RELAUNCH_NOTE") : undefined;
   const relaunchWith = (args: string[], execPath?: string) => {
-    if (!isolatedUserDataDir) app.relaunch({ args, ...(execPath ? { execPath } : {}) });
-    else if (relaunchNote) writeFileSync(relaunchNote, JSON.stringify(args));
+    if (isolatedUserDataDir) {
+      if (relaunchNote) writeFileSync(relaunchNote, JSON.stringify(args));
+      return;
+    }
+    // A window following a replaced AppImage starts from the new file, and
+    // from this process: Electron's relaunch helper would start it with
+    // no_new_privs, and the new file could not mount (#697).
+    relaunchInstalledCopy({
+      platform: hostPlatform(),
+      isolated: false,
+      execPath,
+      args,
+      env: hostEnv(),
+      pid: process.pid,
+      electronRelaunch: (next, nextArgs) => {
+        app.relaunch({ args: [...nextArgs], ...(next ? { execPath: next } : {}) });
+      },
+    });
   };
   // The e2e that launches from source without an isolated dir still keeps
   // its window hidden (captain directive: e2e runs are windowless).
@@ -371,6 +396,17 @@ export async function startApp(
       dataDir: app.getPath("userData"),
     });
     ownDisplay = own.kind === "started";
+    // Chromium's GPU process keeps the display this process started with,
+    // so a run started inside a desktop session would draw its pages' windows
+    // on its own display but composite them on the desktop's, where no window
+    // has their numbers: ANGLE's GLX surface then reads a missing window's
+    // visual and the GPU process crashes (#610). Graphics as a thread of
+    // this process, off the hardware, use the display it now names, as the
+    // work mode's do: a display in memory has no graphics card to lose.
+    if (ownDisplay) {
+      app.disableHardwareAcceleration();
+      app.commandLine.appendSwitch("in-process-gpu");
+    }
     if (
       !ownDisplay &&
       hostPlatform() === "linux" &&
@@ -659,6 +695,7 @@ export async function startApp(
     followSecondLaunches({
       windowless,
       isDev,
+      hideWindow,
       asked,
       answers,
       keepsWorkingClosed,
@@ -969,6 +1006,32 @@ export async function startApp(
         isDev ? settingFrom(process.env, "DNS_SD")?.trim() || undefined : undefined,
       );
       const { serviceManager } = work;
+      // This user's own work service, as an update pauses and resumes it
+      // (`pauseInBackground`), for a first mate that joins its work at its
+      // start (docs/devices.md, "Work a move left beside the first mate"). None
+      // where its folder is not the first mate's own `work` folder, which is
+      // where a move put it beside the first mate.
+      const ownWorkService = () => {
+        if (!serviceManager || work.place.dataDir !== join(dataDir, "work")) return null;
+        const background = {
+          flavor: work.place.flavor,
+          dataDir: work.place.dataDir,
+          spelling: work.place.folderSpelling,
+          homeDir: homedir(),
+          uid: process.getuid?.() ?? userInfo().uid,
+          ...serviceManager,
+        };
+        return {
+          pause: async () => {
+            const { service } = readInstalled(background.dataDir);
+            if (service) await pauseInBackground(background, service);
+          },
+          resume: async () => {
+            const { service } = readInstalled(background.dataDir);
+            if (service) await resumeInBackground(background, service);
+          },
+        };
+      };
       // Whether the program this window runs was replaced since it started,
       // read where a run follows it (`followInstalledProgram`).
       const programPath =
@@ -1105,6 +1168,12 @@ export async function startApp(
               : {}),
             computerLanguage: systemLanguage,
             ...(hooks?.onHomeMoved ? { onHomeMoved: hooks.onHomeMoved } : {}),
+            joinWork: {
+              version: app.getVersion(),
+              service: ownWorkService(),
+              // i18n-exempt: a line of the app's own log, never shown
+              log: (line) => console.warn(`[devices] ${line}`),
+            },
           });
           // A development run may hold its started core back from the startup that disposes it
           // while a file it names is there, so a journey stops it after its saved data was
@@ -1179,6 +1248,19 @@ export async function startApp(
           ...(host.macUpdates ? { macDriver: host.macUpdates } : {}),
           openExternal: (url) => host.openExternal(url),
           ...(host.relaunch ? { relaunch: host.relaunch } : {}),
+          // A Windows window follows its home's version by its installer once
+          // the work here keeps its own copy, which the installer never ends
+          // (docs/view.md, "Following the home's version").
+          ...(hostPlatform() === "win32" && host.endForInstaller
+            ? {
+                followWindows: {
+                  end: host.endForInstaller,
+                  keepsOwnCopy: () => workKeepsOwnCopy(work),
+                  workDataDir: work.place.dataDir,
+                  startWork: () => workEntryStart(work),
+                },
+              }
+            : {}),
           // Beside a command's first mate, an update this window installs waits for
           // that first mate to save its crew's work, and holds it saved meanwhile.
           ...(besideRun && host.macUpdates
@@ -1193,13 +1275,18 @@ export async function startApp(
       });
       if (besideRun && starter)
         void moveLoginToCommand(starter, host.presence, commandStart ?? Promise.resolve(true));
-      configurePermissions(session.defaultSession, rendererSource, () => shell.dictationEnabled());
+      configurePermissions(
+        session.defaultSession,
+        rendererSource,
+        // A call hears the microphone too, wherever the first mate lives (docs/live-voice.md).
+        () => shell.dictationEnabled() || callsHere.live,
+      );
       // A folder that moved to Infinitary, or one a move holds, is never opened
       // here: nothing is started on it (./savedDataRefusal.ts).
       const startOver = resets.withoutFirstMate(secrets?.authentication);
       const refusal = dataFolderRefusal(dataDir, privacy);
       if (refusal) {
-        if (windowless) endRun(1, RUN_WORDS.refusal(refusal));
+        if (windowless) endRun(refusal.forGood ? RUN_REFUSED_EXIT : 1, RUN_WORDS.refusal(refusal));
         else await showDataRefusal(hideWindow, refusal, startOver);
         return;
       }
@@ -1235,9 +1322,17 @@ export async function startApp(
         resets.started();
       } catch (error) {
         if (windowless && life.stopping) return;
+        if (error instanceof JoinHeldError) {
+          if (windowless) endRun(1, RUN_WORDS.refusal(error.refusal));
+          else await showDataRefusal(hideWindow, error.refusal);
+          return;
+        }
         if (!(error instanceof UnsupportedSavedDataError)) throw error;
         if (windowless) {
-          endRun(1, RUN_WORDS.refusal({ title: SAVED_DATA_REFUSAL_TITLE, message: error.message }));
+          endRun(
+            RUN_REFUSED_EXIT,
+            RUN_WORDS.refusal({ title: SAVED_DATA_REFUSAL_TITLE, message: error.message }),
+          );
           return;
         }
         await showSavedDataRefusal(hideWindow, startOver);
@@ -1247,12 +1342,16 @@ export async function startApp(
       // A run is this computer's own first mate: an app that controls one
       // elsewhere has nothing to run with no window.
       if (windowless && !shell.core()) {
-        endRun(1, RUN_WORDS.controls);
+        life.endControls();
         return;
       }
+      // A window that opened as another computer's view beside no command lets the run agent go
+      // that a grant left while it was closed kept in place, so no login starts a run here again.
+      if (!windowless && !besideRun && !shell.core())
+        void letViewAgentGo(starter ?? commandStarter(starterOptions));
       // Only now, this computer's own first mate started on the accepted folder, does Start it here
       // let the job go: a refused launch ends above, and a window that opened as a view of another
-      // computer started nothing here, with the folder's job as it was.
+      // computer started nothing here and let the job go only through `letViewAgentGo` above.
       if (shell.core()) for (const recover of recoveries.splice(0)) recover();
       // The language the captain chose in Settings → Appearance, or the
       // computer's own: the menus, the tray, the dialogs and the crew follow

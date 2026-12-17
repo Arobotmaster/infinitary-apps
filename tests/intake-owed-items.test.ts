@@ -73,6 +73,13 @@ function comment(
 const crew = (number: number, created: string) =>
   comment(number, created, MAINTAINER.login, MAINTAINER.association);
 
+/** The four task record list reads, each as the command prints a search that matched nothing. */
+function saveNoneInFlight(dir: string): void {
+  const none = "matching: 0\ntasks: 0 matching tasks\n";
+  for (const kind of ["drafts", "asks", "picks", "send"])
+    writeFileSync(join(dir, `tasks-${kind}-1`), none);
+}
+
 describe("owed-items.mjs, what a round lists", () => {
   it("lists an item its reporter commented on after the crew's reply, and not one the crew answered last (incident 10)", () => {
     const result = owedItems({
@@ -284,6 +291,7 @@ describe("owed-items.mjs, what a round lists", () => {
         "    author_association: OWNER",
       ].join("\n"),
     );
+    saveNoneInFlight(dir);
     const logins = execFileSync(process.execPath, [OWED_CLI, "logins", "--dir", dir], {
       encoding: "utf8",
     });
@@ -294,6 +302,7 @@ describe("owed-items.mjs, what a round lists", () => {
       { encoding: "utf8" },
     );
     expect(refused.status).toBe(2);
+    expect(refused.stderr).toContain("No saved permission for maintainer-1");
     writeFileSync(
       join(dir, "permission-maintainer-1"),
       "status: 200\nok: true\npermission: admin\n",
@@ -314,6 +323,77 @@ describe("owed-items.mjs, what a round lists", () => {
     );
     expect(failed.status).toBe(2);
     expect(failed.stderr).toContain("pulls-1 holds a refused read");
+  });
+
+  // INF-13758: INF-13753's list read the task record by hand, found no in-flight task though 94
+  // were live, and relisted 662 items. The script now reads the saved answers itself.
+  it("refuses batches until the task record reads are saved, then leaves out the items they hold", () => {
+    const dir = mkdtempSync(join(tmpdir(), "owed-items-flight-"));
+    dirs.push(dir);
+    writeFileSync(
+      join(dir, "open-1"),
+      [
+        "status: 200",
+        "ok: true",
+        "count: 3",
+        "items[3]:",
+        ...[1539, 1540, 1542].flatMap((number, i) => [
+          `  - number: ${number}`,
+          "    user:",
+          `      login: reporter-${number}`,
+          "      type: User",
+          "    labels[2]{name}:",
+          "      bug",
+          "      needs triage",
+          "    comments: 0",
+          `    created_at: "2026-12-14T1${i}:00:00Z"`,
+          "    author_association: NONE",
+        ]),
+      ].join("\n"),
+    );
+    const refused = spawnSync(
+      process.execPath,
+      [OWED_CLI, "batches", "--dir", dir, "--since", "none today"],
+      { encoding: "utf8" },
+    );
+    expect(refused.status).toBe(2);
+    expect(refused.stderr).toContain("4 task record reads are not saved, such as tasks-drafts-1");
+    const reads = execFileSync(process.execPath, [OWED_CLI, "in-flight", "--dir", dir], {
+      encoding: "utf8",
+    });
+    expect(reads.split("\n")[1]).toBe(
+      `infinitary-task-axi tasks --status live --text "Outside intake asks" --limit 100 > ${join(dir, "tasks-asks-1")}`,
+    );
+    saveNoneInFlight(dir);
+    writeFileSync(
+      join(dir, "tasks-asks-1"),
+      [
+        "shown: 1",
+        "total: 1",
+        "tasks[1]{key,status,title,waiting}:",
+        '  INF-13649,open,Outside intake asks,"Waits for your Start · since Dec 14, 8:59 PM"',
+      ].join("\n"),
+    );
+    expect(
+      execFileSync(process.execPath, [OWED_CLI, "in-flight", "--dir", dir], { encoding: "utf8" }),
+    ).toBe(
+      `infinitary-task-axi tasks --key INF-13649 --field goal > ${join(dir, "goal-INF-13649")}\n`,
+    );
+    writeFileSync(
+      join(dir, "goal-INF-13649"),
+      'field: goal\nas: text\noffset: 1\nlength: 61\nvalue: "Items: 1540, 1553\\n\\nAsks from the outside intake round INF-13629."',
+    );
+    expect(
+      execFileSync(process.execPath, [OWED_CLI, "in-flight", "--dir", dir], { encoding: "utf8" }),
+    ).toBe("In flight: 2 items from 1 live tasks.\n");
+    const out = execFileSync(
+      process.execPath,
+      [OWED_CLI, "batches", "--dir", dir, "--since", "none today", "--in-flight", "#1542"],
+      { encoding: "utf8" },
+    );
+    expect(out).toContain("Listed 1 (1 with no crew reply) in 1 batches;");
+    expect(out).toContain(" 2 in flight,");
+    expect(out).toContain("Batch 1: 1539\n");
   });
 
   // A live list run saved the runs read with fields head_sha and created_at, which match nothing

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-tab-leaves-reply-fields",
+      "reason": "On Android, Tab from a hardware keyboard now leaves a card's reply on either side, a note's comment, the message box and the Steer box for the next control instead of typing a tab, so the choices and pager after a reply are reached; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

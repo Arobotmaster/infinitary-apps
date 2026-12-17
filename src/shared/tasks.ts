@@ -468,6 +468,12 @@ const taskViewShape = {
   modelSwitchable: z.literal(true).optional(),
   kind: taskKindSchema,
   title: z.string(),
+  /**
+   * Its name in at most three words, as its title's author wrote it
+   * (docs/task-record.md, "A task's short title"). Absent when none was
+   * written, and on an older home: a reader uses `taskShortTitle`.
+   */
+  shortTitle: z.string().optional(),
   goal: z.string().nullable(),
   /** 0 urgent .. 3 low. */
   priority: z.number(),
@@ -508,11 +514,18 @@ const taskViewShape = {
   /**
    * Its parts: how many, how many closed, and the closed ones' ids in the
    * order they closed, oldest first. `closedIds` is absent on an older home.
+   * `tree` counts every task under it at any depth the same way, on a board
+   * row one of whose parts has parts of its own (the Tasks panel's count and
+   * bar, INF-13436's plan, the captain's choice "Count and bar read the
+   * whole tree"); absent on every other row, and from an older home.
    */
   children: z.object({
     total: z.number(),
     closed: z.number(),
     closedIds: z.array(z.string()).optional(),
+    tree: z
+      .object({ total: z.number(), closed: z.number(), closedIds: z.array(z.string()) })
+      .optional(),
   }),
   /**
    * The most pressing status among its open parts, on a backlog parent that
@@ -933,6 +946,14 @@ const taskDetailObject = taskViewSchema.extend({
    * older home.
    */
   parts: z.array(taskViewSchema).optional(),
+  /**
+   * The open work under its finished parts, each as its Tasks row reads it:
+   * down each line from a finished part, the nearest open task. Its parts
+   * sentence counts these beside its open parts, as its status word reads
+   * them (INF-13436's plan). Absent when there is none, and from an older
+   * home.
+   */
+  partsUnderFinished: z.array(taskViewSchema).optional(),
   liveValidation: liveValidationSummarySchema.optional(),
   /** Current policies, separate from dispatch and published delivery history. */
   policies: effectiveTaskPoliciesSchema.nullable().optional(),

@@ -41,9 +41,9 @@ import {
  *   `DecisionAnswer` interface (the captain's call). It is used here, and
  *   only here, to decide when the answer becomes the question's declared
  *   abstention, and it is written to the record as free-text `detail`.
- * - **The abstention is withheld from the model.** Jev never sees it, so
- *   its distribution is over the real options; this implementation returns
- *   the abstention itself when the floor is not cleared.
+ * - **Abstention.** Questions normally withhold it. The merge question serves
+ *   it explicitly so Jev may decline even with high confidence. A reply
+ *   below the floor still returns the abstention.
  *
  * The key is the user's own, handed in by the key owner (`decisionKeys.ts`)
  * from Secrets or its file for the one purpose of putting it in an

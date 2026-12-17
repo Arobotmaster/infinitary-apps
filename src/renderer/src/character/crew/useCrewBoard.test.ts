@@ -3,7 +3,7 @@ import { type SlotModelView, TRACKED_FAMILIES } from "@shared/modelSlots";
 import { taskFactsOf } from "@shared/taskFacts";
 import type { TaskView } from "@shared/tasks";
 import { describe, expect, it } from "vitest";
-import { crewFacts, crewModelNames } from "./useCrewBoard";
+import { crewFacts, crewLabelNames, crewModelNames } from "./useCrewBoard";
 
 const rule = TRACKED_FAMILIES.openrouter;
 if (!rule || rule === "every" || !rule.ids[1]) throw new Error("Missing OpenRouter example");
@@ -52,6 +52,44 @@ describe("crew name projection", () => {
         modelNames([model]),
       ),
     ).toEqual({});
+  });
+});
+
+// INF-13224's plan, approved by the captain: "a choice between a few options:
+// model name, task key, or a short max-3-word desc of the task". A key or a
+// short title shows from arrival, before a model is assigned.
+describe("crew label choice", () => {
+  const arrived = {
+    ...task,
+    model: null,
+    key: "INF-13224",
+    title: "Plan crewmate labels: model, task key or short description",
+  };
+  it("shows the task's key, with or without a model", () => {
+    expect(crewLabelNames([{ ...arrived, model: task.model }], "key", modelNames([model]))).toEqual(
+      { crew: "INF-13224" },
+    );
+    expect(crewLabelNames([arrived], "key", modelNames([model]))).toEqual({ crew: "INF-13224" });
+  });
+  it("shows the short title as written, else the title cut after its third word", () => {
+    expect(
+      crewLabelNames(
+        [{ ...arrived, shortTitle: "Crew label choice" }],
+        "short",
+        modelNames([model]),
+      ),
+    ).toEqual({ crew: "Crew label choice" });
+    expect(crewLabelNames([arrived], "short", modelNames([model]))).toEqual({
+      crew: "Plan crewmate labels…",
+    });
+  });
+  it("keeps Model's empty label before assignment", () => {
+    expect(crewLabelNames([arrived], "model", modelNames([model]))).toEqual({});
+  });
+  it("labels only crew in orbit", () => {
+    expect(crewLabelNames([{ ...arrived, status: "done" }], "key", modelNames([model]))).toEqual(
+      {},
+    );
   });
 });
 

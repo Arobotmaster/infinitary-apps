@@ -30,5 +30,11 @@
   "planStepAsksAfter": "等{need}後來問你",
   "planStepAsksAfterAll": "以下全部完成後來問你：",
   "planStepAsksAtApproval": "你核准這個計畫後來問你",
+  "planStepAtApproval": "你核准後來問你",
+  "planStepAtApprovalAfterWork": "你核准且它等的工作完成後來問你",
+  "planStepCardUpAfterWork": "它等的工作完成後，它自己的卡片才會顯示",
+  "planStepCardUpNow": "它自己的卡片現在已顯示",
+  "planStepClosed": "已經關閉，不會再來問你",
+  "planStepCommand": "它執行的指令",
   "planStepYou": "你"
 }

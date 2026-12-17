@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "connection-page-heartbeat-hears-every-byte",
+      "reason": "Docs only: the connection page no longer says the home's heartbeat needs a pong in every 30 seconds, which the slowed-link fix made untrue; nothing a person sees changes."
+    }
+  ]
+}

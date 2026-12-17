@@ -12,8 +12,8 @@ import {
   type LoadJobs,
   type LoadJournalEntry,
   LoadLine,
-  loadLargeWords,
 } from "./loadLine";
+import { loadLargeWords } from "./loadWords";
 import { type ProcessReading, processesFromPs } from "./processResources";
 
 // Which waiting run the line starts next: priority, task holding, join time and the 5-minute passing

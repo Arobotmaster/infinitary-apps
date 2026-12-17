@@ -279,6 +279,8 @@ extension PhoneJourney {
         let gotIt = app.buttons["note-done"]
         XCTAssertTrue(gotIt.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertEqual(gotIt.label, "Got it")
+        // INF-14163: a note's button takes no press until its body has drawn, here again after the refused close.
+        waitUntilEnabled(gotIt)
         picture("note-got-it")
         // INF-4241: a choice leaving at the tap, before the computer answers, is read once in this part, on the body's
         // choice above, and on the merge part's note Done (testMergeCard).

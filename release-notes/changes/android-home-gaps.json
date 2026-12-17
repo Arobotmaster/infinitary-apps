@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-home-gaps",
+      "reason": "On Android, the phone follows a moved first mate, Home greets a new computer, replies raise a Reply notice, Settings says what this phone may do, and a task's record gains the iPhone's plan, card, activity and tool result details; no Android build reaches anyone until the Play setup's first upload, so nobody sees it yet."
+    }
+  ]
+}

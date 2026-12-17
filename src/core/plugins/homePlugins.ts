@@ -45,6 +45,7 @@ export async function startHomePlugins({
   // click on it (a host effect only his click on the card's controls runs).
   const pluginInstaller = new PluginInstaller({
     records: pluginRecords,
+    ...(pluginRecords.policy ? { policy: pluginRecords.policy } : {}),
     runbooks,
     pluginsDir: paths.pluginsDir,
     stagingDir: paths.pluginsStagingDir,
@@ -88,6 +89,8 @@ export async function startHomePlugins({
   await pluginInstaller.reconcile();
   return {
     pluginInstaller,
+    removeRunbook: (id: string) =>
+      pluginInstaller.install({ source: "path", spec: id, action: "remove" }),
     removePanel: bindPanelRemoval({
       personal,
       pluginInstaller,

@@ -5,13 +5,14 @@ import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "../core/Button";
 import { fixedKeys } from "../core/fixedKeys";
 import { IconButton } from "../core/IconButton";
 import type { RowMenuItem } from "../core/MenuPanel";
 import { PointMenu } from "../core/PointMenu";
 import { useRestLabel } from "../core/restLabel";
 import { type ClientBox, type MarkTool, PictureMarks, placeClientBox } from "./PictureMarks";
-import { pictureHint, pictureSize } from "./pictureViewerWords";
+import { pictureHintAround, pictureSize } from "./pictureViewerWords";
 import {
   HEADING_STYLE,
   META_STYLE,
@@ -147,7 +148,20 @@ export type PictureViewerProps = {
   marking?: ((picture: ViewerPicture) => ViewerMarking | undefined) | undefined;
   /** Copy and Save for the picture's menu. */
   menu?: ViewerMenu | undefined;
+  /** Remove from message, for pictures still waiting in a message box. */
+  remove?: ViewerRemove | undefined;
   onClose: () => void;
+};
+
+/**
+ * Remove from message in the viewer's header (the design skill's PictureViewer, "Pictures not
+ * sent yet"): the caller takes the picture at `index` out of its draft. The viewer then shows the
+ * next one, or the one before at the end, and closes once none is left.
+ */
+export type ViewerRemove = {
+  /** The draft is leaving, so nothing comes out of it. */
+  off: boolean;
+  act: (index: number) => void;
 };
 
 type Size = { width: number; height: number };
@@ -202,6 +216,7 @@ export function PictureViewer({
   onSounding,
   marking,
   menu,
+  remove,
   onClose,
 }: PictureViewerProps) {
   const [index, setIndex] = useState(() => Math.min(Math.max(first, 0), pictures.length - 1));
@@ -211,7 +226,13 @@ export function PictureViewer({
   // What each picture decoded to here: the truth, over the frame's report.
   const [decoded, setDecoded] = useState<Record<string, Size>>({});
   const dialogRef = useRef<HTMLDivElement>(null);
-  const { shown, leaving, open, close } = useViewerFade(dialogRef, onClose);
+  // The last picture removed stays drawn while the viewer fades, and leaves the draft as it goes.
+  const removedLast = useRef<number | null>(null);
+  const closed = useCallback(() => {
+    if (removedLast.current !== null) remove?.act(removedLast.current);
+    onClose();
+  }, [remove, onClose]);
+  const { shown, leaving, open, close } = useViewerFade(dialogRef, closed);
   const rowRef = useRef<HTMLDivElement>(null);
   const thumbsRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
@@ -409,6 +430,20 @@ export function PictureViewer({
     [index, pictures, decoded, size, atOne],
   );
 
+  const removeShown = useCallback(() => {
+    if (!remove || remove.off || leaving) return;
+    if (pictures.length <= 1) {
+      removedLast.current = index;
+      close();
+      return;
+    }
+    remove.act(index);
+    // The next picture takes this one's place; at the end, the one before shows.
+    setIndex(Math.min(index, pictures.length - 2));
+    setZoomed(false);
+    setKeyBox(null);
+  }, [remove, leaving, pictures.length, index, close]);
+
   const toggle = useCallback(() => {
     if (!zoomable || !size || !box) return;
     if (!zoomed) {
@@ -479,122 +514,114 @@ export function PictureViewer({
 
   // The keys, while it is open. Captured at the window so they reach the
   // viewer wherever focus stands and never the stack's paging or the
-  // shell's own Escape underneath.
-  useEffect(() => {
-    if (leaving) return;
-    const onKey = (event: KeyboardEvent) => {
-      // The picture's menu takes the keys while it is open: its Esc closes it alone.
-      if (menuAt) return;
-      // A dialog of its own over the viewer, the note popover, keeps its keys.
-      const over =
-        event.target instanceof HTMLElement ? event.target.closest('[role="dialog"]') : null;
-      if (over && over !== dialogRef.current) return;
-      const onControl =
-        event.target instanceof HTMLElement &&
-        event.target.closest("button") !== null &&
-        dialogRef.current?.contains(event.target);
-      // Shift+F10 or the menu key opens the picture's menu, on a demo too.
-      if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
-        openMenuByKey();
+  // shell's own Escape underneath. The listener stays put while the viewer
+  // is open and reads the newest handler: a listener swapped while a key is
+  // being dispatched, as an earlier window listener's state change can make
+  // React do, never hears that key.
+  const keyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
+  keyHandler.current = (event: KeyboardEvent) => {
+    // The picture's menu takes the keys while it is open: its Esc closes it alone.
+    if (menuAt) return;
+    // A dialog of its own over the viewer, the note popover, keeps its keys.
+    const over =
+      event.target instanceof HTMLElement ? event.target.closest('[role="dialog"]') : null;
+    if (over && over !== dialogRef.current) return;
+    const onControl =
+      event.target instanceof HTMLElement &&
+      event.target.closest("button") !== null &&
+      dialogRef.current?.contains(event.target);
+    // Shift+F10 or the menu key opens the picture's menu, on a demo too.
+    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+      openMenuByKey();
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    // A demo's keys are its controls' own; only Esc and the Tab ring are the viewer's.
+    if (demo && event.key !== "Escape" && event.key !== "Tab") return;
+    let handled = true;
+    // Point at on: the arrows move a box, Shift with them sizes it, Enter
+    // writes its note and Esc turns Point at off, leaving the viewer open.
+    if (point?.on && size) {
+      const arrow = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+      }[event.key];
+      if (arrow) {
+        const step = keyStep(size);
+        const from = keyBox ?? middleBox(size);
+        const [dx, dy] = arrow as [number, number];
+        if (point.tool !== "box") point.setTool("box");
+        setKeyBox(
+          !keyBox
+            ? from
+            : event.shiftKey
+              ? sizedBox(from, dx * step, dy * step)
+              : movedBox(from, dx * step, dy * step),
+        );
         event.preventDefault();
         event.stopPropagation();
         return;
       }
-      // A demo's keys are its controls' own; only Esc and the Tab ring are the viewer's.
-      if (demo && event.key !== "Escape" && event.key !== "Tab") return;
-      let handled = true;
-      // Point at on: the arrows move a box, Shift with them sizes it, Enter
-      // writes its note and Esc turns Point at off, leaving the viewer open.
-      if (point?.on && size) {
-        const arrow = {
-          ArrowLeft: [-1, 0],
-          ArrowRight: [1, 0],
-          ArrowUp: [0, -1],
-          ArrowDown: [0, 1],
-        }[event.key];
-        if (arrow) {
-          const step = keyStep(size);
-          const from = keyBox ?? middleBox(size);
-          const [dx, dy] = arrow as [number, number];
-          if (point.tool !== "box") point.setTool("box");
-          setKeyBox(
-            !keyBox
-              ? from
-              : event.shiftKey
-                ? sizedBox(from, dx * step, dy * step)
-                : movedBox(from, dx * step, dy * step),
-          );
-          event.preventDefault();
-          event.stopPropagation();
-          return;
-        }
-        if (event.key === "Escape") {
-          point.toggle();
-          event.preventDefault();
-          event.stopPropagation();
-          return;
-        }
-        if (event.key === "Enter" && !onControl && marksLayer.current) {
-          const place = keyBox ?? middleBox(size);
-          setKeyBox(null);
-          point.mark(place, placeClientBox(place, marksLayer.current.getBoundingClientRect()));
-          event.preventDefault();
-          event.stopPropagation();
-          return;
-        }
+      if (event.key === "Escape") {
+        point.toggle();
+        event.preventDefault();
+        event.stopPropagation();
+        return;
       }
-      switch (event.key) {
-        case "Escape":
-          close();
-          break;
-        case "ArrowLeft":
-          go(index - 1);
-          break;
-        case "ArrowRight":
-          go(index + 1);
-          break;
-        case "Home":
-          go(0);
-          break;
-        case "End":
-          go(pictures.length - 1);
-          break;
-        case "z":
-        case "Z":
-          toggle();
-          break;
-        case "Enter":
-        case " ":
-          // A focused control is pressed by the key itself.
-          if (onControl) return;
-          toggle();
-          break;
-        case "Tab":
-          if (!tabRing(event, dialogRef.current)) return;
-          break;
-        default:
-          handled = false;
+      if (event.key === "Enter" && !onControl && marksLayer.current) {
+        const place = keyBox ?? middleBox(size);
+        setKeyBox(null);
+        point.mark(place, placeClientBox(place, marksLayer.current.getBoundingClientRect()));
+        event.preventDefault();
+        event.stopPropagation();
+        return;
       }
-      if (!handled) return;
-      event.preventDefault();
-      event.stopPropagation();
-    };
+    }
+    switch (event.key) {
+      case "Escape":
+        close();
+        break;
+      case "ArrowLeft":
+        go(index - 1);
+        break;
+      case "ArrowRight":
+        go(index + 1);
+        break;
+      case "Home":
+        go(0);
+        break;
+      case "End":
+        go(pictures.length - 1);
+        break;
+      case "z":
+      case "Z":
+        toggle();
+        break;
+      case "Enter":
+      case " ":
+        // A focused control is pressed by the key itself.
+        if (onControl) return;
+        toggle();
+        break;
+      case "Tab":
+        if (!tabRing(event, dialogRef.current)) return;
+        break;
+      default:
+        handled = false;
+    }
+    if (!handled) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  useEffect(() => {
+    if (leaving) return;
+    const onKey = (event: KeyboardEvent) => keyHandler.current(event);
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [
-    leaving,
-    close,
-    go,
-    toggle,
-    index,
-    pictures.length,
-    demo,
-    point,
-    size,
-    keyBox,
-    menuAt,
-    openMenuByKey,
-  ]);
+  }, [leaving]);
 
   // A queued mark opened from its note is written again where it is drawn, once it is drawn.
   const again = point?.again;
@@ -626,16 +653,25 @@ export function PictureViewer({
   };
 
   const fitted = size ? { width: size.width * scale, height: size.height * scale } : null;
-  const dims = size ? pictureSize(size) : "";
-  const hint = said
-    ? said
-    : !size
-      ? ""
-      : point?.on
-        ? point.tool === "line"
-          ? m.cardNoteMarkHintLine()
-          : m.cardNoteMarkHintBox()
-        : pictureHint(size, atOne ? "one" : fitsAtOne ? "own" : "fitted");
+  const dims = size ? <span dir="ltr">{pictureSize(size)}</span> : "";
+  const around = pictureHintAround(atOne ? "one" : fitsAtOne ? "own" : "fitted");
+  const hint = said ? (
+    said
+  ) : !size ? (
+    ""
+  ) : point?.on ? (
+    point.tool === "line" ? (
+      m.cardNoteMarkHintLine()
+    ) : (
+      m.cardNoteMarkHintBox()
+    )
+  ) : (
+    <>
+      {around.before}
+      {dims}
+      {around.after}
+    </>
+  );
   const count = demo ? (
     clock(length)
   ) : pictures.length > 1 ? (
@@ -675,56 +711,70 @@ export function PictureViewer({
         </span>
       }
       tools={
-        point && (
-          <>
-            {point.on && (
-              <>
-                <IconButton
-                  label={m.cardNoteToolBox()}
-                  data-viewer-tool="box"
-                  aria-pressed={point.tool === "box"}
-                  tone={point.tool === "box" ? "accent" : "neutral"}
-                  onClick={() => point.setTool("box")}
-                  style={point.tool === "box" ? PRESSED_TOOL : noDrag}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" {...icon} aria-hidden="true">
-                    <rect x="4.5" y="6.5" width="15" height="11" rx="1.5" />
-                  </svg>
-                </IconButton>
-                <IconButton
-                  label={m.cardNoteToolLine()}
-                  data-viewer-tool="line"
-                  aria-pressed={point.tool === "line"}
-                  tone={point.tool === "line" ? "accent" : "neutral"}
-                  onClick={() => point.setTool("line")}
-                  style={point.tool === "line" ? PRESSED_TOOL : noDrag}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" {...icon} aria-hidden="true">
-                    <path d="M4 16c2.5-7 5-7 7-2s4.5 5 9-6" />
-                  </svg>
-                </IconButton>
-              </>
-            )}
-            <IconButton
-              label={m.cardNotePointAt()}
-              restWords={point.off}
-              off={point.off !== undefined}
-              keys={point.keys}
-              {...point.keyProps}
-              data-viewer-point-at=""
-              aria-pressed={point.on}
-              tone={point.on ? "accent" : "neutral"}
-              onClick={() => {
-                if (point.off === undefined) point.toggle();
-              }}
-              style={point.on ? PRESSED_TOOL : noDrag}
+        <>
+          {remove && (
+            <Button
+              variant="ghost"
+              size="sm"
+              data-viewer-remove=""
+              disabled={remove.off}
+              onClick={removeShown}
+              style={NO_DRAG}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" {...icon} aria-hidden="true">
-                <path d="m4 4 7.07 17 2.51-7.39L21 11.07 4 4z" />
-              </svg>
-            </IconButton>
-          </>
-        )
+              {m.uiPictureViewerRemove()}
+            </Button>
+          )}
+          {point && (
+            <>
+              {point.on && (
+                <>
+                  <IconButton
+                    label={m.cardNoteToolBox()}
+                    data-viewer-tool="box"
+                    aria-pressed={point.tool === "box"}
+                    tone={point.tool === "box" ? "accent" : "neutral"}
+                    onClick={() => point.setTool("box")}
+                    style={point.tool === "box" ? PRESSED_TOOL : noDrag}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" {...icon} aria-hidden="true">
+                      <rect x="4.5" y="6.5" width="15" height="11" rx="1.5" />
+                    </svg>
+                  </IconButton>
+                  <IconButton
+                    label={m.cardNoteToolLine()}
+                    data-viewer-tool="line"
+                    aria-pressed={point.tool === "line"}
+                    tone={point.tool === "line" ? "accent" : "neutral"}
+                    onClick={() => point.setTool("line")}
+                    style={point.tool === "line" ? PRESSED_TOOL : noDrag}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" {...icon} aria-hidden="true">
+                      <path d="M4 16c2.5-7 5-7 7-2s4.5 5 9-6" />
+                    </svg>
+                  </IconButton>
+                </>
+              )}
+              <IconButton
+                label={m.cardNotePointAt()}
+                restWords={point.off}
+                off={point.off !== undefined}
+                keys={point.keys}
+                {...point.keyProps}
+                data-viewer-point-at=""
+                aria-pressed={point.on}
+                tone={point.on ? "accent" : "neutral"}
+                onClick={() => {
+                  if (point.off === undefined) point.toggle();
+                }}
+                style={point.on ? PRESSED_TOOL : noDrag}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" {...icon} aria-hidden="true">
+                  <path d="m4 4 7.07 17 2.51-7.39L21 11.07 4 4z" />
+                </svg>
+              </IconButton>
+            </>
+          )}
+        </>
       }
       closeLabel={m.uiPictureViewerClose()}
       close={close}

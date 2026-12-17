@@ -1,7 +1,7 @@
 ---
 source:
   start:
-    "bbf3e56dc9f5cee8"
+    "996347c04e756ac3"
   "#what-you-can-turn-off":
     "76b616b8e61f2914"
   "#allow-only-some-kinds-of-remote-connection":
@@ -14,8 +14,22 @@ source:
     "e5a1fb566fedc593"
   "#run-your-organizations-hooks":
     "b8d462f8e5666041"
+  "#allow-only-some-mcp-servers":
+    "43eda37d3572713d"
+  "#the-addresses-of-infinitarys-own-mcp-connections":
+    "4c5abda72eb12768"
+  "#mcp-servers-on-this-computer":
+    "b192c7f15c4bcc97"
+  "#turn-off-skills-and-the-persons-own-resources":
+    "5fe18e9916fc6466"
+  "#limit-what-the-crews-browser-opens":
+    "4f28b2714f8f4613"
+  "#keep-sign-ins-to-your-organizations-accounts":
+    "e0c30b9396bd948f"
+  "#allow-runbooks-and-panels-only-from-places-you-choose":
+    "b9786bafc9b58378"
   "#download-the-samples":
-    "056a924464d3f6ae"
+    "08f91a2323145966"
   "#where-the-policy-lives":
     "02e77818291fbab3"
   "#on-a-mac":
@@ -33,9 +47,9 @@ source:
   "#how-each-computer-reads-it":
     "191d5d4a4676b70b"
   "#what-people-see-on-a-managed-computer":
-    "98a4862b3e42bdd3"
-  "#what-the-switches-leave-out":
-    "526cad75fc76f61d"
+    "d2f56843eb094f5c"
+  "#what-the-keys-leave-out":
+    "cd605f70e0780c4b"
   "#send-usage-errors-and-an-audit-log-to-your-collector":
     "f8a79c67f5187092"
   "#the-managed-settings-file":
@@ -57,9 +71,9 @@ source:
   "#carry-over-a-claude-code-or-codex-policy":
     "574e2da20251fd52"
   "#what-claude-code-and-antigravity-still-enforce":
-    "b094e23cbe728d2f"
+    "906c4068edf75cdb"
 title: 在你的組織中管理 Infinitary
-description: 給管理員看的。透過 Mac 設定描述檔、Windows 群組原則或原則檔案，在你管理的電腦上關閉船員的瀏覽器、遠端存取、診斷，以及個人自己的用量回報，在其他裝置操作某台電腦之前先取得許可，限制船員自行處理的範圍，在船員的每項操作之前執行你自己的 Hook，並把用量、錯誤和稽核日誌傳送到你自己的收集器。
+description: 給管理員看的。透過 Mac 設定描述檔、Windows 群組原則或原則檔案，在你管理的電腦上關閉船員的瀏覽器、遠端存取、診斷，以及個人自己的用量回報，限制船員的瀏覽器開啟的網站和登入的帳號，在其他裝置操作某台電腦之前先取得許可，限制船員自行處理的範圍，在船員的每項操作之前執行你自己的 Hook，限制船員連線的 MCP 伺服器、讀取的技能以及作業手冊和面板的來源，並把用量、錯誤和稽核日誌傳送到你自己的收集器。
 ---
 
 這一頁寫給執行 Infinitary 的電腦的管理員。
@@ -206,15 +220,187 @@ Infinitary 不讀取 Claude Code 的 `if` 篩選條件，所以帶有這種條�
 每個範例都帶有這兩個鍵：在 Mac 描述檔中，刪除它們前後那兩行註解；在 Windows 上，啟用 **Run your organization's hooks**，把 Hook 寫成一行 JSON 文字，並啟用 **Run only your organization's hooks**；使用檔案時，把 `hooks.json` 加到 `managed-policy.d`。
 請把範例中的指令換成你所安裝程式的路徑，因為在那裡有程式之前，範例 Hook 會停止每條 shell 指令。
 
+## 只允許部分 MCP 伺服器 {#allow-only-some-mcp-servers}
+
+`allowedMcpServers` 列出可以執行的 MCP 伺服器，`deniedMcpTools` 列出船員不能在這些伺服器上呼叫的工具，項目形式與 Claude Code 的受管設定相同。
+項目用 `serverUrl` 指定伺服器，即一個位址，其中 `*` 代表任意一串字元；或用 `serverCommand` 指定，即與執行時完全一致的程式及其引數。
+`serverUrl` 會分別比對協定、主機、連接埠和路徑，所以主機中的 `*` 不會延伸到路徑，主機的大小寫或寫出來的預設連接埠（如 `:443`）也不影響結果。
+沒有路徑的模式涵蓋其伺服器上的所有路徑，沒有連接埠的模式只涵蓋該協定的預設連接埠，所以要比對任意連接埠請寫 `:*`；沒有 `://` 的模式（如 `*`）會與整個位址比對，所以其中的 `*` 會延伸到路徑。
+
+```json
+{
+  "allowedMcpServers": [
+    { "serverUrl": "https://mcp.notion.com/*" },
+    { "serverUrl": "https://*.googleapis.com/*" },
+    { "serverCommand": ["npx", "-y", "@modelcontextprotocol/server-memory"] }
+  ],
+  "deniedMcpTools": [
+    { "serverUrl": "https://mcp.example.com/*", "tools": ["delete_page"] }
+  ]
+}
+```
+
+多個位置都設定了 `allowedMcpServers` 時，只有每個清單都列出的伺服器才會執行；空清單不允許任何伺服器，無法讀取的位置也一樣。
+任何位置拒絕的工具都會被拒絕。
+工具名稱也可以帶 `*`，所以 `delete_*` 會拒絕名稱以 `delete_` 開頭的每個工具。
+Notion、Linear、Atlassian、Slack 和 Google 的服務也透過 MCP 伺服器連線，依 `https://mcp.slack.com/mcp`、`https://gmailmcp.googleapis.com/mcp/v1` 這類位址比對。
+設定了 `allowedMcpServers` 時，會拒絕設定 `PATH` 或載入其他程式碼的變數（例如 `NODE_OPTIONS`、`LD_PRELOAD` 或 `DYLD_INSERT_LIBRARIES`）的命令，這樣清單中的命令只執行它自己的程式。
+清單之外的伺服器無法加入，之前加入的伺服器會停止並顯示 **已被你的組織封鎖**，它的金鑰和登入會保留，直到那個人移除它或你允許它。
+清單不允許 Google 的任何服務時，Google 那一列顯示 **已被你的組織封鎖**，登入會保留；清單只允許其中一部分時，團隊對其餘服務的操作會被拒絕。
+在 Windows 上，把每個項目寫成 JSON 文字，每行一個，例如 `{"serverUrl":"https://mcp.notion.com/*"}`。
+Infinitary 只讀取這些鍵：Claude Code 受管設定中的 `allowedMcpServers` 和 `deniedMcpServers` 限制的是 Claude Code，而不是 Infinitary。
+每個範例都帶有這兩份清單：在 Mac 描述檔中，刪除它們前後那兩行註解，其中每個項目是 `<array>` 裡的一個 `<dict>`；在 Windows 上，啟用 **Allow only some MCP servers** 和 **Block some MCP tools**；使用檔案時，把 `mcp-servers.json` 加到 `managed-policy.d`。
+請把範例的項目換成你自己的，因為在你換掉之前，這份清單只允許它列出的伺服器。
+
+### Infinitary 自己的 MCP 連線的位址 {#the-addresses-of-infinitarys-own-mcp-connections}
+
+Slack、Google 的服務，以及設定中可選的 Notion、Linear 和 Atlassian 都連到下面這些位址，所以只有當某個項目符合其位址時，清單才會允許它：
+
+| 連線 | 位址 |
+| --- | --- |
+| Slack | `https://mcp.slack.com/mcp` |
+| Gmail | `https://gmailmcp.googleapis.com/mcp/v1` |
+| Google Calendar | `https://calendarmcp.googleapis.com/mcp/v1` |
+| Google Drive | `https://drivemcp.googleapis.com/mcp/v1` |
+| Google Docs | `https://docsmcp.googleapis.com/mcp/v1` |
+| Google Sheets | `https://sheetsmcp.googleapis.com/mcp/v1` |
+| Notion | `https://mcp.notion.com/mcp` |
+| Linear | `https://mcp.linear.app/mcp` |
+| Atlassian | `https://mcp.atlassian.com/v2/mcp` |
+
+`https://*mcp.googleapis.com/*` 涵蓋 Google 的全部五項服務，不涵蓋任何其他 Google 位址。
+不含 Drive 的 Google 登入只連到 Gmail 和 Calendar，只要清單允許其中任一個，它的那一列就仍然可以使用。
+
+### 這台電腦上的 MCP 伺服器 {#mcp-servers-on-this-computer}
+
+把 `restrictLoopbackMcp` 設為 `true`，會把這台電腦上的 MCP 伺服器限制為用 `localhost` 或 `127.0.0.1` 加上 1024 到 65535 之間的連接埠寫成的位址，例如 `http://localhost:3000/mcp`。
+這台電腦上位址的其他任何寫法都會在連線之前被拒絕：`[::1]`、其他 `127.` 位址、`0.0.0.0`、這台電腦的其他名稱、沒有連接埠的位址，以及低於 1024 的連接埠。
+之前在這類位址上新增的伺服器仍會帶著 **移除** 留在清單中，但不會啟動，已經在執行的會停止，直到這個人移除它或這個鍵被刪除。
+伺服器指定的這台電腦上的登入頁面也遵守同樣的規則。
+Infinitary 以程式方式啟動的伺服器不透過位址連線，所以這個鍵不影響它；限制它的是 `allowedMcpServers`。
+Infinitary 自己在這台電腦上的接聽端，例如登入完成後返回的那個，不是 MCP 伺服器，維持不變。
+
+## 關閉技能和這個人自己的資源 {#turn-off-skills-and-the-persons-own-resources}
+
+另外三個開關決定船員在任務和專案程式碼之外還會讀取什麼。
+
+| 鍵 | `true` 關閉的內容 |
+| --- | --- |
+| `disablePersonalResources` | 這個人自己的全域指示和技能，以及他們自己的作業手冊，包括內建作業手冊的副本。被副本取代的內建作業手冊會重新在原處提供，複製內建作業手冊也會被拒絕。 |
+| `disableClaudePluginSkills` | 這個人開啟的 Claude Code 外掛中的技能。 |
+| `disableRepositorySkills` | 專案自己資料夾中的技能，適用於所有模型。專案的 `AGENTS.md`，或在沒有它時的 `CLAUDE.md`，仍會載入，Infinitary 提供的作業手冊也是如此。 |
+
+船員的對話在開啟時讀取這些鍵，所以變更從任務下一次啟動時生效，已經開啟的對話會保留它讀到的內容。
+任務在它執行的每台電腦上都遵守這些鍵，在 `disablePersonalResources` 下執行工作的電腦不會讀取這個人的任何資源，無論是從大副所在電腦送來的副本，還是它自己的。
+Antigravity 會自行載入專案自己的技能，所以在 `disableRepositorySkills` 下，沒有船員會在 Antigravity 模型上啟動；Claude 模型和其他供應商的模型仍會執行。
+執行工作的電腦如果版本太舊，無法排除專案技能，就不會在 `disableRepositorySkills` 下處理任何一輪，它的任務會等到這台電腦更新；版本太舊、無法排除外掛技能的電腦，不會得到這個人的任何資源。
+
+## 限制船員的瀏覽器開啟的內容 {#limit-what-the-crews-browser-opens}
+
+另有五個鍵可以在船員的瀏覽器執行的電腦上限制它，而不必關閉它。
+在這個人的另一台電腦上執行的任務，在這些鍵上也和其他鍵一樣，遵循那台電腦的原則與大副所在電腦的原則中較嚴格的一方。
+
+| 鍵 | 作用 |
+| --- | --- |
+| `browserBlockedUrls` | 一份網址清單，船員的瀏覽器中的任何頁面或框架都不會開啟其中的網址。 |
+| `browserAllowedUrls` | 頁面或框架唯一可以開啟的網址清單。兩份清單都列出的網址仍會被封鎖。 |
+| `browserRequestHeaders` | 瀏覽器對每條規則列出的網址發出的每個要求都會加上的標頭。 |
+| `disableBrowserDownloads` | `true` 會讓瀏覽器不儲存網站提供的任何檔案。 |
+| `disableBrowserHttpOverride` | `true` 會移除 **透過 http 開啟**，所以瀏覽器絕不會透過一般 http 開啟公開網站。 |
+
+依照 Chrome 的 `URLBlocklist` 原則的寫法寫每個網址，這樣你為 Chrome 維護的清單就能原樣貼上：
+
+- `example.com` 涵蓋該網站及其下的每個名稱，不限通訊協定和路徑；
+- 開頭加一個點的 `.example.com` 只涵蓋 `example.com` 本身；
+- `https://*` 涵蓋每個 https 網址，`*` 涵蓋每個網址；
+- `example.com:8443` 只涵蓋該連接埠，`example.com/admin` 涵蓋該路徑及其下的每個路徑。
+
+和 Chrome 一樣，`*.example.com` 不會比對到任何網址；請改寫成 `example.com`。
+帶有查詢字串的網址或 `file:` 網址，會在設定中列為這個版本不讀取的網址，而且不會比對到任何網址。
+
+```json
+{
+  "browserBlockedUrls": ["example.com/admin", "files.example.net"],
+  "browserAllowedUrls": ["example.com", "github.com"],
+  "disableBrowserDownloads": true
+}
+```
+
+和 Chrome 的清單一樣，清單判斷的是瀏覽器開啟的頁面和框架：頁面從被封鎖的網址載入的圖片或指令碼仍會載入。
+多個位置都設定了封鎖清單時，其中任何一個列出的每個網址都會被封鎖。
+多個位置都設定了允許清單時，只有每個位置都列出的網址仍然允許，所以請在每個位置寫相同的項目。
+允許清單也會讓瀏覽器打不開這台電腦自己的頁面，例如開發伺服器或任務提供的預覽；列出 `localhost` 和 `127.0.0.1` 即可保留它們。
+Chrome 常被設定為 `URLBlocklist` 為 `*`、例外寫在 `URLAllowlist` 中；而這裡封鎖清單列出的網址一律保持封鎖，所以請只把這些例外寫在 `browserAllowedUrls` 中，不要把 `*` 寫進 `browserBlockedUrls`。
+無法讀取的位置會關閉船員的瀏覽器。
+
+### 讓登入只限於你組織的帳號 {#keep-sign-ins-to-your-organizations-accounts}
+
+當送往某些登入服務的每個要求都帶有指明你組織帳號的標頭時，這些服務會讓瀏覽器只能使用你組織自己的帳號。
+`browserRequestHeaders` 中的每條規則都是一個物件，包含它送往的網址（`urls`，寫法同上）、標頭的 `name` 和它的 `value`：
+
+```json
+{
+  "browserRequestHeaders": [
+    {
+      "urls": ["google.com"],
+      "name": "X-GoogApps-Allowed-Domains",
+      "value": "example.com,example.org"
+    }
+  ]
+}
+```
+
+| 服務 | 標頭和值 | 網址 | 廠商頁面 |
+| --- | --- | --- | --- |
+| Microsoft Entra 租用戶限制 v2 | `sec-Restrict-Tenant-Access-Policy`：`<tenant ID>:<policy ID>` | `.login.microsoftonline.com`、`.login.microsoft.com`、`.login.windows.net`、`.login.live.com` 以及 Microsoft 列出的其他登入主機 | [設定租用戶限制 v2](https://learn.microsoft.com/entra/external-id/tenant-restrictions-v2) |
+| Microsoft Entra 租用戶限制 v1 | `Restrict-Access-To-Tenants`：你的租用戶網域或 ID，以逗號分隔；以及 `Restrict-Access-Context`：你的目錄 ID | `.login.microsoftonline.com`、`.login.microsoft.com`、`.login.windows.net` | [限制對租用戶的存取](https://learn.microsoft.com/entra/identity/enterprise-apps/tenant-restrictions) |
+| Google Workspace | `X-GoogApps-Allowed-Domains`：你的網域，以逗號分隔 | `google.com` | [封鎖對個人帳號的存取](https://knowledge.workspace.google.com/admin/security/block-access-to-consumer-accounts) |
+| Slack | `X-Slack-Allowed-Workspaces-Requester`：你的工作區或組織 ID；以及 `X-Slack-Allowed-Workspaces`：允許的工作區或組織 ID，以逗號分隔 | `slack.com` | [為你的網路核准 Slack 工作區](https://slack.com/help/articles/360024821873) |
+| Dropbox | Dropbox 為網路控管提供給你團隊的標頭和值 | Dropbox 指定的網址 | [網路控管](https://help.dropbox.com/security/network-control) |
+
+Dropbox 的網路控管屬於其商務方案，而且 Dropbox 會把標頭個別提供給每個團隊，而不是寫在它的頁面上，所以在寫規則之前，請向 Dropbox 索取這兩者。
+需要兩個標頭的服務要寫兩條網址相同的規則。
+
+來自所有位置的規則會累加。
+當兩條規則為同一網址的同一個標頭給出不同的值時，瀏覽器在該網址什麼都不會開啟，因為傳送任何一個值都會放寬另一個，而且設定中會寫明該標頭及其網址。
+瀏覽器自己會設定某些標頭，例如 `Host` 和 `Cookie`，寫了其中任何一個的規則會讓它所在的位置無法讀取。
+
+在 Mac 上，把每條規則寫成 `<array>` 中的一個 `<dict>`；在檔案中，寫成上面那樣的物件；在 Windows 上，依照 Chrome 清單原則的寫法，在 `browserRequestHeaders` 子機碼的每個編號值中寫一條規則的 JSON 文字，或寫成一個包含整個 JSON 陣列的 `REG_SZ`。
+封鎖清單和允許清單的寫法和其他清單相同：在 Mac 上是由 `<string>` 項目組成的 `<array>`，在 Windows 上是 `REG_MULTI_SZ` 或由編號值組成的子機碼。
+
+## 只允許從你選定的地方加入作業手冊和面板 {#allow-runbooks-and-panels-only-from-places-you-choose}
+
+`allowedInstallSources` 列出大副可以從中加入作業手冊或面板的唯一地方。
+每個項目是一行文字：
+
+| 項目 | 允許什麼 |
+| --- | --- |
+| `folder:/Library/Company/Runbooks` | 該資料夾及其中的一切，比對時會跟隨每個連結。 |
+| `git:github.com/your-company` | 該主機上該路徑下的 Git 位址，透過 https 或 ssh。 |
+| `npm:@your-company` | 該範圍中的 npm 套件，或名稱完全相同的一個套件，從 npm 自己的登錄庫取得。 |
+| `npm:@your-company https://npm.example.com/` | 同上，但從你自己的登錄庫取得，不受這個人 npm 設定的影響。 |
+
+```json
+{ "allowedInstallSources": ["git:github.com/your-company", "npm:@your-company"] }
+```
+
+空清單不允許任何地方，無法讀取的地方也不允許任何地方。
+當多個地方設定了這個清單時，來源必須在每一個裡都符合一個項目。
+Infinitary 在擷取任何內容之前檢查來源，並在這個人按下 **加入** 時再檢查一次。
+以前從清單之外的地方加入的作業手冊或面板會停止運作，設定中會顯示 **已被你的組織封鎖** 和 **移除**。
+內建作業手冊照常運作，這個人自己做的作業手冊和面板也是。
+每個範例都帶有這份清單：在 Mac 描述檔中，刪除清單前後那兩行註解；在 Windows 上，啟用 **Allow runbooks and panels only from some places**，每行填一個項目；使用檔案時，把 `install-sources.json` 加到 `managed-policy.d`。
+
 ## 下載範例 {#download-the-samples}
 
-每個範例都把五個開關設為 `true`，只允許 **自動審查** 和 **先問過你**，並在每個審查清單中提供一條範例規則。
+每個範例都把九個開關設為 `true`：[你可以關閉什麼](#what-you-can-turn-off)中的四個、`requireLocalApproval`、`restrictLoopbackMcp`，以及[關閉技能和這個人自己的資源](#turn-off-skills-and-the-persons-own-resources)中的三個。
+它只允許 **自動審查** 和 **先問過你**，並在每個審查清單中提供一條範例規則。
 刪除某個鍵，或把某個開關設為 `false`，對應的部分就會保持開啟；請把範例規則換成你自己的規則。
-每個範例也帶有一個你的組織的 Hook 範例，在你安裝它執行的程式之前，它和其餘部分分開（[執行你的組織的 Hook](#run-your-organizations-hooks)）。
+每個範例也帶有你的組織的 Hook 範例、MCP 伺服器清單範例，以及可加入作業手冊和面板的地方清單範例，在你寫好自己的之前，它們和其餘部分分開（[執行你的組織的 Hook](#run-your-organizations-hooks)、[只允許部分 MCP 伺服器](#allow-only-some-mcp-servers)、[只允許從你選定的地方加入作業手冊和面板](#allow-runbooks-and-panels-only-from-places-you-choose)）。
 
 - [Mac 設定描述檔](/policy/infinitary.mobileconfig)（`infinitary.mobileconfig`）
 - [Windows 系統管理範本](/policy/Infinitary.admx)（`Infinitary.admx`）和[它的英文語言檔](/policy/en-US/Infinitary.adml)（`en-US/Infinitary.adml`）
-- [原則檔案](/policy/managed-policy.json)（`managed-policy.json`），以及放在它的 `managed-policy.d` 資料夾裡的[Hook 檔案](/policy/managed-policy.d/hooks.json)、[原則位址檔案](/policy/managed-policy.d/policy-address.json)和允許手機及其他電腦上工作的[遠端存取清單檔案](/policy/managed-policy.d/remote-access.json)
+- [原則檔案](/policy/managed-policy.json)（`managed-policy.json`），以及放在它的 `managed-policy.d` 資料夾裡的[Hook 檔案](/policy/managed-policy.d/hooks.json)、[原則位址檔案](/policy/managed-policy.d/policy-address.json)、允許手機及其他電腦上工作的[遠端存取清單檔案](/policy/managed-policy.d/remote-access.json)、[MCP 伺服器清單檔案](/policy/managed-policy.d/mcp-servers.json)，以及[安裝來源檔案](/policy/managed-policy.d/install-sources.json)
 
 ## 原則存放的位置 {#where-the-policy-lives}
 
@@ -338,16 +524,24 @@ printf '{"policy":"%s","signature":"%s"}' "$(base64 < policy.json | tr -d '\n')"
   **由你的組織設定** 會列出允許的模式，以及每個審查清單中有多少條規則。
 - 設定了 Hook 後，設定 → **一般** 中的 **Hook** 會在 **由你的組織設定** 下以唯讀方式列出你的組織的 Hook，每個都附有它的指令、時間限制、來自哪個位置以及是否執行。
   只允許你的組織的 Hook 時，**Hook** 顯示 **關閉** 以及設定它的位置，這個人自己的 Hook 既不能開啟也不能變更。
+- 限制了加入的作業手冊和面板時，**作業手冊和面板的來源** 這一列會列出你的項目，每個被封鎖的會在設定 → **作業手冊** 中，或在設定 → **一般** 的 **你的面板** 下顯示 **已被你的組織封鎖**。
+- 限制 MCP 伺服器時，清單之外的伺服器會在設定 → **整合** 中顯示 **已被你的組織封鎖**，被封鎖的工具也會在其伺服器的操作中以同樣方式標示。
+  設定了 `restrictLoopbackMcp` 時，**這台電腦上的 MCP 伺服器** 顯示 **受限**，MCP 表單會說明它拒絕某個位址的原因。
+- 關閉技能或這個人自己的資源時，**由你的組織設定** 下的 **全域指示和技能**、**Claude Code 外掛技能** 或 **專案技能** 顯示 **關閉**，設定 → **作業手冊** 中這個人自己的作業手冊會說明你的組織已關閉它們。
 
 「一般」的其他內容請看 [設定](/zh-hant/settings/#general)，每個部分會傳送什麼請看 [哪些東西會離開你的電腦](/zh-hant/what-leaves-your-computer/)。
 
-## 這些開關沒有涵蓋的內容 {#what-the-switches-leave-out}
+## 這些鍵沒有涵蓋的內容 {#what-the-keys-leave-out}
 
 - 船員的 shell 仍然可以執行打開這個人預設瀏覽器的指令，例如 Mac 上的 `open` 或 Linux 上的 `xdg-open`。
 - 船員的瀏覽器關閉後，Claude 自己的網頁擷取和網頁搜尋工具，以及船員的 shell 執行的任何網路指令，都會繼續運作。
 - 這個人打開的連結和登入仍會在他的預設瀏覽器中開啟。
 - iPhone 和 iPad App 不會讀取自己的原則：它會把遠端存取已關閉的電腦顯示為連絡不上，但不會提到原則。
 - 遠端存取關閉後，這台電腦仍會連到你使用的 AI 供應商和專案所在處，也仍會檢查更新。
+- 開啟 `disableRepositorySkills` 後，專案的 `AGENTS.md` 或 `CLAUDE.md` 仍會完整送到每位船員，船員的 shell 仍然可以讀取專案中的任何檔案，包括技能的檔案。
+- `allowedMcpServers` 和 `deniedMcpTools` 只限制 MCP 連線：GitHub、GitLab、GitHub Enterprise、Bitbucket 和 Infinitary 指令都不是 MCP 連線，維持不變。
+- 船員的 shell 可以執行其核准模式允許的任何程式，包括 MCP 用戶端或伺服器自己的程式，任何 MCP 鍵都看不到它；限制 shell 執行內容的是 `allowedApprovalModes`、`autoReview` 和 `hooks`。
+- 無論原則怎麼寫，Claude 船員都不會載入專案的 `.mcp.json`、這個人的 claude.ai 連接器，或其 Claude Code 外掛的 MCP 伺服器。
 
 ## 把用量、錯誤和稽核日誌傳送到你的收集器 {#send-usage-errors-and-an-audit-log-to-your-collector}
 
@@ -573,6 +767,7 @@ Infinitary 用來執行模型的程式中，有兩個是完整的程式，帶有
 
 - **Claude Code** 在每個對話中都會讀取它的受管理設定：它的 `deny` 和 `ask` 規則、Hook、沙盒、MCP 伺服器清單、自動模式的 `autoMode` 規則，以及它接受的權限模式。
   Infinitary 只會向它要求這些設定允許的模式：允許時使用略過權限，否則使用自動模式，再不然就使用先詢問模式；在先詢問模式下，除了在船員自己副本中的讀取或編輯，每項操作都要等這個人在卡片上同意。
+  伺服器管理的設定可能在 Claude Code 啟動後才送達：當它們關閉略過權限時，船員的 Claude Code 會切換到它們允許的模式，船員繼續工作。
   Claude Code 留給人決定的操作，只有在這個人在卡片上同意後才會執行。
   當你的 Claude Code 原則強制使用自動模式時，由 Claude 自己的審查者決定每項操作，你的 `autoReview` 規則會當作它的 `autoMode` 設定傳給它，Infinitary 的審查者不會再被詢問，所以兩次審查永遠不會疊加。
   設定 → **一般** 會指出關閉了略過權限的 Claude Code 原則，並說明 Claude 船員以哪種模式工作。

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "conversation-scroll-up-stays",
+      "kind": "fix",
+      "area": "message-box",
+      "title": "Scrolling up in the conversation stays where you stop",
+      "body": "In the conversation's Everything view, a slow scroll up from your newest message, such as a gentle trackpad stroke, now leaves you where you stopped. Before, each small step went back to the newest message, so only a fast flick got away from it. New messages keep you at the newest one only while you are there.",
+      "noPicture": "The conversation looks the same; the fix changes where it stays after you scroll.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

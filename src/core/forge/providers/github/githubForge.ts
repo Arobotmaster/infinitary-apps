@@ -4,9 +4,7 @@ import { settingFrom } from "@shared/envSettings";
 import { branchComparePage, forgePlace, GITHUB_COM, isGitHubEnterpriseCloud } from "@shared/forge";
 import { notSignedInText } from "@shared/forges";
 import type { PullReviewer } from "@shared/pullReview";
-import type { NamingRule } from "../../../../shared/runbooks";
 import { requestAbort } from "../../../session/requestLimit";
-import { requireNamed } from "../../../workspace/naming";
 import {
   type ApiProject,
   type ForgeApi,
@@ -36,6 +34,8 @@ import {
   isSignInForgeFailure,
   type MergeAnswer,
   type TeamQueueLeftovers,
+  type WhichChange,
+  whichOf,
 } from "../../forge";
 import { waysUnderRules } from "../../mergeWays";
 import { GitHubAttachments, githubStoryDestination } from "./attachments";
@@ -111,8 +111,6 @@ export function githubGraphqlUrl(apiBase: string): string {
 }
 
 export type GitHubForgeOptions = {
-  /** The active naming runbook's rule, read at each use; absent or null, no naming runbook is on. */
-  namingRule?: () => NamingRule | null;
   /** The person's GitHub sign-in, read at call time; undefined = not signed in. */
   token: () => Promise<string | undefined>;
   /**
@@ -529,17 +527,24 @@ export class GitHubForge implements Forge {
       throw changeWriteError(answer.status, "replacing the description", answer.body);
   }
 
-  async changeFor(branch: string): Promise<ForgeChange | null> {
+  async changeFor(branch: string, which?: WhichChange): Promise<ForgeChange | null> {
     const head = encodeURIComponent(
       `${this.location.source?.fullName.split("/")[0] ?? this.owner()}:${branch}`,
     );
+    const onto = which && "base" in which ? `&base=${encodeURIComponent(which.base)}` : "";
+    // A known number is looked for among all of the branch's open ones, one for each base.
+    const length = which && "number" in which ? 100 : 1;
     const pulls = (await this.request(
       "GET",
-      `${this.repoPath()}/pulls?head=${head}&state=open&per_page=1`,
+      `${this.repoPath()}/pulls?head=${head}${onto}&state=open&per_page=${length}`,
     )) as PullJson[];
-    const pull = this.location.source
-      ? pulls.find((item) => item.head.repo?.full_name === this.location.source?.fullName)
-      : pulls[0];
+    const pull = whichOf(
+      this.location.source
+        ? pulls.filter((item) => item.head.repo?.full_name === this.location.source?.fullName)
+        : pulls,
+      which,
+      (item) => ({ number: item.number, base: item.base?.ref }),
+    );
     return pull ? changeOf(pull, branch) : null;
   }
 
@@ -635,11 +640,7 @@ export class GitHubForge implements Forge {
       ...(way === "rebase"
         ? {}
         : {
-            commit_title: requireNamed(
-              change.title ?? "",
-              "pull request title",
-              this.options.namingRule?.() ?? null,
-            ),
+            commit_title: change.squashSubject ?? change.title ?? "",
             commit_message: change.squashMessage ?? change.body ?? "",
           }),
     };
@@ -855,7 +856,7 @@ export class GitHubForge implements Forge {
     return { ...changeOf(pull, change.branch), draft: false };
   }
 
-  async pull(number: number): Promise<ForgePull> {
+  async pull(number: number, options?: { description: true }): Promise<ForgePull> {
     const pull = (await this.request("GET", `${this.repoPath()}/pulls/${number}`)) as PullStateJson;
     const merged = pull.merged === true;
     const headRepo = pull.head.repo?.full_name;
@@ -886,6 +887,7 @@ export class GitHubForge implements Forge {
       base: pull.base.ref,
       ...(pull.head.ref ? { branch: pull.head.ref } : {}),
       ...(pull.title ? { title: pull.title } : {}),
+      ...(options?.description ? { description: pull.body ?? "" } : {}),
       ...(headRepo ? { headRepo } : {}),
       ...(pull.head.repo?.id !== undefined ? { headRepoId: pull.head.repo.id } : {}),
       readiness,
@@ -1123,11 +1125,7 @@ export class GitHubForge implements Forge {
         merge_method: "squash",
         merge_action: "direct_merge",
         bypass_rules: true,
-        commit_title: requireNamed(
-          change.title ?? "",
-          "pull request title",
-          this.options.namingRule?.() ?? null,
-        ),
+        commit_title: change.squashSubject ?? change.title ?? "",
         commit_message: change.squashMessage ?? change.body ?? "",
       },
     );
@@ -1483,9 +1481,11 @@ function changeOf(pull: PullJson, branch: string): ForgeChange {
 
 /**
  * GitHub's `mergeable_state` in the seam's terms. `clean`, `unstable` (a
- * check that is not required failed - the app's own all-checks rule
- * decides that) and `has_hooks` may merge only once GitHub has computed
- * `mergeable`; a state the app does not know reads `computing`.
+ * check failed that GitHub does not hold this sign-in to: one no rule
+ * requires, or a required one under a rule set the sign-in is exempt from -
+ * the app's own all-checks rule decides either) and `has_hooks` may merge
+ * only once GitHub has computed `mergeable`; a state the app does not know
+ * reads `computing`.
  */
 function readinessOf(pull: PullStateJson): ForgeReadiness {
   if (pull.draft === true || pull.mergeable_state === "draft") return "draft";

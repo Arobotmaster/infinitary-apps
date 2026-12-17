@@ -77,6 +77,20 @@ export function secretApprovers(owner: Pick<ProtectedSecrets, "approvers">): str
   return owner.approvers().map((device) => device.label);
 }
 
+/**
+ * What a card says after a press that allowed nothing while its uses still
+ * wait; undefined where no device can allow, which the card's own line says.
+ */
+export async function secretStillWaiting(
+  owner: Pick<ProtectedSecrets, "canConfirm" | "approvers">,
+): Promise<string | undefined> {
+  const where = await secretAllowsWhere(owner);
+  if (where === "nowhere") return undefined;
+  return where === "here"
+    ? SECRET_APPROVAL_CARD_WORDS.unconfirmed
+    : SECRET_APPROVAL_CARD_WORDS.confirmElsewhere(secretApprovers(owner));
+}
+
 export type SecretIdentities = readonly { ref: string; label: string; environment: string }[];
 
 /**
@@ -253,6 +267,7 @@ export function secretApprovalBody(
   forTask = false,
   confirms: SecretAllowsWhere = "here",
   approvers: readonly string[] = [],
+  noPassword = false,
 ): string {
   const text = escapeCardText;
   const words = SECRET_APPROVAL_CARD_WORDS;
@@ -367,7 +382,7 @@ export function secretApprovalBody(
     </details>
     ${
       confirms === "nowhere"
-        ? `<p class="secret-request-none">${text(words.cannotConfirm)}</p>`
+        ? `<p class="secret-request-none">${text(words.cannotConfirm(noPassword))}</p>`
         : `<dl class="inf-asks-buttons" aria-label="${text(words.listAllows)}">${choices}</dl>
     <p class="inf-muted">${text(`${words.keep(many)} ${confirms === "here" ? words.confirm : words.confirmElsewhere(approvers)}`)}</p>`
     }
@@ -434,6 +449,7 @@ export function secretRowsBody(
   confirms: SecretAllowsWhere,
   approvers: readonly string[],
   buttons: { task: boolean; always: boolean },
+  noPassword: boolean,
 ): string {
   const text = escapeCardText;
   const words = SECRET_ROWS_WORDS;
@@ -515,7 +531,7 @@ export function secretRowsBody(
     <p class="inf-muted">${text(card.never)}</p>
     ${
       confirms === "nowhere"
-        ? `<p class="secret-request-none">${text(card.cannotConfirm)}</p>`
+        ? `<p class="secret-request-none">${text(card.cannotConfirm(noPassword))}</p>`
         : `<dl class="inf-asks-buttons" aria-label="${text(card.listAllows)}">${legend}</dl>
     <p class="inf-muted">${text(`${card.keep(many)} ${confirms === "here" ? words.confirm : words.confirmElsewhere(approvers)}`)}</p>`
     }

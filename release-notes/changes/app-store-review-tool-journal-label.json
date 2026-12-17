@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-store-review-tool-journal-label",
+      "reason": "Moves the App Store release workflows to a review tool version that finds the submission journal by its label in a repository past 1,000 issues; release work with no change in the app."
+    }
+  ]
+}

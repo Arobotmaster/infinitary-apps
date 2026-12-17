@@ -9,6 +9,7 @@ import { isTurnReferencedFile, ridingAndMore, type TurnFile } from "@shared/pict
 import { CREWMATE_TAB_VIA, type TASK_CARD_VIA } from "@shared/provenance";
 import type { CrewStop } from "@shared/tasks";
 import { keepFiles, keepImages } from "../attachments";
+import { seatTool } from "../axi/appToolWords";
 import { OrderTooLongError } from "../connection/orderFrame";
 import { capWithOverflow, type MessageFile, withPastedFiles } from "../overflow";
 import { NotOpenThere } from "../placed/crewMachines";
@@ -76,6 +77,9 @@ import {
  * reach line a task's own computer coming back announces. Shares the
  * crew's state through `CrewCore`.
  */
+/** A steer the task cannot take now, in `steerRefusal`'s words. */
+class SteerRefused extends Error {}
+
 /** A steer's source once checked: its card reference names a lifecycle. */
 type CheckedSteerSource = Omit<
   NonNullable<Parameters<CrewSteer["steerCrewmate"]>[3]>,
@@ -435,11 +439,12 @@ export class CrewSteer {
     const task = this.core.tasks.get(taskId);
     if (task?.session && !task.turn.closing) return undefined;
     const record = this.core.options.tasks.get(taskId);
-    if (!record) return `Unknown task "${taskId}". Check crew_status for live task ids.`;
+    if (!record)
+      return `Unknown task "${taskId}". Check ${seatTool("crew_status")} for live task ids.`;
     if (actor !== "supervisor" && (this.waitsToStart(record) || this.opensNow(record)))
       return undefined;
     if (!TaskService.isResumable(record))
-      return `Task ${taskId} is ${describeStatus(record)} and no longer steerable. ${record.status === "dropped" ? "On the captain’s request, use update_task start_again to create a replacement." : "Spawn a follow-up crewmate instead."}`;
+      return `Task ${taskId} is ${describeStatus(record)} and no longer steerable. ${record.status === "dropped" ? `On the captain’s request, use ${seatTool("update_task")} start_again to create a replacement.` : "Spawn a follow-up crewmate instead."}`;
     if (!record.sessionFile)
       return `Task ${taskId} has no session to resume. Spawn a follow-up instead.`;
     const retired = this.core.sessions.retiredProviderOf(taskId);
@@ -577,7 +582,11 @@ export class CrewSteer {
         onHeld,
         attachedFiles,
       ),
-    );
+    ).catch((caught: unknown) => {
+      // A refusal answers the sender, so it is worded again outside the task's words.
+      if (!(caught instanceof SteerRefused)) throw caught;
+      throw new Error(this.steerRefusal(taskId, given.actor) ?? caught.message);
+    });
   }
 
   private async steerInWords(
@@ -959,7 +968,7 @@ export class CrewSteer {
     if (held) {
       if (!task?.session || task.turn.closing) {
         const refused = this.steerRefusal(taskId, given.actor);
-        if (refused) throw new Error(refused);
+        if (refused) throw new SteerRefused(refused);
       }
       noteSend(this.core, taskId, sender);
       const id = enqueue();
@@ -1049,7 +1058,7 @@ export class CrewSteer {
     }
     const refused = this.steerRefusal(taskId, given.actor);
     const record = this.core.options.tasks.get(taskId);
-    if (refused || !record) throw new Error(refused);
+    if (refused || !record) throw new SteerRefused(refused);
     noteSend(this.core, taskId, sender);
     if (given.actor !== "supervisor" && (this.waitsToStart(record) || this.opensNow(record))) {
       const queued = enqueue();

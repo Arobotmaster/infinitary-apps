@@ -3,10 +3,10 @@ import { join } from "node:path";
 import { chipWords, HERE } from "@shared/deviceNames";
 import type { ComputerReach, DeviceView } from "@shared/devices";
 import {
+  HELD_ROOM_WAIT,
+  MODEL_WAIT,
   PLACEMENT_FACTS_ORDER,
   PLACEMENT_FACTS_SINCE,
-  PLACEMENT_HELD_WAIT,
-  PLACEMENT_MODEL_WAIT,
   type PlacementFacts,
   placementCandidateLines,
   placementNamedModelWait,
@@ -131,7 +131,7 @@ describe("AutomaticPlacement's room set aside for starting tasks", () => {
 
       await vi.advanceTimersByTimeAsync(150_000);
       const header = w.task("header", "Fix the ledger header");
-      expect(await w.start(header)).toEqual({ wait: { kind: "room", words: PLACEMENT_HELD_WAIT } });
+      expect(await w.start(header)).toEqual({ wait: HELD_ROOM_WAIT });
       expect(w.tasks.get(footer.id)?.placement?.reservation).toBe("pending");
       expect(w.tasks.get(totals.id)?.placement?.reservation).toBe("pending");
       expect(w.tasks.get(header.id)?.placement).toBeNull();
@@ -1461,6 +1461,7 @@ describe("Automatic asks the decision model which computer starts a new task", (
           kind: "room",
           words:
             "Waiting for room on Mac mini: the decision model picked it, reading your standing directions. Existing work stays where it started.",
+          said: { m: "placePickedRoomWait", a: { computer: "Mac mini" } },
         },
       });
     } finally {
@@ -1546,7 +1547,7 @@ describe("Automatic asks the decision model which computer starts a new task", (
       try {
         const task = w.task("fable", "Find why the phone hides the Mac mini's crew");
         expect(await w.start(task, named)).toEqual({
-          wait: { kind: "model", words: placementNamedModelWait(fable) },
+          wait: placementNamedModelWait(fable),
           namedUnserved: fable,
         });
         expect(w.tasks.get(task.id)?.placement).toBeNull();
@@ -1569,7 +1570,7 @@ describe("Automatic asks the decision model which computer starts a new task", (
         // The sign-in that served it went away before the crewmate opened.
         here = substitutes;
         expect(await w.start(w.tasks.get(task.id) ?? task, named)).toEqual({
-          wait: { kind: "model", words: placementNamedModelWait(fable) },
+          wait: placementNamedModelWait(fable),
           namedUnserved: fable,
         });
         expect(w.tasks.get(task.id)?.placement).toEqual(committed);
@@ -1693,7 +1694,7 @@ describe("Automatic asks the decision model which computer starts a new task", (
           // The anthropic-claude sign-in went away; the custom provider still serves its model.
           here = collision;
           expect(await w.start(w.tasks.get(task.id) ?? task, byKey)).toEqual({
-            wait: { kind: "model", words: placementNamedModelWait(key) },
+            wait: placementNamedModelWait(key),
             namedUnserved: key,
           });
           expect(w.tasks.get(task.id)?.placement).toEqual(committed);
@@ -1711,9 +1712,7 @@ describe("Automatic asks the decision model which computer starts a new task", (
       });
       try {
         const task = w.task("fable", "Find why the phone hides the Mac mini's crew");
-        expect(await w.start(task, named)).toEqual({
-          wait: { kind: "model", words: PLACEMENT_MODEL_WAIT },
-        });
+        expect(await w.start(task, named)).toEqual({ wait: MODEL_WAIT });
       } finally {
         w.dispose();
       }

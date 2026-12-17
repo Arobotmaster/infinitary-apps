@@ -1,6 +1,6 @@
 import { realpath } from "node:fs/promises";
 import { sep } from "node:path";
-import { RESOURCE_READ_TIMEOUT_MS } from "@shared/resources";
+import { RESOURCE_READ_TIMEOUT_MS } from "@shared/resourceReadTimeout";
 import { hostPlatform } from "../platform";
 import { readLsof } from "./openFiles";
 import { readProcessPass } from "./processResources";

@@ -1,7 +1,18 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants, createReadStream } from "node:fs";
-import { access, chmod, copyFile, lstat, mkdir, open, realpath, rm, stat } from "node:fs/promises";
+import {
+  access,
+  chmod,
+  copyFile,
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  realpath,
+  rm,
+  stat,
+} from "node:fs/promises";
 import {
   basename,
   delimiter,
@@ -184,7 +195,27 @@ export type RecipientRefusal = { refused: "folder" | "variable" | "program" | "i
  */
 export type WorkingCopy = { root: string; project: string };
 
-export type LaunchResult = { exitCode: number } | { signal: string } | "changed" | "undeliverable";
+/**
+ * Whether a run of these facts starts its script or a file argument from a
+ * private copy, whose folder is removed when the use ends, so a file saved
+ * beside one is lost (docs/secrets.md, "Files a run saves"). A program alone,
+ * with no script or file argument, has no such place of its own to save to. A
+ * run bound in place carries the same facts, so the caller rules that out.
+ */
+export function runsFromPrivateCopy(facts: RecipientFacts): boolean {
+  return facts.inputs.length > 0 || (facts.interpreter !== undefined && facts.executable.copied);
+}
+
+/**
+ * How a launched program ended. `filesRemoved` is how many files it left in
+ * the run's private folder, which goes when the use ends: a number only, never
+ * a name or content, and absent when it left none or they could not be read.
+ */
+export type LaunchResult =
+  | { exitCode: number; filesRemoved?: number }
+  | { signal: string; filesRemoved?: number }
+  | "changed"
+  | "undeliverable";
 
 export type PreparedRecipient = {
   facts: RecipientFacts;
@@ -420,21 +451,25 @@ export async function prepareRecipient(
           // Finish every awaited launch check before the owner's synchronous
           // authorization check. No await separates that decision from spawn.
           if (!(await check()) || !authorized()) return "changed";
-          return await new Promise<LaunchResult>((settle, fail) => {
-            const child = spawn(command.path, command.args, {
-              argv0: command.argv0,
-              cwd,
-              env,
-              stdio: ["ignore", stdout.fd, stderr.fd],
-              // The installed app has no console: a console program opens none.
-              windowsHide: true,
-            });
-            child.once("error", fail);
-            child.once("spawn", () => launched?.());
-            child.once("exit", (code, signal) =>
-              settle(code !== null ? { exitCode: code } : { signal: signal ?? "unknown" }),
-            );
-          });
+          const ended = await new Promise<{ exitCode: number } | { signal: string }>(
+            (settle, fail) => {
+              const child = spawn(command.path, command.args, {
+                argv0: command.argv0,
+                cwd,
+                env,
+                stdio: ["ignore", stdout.fd, stderr.fd],
+                // The installed app has no console: a console program opens none.
+                windowsHide: true,
+              });
+              child.once("error", fail);
+              child.once("spawn", () => launched?.());
+              child.once("exit", (code, signal) =>
+                settle(code !== null ? { exitCode: code } : { signal: signal ?? "unknown" }),
+              );
+            },
+          );
+          const filesRemoved = await filesLeft(runDir, runs.values()).catch(() => 0);
+          return filesRemoved > 0 ? { ...ended, filesRemoved } : ended;
         } finally {
           await stderr.close();
         }
@@ -446,6 +481,28 @@ export async function prepareRecipient(
       await rm(runDir, { recursive: true, force: true });
     },
   };
+}
+
+/**
+ * How many files a run left in its private folder: every entry but its own
+ * output files and the copies it was given. A copy the run changed counts,
+ * since that change goes with the folder. A link counts as one file and is
+ * never followed, as removal follows none.
+ */
+async function filesLeft(
+  runDir: string,
+  copies: Iterable<{ path: string; sha256: string }>,
+): Promise<number> {
+  const given = new Map([...copies].map(({ path, sha256 }) => [path, sha256]));
+  const output = new Set(["stdout", "stderr"].map((name) => join(runDir, "out", name)));
+  let left = 0;
+  for (const entry of await readdir(runDir, { recursive: true, withFileTypes: true })) {
+    const path = join(entry.parentPath, entry.name);
+    if (entry.isDirectory() || output.has(path)) continue;
+    const digest = given.get(path);
+    if (digest === undefined || !entry.isFile() || (await digestFile(path)) !== digest) left += 1;
+  }
+  return left;
 }
 
 /**

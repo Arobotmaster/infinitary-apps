@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-new-card-pill-off-record",
+      "reason": "On a compact Android window a new card's notice no longer floats over a task's record opened from Tasks or Activity, where it covered the record's back chevron and a tap meant to close the record opened the card on Home instead; the notice shows once the record closes, as on the iPhone. No Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

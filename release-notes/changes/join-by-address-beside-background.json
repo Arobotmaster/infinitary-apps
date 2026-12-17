@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "join-by-address-beside-background",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Join by its address works in the window beside a first mate running in the background",
+      "body": "When your first mate runs in the background on this computer, Settings → Devices → Add another first mate now offers Join by its address as well as Paste its link. Before, Join by its address stayed greyed out in that window, though it worked from a window running its own first mate.",
+      "noPicture": "The Join by its address button already exists; it is now available in one more window, and looks as it does elsewhere.",
+      "noDocsSite": "The Your other computers page already says Settings → Devices offers Paste its link or Join by its address; this fix makes that hold beside a first mate running in the background.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -43,8 +43,6 @@ export interface VoiceInputProps {
   pastes?: Array<{ id: string; text: string; name?: string }>;
   /** A paste long enough to become a chip, line breaks normalized to \n. */
   onPasteText?: (text: string) => void;
-  /** The chip body was clicked: put its text in the draft at `caret`. */
-  onInlinePaste?: (id: string, caret: number) => void;
   onRemovePaste?: (id: string) => void;
   /** The caret moved; a voice transcript lands where it last was. */
   onCaretChange?: (caret: number) => void;

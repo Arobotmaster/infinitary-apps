@@ -5,6 +5,7 @@
  * same record, so a second call is a restart.
  */
 import type { Card, CardThread } from "@shared/cards";
+import { taskResultResponse } from "../../src/core/orchestrator/answerTaskResponse";
 import { CardService } from "../../src/core/orchestrator/cardService";
 import type { CardServiceHost } from "../../src/core/orchestrator/cardStackTypes";
 import { CardStore } from "../../src/core/storage/cardStore";
@@ -55,4 +56,18 @@ export function setup(
       ...extra,
     });
   return { db, tasks, cardStore, gates, pushes, threads, make };
+}
+
+/**
+ * An answer task's close without the settle owners: the real
+ * `taskResultResponse` decides it, as `DeclaredCloses.closeAnsweredTask`
+ * does, and the task closes done as answered.
+ */
+export function closesAnswerTask(tasks: TaskService): CardServiceHost["closeAnsweredTask"] {
+  return (card, resolved, by) => {
+    const record = card.taskId ? tasks.get(card.taskId) : undefined;
+    if (!card.taskId || !taskResultResponse(card, record, resolved, by)) return false;
+    tasks.close(card.taskId, { status: "done", reason: "answered", actor: "captain" });
+    return true;
+  };
 }

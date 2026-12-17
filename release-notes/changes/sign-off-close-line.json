@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "sign-off-close-line",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Activity names the crewmate when it ends its answer after your reply",
+      "body": "When you tell a crewmate under its answer that you need nothing more and it ends the answer, Activity now says the crewmate signed it off, and the task's record names the crewmate. Before, both read as if you had pressed Done, and your first mate was told you chose it.",
+      "picture": {
+        "dark": "sign-off-close-line-dark.webp",
+        "light": "sign-off-close-line-light.webp",
+        "alt": "The Activity panel's newest line reads that the task's crewmate signed the answer off under your reply"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

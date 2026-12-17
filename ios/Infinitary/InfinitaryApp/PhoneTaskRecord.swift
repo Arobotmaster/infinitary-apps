@@ -1,5 +1,4 @@
 import InfinitaryKit
-import PhotosUI
 import SwiftUI
 
 /// INF-2935 (INF-2928 piece 2, the captain's direction A): the task record as the Mac's record card draws it
@@ -27,7 +26,8 @@ struct PhoneTaskRecord: View {
     @State private var draft = ""
     /// The photos waiting in the steer box, sent with its line to a home that takes a Crewmate tab line's pictures.
     @State private var steerPhotos: [PhonePhoto] = []
-    @State private var steerSelection: [PhotosPickerItem] = []
+    @State private var steerSelection: [NSItemProvider] = []
+    @State private var steerLibraryOpen = false
     @State private var steerLoading = false
     @FocusState private var steerFocused: Bool
     @Environment(\.phoneRecordInPlace) private var inPlace
@@ -709,9 +709,7 @@ struct PhoneTaskRecord: View {
             if photosOffered && !steerPhotos.isEmpty { PhonePhotoChips(photos: $steerPhotos, identifier: "steer-photo-chip") }
             HStack(alignment: .center, spacing: PhoneTheme.space2) {
                 if photosOffered {
-                    PhotosPicker(selection: $steerSelection,
-                                 maxSelectionCount: PhonePictureBudget.selectionLimit(held: sizes, sets: session.homeTakesPictureSets),
-                                 matching: .images) {
+                    Button { steerLibraryOpen = true } label: {
                         Label(PhoneMessages.phoneComposerPhotos(), systemImage: "photo").labelStyle(.iconOnly)
                             .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }.disabled(steerLoading || busy || !session.canChange
@@ -740,7 +738,11 @@ struct PhoneTaskRecord: View {
                 .padding(.leading, photosOffered ? 5 : PhoneTheme.space4).padding(.trailing, PhoneTheme.space2)
                 .background(PhoneTheme.surface, in: Capsule())
                 .overlay { Capsule().strokeBorder(PhoneTheme.line) }
-        }.task(id: steerSelection) { await loadSteerPhotos() }
+        }.photoLibrary(isPresented: $steerLibraryOpen,
+                       maxSelectionCount: PhonePictureBudget.selectionLimit(held: sizes, sets: session.homeTakesPictureSets)) {
+            steerSelection = $0
+        }
+        .task(id: steerSelection) { await loadSteerPhotos() }
     }
 
     /// The line goes with the box's photos beside its words, as the Mac's box sends them (`inf:task:steer`'s third value).

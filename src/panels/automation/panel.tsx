@@ -26,7 +26,8 @@ import styles from "./panel.css";
  * move between them, and F6 brings focus here (`asks.onFocus`).
  *
  * A list that cannot be read is not an empty one: the rules as the app last
- * read them stay, under its words for why, and the panel stays on its rail.
+ * read them stay, under the panel's own line saying so in the frame's
+ * language, and the panel stays on its rail.
  *
  * Below the rules, under Kept running, it lists the jobs the captain asked
  * to keep running past their task's close (`automation.kept`;
@@ -47,7 +48,7 @@ const KEPT_TONES = {
 } as const;
 export default function AutomationPanel({ reads, rail, asks, point }: PanelProps) {
   const [rules, setRules] = useState<PanelAutomationRule[] | null>(null);
-  const [unreadable, setUnreadable] = useState<string | null>(null);
+  const [unreadable, setUnreadable] = useState(false);
   const [kept, setKept] = useState<PanelKeptJob[]>([]);
   const [stop, setStop] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -55,7 +56,8 @@ export default function AutomationPanel({ reads, rail, asks, point }: PanelProps
   useEffect(
     () =>
       reads.subscribe("automation.list", (list) => {
-        setUnreadable(list.state === "unavailable" ? list.reason : null);
+        // The core's reason stays English for the first mate; the panel says it in its own words.
+        setUnreadable(list.state === "unavailable");
         // Unreadable keeps the rules last read; with none known, the panel stays as it was.
         if (list.state === "ready" || list.rules.length > 0) setRules(list.rules);
       }),
@@ -137,7 +139,7 @@ export default function AutomationPanel({ reads, rail, asks, point }: PanelProps
       <style>{styles}</style>
       {unreadable && (
         <p className="fm-automation-panel-said" data-automation-unavailable="">
-          {unreadable}
+          {m.automationPanelUnreadable()}
         </p>
       )}
       <ul className="fm-automation-panel-list" aria-label={m.automationPanelListLabel()}>

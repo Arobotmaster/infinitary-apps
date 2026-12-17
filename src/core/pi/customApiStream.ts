@@ -57,7 +57,18 @@ export function customApiStream(
           content: [],
           timestamp: Date.now(),
           stopReason: options?.signal?.aborted ? "aborted" : "error",
-          errorMessage: safe.message,
+          errorMessage: turnWords(safe),
+          ...(refusedRequest(safe) && safe.reason
+            ? {
+                diagnostics: [
+                  {
+                    type: CUSTOM_REFUSAL_DIAGNOSTIC,
+                    timestamp: Date.now(),
+                    details: { reason: safe.reason },
+                  },
+                ],
+              }
+            : {}),
           usage: {
             input: unknown,
             output: unknown,
@@ -86,4 +97,43 @@ export function customApiStream(
     void run();
     return stream;
   };
+}
+
+/**
+ * The diagnostic a refused turn's message carries the server's own reason
+ * in, as the transport kept it: one cleaned line, cut, and dropped whole
+ * when it echoed a secret. It rides beside the turn's words, never in them,
+ * so the crew reads it as a typed fact (`turn_failed`'s `serverReason`).
+ */
+const CUSTOM_REFUSAL_DIAGNOSTIC = "custom_api_refusal";
+
+/** The server's reason a custom connection's refused turn carries, if it gave one. */
+export function customRefusalReason(
+  message: Pick<AssistantMessage, "diagnostics">,
+): string | undefined {
+  for (const diagnostic of message.diagnostics ?? []) {
+    const reason = diagnostic.details?.reason;
+    if (diagnostic.type === CUSTOM_REFUSAL_DIAGNOSTIC && typeof reason === "string" && reason)
+      return reason;
+  }
+}
+
+/** A request the server refused with a 4xx no other category names. */
+function refusedRequest({ category, status }: CustomApiError): boolean {
+  return category === "server" && status !== undefined && status >= 400 && status < 500;
+}
+
+/**
+ * The words a failed turn records. A request the server refused with a 4xx
+ * no other category names carries its status, as Pi's own clients' words do,
+ * so the crew reads it as a refusal: three alike hold the task as stuck at
+ * its provider instead of retrying the same history forever (outside issue
+ * #1393). The server's reason rides beside them (`customRefusalReason`),
+ * never in them (docs/custom-api.md, "P1: guarded transport").
+ */
+function turnWords(error: CustomApiError): string {
+  return refusedRequest(error)
+    ? // i18n-exempt: a provider failure's raw words, as Pi's own clients record them; the crew reads the status and its feed line comes from the catalog
+      `The server refused the request (${error.status}).`
+    : error.message;
 }

@@ -12,8 +12,8 @@ import {
 import { dirname, join } from "node:path";
 import { BATCH_BRANCH_PREFIX } from "@shared/batches";
 import { describe, expect, it, vi } from "vitest";
-import { BUNDLED_NAMING } from "../../../tests/helpers/namingRunbook";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { withoutSavedName } from "../../../tests/helpers/withoutSavedName";
 import { captureLoginPath, resetLoginPathForTests } from "../hostEnv";
 import { writeLoginShellStub } from "../loginShellStub";
 import { appPathsFor } from "../paths";
@@ -31,11 +31,10 @@ vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
 
-// The app names and checks commits by its active naming runbook; this is the bundled one, on by default.
 function emptyService() {
   const userData = scratchDir("infinitary-ws-");
   const paths = appPathsFor(userData);
-  return { paths, workspace: new WorkspaceService(paths, { namingRule: () => BUNDLED_NAMING }) };
+  return { paths, workspace: new WorkspaceService(paths) };
 }
 
 // Only preparation is shared: no test ever opens this repository for writes.
@@ -156,6 +155,48 @@ describe("dependency install at commission (interaction P0, WI-7)", () => {
     }
   });
 
+  // The bug fixed: a Node with corepack and no pnpm on the path failed every
+  // install with `taskpolicy: posix_spawn: No such file or directory`.
+  it("installs through corepack when the search path holds corepack and no pnpm, leaving package.json alone", async () => {
+    const dir = scratchDir("infinitary-corepack-");
+    const stub = stubPnpm(dir, 0, 0);
+    const node = join(dir, "node", "bin");
+    mkdirSync(node, { recursive: true });
+    // corepack passes on what it was asked, and whether it may pin `packageManager`.
+    writeFileSync(
+      join(node, "corepack"),
+      `#!/bin/sh\necho "$COREPACK_ENABLE_AUTO_PIN" > '${join(dir, "auto-pin")}'\nexec '${stub.bin}' "$@"\n`,
+    );
+    chmodSync(join(node, "corepack"), 0o755);
+    const workspace = new WorkspaceService(appPathsFor(scratchDir("infinitary-ws-")), {
+      searchPath: node,
+    });
+    const cwd = scratchDir("infinitary-install-corepack-");
+    writeFileSync(join(cwd, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+    // The app's own environment says nothing about pinning, as a Dock launch's does not.
+    const saved = process.env.COREPACK_ENABLE_AUTO_PIN;
+    delete process.env.COREPACK_ENABLE_AUTO_PIN;
+    try {
+      expect(await workspace.installDependencies(cwd)).toMatchObject({ outcome: "offline" });
+    } finally {
+      if (saved !== undefined) process.env.COREPACK_ENABLE_AUTO_PIN = saved;
+    }
+    expect(stub.calls()).toEqual([[realpathSync(cwd), "pnpm install --frozen-lockfile --offline"]]);
+    expect(readFileSync(join(dir, "auto-pin"), "utf8")).toBe("0\n");
+  });
+
+  it("says pnpm is not found when the search path holds neither pnpm nor corepack", async () => {
+    const workspace = new WorkspaceService(appPathsFor(scratchDir("infinitary-ws-")), {
+      searchPath: scratchDir("infinitary-empty-bin-"),
+    });
+    const cwd = scratchDir("infinitary-install-none-");
+    writeFileSync(join(cwd, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+    expect(await workspace.installDependencies(cwd)).toMatchObject({
+      outcome: "failed",
+      error: "pnpm not found",
+    });
+  });
+
   it("skips a directory with no pnpm lockfile without running anything", async () => {
     const stub = stubPnpm(scratchDir("infinitary-pnpm-"), 0, 0);
     const userData = scratchDir("infinitary-ws-");
@@ -219,7 +260,7 @@ describe("a new task's branch name (INF-4195's plan, piece 2)", () => {
       savedByAnother: (branch) => saved.includes(branch),
     });
 
-  it("takes the first mate's name, or inf/ and the title's words, with the task's code", async () => {
+  it("takes the exact written name, or inf/ and the title's words with the task's code", async () => {
     const { paths } = await service();
     const repo = paths.defaultWorkspaceDir;
     const task = {
@@ -228,8 +269,13 @@ describe("a new task's branch name (INF-4195's plan, piece 2)", () => {
       title: "Build branch names from the naming runbook's words",
     };
     expect(
-      await named(repo, taskBranchStem({ ...task, written: "inf/branch-names-runbook" })),
-    ).toBe("inf/branch-names-runbook-4ab0");
+      await nameTaskBranch({
+        taskId: ID,
+        repoDir: repo,
+        name: "work/APP-42",
+        savedByAnother: () => false,
+      }),
+    ).toBe("work/APP-42");
     // The title's slug stops at a hyphen before it passes 48 characters.
     expect(await named(repo, taskBranchStem(task))).toBe(
       "inf/build-branch-names-from-the-naming-runbooks-4ab0",
@@ -241,6 +287,25 @@ describe("a new task's branch name (INF-4195's plan, piece 2)", () => {
     expect(await named(repo, taskBranchStem({ ...task, title: "修复登录超时" }))).toBe(
       "inf/inf-4200-4ab0",
     );
+  });
+
+  // Outside request #755: an exact project name is never silently suffixed or borrowed.
+  it("uses an exact name only when every source of ownership leaves it free", async () => {
+    const { paths } = await service();
+    const repoDir = paths.defaultWorkspaceDir;
+    for (let mask = 0; mask < 8; mask++) {
+      const name = `work/APP-${42 + mask}`;
+      if (mask & 1) await git(repoDir, ["branch", name]);
+      if (mask & 2) await git(repoDir, ["update-ref", `refs/remotes/origin/${name}`, "HEAD"]);
+      const result = nameTaskBranch({
+        taskId: ID,
+        repoDir,
+        name,
+        savedByAnother: (candidate) => Boolean(mask & 4) && candidate === name,
+      });
+      if (mask === 0) await expect(result).resolves.toBe(name);
+      else await expect(result).rejects.toThrow(`The branch ${name} is taken.`);
+    }
   });
 
   it("grows the code while the name is a branch, a remote-tracking branch or another task's saved branch", async () => {
@@ -555,7 +620,9 @@ describe("WorkspaceService", () => {
       `${base.replace("line 1\n", "line 1 main\n").replace("line 20\n", "line 20 changed and main\n")}`,
     );
     await git(repo, ["add", "a.txt"]);
-    await git(repo, ["-c", "core.editor=true", "rebase", "--continue"]);
+    // GIT_EDITOR outranks core.editor, so a shell that sets GIT_EDITOR=false
+    // would fail the commit message step `rebase --continue` opens.
+    await git(repo, ["rebase", "--continue"], { env: { GIT_EDITOR: "true" } });
     const edited = await git(repo, ["rev-parse", "HEAD"]);
     expect(await workspace.reviewChangeReading(repo, edited)).not.toBe(reviewedReading);
   });
@@ -1199,7 +1266,6 @@ describe("refreshManagedCheckout", () => {
     it("fast-forwards the working branch and does not treat a folder on it as another branch", async () => {
       const userData = scratchDir("infinitary-ws-staging-");
       const workspace = new WorkspaceService(appPathsFor(userData), {
-        namingRule: () => BUNDLED_NAMING,
         workingBranch: () => "staging",
       });
       const remote = join(scratchDir("infinitary-refresh-staging-"), "remote.git");
@@ -1432,15 +1498,14 @@ describe("landTaskWork (forge-agnostic local landing)", () => {
     },
   );
 
-  it("refuses a plain incoming save point without moving the checked-out project", async () => {
+  it("lands an incoming plain subject unchanged on the checked-out project", async () => {
     const { workspace } = await service();
     const task = await workspace.createTaskWorktree("plain123");
     await git(task.cwd, ["commit", "--allow-empty", "-m", "Plain save point"]);
-    const before = await git(task.repoDir, ["rev-parse", "HEAD"]);
-    await expect(workspace.landTaskWork(task)).rejects.toThrow(
-      /does not follow the naming runbook/,
-    );
-    expect(await git(task.repoDir, ["rev-parse", "HEAD"])).toBe(before);
+    const head = await git(task.cwd, ["rev-parse", "HEAD"]);
+    expect((await workspace.landTaskWork(task)).mode).toBe("fast-forward");
+    expect(await git(task.repoDir, ["rev-parse", "HEAD"])).toBe(head);
+    expect(await git(task.repoDir, ["log", "-1", "--format=%s"])).toBe("Plain save point");
   });
 
   it("falls back to a merge commit when main moved on", async () => {
@@ -1455,10 +1520,10 @@ describe("landTaskWork (forge-agnostic local landing)", () => {
 
     const result = await workspace.landTaskWork(task);
     expect(result.mode).toBe("merge");
-    const log = await git(task.repoDir, ["log", "--oneline", "-3"]);
-    expect(log).toContain("chore: integrate task work");
-    expect(log).toContain("feat: branch work");
-    expect(log).toContain("chore: mainline moved");
+    const subjects = (await git(task.repoDir, ["log", "--format=%s", "-3"])).split("\n");
+    expect(subjects[0]).toBe("integrate task work");
+    expect(subjects).toContain("feat: branch work");
+    expect(subjects).toContain("chore: mainline moved");
   });
 
   it("refuses a conflict and leaves the repo exactly as found", async () => {
@@ -1472,16 +1537,133 @@ describe("landTaskWork (forge-agnostic local landing)", () => {
     await git(task.repoDir, ["commit", "-m", "chore: main readme"]);
     const headBefore = await git(task.repoDir, ["rev-parse", "HEAD"]);
 
-    await expect(workspace.landTaskWork(task)).rejects.toThrow(/conflict/);
+    await expect(workspace.landTaskWork(task)).rejects.toThrow(
+      /^Merging fm\/task-land3333 into main hit a conflict; resolve it manually\. CONFLICT in README\.md$/,
+    );
     expect(await git(task.repoDir, ["rev-parse", "HEAD"])).toBe(headBefore);
     expect(await git(task.repoDir, ["status", "--porcelain"])).toBe("");
   });
 
-  it("refuses a dirty repository before touching anything", async () => {
+  // A merge commit on a computer with no saved git name: git refused it as
+  // "Committer identity unknown", and the refusal read as a conflict.
+  it("writes the merge commit under the app's name when the computer saves none", async () => {
+    const { workspace } = await service();
+    const task = await workspace.createTaskWorktree("land6666");
+    await git(task.cwd, ["commit", "--allow-empty", "-m", "feat: branch work"]);
+    await git(task.repoDir, ["commit", "--allow-empty", "-m", "chore: mainline moved"]);
+    await withoutSavedName(task.repoDir, async () => {
+      expect(await workspace.landTaskWork(task)).toEqual({ mode: "merge", into: "main" });
+    });
+    expect(await git(task.repoDir, ["log", "-1", "--format=%an <%ae>|%cn <%ce>"])).toBe(
+      "Infinitary <infinitary@localhost>|Infinitary <infinitary@localhost>",
+    );
+  });
+
+  it("says what git said, not a conflict, when the merge fails for another reason", async () => {
+    const { workspace } = await service();
+    const task = await workspace.createTaskWorktree("land7777");
+    await git(task.cwd, ["commit", "--allow-empty", "-m", "feat: branch work"]);
+    await git(task.repoDir, ["commit", "--allow-empty", "-m", "chore: mainline moved"]);
+    const before = await git(task.repoDir, ["rev-parse", "HEAD"]);
+    // A git that crashed mid-write leaves its lock behind.
+    writeFileSync(join(task.repoDir, ".git", "index.lock"), "");
+    // Git speaks the computer's language; English keeps its words fixed here.
+    // Its sentence about a held lock differs by version ("fatal: Unable to write index." in
+    // 2.47, "error: Unable to create '.../index.lock'" in 2.56), so only the index is pinned.
+    vi.stubEnv("LC_ALL", "C");
+    try {
+      await expect(workspace.landTaskWork(task)).rejects.toThrow(
+        /^Merging fm\/task-land7777 into main failed: (?:fatal|error): .*index/,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(await git(task.repoDir, ["rev-parse", "HEAD"])).toBe(before);
+  });
+
+  it("refuses a tracked edit in the repository before touching anything", async () => {
     const { workspace } = await service();
     const task = await workspace.createTaskWorktree("land4444");
-    writeFileSync(join(task.repoDir, "wip.txt"), "uncommitted\n");
+    await git(task.cwd, ["commit", "--allow-empty", "-m", "feat: branch work"]);
+    const before = await git(task.repoDir, ["rev-parse", "HEAD"]);
+    writeFileSync(join(task.repoDir, "README.md"), "edited, not committed\n");
     await expect(workspace.landTaskWork(task)).rejects.toThrow(/uncommitted changes/);
+    expect(await git(task.repoDir, ["rev-parse", "HEAD"])).toBe(before);
+  });
+
+  // Outside issue #1135: an untracked file the branch does not add stays
+  // where it is and the merge goes ahead, as git's own merge leaves it.
+  it("lands past an untracked file the branch does not add and leaves it in place", async () => {
+    const { workspace } = await service();
+    const task = await workspace.createTaskWorktree("land5555");
+    writeFileSync(join(task.cwd, "feature.txt"), "done\n");
+    await git(task.cwd, ["add", "-A"]);
+    await git(task.cwd, ["commit", "-m", "feat: land me"]);
+    const head = await git(task.cwd, ["rev-parse", "HEAD"]);
+    writeFileSync(join(task.repoDir, "scratch-notes.txt"), "my own notes\n");
+
+    expect(await workspace.landTaskWork(task)).toEqual({ mode: "fast-forward", into: "main" });
+    expect(await git(task.repoDir, ["rev-parse", "HEAD"])).toBe(head);
+    expect(readFileSync(join(task.repoDir, "scratch-notes.txt"), "utf8")).toBe("my own notes\n");
+    expect(await git(task.repoDir, ["status", "--porcelain"])).toBe("?? scratch-notes.txt");
+  });
+
+  // #1135: an untracked file where the branch adds one would be lost, so the
+  // merge refuses, names it and moves nothing.
+  it.each([
+    ["at the path the branch adds", "clsh1111", "feature.txt", "feature.txt", false],
+    ["where the branch adds a folder", "clsh2222", "feature", "feature/notes.txt", false],
+    [
+      "in a folder named as a file the branch adds",
+      "clsh3333",
+      "feature/notes.txt",
+      "feature",
+      false,
+    ],
+    [
+      "spelled in another case in a folder that ignores case",
+      "clsh4444",
+      "Feature.txt",
+      "feature.txt",
+      true,
+    ],
+  ] as const)(
+    "refuses an untracked file %s, naming it, and moves nothing",
+    async (_where, id, untracked, added, ignoresCase) => {
+      const { workspace } = await service();
+      const task = await workspace.createTaskWorktree(id);
+      mkdirSync(dirname(join(task.cwd, added)), { recursive: true });
+      writeFileSync(join(task.cwd, added), "branch file\n");
+      await git(task.cwd, ["add", "-A"]);
+      await git(task.cwd, ["commit", "-m", "feat: add the file"]);
+      if (ignoresCase) await git(task.repoDir, ["config", "core.ignorecase", "true"]);
+      mkdirSync(dirname(join(task.repoDir, untracked)), { recursive: true });
+      writeFileSync(join(task.repoDir, untracked), "my own notes\n");
+      const before = await git(task.repoDir, ["rev-parse", "HEAD"]);
+
+      await expect(workspace.landTaskWork(task)).rejects.toThrow(
+        `The repository has uncommitted changes: the merge would overwrite untracked ${untracked}; move or commit them first.`,
+      );
+      expect(await git(task.repoDir, ["rev-parse", "HEAD"])).toBe(before);
+      expect(readFileSync(join(task.repoDir, untracked), "utf8")).toBe("my own notes\n");
+    },
+  );
+
+  // Outside issue #1074: a branch someone merged into main by hand lands
+  // with nothing to write, whatever the folder holds.
+  it("lands a branch already merged by hand with no write, past a tracked edit", async () => {
+    const { workspace } = await service();
+    const task = await workspace.createTaskWorktree("hand1111");
+    writeFileSync(join(task.cwd, "feature.txt"), "done\n");
+    await git(task.cwd, ["add", "-A"]);
+    await git(task.cwd, ["commit", "-m", "feat: land me"]);
+    await git(task.repoDir, ["merge", "--quiet", "--ff-only", task.branch]);
+    const main = await git(task.repoDir, ["rev-parse", "main"]);
+    writeFileSync(join(task.repoDir, "README.md"), "edited, not committed\n");
+
+    expect(await workspace.landTaskWork(task)).toEqual({ mode: "fast-forward", into: "main" });
+    expect(await git(task.repoDir, ["rev-parse", "main"])).toBe(main);
+    expect(await git(task.repoDir, ["status", "--porcelain"])).toBe("M README.md");
   });
 
   // INF-7250's finding 4: a local merge goes into the default branch the task
@@ -1537,13 +1719,29 @@ describe("landTaskWork (forge-agnostic local landing)", () => {
 
       expect(await workspace.landTaskWork(task)).toEqual({ mode: "merge", into: "main" });
       expect(await git(task.repoDir, ["log", "-1", "--format=%s", "main"])).toBe(
-        "chore: integrate task work",
+        "integrate task work",
       );
       expect(await git(task.repoDir, ["log", "-1", "--format=%P", "main"])).toBe(
         `${moved} ${head}`,
       );
       expect(await git(task.repoDir, ["show", "main:feature.txt"])).toBe("done");
       expect(await git(task.repoDir, ["show", "main:elsewhere.txt"])).toBe("moved");
+      await folderUnchanged(task.repoDir, chapter);
+    });
+
+    it("writes the merge commit under the app's name when the computer saves none", async () => {
+      const { workspace, task, chapter } = await onChapter("away6666");
+      await git(task.cwd, ["commit", "--allow-empty", "-m", "feat: branch work"]);
+      const other = await workspace.createTaskWorktree("away6667");
+      await git(other.cwd, ["commit", "--allow-empty", "-m", "chore: mainline moved"]);
+      await workspace.landTaskWork(other);
+
+      await withoutSavedName(task.repoDir, async () => {
+        expect(await workspace.landTaskWork(task)).toEqual({ mode: "merge", into: "main" });
+      });
+      expect(await git(task.repoDir, ["log", "-1", "--format=%an <%ae>|%cn <%ce>", "main"])).toBe(
+        "Infinitary <infinitary@localhost>|Infinitary <infinitary@localhost>",
+      );
       await folderUnchanged(task.repoDir, chapter);
     });
 
@@ -1562,6 +1760,24 @@ describe("landTaskWork (forge-agnostic local landing)", () => {
       await expect(workspace.landTaskWork(task)).rejects.toThrow(
         /^Merging fm\/task-away3333 into main hit a conflict; resolve it manually\. CONFLICT in README\.md$/,
       );
+      expect(await git(task.repoDir, ["rev-parse", "main"])).toBe(main);
+      await folderUnchanged(task.repoDir, chapter);
+    });
+
+    // #1074: a branch merged into main by hand, with main moved on since,
+    // gets no empty merge commit.
+    it("writes nothing on main for a branch already in it", async () => {
+      const { workspace, task, chapter } = await onChapter("away5555");
+      writeFileSync(join(task.cwd, "feature.txt"), "done\n");
+      await git(task.cwd, ["add", "-A"]);
+      await git(task.cwd, ["commit", "-m", "feat: land me"]);
+      await git(task.repoDir, ["branch", "--force", "main", task.branch]);
+      const other = await workspace.createTaskWorktree("away5556");
+      await git(other.cwd, ["commit", "--allow-empty", "-m", "chore: mainline moved"]);
+      await workspace.landTaskWork(other);
+      const main = await git(task.repoDir, ["rev-parse", "main"]);
+
+      expect(await workspace.landTaskWork(task)).toEqual({ mode: "fast-forward", into: "main" });
       expect(await git(task.repoDir, ["rev-parse", "main"])).toBe(main);
       await folderUnchanged(task.repoDir, chapter);
     });

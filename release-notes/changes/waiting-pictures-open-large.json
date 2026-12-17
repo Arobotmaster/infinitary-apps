@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "waiting-pictures-open-large",
+      "kind": "feature",
+      "area": "message-box",
+      "title": "See a picture before you send it",
+      "body": "A picture waiting in the message box, a card's reply or a task's Crewmate tab now shows at its own shape with its size. Rest the pointer on it, or press Tab, for a larger look above the box, and click it or press Enter to open it full size, page through the others and remove one from your message.",
+      "picture": {
+        "dark": "waiting-pictures-open-large-dark.webp",
+        "light": "waiting-pictures-open-large-light.webp",
+        "alt": "The message box holding two pasted screenshots named image.png, with a larger look at the first one above it that reads Click or Enter to open"
+      },
+      "docsSite": ["the-first-mate"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

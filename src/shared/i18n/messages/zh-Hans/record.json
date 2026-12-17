@@ -164,6 +164,9 @@
     "other": "正在等待它 {total} 个部分中的 {open} 个"
   },
   "recordPartsOpenGuidance": "{counts}。它的部分全部关闭后，此任务会自动关闭。",
+  "recordPartsOpenUnderFinishedGuidance": "{counts}。已完成部分之下：{under}。它的部分全部关闭后，此任务会自动关闭。",
+  "recordPartsUnderFinished": "正在等待它已完成部分之下的工作",
+  "recordPartsUnderFinishedGuidance": "已完成部分之下：{under}。",
   "recordPersonalNone": "无，{computer}",
   "recordPersonalVersion": "{when} 的版本 {version}，{computer}",
   "recordPolicyParentTask": "上级任务",

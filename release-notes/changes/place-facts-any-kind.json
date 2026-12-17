@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "place-facts-any-kind",
+      "reason": "Any integration kind's scope now declares its place as typed facts that every reader of a yes reads without naming the kind, in place of a field only forges filled; every card, Settings line and saved yes stays as it was, so nobody sees a change."
+    }
+  ]
+}

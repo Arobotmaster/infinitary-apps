@@ -1194,15 +1194,14 @@ describe("the task graph (R1)", () => {
     await supervisor.starts.startQueuedNow(filed.key);
     await tick();
     expect(tasks.get(filed.id)?.status).toBe("open");
-    expect(tasks.get(filed.id)?.shape?.placement_wait).toMatchObject({
-      kind: "model",
-      words: placementNamedModelWait(named),
-    });
+    expect(tasks.get(filed.id)?.shape?.placement_wait).toMatchObject(
+      placementNamedModelWait(named),
+    );
     expect(sessionSpecs).toEqual([]);
     expect(ops.filter((op) => op.includes(`queued task ${filed.id}`))).toEqual([
       expect.stringContaining(`was asked to run on ${named}`),
     ]);
-    expect(said()).toEqual([`"Trim the log": ${placementNamedModelWait(named)}`]);
+    expect(said()).toEqual([`"Trim the log": ${placementNamedModelWait(named).words}`]);
     // Asked again, as the ready sweep asks, it still waits and Activity says it once.
     await supervisor.starts.startQueuedNow(filed.key);
     await tick();
@@ -1275,7 +1274,9 @@ describe("the task graph (R1)", () => {
     delete routeResult.useOnOnly;
     await supervisor.starts.startQueuedNow(filed.key);
     await tick();
-    expect(tasks.get(filed.id)?.shape?.placement_wait?.words).toBe(placementNamedModelWait(named));
+    expect(tasks.get(filed.id)?.shape?.placement_wait?.words).toBe(
+      placementNamedModelWait(named).words,
+    );
     expect(sessionSpecs).toEqual([]);
   });
 
@@ -1297,7 +1298,7 @@ describe("the task graph (R1)", () => {
     await tick();
     expect(tasks.get(missing.id)?.status).toBe("open");
     expect(tasks.get(missing.id)?.shape?.placement_wait?.words).toBe(
-      placementNamedModelWait("fm-mock/mock-9"),
+      placementNamedModelWait("fm-mock/mock-9").words,
     );
     expect(sessionSpecs).toEqual([]);
 

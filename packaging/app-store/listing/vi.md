@@ -36,15 +36,13 @@ Chưa có máy tính? Chạm Xem thử bản mẫu để dùng thử ứng dụn
 
 ## What's New
 
-- Bật Vuốt để quyết định trong Cài đặt → Giao diện rồi vuốt thẻ để trả lời. Một dấu trang hiện lựa chọn của bạn trước khi bạn thả tay, và trong 4 giây, Hoàn tác lấy lại lần vuốt đó.
-- Bật Tailscale trong ứng dụng này ở Cài đặt → Thiết bị để tham gia mạng Tailscale của bạn mà không cần ứng dụng Tailscale, kể cả khi một VPN khác đang bật.
-- Tab Tệp mới của tác vụ gom mọi tệp, ảnh, bản ghi hình và đoạn âm thanh trên các thẻ của tác vụ đó.
-- Bảng hiển thị cho bạn tệp PDF hoặc video giờ mở được tệp đó trên iPhone và iPad.
-- Dán ảnh đã sao chép vào ô tin nhắn, vào câu trả lời của thẻ hoặc vào tab Thủy thủ của tác vụ.
-- Khi bạn tập trung vào một dự án, cuộc trò chuyện giờ cũng thu hẹp theo dự án đó.
-- Khi có hơn 48 thủy thủ cùng làm việc, họ tụ lại thành một thiên hà xoay chậm.
-- Ứng dụng giờ nói tiếng Nga và tiếng Việt, và hiển thị chữ tiếng Việt, tiếng Ba Lan, tiếng Séc và tiếng Thổ Nhĩ Kỳ bằng phông chữ riêng của ứng dụng.
-- Các tab Thủy thủ dài mở ngay lập tức, và tác vụ cùng thẻ vẫn nhanh khi kết nối chậm.
+- Ứng dụng và tiện ích trên Màn hình chính lại mở được trên iPhone và iPad chạy iOS 18 đến 25.
+- Tác vụ giờ có tab Dòng thời gian cho thấy thời gian đã đi đâu: đang làm, kiểm tra, rà soát, chờ bạn và hơn thế.
+- Thẻ kế hoạch đã sẵn sàng để duyệt giờ có nút Phản biện: một người rà soát độc lập đọc kế hoạch và kế hoạch được chỉnh lại trước khi bạn quyết định.
+- Khi không kết nối được với máy tính, mục Máy tính của bạn trong Cài đặt cho phép thử một địa chỉ khác.
+- Khi bạn tập trung vào một dự án, tab Bảng bỏ qua những bảng bạn đã dành cho dự án khác.
+- Thủy thủ đoàn giờ có thể tạo hình ảnh, như biểu tượng và hình minh họa, bằng gói Codex trả phí hoặc gói thuê bao Grok của bạn.
+- Vuốt trên các thẻ giờ chuyển được thẻ ngay cả khi điện thoại đang bận.
 
 Một số thay đổi cần phiên bản Infinitary mới nhất trên máy tính của bạn.
 

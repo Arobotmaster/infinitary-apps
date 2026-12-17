@@ -32,9 +32,10 @@ Where a control sits says how far it reaches (captain's pick from the three-way 
 - **The model panel changes the model as a whole.**
   It is absent until a pill's name is clicked, then opens beside the lanes (296 px, sticky; stacked under them in a narrow column) and closes with its × or a second click on the name.
   It carries provider and label, one line on where the model is used, all four levels as checkboxes drawn with the `SlotBadge`, "Try first ✱" as a `Switch` (a pin Infinitary tries after any model named for the task), and "Remove from all levels" naming the levels it leaves.
-  A Codex model also carries a native Crew speed menu, initially Standard, shared across accounts that support the chosen speed.
-  Fast and Ultrafast appear only as selectable choices when fresh account metadata advertises them; an unavailable saved choice remains visible and can be cleared to Standard.
-  Muted text beside the menu explains that Ultrafast uses 8× included allowance or 6× purchased credits, and that the first mate and Decisions stay Standard.
+  A model whose provider offers a faster speed (Codex, Grok) also carries a native Crew speed menu, initially Standard, with Standard and the speeds its provider offers, shared across accounts that support the chosen speed.
+  For Codex, Fast and Ultrafast appear only as selectable choices when fresh account metadata advertises them; an unavailable saved choice remains visible and can be cleared to Standard.
+  Grok offers Fast on every model, and a muted line says which speed Grok last served on that model in the past day, or that no reply to a faster request came yet.
+  Muted text beside the menu gives the provider's own cost line and says that the first mate and Decisions stay Standard.
   A refused save keeps the previous choice, shows an inline explanation, and returns keyboard focus to the menu.
   Existing level controls do not need a scope label; the panel is their scope.
 - **A pinned model** puts one banner above the lanes, with the first two pins named in order and a ghost "Unpin" for the first.
@@ -66,7 +67,7 @@ Crew work's preferred account stays in the account row's menu, "Prefer for crew 
 
 No count of unlisted models, no "show all" switch, and no newcomer badge on an unlisted model: what is not listed is not news.
 Decisions is its own setting under the lanes, not a fifth level (`docs/decision-models.md`).
-Its group has the answerer row on top: a status dot, the model answering in mono, its last answer, and its menu (auto, a specific model, Jev, Gemini Decision 1, one "Use a decision model from" item per signed-in provider that serves one, and a stored key's replace and remove).
+Its group has the answerer row on top: a status dot, the model answering in mono with its last answer on a smaller line beneath (the use that asked and each answer in words, wrapping rather than cut), and its menu (auto, a specific model, Jev, Gemini Decision 1, one "Use a decision model from" item per signed-in provider that serves one, and a stored key's replace and remove).
 Under it, after a `--line-1` hairline, the Uses list: the uppercase tracked micro label "Uses", then one row per way Infinitary asks a decision model, drawn from `src/shared/decisionUses.ts` alone.
 A row is the use's name at `--text-sm` / `--fg-1`, how it helps the person and what it reads under it at `--text-xs` / `--fg-3`, and its `Switch` at the row's right edge, named by the use.
 A use Infinitary needs to work (task classification) shows on and off, its note "Always on: Infinitary needs it to work."

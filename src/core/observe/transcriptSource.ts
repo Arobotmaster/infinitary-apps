@@ -2,7 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { TranscriptDialect } from "@shared/observe";
 import type { BackendId } from "@shared/providers";
-import { locateClaudeTranscript } from "../claude/claudeTranscript";
+import { clientTranscriptAt, locateClaudeTranscriptAsync } from "../claude/claudeTranscript";
 import { recordNameOf } from "../session/session";
 import { sessionDialectAt } from "../storage/sessionReader";
 import { SessionRecordStore } from "../storage/sessionRecordStore";
@@ -44,9 +44,7 @@ export function createCrewmateTranscriptResolver(deps: {
   /** Where the app keeps a task's session records (`crewmates/<task>/sessions/`). */
   recordDirOf: (taskId: string) => string;
 }): CrewmateTranscriptResolver {
-  // A located Claude transcript never moves, so the list poll pays the
-  // directory walk once per task, then one stat.
-  const located = new Map<string, string>();
+  const clients = new Map<string, ClientFileSearch>();
   return (task) => {
     // A crewmate on another computer: its token names that computer's file,
     // so this Mac reads the copy it keeps of the record, by the same name.
@@ -79,19 +77,54 @@ export function createCrewmateTranscriptResolver(deps: {
     return { backend, path: copy ?? client };
   };
 
+  // Every crew task read, the list poll's included, resolves on the main
+  // thread, and an account's store can hold thousands of project folders. So
+  // a read checks only the folders the client names after the worktree; the
+  // walk for a session under any other name runs after the read, once for
+  // each session in each store, and a later read takes what it found. A
+  // located transcript never moves, and a walk that found nothing is not
+  // repeated: a closed task's file is gone for good, and a running task's
+  // client writes under the worktree's own folder, which every read checks.
   function clientFileOf(task: TaskRecord, accountId: string, sessionId: string): string | null {
-    const cached = located.get(task.id);
-    if (cached) {
-      if (existsSync(cached)) return cached;
-      located.delete(task.id);
-    }
     const configDir = deps.configDirOf(accountId);
     if (!configDir) return null;
-    const path = locateClaudeTranscript({ configDir, cwd: task.worktreeDir, sessionId });
-    if (path) located.set(task.id, path);
-    return path;
+    const cwd = task.worktreeDir;
+    let search = clients.get(task.id);
+    if (
+      !search ||
+      search.configDir !== configDir ||
+      search.cwd !== cwd ||
+      search.sessionId !== sessionId
+    ) {
+      search = { configDir, cwd, sessionId, walked: false, found: null };
+      clients.set(task.id, search);
+    }
+    if (search.found) {
+      if (existsSync(search.found)) return search.found;
+      search.found = null;
+    }
+    const known = clientTranscriptAt(configDir, cwd, sessionId);
+    if (known) return known;
+    if (!search.walked) {
+      search.walked = true;
+      const started = search;
+      void locateClaudeTranscriptAsync({ configDir, cwd, sessionId }).then((path) => {
+        started.found = path;
+      });
+    }
+    return null;
   }
 }
+
+/** One task's search for its Claude session in the client's store. */
+type ClientFileSearch = {
+  configDir: string;
+  cwd: string;
+  sessionId: string;
+  /** Set when the walk of every project folder starts, not when it ends. */
+  walked: boolean;
+  found: string | null;
+};
 
 function sizeOf(path: string): number {
   try {

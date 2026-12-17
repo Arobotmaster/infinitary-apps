@@ -5,6 +5,7 @@ import type { BuildIdentity } from "@shared/buildIdentity";
 import type { Spelling } from "@shared/codeNames";
 import type { FetchAppRefusal, PairGrant, PairRefusal } from "@shared/connection";
 import type { DeviceChip, DeviceKind, DeviceRole, DeviceSystem } from "@shared/devices";
+import type { ConnectionRtt } from "@shared/resources";
 import type { PhoneStandby } from "@shared/standbyPhone";
 import type { SystemPackageKind } from "@shared/workUpdate";
 import type { FarBuild } from "../devices/farBuilds";
@@ -232,6 +233,14 @@ export type ConnectionOptions = {
    */
   heartbeatMs?: number;
   /**
+   * Runs the heartbeat's `beat` every `ms` until the answer is called: an
+   * unref'd interval on the wall clock by default. A test whose devices run in
+   * the home's own process times it on the time that process ran
+   * (`tests/helpers/runningBeat.ts`), since a stall of the process holds its
+   * devices too and is no silence of theirs.
+   */
+  beatEvery?: (beat: () => void, ms: number) => () => void;
+  /**
    * How long the home waits, once a removed device answered for its
    * `unpaired` frame (`removal-notice`), for the device to close the
    * connection itself before the home closes it. Defaults to one second.
@@ -327,6 +336,8 @@ export type ConnectionOptions = {
 export type RunningDeviceVersion = { deviceId: string; role: DeviceRole; version: string | null };
 
 export type HomeConnection = {
+  onWorkSelection?(listener: (deviceId: string) => void): () => void;
+  connectionRtt?(deviceId: string): ConnectionRtt | undefined;
   /** Live hello facts, including views and incompatible work computers; never a cached installation. */
   runningVersions(): RunningDeviceVersion[];
   /** Whether a reachable window can send changes and lists this feature in its hello. */

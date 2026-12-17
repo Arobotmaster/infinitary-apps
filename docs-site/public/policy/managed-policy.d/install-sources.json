@@ -1,0 +1,1 @@
+{ "allowedInstallSources": ["git:github.com/example-org", "npm:@example-org"] }

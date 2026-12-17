@@ -363,7 +363,15 @@ export function resolvePlan(
         // i18n-exempt: served only to the model that declared or files the chain
         refused: `changes names ${change.id}, which the plan card did not declare; it declared ${[...parts.keys(), ...steps.keys()].join(", ")}. A new part needs the captain's word on a card first.`,
       };
-    if (!part && (change.title || change.goal || change.repo || change.kind || change.needs))
+    if (
+      !part &&
+      (change.title ||
+        change.short_title ||
+        change.goal ||
+        change.repo ||
+        change.kind ||
+        change.needs)
+    )
       // i18n-exempt: served only to the model that declared or files the chain
       return {
         refused: `changes may only drop or include step ${change.id}, or replace its outside event.`,
@@ -380,6 +388,7 @@ export function resolvePlan(
       const changed: PlanPart = {
         ...part,
         ...(change.title ? { title: change.title } : {}),
+        ...(change.short_title ? { short_title: change.short_title } : {}),
         ...(change.goal ? { goal: change.goal } : {}),
         ...(change.repo ? { repo: change.repo } : {}),
         ...(change.kind ? { kind: change.kind } : {}),
@@ -387,6 +396,9 @@ export function resolvePlan(
         ...(change.waits_for ? { waits_for: change.waits_for } : {}),
       };
       if (change.waits_for === null) delete changed.waits_for;
+      // A new title without a short title of its own drops the one that named the old title.
+      if (change.title && change.title !== part.title && !change.short_title)
+        delete changed.short_title;
       parts.set(change.id, changed);
     }
   }
@@ -500,6 +512,7 @@ export function carefulFromAnswers(
 /** One part as plan() files it, by the ids its needs already resolved to. */
 export type PlanPartFiling = {
   title: string;
+  shortTitle?: string;
   intent: SpawnIntent;
   repoId?: string;
   parent?: string;
@@ -668,6 +681,7 @@ export function startPlan(
           ];
           const record = deps.file({
             title: part.title,
+            ...(part.short_title ? { shortTitle: part.short_title } : {}),
             intent: {
               goal: part.goal,
               userWords: plan.intent?.userWords ?? "",
@@ -717,7 +731,12 @@ export function startPlan(
           { ...offer, actions: steps, chain: { ...chain, filed: record } },
           true,
         );
-        const stepTasks = stepTasksOf(tasks, planId, offer.offerId);
+        const stepTasks = stepTasksOf(
+          tasks,
+          planId,
+          offer.offerId,
+          new Set(steps.map((step) => step.id)),
+        );
         // The tag wait update_task sets on a filed step, set in the same write.
         for (const step of resolved.steps) {
           const task = stepTasks.get(step.id);
@@ -794,16 +813,25 @@ export function tagWaitWords(expression: string | undefined): string {
   return `a tag${expression ? ` matching ${expression}` : ""} holding that merged work`;
 }
 
-/** The step tasks the plan's offer filed, by step id. */
+/**
+ * The step tasks the plan's offer filed, by step id: only the plan's own
+ * steps, since a step the same card filed at once (`stepsNow`) holds the same
+ * offer and is no step of the approved plan.
+ */
 function stepTasksOf(
   tasks: Pick<TaskService, "listWithRequirementFrom">,
   planId: string,
   offerId: string,
+  stepIds: ReadonlySet<string>,
 ): Map<string, TaskRecord> {
   const out = new Map<string, TaskRecord>();
   for (const row of tasks.listWithRequirementFrom(planId, []))
     for (const requirement of row.delivery?.captainAction?.requirements ?? [])
-      if (requirement.source === planId && requirement.offer === offerId)
+      if (
+        requirement.source === planId &&
+        requirement.offer === offerId &&
+        stepIds.has(requirement.action.id)
+      )
         out.set(requirement.action.id, row);
   return out;
 }

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "github-stand-in-main-in-step",
+      "reason": "Test-only: the GitHub stand-in of the end-to-end tests reports a merge done only once the project's default branch moved, and the chained parts journey gives it a repository of its own; nothing in the app changes."
+    }
+  ]
+}

@@ -1,4 +1,14 @@
 {
+  "automationDaysEveryDay": "Hằng ngày",
+  "automationDaysFridays": "Thứ Sáu hằng tuần",
+  "automationDaysMondays": "Thứ Hai hằng tuần",
+  "automationDaysSaturdays": "Thứ Bảy hằng tuần",
+  "automationDaysSundays": "Chủ Nhật hằng tuần",
+  "automationDaysThursdays": "Thứ Năm hằng tuần",
+  "automationDaysTuesdays": "Thứ Ba hằng tuần",
+  "automationDaysWednesdays": "Thứ Tư hằng tuần",
+  "automationDaysWeekdays": "Các ngày trong tuần",
+  "automationDaysWeekends": "Cuối tuần",
   "automationEventsSkipped": "Sự kiện đã bỏ qua",
   "automationKeptOffer": "Tự động hóa hiện trả lời “{offer}” bằng “{choice}”, không hiện thẻ - {rule}",
   "automationLooksFailing": "Mọi lần kiểm tra sự kiện mới đều thất bại từ {since}, nên không có gì mới đến được thuyền phó của bạn. Tự động hóa sẽ tự chạy lại khi một lần kiểm tra thành công.",
@@ -20,6 +30,7 @@
     "plural": "count",
     "other": "{count} đang tạm dừng"
   },
+  "automationPanelUnreadable": "Hiện không thể đọc các tự động hóa của bạn.",
   "automationPanelUnreadableSummary": "không thể đọc",
   "automationRunAlsoSkipped": "đã bỏ qua {count}",
   "automationRunFound": "Tìm thấy: {words}",
@@ -29,8 +40,25 @@
   },
   "automationRunSkippedState": "Đã bỏ qua",
   "automationScreenedNote": "Không gửi đến thuyền phó của bạn: mô hình quyết định nhận thấy các sự kiện này rõ ràng không đáp ứng điều kiện Chỉ khi của tự động hóa này.",
+  "automationStateCompleted": "Xong",
+  "automationStateDraft": "Bản nháp",
+  "automationStateEnabled": "Đang chạy",
   "automationStateFailing": "Đang thất bại",
+  "automationStatePaused": "Đang tạm dừng",
   "automationWaitsFor": "Chỉ khi",
   "automationWaitsForNote": "Thuyền phó của bạn chỉ xử lý các sự kiện đáp ứng điều kiện này. Khi bộ lọc sự kiện đang bật trong Cài đặt, sự kiện rõ ràng không đáp ứng sẽ bỏ qua thuyền phó của bạn nhưng vẫn được liệt kê trong lịch sử của tự động hóa này.",
-  "automationWaitsForPlaceholder": "Mọi sự kiện"
+  "automationWaitsForPlaceholder": "Mọi sự kiện",
+  "automationWhenDaily": "Hằng ngày lúc {times}",
+  "automationWhenEventUnknown": "Khi có sự kiện xảy ra trong một tích hợp hiện chưa kết nối",
+  "automationWhenEveryHour": "Mỗi giờ",
+  "automationWhenEveryHours": {
+    "plural": "count",
+    "other": "Mỗi {count} giờ"
+  },
+  "automationWhenEveryMinutes": {
+    "plural": "count",
+    "other": "Mỗi {count} phút"
+  },
+  "automationWhenOnce": "Một lần, {date}",
+  "automationWhenWeekly": "{days} lúc {times}"
 }

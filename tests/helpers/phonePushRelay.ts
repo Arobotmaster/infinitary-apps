@@ -163,6 +163,9 @@ export async function startPhonePushRelay(
       pushes,
       letters: boxes.size,
       problems: [...problems],
+      // Each message the relay would have sent an Android phone through FCM, oldest first, which the Android push
+      // journey hands its app as FCM would deliver it.
+      fcm: [...fcm],
     }),
     /** Each message the relay would have sent an Android phone through FCM, oldest first. */
     fcm: () => [...fcm],
@@ -170,4 +173,13 @@ export async function startPhonePushRelay(
     holds: (box: string) => boxes.has(box),
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
+}
+
+/**
+ * Points the home's phone sender at the stand-in relay. The Android Phase 2 gate's journey sends through Infinitary's
+ * live relay, so its runner sets `INFINITARY_LIVE_PUSH_RELAY` and the sender keeps its own address
+ * (docs/android.md, "The Phase 2 gate").
+ */
+export function pointSenderAtRelay(url: string): void {
+  if (process.env.INFINITARY_LIVE_PUSH_RELAY !== "1") process.env.INFINITARY_PUSH_RELAY_URL = url;
 }

@@ -5,7 +5,7 @@ source:
   "#add-a-project":
     "090669ea089c0625"
   "#your-github-gitlab-or-bitbucket-sign-in":
-    "6c6452e7d2e1708f"
+    "aa29f8ec21026628"
   "#several-repositories-in-one-project":
     "32a59e372a5d527f"
   "#move-a-repository-to-another-project":
@@ -17,9 +17,9 @@ source:
   "#focus-on-one-project":
     "063e21dd28f4633a"
   "#how-changes-reach-your-project":
-    "5d43118fa2735990"
+    "0c6be2c8b5eaf323"
   "#settings-from-a-projects-files":
-    "0a8db2ad1713381e"
+    "4ec23274f83c72d3"
   "#the-accounts-a-project-uses":
     "a5e960276b4c3c6e"
   "#remove-a-project":
@@ -92,7 +92,7 @@ Tu inicio de sesión se queda en esta computadora.
 Si un inicio de sesión deja de funcionar, una tarjeta te pide que vuelvas a iniciar sesión.
 El trabajo que lo necesita espera hasta que lo hagas.
 
-En **Ajustes → Integraciones**, abre **Identidad de los commits** en una conexión de GitHub o GitLab para elegir el nombre y el correo de los nuevos commits de las tareas.
+En **Ajustes → Integraciones**, pulsa **Cambiar** en **Confirma como**, debajo de un inicio de sesión en el grupo de una computadora, para elegir el nombre y el correo de las nuevas confirmaciones de las tareas en esa computadora.
 Elige **Usar la configuración de Git** para mantener los valores predeterminados.
 Esto no cambia tu inicio de sesión ni los commits anteriores.
 
@@ -230,7 +230,12 @@ Cuando las comprobaciones de tu proyecto vuelven a escribir sus archivos generad
 Esos archivos conservan la copia del lote, el lote los vuelve a escribir y la descripción de la solicitud de incorporación de cambios del lote los nombra.
 
 **Preguntar antes de fusionar** decide quién fusiona.
-Está activado para un proyecto nuevo, así que el trabajo terminado espera tu palabra.
+Esta opción está activada en los proyectos nuevos.
+Cuando se propone una fusión, el modelo compara la tarjeta y la lista de archivos modificados con tus directrices permanentes, sin leer el contenido del diff.
+Si una directriz permite el cambio, la aplicación fusiona la versión propuesta e indica qué directriz siguió.
+Si pediste decidir tú, la tarjeta espera tu clic.
+Si ninguna directriz decide, se aplica el ajuste del proyecto.
+Si añades o cambias una directriz mientras espera una fusión que otra de tus directrices aprobó, el modelo vuelve a leer esa misma versión: la fusión sigue si una directriz aún la permite y, si no, te espera, y la tarea indica qué directriz cambió.
 Desactívalo, y el trabajo que supera las comprobaciones puede fusionarse sin preguntarte.
 
 **Las fusiones necesitan revisión** se activa sola cuando las reglas del proyecto, o su primera solicitud de incorporación de cambios, muestran que una fusión espera la revisión de una persona, y también puedes activarla o desactivarla tú.
@@ -254,28 +259,10 @@ Cambia la línea y pulsa **Guardar**, o desactiva el interruptor para no incluir
 
 ## Ajustes desde los archivos de un proyecto {#settings-from-a-projects-files}
 
-Un repositorio puede fijar su propio **Alcance**, **Cuidado**, **Exigir comprobaciones en las solicitudes de incorporación de cambios** y **Rama de trabajo** en `.infinitary/settings.json` de su rama predeterminada.
-
-```json
-{
-  "$schema": "https://docs.getinfinitary.com/schemas/project-settings.schema.json",
-  "scope": "The website and its blog.",
-  "rigor": "reviewed",
-  "requireChecks": true,
-  "workingBranch": "staging"
-}
-```
-
-`rigor` es `quick`, `standard` o `reviewed`, para **Rápido**, **Predeterminado** o **Cuidadoso**.
-`workingBranch` nombra la rama a la que va el trabajo nuevo, como hace **Rama de trabajo**, mientras el propio archivo se sigue leyendo de la rama predeterminada.
-
-- Un ajuste que el archivo nombra aparece en la página del proyecto en **Configuración → Proyectos** con el archivo y la versión de la que viene, y solo cambia en el archivo.
-- Un ajuste que el archivo omite sigue siendo tuyo para cambiarlo en Configuración, y quitar un ajuste del archivo devuelve el valor que guardó Configuración.
-- En un proyecto de varios repositorios, cada archivo fija solo su propio repositorio.
-- Un cambio que fusionaste tú surte efecto en cuanto está en la rama predeterminada.
-  Si llega a ella desde la rama de trabajo en un solo commit combinado, espera a **Aplicar** en su lugar.
-  Cualquier otro cambio espera en la página del repositorio con **Antes**, **Después** y **Aplicar**.
-- Las etiquetas, **Adónde van los cambios**, **Preguntar antes de fusionar**, **Tarjetas de decisión** y el límite de coste se quedan en Configuración.
+Un repositorio puede fijar su propio **Alcance**, **Cuidado**, **Exigir comprobaciones en las solicitudes de incorporación de cambios** y **Rama de trabajo** en `.infinitary/settings.json` de su rama predeterminada, para que todos los que trabajan en él los compartan.
+Un ajuste que el archivo nombra aparece en la página del proyecto con el archivo y la versión de la que viene, y solo cambia en el archivo.
+Un cambio que no fusionaste tú espera a **Aplicar** en la página del proyecto.
+Consulta [Archivos del proyecto](/es/project-files/) para ver cada ajuste, un ejemplo y lo que se queda en Configuración.
 
 ## Las cuentas de un proyecto {#the-accounts-a-project-uses}
 

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "gitlab-pipeline-run-again-stands",
+      "kind": "fix",
+      "area": "projects",
+      "title": "On GitLab, a pipeline run again answers for the one it replaced",
+      "body": "When a pipeline is cancelled or fails on GitLab and someone runs a new one for the same version, on the same branch or merge request, the change's checks now read that newest pipeline. Before, the earlier cancelled or failed pipeline still counted, so the change could keep waiting with nothing acting on it after the new pipeline passed. The change's other pipelines still count, and a new pipeline that fails still holds the change.",
+      "noPicture": "No screen changes: the checks on a change's card read passed where they read cancelled or failed before.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

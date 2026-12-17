@@ -90,7 +90,7 @@ The native model is not a session and not a third backend: it sits beside the ad
 The wall clock (`DECIDE_TIMEOUT_MS`, 15 s) bounds the WHOLE call - creating the session as well as its turn - because a Claude session spawns the client and waits out a sign-in in progress first; a session that arrives after the bound is disposed unasked, and one whose abort never settles its turn is not waited for.
 
 **The native model** (`JevDecisionModel`, and `GeminiDecisionModel` below) serves the typed question as its API.
-Both key-based clients share the serving of the question without its abstention, its version stamp, its failure builder, the reading of the bound and the confidence floor (`nativeServing`, `endedBy` and `nativeChoiceAnswer` in `src/core/decisions/decisionModel.ts`), so the rules below cannot drift apart.
+Both key-based clients share the serving of the question with its abstention omitted by default, its version stamp, its failure builder, the reading of the bound and the confidence floor (`nativeServing`, `endedBy` and `nativeChoiceAnswer` in `src/core/decisions/decisionModel.ts`), so the rules below cannot drift apart.
 TypeSafe's Jev and Google's Gemini Decision 1 are the direct-key catalog rows.
 Both direct TypeSafe and provider choice models delegate serialization, reply parsing and cost multiplication to Pi through `src/core/pi/decisionModels.ts`.
 The direct path supplies its private key only to the existing bounded transport; Pi receives an availability marker and no ambient environment.
@@ -102,7 +102,7 @@ Missing usage remains missing, not measured zero.
 **The Gemini model** (`GeminiDecisionModel`, `src/core/decisions/gemini/geminiClient.ts`) is the second native row: Google's Gemini Decision 1 on the person's own Gemini API key.
 Gemini Decision 1 is not integrated with Pi as a provider: Pi 1.10.0 lists no Google classifier and has no Google decisions call, so the key is not an account under Subscriptions, it serves no crew chat, and this client builds the request and reads the reply itself, under the same four rules as Jev's.
 The client is deleted the day Pi ships a Google decisions provider; a Gemini account would then answer decisions through the adapter.
-It posts `{ model, input, questions }` to `https://generativelanguage.googleapis.com/v1beta/decisions` with the key in `x-goog-api-key`; `input` is the question's non-empty facts serialized as one JSON string, because the API takes text rather than an object, and each question is a `choice` with the abstention withheld.
+It posts `{ model, input, questions }` to `https://generativelanguage.googleapis.com/v1beta/decisions` with the key in `x-goog-api-key`; `input` is the question's non-empty facts serialized as one JSON string, because the API takes text rather than an object, and each question is a `choice` with the abstention omitted unless the question explicitly offers it.
 Question ids must match `[A-Za-z0-9_-]{1,64}` and options are 1 to 128 characters, at most 255 a question; anything else fails the call as `invalid-question` or `too-many-options` before a request is made, and a question that is not a choice fails as `unsupported-question`.
 An answer is read only when it is a `choice` naming a served option with a `confidence` in [0, 1]; the abstention is returned below 0.6, and a reply that is anything else is `schema`.
 HTTP 401 and a 400 whose error details give the reason `API_KEY_INVALID` are `key-rejected`; 429 is `rate-limited`; any other 400, a safety block among them, is `rejected`; the rest, 402 (prepay spent) and 403 (a project that still needs verifying or billing) included, are `http-<status>`, passing states the row keeps saying `ready` through while the adapter answers.
@@ -118,7 +118,8 @@ Four rules the client keeps:
   A cancel stops the request itself and is recorded `aborted`; a caller's deadline is `timeout`; a reply past 64 KB is `oversized`, never read to the end;
 - an unrecognised body is `schema`, never an answer (the Grok meter's rule);
 - certainty stays inside, as above;
-- the abstention is **withheld from the model**, so its distribution is over the real options, and the implementation returns the abstention itself below the catalog row's floor (0.6).
+- the merge question explicitly offers `unsure`; other questions withhold their abstention.
+  The client returns the abstention for any answer below the catalog row's floor (0.6).
 
 ## Egress and opt-in
 
@@ -163,7 +164,9 @@ Choosing a provider's model the person has not approved opens the dialog over th
 
 Settings → **Intelligence** (retitled from "Subscriptions" on the captain's Q1 note: the tab holds accounts, the model board and this group, and only some of that is a subscription) → Models → **Decisions**, hint "Efficient decision making" (the captain's words).
 
-One row, by state: `auto · your cheapest slotted model` by default; a named offering when the captain pinned one ("Use a specific model" - naming a model is its own placement, so a premium offering, or one that is not in use, is allowed here as it is everywhere a user names one); `Jev · TypeSafe · on` or `Gemini Decision 1 · Google · on` with `last answer fix · 412 tokens` when the native option is ready; `key rejected · using one of your own models` after the vendor refuses the key (a 401, and for Google a 400 naming `API_KEY_INVALID`).
+One row, by state: `auto · your cheapest slotted model` by default; a named offering when the captain pinned one ("Use a specific model" - naming a model is its own placement, so a premium offering, or one that is not in use, is allowed here as it is everywhere a user names one); `Jev · TypeSafe · on` or `Gemini Decision 1 · Google · on` with `last answer · Task classification: Fix · 412 tokens` when the native option is ready; `key rejected · using one of your own models` after the vendor refuses the key (a 401, and for Google a 400 naming `API_KEY_INVALID`).
+The last answer is the newest call that answered, from whichever use asked: the home keeps the use and every answer of that call in memory until the app quits, and the row names the use and words each answer from the catalog in the window's language (`decisionLastAnswerLine`, `src/shared/decisionAnswerWords.ts`), on a smaller line beneath the answerer line that wraps rather than being cut, such as `last answer · Reader check on cards: sentences too long and opening says what it means · 612 tokens`, never an option id.
+A failed call leaves it as it was (rule 5), and a home that does not send the use (`src/shared/contract-changes/decision-last-use.md`) gets the tokens alone.
 The picker lists the listed models, and a pick binds from the whole signed-in pool, slot or no slot, so every model it offers can answer.
 The row names a pick only while it is the model answering: the view's `pinned` state comes from the same checks the call makes before it picks an account (`AdaptedDecisionModel.pinState`).
 A pick no signed-in account serves reads `chosen model unavailable · using your cheapest slotted model`, and the walk answers in its place; a named custom connection that cannot answer reads `chosen model unavailable · decisions go unanswered`, because it never moves to another account.
@@ -194,12 +197,12 @@ Settings words each row from the catalog in the window's language (`DecisionsGro
 Each entry has a kind:
 
 - `always-on`: Infinitary needs it to work; its switch shows on and locked (task classification).
-- `default-on`: on until the person turns it off (reply checks, which Settings names Propose standing direction, the computer question, the reviewer question, the saved-reset question and the action review).
+- `default-on`: on until the person turns it off (reply checks, which Settings names Propose standing direction, the computer question, the reviewer question, the saved-reset question, the merge question and the action review).
 - `needs-ok`: off until the person agrees to its own disclosure in the consent dialog, once (the event screen, the reader check and requests inside a job, below).
 
 The person's switches are their own settings row, `decision-uses`, holding only the uses they switched.
 `DecisionModels.decide` refuses a use that is off, or that the answering Jev or provider approval predates, with the question's abstention and the reason `use-off`; the person's own models never answer in that model's place.
-Ten uses are listed:
+The listed uses are:
 
 - `kind`, task classification ("The first consumer").
 - `reply-checks`, "Optional reply checks" below.
@@ -218,6 +221,24 @@ Ten uses are listed:
   It is on by default like task classification, whose facts it reads, and asks nothing while no project has a tag.
 - `inside-job`, Screen approval requests: when a crewmate's ordinary add or change in a project would raise a card and its task already holds the person's Allow for this task on adds and changes in another project, the question reads one such yes at a time, its lines and the reason on the card it was given on, and the new request's method, project and path, never its own reason, and answers `inside`, `outside` or `unsure` within one 15-second screening; only `inside` runs the call, once, after the captain's checks are read again (`docs/integrations.md`, "Inside a job you allowed").
   It needs the person's OK because a yes they gave then reaches a request they never saw.
+- `merge`, Merge under your directions: at a merge offer the app compares the card’s account with the status and added and deleted line counts of every changed file, the task’s recorded origin, care and review at the offered version, the person’s words and the applicable standing directions.
+  For an instructed batch rebuild the app measures the offered commit from the batch or practice version it was rebuilt on, excluding other members’ work; an ordinary change is measured against its merge destination.
+  Showing the same version with unchanged card words and facts reuses the recorded answer without another model call or Activity line.
+  An explicit abstention counts as an answer; a timeout or failed call does not, so the next offer tries again.
+  Changing the words or facts asks again; a kept approval waits without sending until that check finishes.
+  Each answer keeps the card's words it read and a hash of each fact apart, so an approval the app took under a direction is asked again at the same version, with those words, once a direction is added, revised or retired or another fact changes, rather than ended (`MergeDirections.recheck`).
+  The approval stands on an answer naming a current, heard direction; any other answer, a timeout or a failed call ends it, so the project setting decides, in words naming each direction added, changed or no longer applying and each other fact that changed (`docs/delivery-rigor.md`, "Changing policy on open work").
+  Activity records each new answer with the offered version and any direction it names.
+  A merge card the app does not merge from itself opens with the answer when a direction leaves the merge to the person or none covers it; an unsure answer, a timeout or a failed call adds nothing to the card.
+  A contributor’s fork review stays with the maintainer and asks no merge question.
+  No patch text goes to the model, and no change category has special standing.
+  Only one current, heard direction from the person can permit the whole change; a contrary requirement to ask keeps the decision on the card.
+  The project setting stands when no direction decides, including after a timeout, failure or turning the use off.
+  `pnpm score:merge` asks the real low-tier Claude adapter about held-out public changes; `--split development` selects the separate tuning cases, and `--out` writes each outcome, including the model’s reply on a miss when one arrived.
+  Precision and recall count correctly attributed merges against all predicted and expected merges respectively; F1 combines them, and accuracy requires the exact option and direction.
+  Disposition accuracy counts how often the resulting merge or wait matches the expected disposition, regardless of the option's spelling.
+  Failed calls count as misses for exact-option accuracy.
+  The scorer reports a wrong merge even when it came from a project fallback rather than an explicit model grant.
 - `action-review`, Review crew actions: under Automatic review, each crewmate command, web request and edit outside its working copy is asked `allow` or a block, reading the call, the task's goal, the captain's own words, the crewmate's newest work and the organization's review rules; anything but `allow` within 20 seconds stops the call (`docs/action-gate.md`, "The reviewer").
   It is on by default because it asks only in the mode the person or their administrator chose for this review; turned off, every call it would read is stopped.
 
@@ -407,7 +428,7 @@ Returning to auto preserves consent and the pick may be restored without a secon
 Signing out hides the provider's choice and uses the adapter; signing in restores it.
 A fresh installation has neither pick nor consent and sends no decision call.
 
-`ProviderDecisionModel` withholds the abstention and requires a recognized choice plus a finite confidence in [0, 1].
+`ProviderDecisionModel` withholds the abstention unless the question explicitly offers it and requires a recognized choice plus a finite confidence in [0, 1].
 Below 0.6 it returns the consumer's abstention; missing confidence, malformed answers, refusals, errors, no credit and rate limits use the existing adapter fallback, with the reason in the task record, never a card.
 Runtime construction and the request together are bounded to 15 seconds and honor caller cancellation.
 A reply past 64 KB, an answer or a refusal, is `oversized` and the adapter answers, as for Jev.

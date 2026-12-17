@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "long-check-request-replacement",
+      "reason": "The project's own phone and Android check requests now replace an older request of the same selection through a shared step instead of a concurrency group named for the selection, so a request naming many parts starts its jobs; this changes only how the project is checked, nothing in the app."
+    }
+  ]
+}

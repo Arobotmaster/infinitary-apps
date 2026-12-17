@@ -10,6 +10,7 @@ import type { SystemPackageKind } from "@shared/workUpdate";
 import type { WebSocket } from "ws";
 import type { HomeLinkOptions, HomeLinkState } from "../devices/homeLink";
 import type { MoveDeps } from "../folderMove/move";
+import type { HomeAtLogin } from "../homeMove/arriving";
 import type { ReachDial } from "../homeMove/reach";
 import type { FreeBytes } from "../homeMove/space";
 import type { HostCapabilities, HostChildSpawner, HostKeychain, HostNotifications } from "../host";
@@ -279,6 +280,12 @@ export type StartHelperOptions = {
   /** How long a copy an update kept has to reach the home before it goes back; the update's wait unless a test says. */
   trialSeconds?: number;
   /**
+   * The installed package's program a kept AppImage goes back to when it
+   * loses its sandbox (`giveWayBackToPackage`); the Linux packages' own
+   * unless a test says.
+   */
+  packageProgram?: string;
+  /**
    * How the one-time move runs here when the home sends an app that keeps
    * its work in another folder (`updateHere`); this computer's own unless a
    * test stands in its own.
@@ -304,6 +311,8 @@ export type StartHelperOptions = {
    * started; a computer that cannot start one takes no move.
    */
   startHome?: () => Promise<boolean>;
+  /** Start at login for that first mate, which a move sets as the captain chose; absent where nothing starts one. */
+  homeAtLogin?: HomeAtLogin;
   /** Where a first mate here would answer; this computer's own offered addresses unless a test says. */
   homeAddresses?: () => string[];
   /** This user's home folder, where a moved first mate's projects and Claude conversations land; the real one unless a test says. */

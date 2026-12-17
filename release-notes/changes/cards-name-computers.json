@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "cards-name-computers",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Cards from your first mate and crew name each computer",
+      "body": "When you use another computer's window or your phone, cards, replies and reports from your first mate and crew now call each computer by its own name. Before, they could say \"this computer\" or \"here\" for the computer where your first mate lives, which read as the computer in front of you.",
+      "noPicture": "The cards look as before; only the words that name a computer differ.",
+      "noDocsSite": "No docs site page says how your first mate words a computer's name on a card.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

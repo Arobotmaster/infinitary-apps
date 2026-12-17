@@ -1,6 +1,6 @@
 import { readFile, readlink } from "node:fs/promises";
 import type { ProgramOutcome } from "@shared/leftoverPrograms";
-import { RESOURCE_READ_TIMEOUT_MS } from "@shared/resources";
+import { RESOURCE_READ_TIMEOUT_MS } from "@shared/resourceReadTimeout";
 import { cutText } from "@shared/textCut";
 import { hostPlatform } from "../platform";
 import { procOpenFiles, procPids, readLsof } from "./openFiles";

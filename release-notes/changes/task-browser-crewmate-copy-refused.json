@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "task-browser-crewmate-copy-refused",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A site no longer writes to your clipboard while a crewmate drives its browser",
+      "body": "While a crewmate drives a task's browser, a site's copy button puts nothing on your clipboard, also while you hold another browser on the same site. After you take control, a site's copy button works as before.",
+      "noPicture": "The view looks as it did; what changes is whether a site's copy reaches the clipboard, which a still of the view cannot show.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

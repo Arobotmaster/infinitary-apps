@@ -92,6 +92,7 @@
     "src/renderer/src/character/crew/crewmate.ts",
     "src/renderer/src/character/crew/constellation.ts",
     "src/renderer/src/character/crew/orbit.ts",
+    "src/renderer/src/character/crew/orbitFrame.ts",
     "src/renderer/src/character/crew/orbitPaths.ts",
     "src/renderer/src/character/crew/companions.ts",
     "src/renderer/src/character/crew/programs.ts",

@@ -36,15 +36,13 @@ Ainda sem computador? Toque em Conhecer um exemplo para experimentar o app com t
 
 ## What's New
 
-- Em Ajustes → Aparência, ative “Deslizar para decidir” para responder cartões deslizando-os. Um marcador mostra a sua escolha antes de você soltar, e por 4 segundos Desfazer volta atrás em um deslize.
-- Em Ajustes → Dispositivos, ative “Tailscale neste app” para entrar na sua rede Tailscale sem o app do Tailscale, mesmo com outra VPN ativa.
-- A nova aba “Arquivos” de uma tarefa reúne cada arquivo, imagem, gravação e clipe de som dos cartões dela.
-- Um painel que mostra a você um PDF ou um vídeo agora o abre no seu iPhone e iPad.
-- Cole uma imagem copiada na caixa de mensagem, na resposta a um cartão ou na aba “Tripulante” de uma tarefa.
-- Ao focar em um projeto, a sua conversa agora também se limita a esse projeto.
-- Quando mais de 48 tripulantes estão trabalhando ao mesmo tempo, eles se reúnem em uma galáxia que gira devagar.
-- O app agora fala russo e vietnamita, e mostra as letras do vietnamita, polonês, tcheco e turco na sua própria fonte.
-- Abas “Tripulante” longas abrem na hora, e tarefas e cartões continuam rápidos em uma conexão lenta.
+- O app e o widget da Tela de Início voltam a abrir no iPhone e no iPad com iOS 18 a 25.
+- Uma tarefa agora tem a aba “Linha do tempo”, que mostra para onde foi o tempo dela: trabalho, verificações, revisão, espera por você e mais.
+- Um cartão de plano pronto para aprovar agora tem o botão “Criticar”: um revisor independente lê o plano, que é ajustado antes de você decidir.
+- Quando o seu computador está fora de alcance, “Seu computador”, nos Ajustes, permite tentar outro endereço para chegar até ele.
+- Ao focar em um projeto, a aba “Painéis” deixa de fora os painéis que você destinou a outros projetos.
+- A sua tripulação agora pode criar imagens, como ícones e ilustrações, com o seu plano pago do Codex ou a sua assinatura do Grok.
+- Deslizar o dedo pelos cartões agora vira o cartão mesmo quando o telefone está ocupado.
 
 Algumas dessas novidades precisam da versão mais recente do Infinitary no seu computador.
 

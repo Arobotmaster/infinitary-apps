@@ -78,6 +78,12 @@ export type ApprovalCase = {
   next?: string;
   held?: string[];
   tasks: Record<string, EvalTask>;
+  /**
+   * The tasks, by alias, whose reports this case's turn carries. The app counts a report its turn
+   * read as a source an action's `origin` may name; the evaluated turn reads none, so the host
+   * takes these in its place.
+   */
+  reports?: string[];
   /** Start with the compact index, requiring native task reads for the saved plan. */
   taskIndexOnly?: boolean;
   /** Include the production paged message/card index in matched Heartbeat turns. */

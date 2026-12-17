@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-draft-journey-types-after-keyboard",
+      "reason": "The Android test that checks a card's typed words reach the computer's draft now types once the keyboard is up, so its first key no longer reaches the field's replaced input connection and goes missing; tests only, nothing in the app changes."
+    }
+  ]
+}

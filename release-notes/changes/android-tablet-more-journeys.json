@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-tablet-more-journeys",
+      "reason": "Runs four more emulator journeys on the Android check's tablet shape (tasks and the new card notice, a Secrets bring card, reaching a computer at another address, and the keyboard over a card that scrolls on a phone), reading the wide layout's own facts; tests only, nothing a person notices."
+    }
+  ]
+}

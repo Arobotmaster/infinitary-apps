@@ -273,14 +273,25 @@ jobs:
         env:
           MAIN: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
         run: bash scripts/languages-on-main.sh "$MAIN"
-      - name: Set up Go for Tailscale helper tests
+      - name: Find Tailscale helper changes
+        id: tailscale-paths
         if: ${{ steps.base.outputs.batch == '' }}
+        run: |
+          # A plain request checks the selected commit against its first parent.
+          changed=$(git diff --name-only --no-renames "${CHANGE_BASE:-HEAD^1}" HEAD -- \
+            tailscale-helper/ scripts/generate-tailscale-licenses.ts \
+            android/app/src/main/assets/licenses/tailscale-NOTICE.txt)
+          if [ -n "$changed" ]; then
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Set up Go for Tailscale helper tests
+        if: ${{ steps.tailscale-paths.outputs.run == 'true' }}
         uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b
         with:
           go-version-file: tailscale-helper/go.mod
           cache-dependency-path: tailscale-helper/go.sum
       - name: Test built-in Tailscale helper
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.tailscale-paths.outputs.run == 'true' }}
         run: (cd tailscale-helper && GOTOOLCHAIN=auto go test -v -tags ts_omit_logtail -count=1 ./...) && node scripts/generate-tailscale-licenses.ts --check
       # The adherence lint caught nothing on 372 pull request runs (INF-2915's
       # plan), so it runs on a request, as main's check does, and before each
@@ -653,7 +664,10 @@ jobs:
   # of `code-checks` (typecheck, lint, languages and Tailscale Go tests).
   # Posts "Journeys the change requests" success here when an earlier proof
   # still holds; otherwise names the list to `journeys` and `hold-for-journeys`
-  # (scripts/journey-status.ts; docs/testing.md, "What a task branch requests").
+  # (scripts/journey-status.ts; docs/testing.md, "What a task branch requests"),
+  # and chooses and places them from this same install, so journeys.yml's
+  # call skips its own chooser's checkout and install (INF-14129's velocity
+  # review, the captain's pick).
   # A branch the base step leaves to the batch's run, a held batch's fix or a
   # told rebuild, skips after its base step and requests none.
   journeys-list:
@@ -678,6 +692,9 @@ jobs:
       journeys-platforms: ${{ steps.journeys.outputs.platforms }}
       journeys-mac-once: ${{ steps.journeys.outputs.mac-once }}
       journeys-base: ${{ steps.journeys.outputs.base }}
+      # The choose-journeys action's placement, which journeys.yml runs in
+      # place of its chooser.
+      journeys-placement: ${{ steps.place.outputs.placement }}
     steps:
       # The code checks' two checkout steps, which say why.
       - *pull-request-checkout
@@ -710,6 +727,17 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/journey-status.ts branch --base "$CHANGE_BASE"
+      # journeys.yml's own chooser's steps, on the list above, with the inputs
+      # the `journeys` job's call passes it.
+      - id: place
+        if: ${{ steps.journeys.outputs.hold != '' }}
+        uses: ./.github/actions/choose-journeys
+        with:
+          files: ${{ steps.journeys.outputs.files }}
+          platforms: ${{ steps.journeys.outputs.platforms }}
+          every-on-mac: ${{ steps.journeys.outputs.mac-once }}
+          base: ${{ steps.journeys.outputs.base }}
+          hosted-timings: ${{ !vars.LINUX_RUNNER && !fromJSON(vars.LINUX_QUEUES || '{}').journeys }}
 
   # The journeys the change's chooser lists, run beside the branch check's
   # own jobs once journeys-list has read the list, so they no longer wait for
@@ -717,9 +745,9 @@ jobs:
   # It is journeys.yml's own request: its last job posts "Journeys the change
   # requests" success when the run holds the whole list.
   # It runs only when no earlier proof holds (the list output is empty then).
-  # It passes the base journeys-list measured the change from, so its
-  # chooser reads the same list on a branch built on a batch's or practice
-  # version, which is not where the branch left main.
+  # It passes the base journeys-list measured the change from, and the
+  # placement journeys-list chose from that list, which its own chooser
+  # skips for.
   # The permissions are the called workflow's asks, which GitHub refuses a call
   # to fall short of, as contributors.yml's call.
   journeys:
@@ -739,6 +767,7 @@ jobs:
       platforms: ${{ needs.journeys-list.outputs.journeys-platforms }}
       mac_once: ${{ needs.journeys-list.outputs.journeys-mac-once == 'true' }}
       change_base: ${{ needs.journeys-list.outputs.journeys-base }}
+      placement: ${{ needs.journeys-list.outputs.journeys-placement }}
 
   # Cancels the running journeys call when code-checks fails, by entering its
   # concurrency group with cancel-in-progress (as contributor-stop.yml cancels

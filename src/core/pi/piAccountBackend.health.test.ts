@@ -10,7 +10,7 @@ import { PiAccountBackend } from "./piAccountBackend";
  * the sign-in's own availability pass, Pi dropped the sign-in's result until
  * that catalog pass landed: the read found the runtime's snapshot without the
  * key just stored, and a new Grok account read as needing to sign in again
- * (seen as a failed first mate account change in `core.projects.test.ts`).
+ * (seen as a failed first mate account change in `core.intelligence.test.ts`).
  * That ordering is a race, so this builds the same lag without one: a second
  * runtime signs in to the store after the first runtime's last pass.
  */

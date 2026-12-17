@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "resource-feed-one-round",
+      "kind": "fix",
+      "area": "other",
+      "title": "The app no longer slows down over a long day of crew work",
+      "body": "Each time a crewmate's heavy run, such as a test suite, finished on this computer, the app could start one more copy of its two-second check of your computers' processor and memory, and every copy kept running until the app restarted. After hours of crew work this took more and more of the app's time, and the app paused more often. The check now runs once every two seconds however many runs finish.",
+      "noPicture": "Nothing on screen changes: the app pauses less often during long crew work.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

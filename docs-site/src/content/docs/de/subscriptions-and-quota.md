@@ -9,7 +9,7 @@ source:
   "#more-than-one-claude-subscription":
     "4d8701f23ec98b6f"
   "#your-google-ai-plan-through-antigravity":
-    "0a5175a6617a3ed8"
+    "477c93a7179ac950"
   "#read-your-plans-allowance":
     "1ec09ec4907e7315"
   "#claude-code-access-through-a-hub":
@@ -17,9 +17,11 @@ source:
   "#amazon-bedrock-through-your-organization":
     "7018e53e6dc805ec"
   "#choose-which-account-does-what":
-    "8049cabb52c45143"
+    "6a1e6a723f6a7bfc"
   "#new-models":
     "b1f2cf4c64080fe7"
+  "#crew-speed":
+    "5ecb43eed8fed359"
   "#when-an-allowance-runs-out":
     "16dffff33b0481de"
   "#saved-codex-resets":
@@ -46,6 +48,8 @@ source:
     "10c7499e6c2c21a0"
   "#image-generation":
     "c71828a1d99f3fb1"
+  "#live-voice":
+    "8437309c70e55224"
   "#long-conversations":
     "f756a03c1df3f4c5"
 title: Abos und Kontingent
@@ -133,7 +137,7 @@ Jeder Computer verbindet ein Antigravity-Konto, das dein eigener Google-AI-Tarif
 Um ein anderes Google-Konto zu nutzen, melde Antigravity CLI auf dem Computer mit diesem Konto an; Infinitary folgt ihm.
 Beende vorher alle Antigravity-Arbeit auf diesem Computer, denn ein laufendes Antigravity CLI kann das vorherige Konto zurückschreiben.
 Hattest du auf einem Computer mehr als ein Antigravity-Konto verbunden, behält Infinitary das aktive, entfernt die anderen, löscht die Antigravity-Anmeldungen, die es gespeichert hatte, und eine Karte sagt das.
-Infinitary fragt Antigravity beim Start, alle paar Stunden und wenn du in den Einstellungen **Intelligenz** öffnest, welche Gemini-Modelle dein Tarif anbietet, ohne eine Nachricht zu senden, sodass ein Modell, das Google deinem Tarif hinzufügt, von selbst erscheint.
+Infinitary fragt Antigravity direkt nach deiner Anmeldung, beim Start, alle paar Stunden und wenn du in den Einstellungen **Intelligenz** öffnest, welche Gemini-Modelle dein Tarif anbietet, ohne eine Nachricht zu senden, sodass ein Modell, das Google deinem Tarif hinzufügt, von selbst erscheint.
 Die Orchestrator-Modelle von Antigravity werden ausgelassen, weil sie nur in Antigravity funktionieren.
 Sein Kontingent wird alle fünf Minuten gelesen, solange deine Crew damit arbeitet, und wenn du **Intelligenz** öffnest oder auf **Aktualisieren** drückst.
 
@@ -205,6 +209,7 @@ Seine Einstellungen stehen oben, jede mit einem Schalter, der zeigt, ob sie an i
 - **Pausiert** hält alle Arbeit auf diesem Konto an, solange sein Schalter an ist.
 - **Verwenden für** legt fest, welche Projekte dieses Konto nutzen dürfen: **Alle Projekte**, die Voreinstellung, oder **Ausgewählte Projekte**, die du in einer Liste unter der Zeile ankreuzt.
   Ein eingeschränktes Konto zeigt, wie viele es sind, etwa **2 Projekte**.
+  Suche nach dem Namen oder Schlüssel eines Projekts, oder nimm **Alle angezeigten auswählen**.
 - **Trennen** entfernt das Konto aus Infinitary.
 
 Die Arbeit eines Projekts nutzt nur Konten mit **Alle Projekte** oder solche, die das Projekt nennen, auf diesem Computer und auf deinen anderen Computern.
@@ -222,6 +227,19 @@ Eine Prüfung sendet keinen Prompt und verbraucht daher nichts von deinem Kontin
 Amazon Bedrock und Verbindungen über eine eigene API werden so nicht geprüft.
 Um ein Konto sofort zu prüfen, öffne sein Menü **⋯** und wähle **Nach neuen Modellen suchen**.
 Das verbraucht kein Kontingent, und die Zeile sagt danach **Gerade geprüft** oder warum die Prüfung nicht laufen konnte.
+
+## Crew-Tempo {#crew-speed}
+
+Codex- und Grok-Modelle können deine Crew gegen höhere Kosten schneller arbeiten lassen.
+Wähle in **Modelle** ein Codex- oder Grok-Modell und dann sein **Crew-Tempo**: **Standard**, die Voreinstellung, oder ein schnelleres Tempo.
+Du kannst deinen ersten Offizier auch bitten, das Tempo für eine einzelne Aufgabe zu ändern.
+Crew-Arbeit und ihre Gesprächszusammenfassungen nutzen die Wahl; dein erster Offizier und Entscheidungen bleiben bei **Standard**.
+
+- **Codex** bietet **Fast** und **Ultrafast**. Fast verbraucht das 2,5-Fache des Kontingents deines Tarifs oder das 2-Fache gekaufter Credits, Ultrafast das 8- oder 6-Fache.
+- **Grok** bietet **Fast**, das Grok um bevorzugte Bearbeitung auf demselben Modell bittet. Grok berechnet dafür das 2-Fache seines Tokenpreises, und mit einem Grok-Abo kann es auf Grok 4.5 bis 4.7 etwa das 6-Fache der wöchentlichen Credits von **Standard** verbrauchen, auf anderen Modellen das 2-Fache.
+
+Jede Antwort von Grok nennt das Tempo, mit dem sie bearbeitet wurde, und das Feld des Modells zeigt, welches Tempo Grok am letzten Tag zuletzt geliefert hat.
+Ist das gewählte Tempo nicht verfügbar, nutzt die Aufgabe **Standard** auf demselben Modell und Konto und erklärt den Grund in ihrer Aktivität.
 
 ## Wenn ein Kontingent aufgebraucht ist {#when-an-allowance-runs-out}
 
@@ -414,6 +432,21 @@ Codex-Free-Tarife erstellen keine Bilder, und ist das Kontingent eines Tarifs au
 Deine Crew erstellt Grok-Bilder nur, solange die Grok-Anzeige noch geteiltes Guthaben zeigt.
 Schalte einen Schalter aus, und deine Crew erstellt damit keine Bilder.
 Tab erreicht jeden Schalter, und die Leertaste schaltet ihn ein oder aus.
+
+## Live-Sprache {#live-voice}
+
+Unter **Intelligenz** endet **Modelle** mit **Live-Sprache**: dem Modell, in dem dein erster Offizier spricht, wenn du ihn anrufst.
+Es listet jedes Live-Sprachmodell, das deine Anmeldungen erreichen:
+
+- **Grok Voice** erscheint, solange auf diesem Computer ein Grok-Abo verbunden ist, und jeder Anruf zählt auf dessen Kontingent.
+- Live-Modelle von **Gemini** erscheinen, sobald du mit **Gemini-Schlüssel hinzufügen** im Menü der Zeile einen Gemini-API-Schlüssel hinzufügst. Infinitary bewahrt den Schlüssel in [Geheimnisse](/de/secrets/) auf und listet die Live-Modelle, die Google diesem Schlüssel anbietet. Google rechnet jeden Anruf über das Konto des Schlüssels ab.
+
+Wähl im Menü der Zeile **Live-Sprachmodelle** und such eines aus.
+Wählst du zum ersten Mal ein Modell von Grok oder von Google, sagt ein Bestätigungsbildschirm, was ein Anruf sendet und was er kostet, und **Einschalten** akzeptiert ihn.
+Infinitary führt dann einen kurzen Testanruf mit festen Worten und behält das Modell nur, wenn es sowohl gesprochen als auch darum gebeten hat, etwas zu tun.
+Schlägt der Testanruf fehl, sagt die Zeile, warum, und behält das Modell, das du hattest.
+**Anrufe ausschalten** im selben Menü vergisst die Auswahl.
+Was ein Anruf verbraucht, wie sein Anbieter es meldet, zählt unter **Nutzung** wie die Arbeit deiner Crew.
 
 ## Lange Unterhaltungen {#long-conversations}
 

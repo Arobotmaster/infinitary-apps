@@ -1,5 +1,5 @@
 import { generateKeyPairSync, verify } from "node:crypto";
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -188,6 +188,7 @@ describe("the Play listing under packaging/play-store", () => {
       fr: "fr-FR",
       ja: "ja-JP",
       ko: "ko-KR",
+      pl: "pl-PL",
       "pt-BR": "pt-BR",
       ru: "ru-RU",
       vi: "vi",
@@ -201,23 +202,42 @@ describe("the Play listing under packaging/play-store", () => {
     );
   });
 
-  it("refuses a move while the listing has fewer than two phone screenshots", () => {
-    expect(listingFindings("packaging/play-store", { forMove: true })).toEqual([
-      "The listing has 0 phone screenshots; Play shows testers a listing only with at least 2.",
-    ]);
+  it("refuses a move when the built-in sample pictures have not been captured", () => {
+    const findings = listingFindings("packaging/play-store", { forMove: true });
+    expect(findings.filter((line) => line.includes("phone-screenshots"))).toEqual(
+      LISTING_LOCALES.map((locale) => `${locale} has 0 phone-screenshots; the listing needs 8.`),
+    );
+    expect(findings.filter((line) => line.includes("foldable-screenshots"))).toEqual(
+      LISTING_LOCALES.map((locale) => `${locale} has 0 foldable-screenshots; the listing needs 3.`),
+    );
+    expect(findings.filter((line) => line.includes("ten-inch-screenshots"))).toEqual(
+      LISTING_LOCALES.map((locale) => `${locale} has 0 ten-inch-screenshots; the listing needs 4.`),
+    );
   });
 
   it("counts characters as people see them and refuses words past Play's limit", () => {
     const root = mkdtempSync(join(tmpdir(), "play-listing-"));
     try {
       cpSync("packaging/play-store/listings", join(root, "listings"), { recursive: true });
-      // 30 Japanese characters are 30 to Play, though UTF-8 takes 90 bytes for them.
-      writeFileSync(join(root, "listings/ja-JP/title.txt"), "あ".repeat(30));
-      expect(listingFindings(root, { forMove: false })).toEqual([]);
-      writeFileSync(join(root, "listings/ja-JP/title.txt"), "あ".repeat(31));
-      expect(listingFindings(root, { forMove: false })).toEqual([
-        "ja-JP's title.txt has 31 characters; Play takes 1 to 30.",
-      ]);
+      // The Play limit is in characters, not bytes. Check each field in each locale at and just over its limit.
+      for (const locale of LISTING_LOCALES) {
+        for (const [file, limit] of [
+          ["title.txt", 30],
+          ["short-description.txt", 80],
+          ["full-description.txt", 4000],
+        ] as const) {
+          const path = join(root, "listings", locale, file);
+          const original = readFileSync(path);
+          const letter = locale === "ja-JP" ? "あ" : "a";
+          writeFileSync(path, letter.repeat(limit));
+          expect(listingFindings(root, { forMove: false })).toEqual([]);
+          writeFileSync(path, letter.repeat(limit + 1));
+          expect(listingFindings(root, { forMove: false })).toEqual([
+            `${locale}'s ${file} has ${limit + 1} characters; Play takes 1 to ${limit}.`,
+          ]);
+          writeFileSync(path, original);
+        }
+      }
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

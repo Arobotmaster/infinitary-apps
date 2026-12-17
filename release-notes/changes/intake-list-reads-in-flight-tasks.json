@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-list-reads-in-flight-tasks",
+      "reason": "Internal: the project's outside intake list script now reads the saved task record answers for the items already in flight, from live drafts and asks follow-ups and the picks and send tasks, and refuses to list batches until those reads are saved; it changes how this repository answers outside issues, not the app."
+    }
+  ]
+}

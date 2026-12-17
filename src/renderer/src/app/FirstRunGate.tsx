@@ -13,10 +13,12 @@ import {
 } from "../accounts/ConnectChips";
 import { SignInStep } from "../accounts/SignInStep";
 import {
+  abandonAccountAdd,
   answeredSignInPrompt,
   lastSignInNotice,
   runAccountAdd,
   runningAdd,
+  SignInNoAnswer,
   subscribeSignInFlight,
 } from "../accounts/signInFlight";
 import { codeRanOut } from "../accounts/signInFlow";
@@ -127,6 +129,12 @@ export function FirstRunGate() {
   const [prompt, setPrompt] = useState<AuthPromptView | null>(null);
   const [notice, setNotice] = useState<AuthNotice | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A sign-in that never sent its first step ends in words, with Try again.
+  const [unanswered, setUnanswered] = useState<{
+    provider: ProviderView;
+    type: "oauth" | "api_key";
+    host: string | undefined;
+  } | null>(null);
 
   const refresh = useCallback(() => {
     void window.infinitary.auth
@@ -169,6 +177,7 @@ export function FirstRunGate() {
   const start = (provider: ProviderView, type: "oauth" | "api_key", host?: string) => {
     setMethodChoice(null);
     setExpired(null);
+    setUnanswered(null);
     setBusyProviderId(provider.id);
     setError(null);
     setNotice(null);
@@ -189,6 +198,7 @@ export function FirstRunGate() {
         if (cancelled.current) return;
         if (codeRanOut(lastSignInNotice(provider.id), Date.now())) setExpired(provider);
         else setError(caught instanceof Error ? caught.message : String(caught));
+        if (caught instanceof SignInNoAnswer) setUnanswered({ provider, type, host });
       })
       .finally(() => {
         setBusyProviderId(null);
@@ -206,6 +216,7 @@ export function FirstRunGate() {
   };
   const cancel = () => {
     cancelled.current = true;
+    if (busyProviderId) abandonAccountAdd(busyProviderId);
     void window.infinitary.auth.cancel().catch(() => {});
   };
 
@@ -429,14 +440,29 @@ export function FirstRunGate() {
           />
         )}
         {connecting && connectingName && !methodChoice && !prompt && !notice && !expired && (
-          <p className="fm-gate-sub" data-connecting={connectingName}>
-            {m.shellGateConnecting({ name: connectingName })}
-          </p>
+          <>
+            <p className="fm-gate-sub" data-connecting={connectingName}>
+              {m.shellGateConnecting({ name: connectingName })}
+            </p>
+            <Button variant="ghost" size="sm" data-connecting-cancel="" onClick={cancel}>
+              {m.accountsConnectCancel()}
+            </Button>
+          </>
         )}
         {error && (
           <p role="alert" className="fm-gate-error">
             {error}
           </p>
+        )}
+        {error && unanswered && !connecting && (
+          <Button
+            variant="secondary"
+            size="sm"
+            data-gate-try-again={unanswered.provider.id}
+            onClick={() => start(unanswered.provider, unanswered.type, unanswered.host)}
+          >
+            {m.settingsForgeTryAgain()}
+          </Button>
         )}
         {methodChoice && (
           <AuthMethodChoice

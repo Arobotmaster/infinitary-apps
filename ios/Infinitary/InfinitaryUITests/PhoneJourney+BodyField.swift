@@ -6,7 +6,9 @@ import XCTest
 /// decision whose text box sits at the end of a longer body. Completion: with the keyboard up on the input, the input lies
 /// wholly inside the card's visible scroller, below the bar and above the keyboard's drawn top and the message box, and
 /// keeps the keyboard's focus; typed words show in it. On an iPhone on its side, where the room left is shorter than the
-/// box, the box fills that room with its middle, where its line types, inside it. INF-3468: with the keyboard up the box
+/// box, the box fills that room with its middle, where its line types, inside it; INF-13746: the card reaches the keyboard
+/// there and the box's middle sits in the room's middle, which failed when the card stopped 8 points short of the
+/// keyboard and cut that line at its foot. INF-3468: with the keyboard up the box
 /// keeps 16 points above the visible card's foot where the room holds it, and the pager and message box step aside, back
 /// once the keyboard closes. It fails when the body's page slides inside its own web view or
 /// when the card's scroller leaves the field under its foot, as both did before. A marked (`holdsPlace`) card arriving
@@ -144,6 +146,17 @@ extension PhoneJourney {
             // An iPhone on its side leaves less room than the box is tall: the box fills it, its typing line in the middle.
             if f.minY > top + 0.5 || f.maxY < foot - 0.5 || f.midY < top || f.midY > foot {
                 problems.append(String(format: "the room is %.0f pt, shorter than the box, and the box does not fill it with its middle inside", foot - top))
+            }
+            // INF-13746: the keyboard and WebKit's form bar leave about 23 points under the bar there, so the card reaches
+            // the keyboard rather than stopping 8 points above it, and the box's middle, where its words type, sits in the
+            // room's middle; stopping short left 15 points and cut that line at the card's foot.
+            if keyboardExpected {
+                if let scroll, scroll.frame.maxY < keyTop - 0.5 {
+                    problems.append(String(format: "the card's foot is %.0f pt above the keyboard, cutting the room its words type in", keyTop - scroll.frame.maxY))
+                }
+                if abs(f.midY - (top + foot) / 2) > 3 {
+                    problems.append(String(format: "the box's middle, where its words type, is %.0f pt from the room's middle", f.midY - (top + foot) / 2))
+                }
             }
         } else {
             if f.minY < top - 0.5 { problems.append(String(format: "its top is %.0f pt above the visible card's top", top - f.minY)) }

@@ -246,6 +246,37 @@ describe("the record's attention sentence", () => {
       expect(say(task({ ...runs, ...parts }))?.title).toBe("Its 2 parts do the work");
   });
 
+  // INF-13436's review, the captain's answer "Count the work under finished parts in the sentence
+  // too": the sentence names the work the status word reads, a build under an answered plan included.
+  it("counts the open work under a parent's finished parts beside its open parts", () => {
+    const parent = { status: "open", activity: null, startPolicy: "on-request" } as const;
+    const plan = task({ key: "DEMO-43", status: "done", activity: null, closedReason: "answered" });
+    const backlog = task({ key: "DEMO-44", ...parent });
+    const build = task({ key: "DEMO-47" });
+    const review = task({ key: "DEMO-48", activity: "idle", waitingCardId: "card" });
+    const queued = task({ key: "DEMO-49", status: "open", activity: null });
+    const of = (parts: TaskDetail[], partsUnderFinished: TaskDetail[]) =>
+      say(
+        task({
+          ...parent,
+          children: { total: parts.length, closed: 1 },
+          parts,
+          partsUnderFinished,
+        }),
+      );
+    expect(of([plan, backlog], [build, review, queued])).toMatchObject({
+      title: "Waiting for 1 of its 2 parts",
+      guidance:
+        "1 in your backlog. Under its finished parts: 1 waiting on you, 1 working and 1 queued. This task closes by itself once its parts close.",
+    });
+    expect(of([plan], [build])).toMatchObject({
+      title: "Waiting for the work under its finished parts",
+      guidance: "Under its finished parts: 1 working.",
+    });
+    // An older home sends no work under finished parts: the open part alone speaks, as before.
+    expect(of([plan, backlog], [])?.title).toBe("Its last part waits for your Start");
+  });
+
   // INF-6805's plan, piece 2: "The order is Waiting on you, Interrupted, Working, Starting, Idle,
   // Queued, Backlog", for a parent that never runs.
   it("gives a parent that never runs its open parts' most pressing status", () => {

@@ -141,6 +141,9 @@ export function integrationEventLabel(
 const APP_EVENT_LABELS: Record<string, (() => string) | undefined> = {
   "tasks/task_closed": m.settingsAutomationEventTaskClosed,
   "github/release_published": m.settingsAutomationEventReleasePublished,
+  "github/workflow_run_failed": m.settingsAutomationEventWorkflowRunFailed,
+  "github/workflow_run_finished": m.settingsAutomationEventWorkflowRunFinished,
+  "github/workflow_run_succeeded": m.settingsAutomationEventWorkflowRunSucceeded,
   "tasks/task_tagged": m.settingsAutomationEventTaskTagged,
   "mcp/thread_replied": m.settingsAutomationEventSlackThreadReplied,
   "mcp/message_posted": m.settingsAutomationEventSlackMessagePosted,
@@ -153,8 +156,17 @@ const APP_EVENT_LABELS: Record<string, (() => string) | undefined> = {
  */
 const FILTER_LABELS: Record<string, (() => string) | undefined> = {
   "google/message_received/search": m.settingsAutomationFilterGmailSearch,
-  "github/release_published/repository": m.settingsAutomationFilterReleaseRepository,
+  "github/release_published/repository": m.settingsAutomationFilterRepository,
   "github/release_published/at_least": m.settingsAutomationFilterReleaseAtLeast,
+  "github/workflow_run_failed/repository": m.settingsAutomationFilterRepository,
+  "github/workflow_run_failed/workflow": m.settingsAutomationFilterRunWorkflow,
+  "github/workflow_run_failed/branch": m.settingsAutomationFilterRunBranch,
+  "github/workflow_run_finished/repository": m.settingsAutomationFilterRepository,
+  "github/workflow_run_finished/workflow": m.settingsAutomationFilterRunWorkflow,
+  "github/workflow_run_finished/branch": m.settingsAutomationFilterRunBranch,
+  "github/workflow_run_succeeded/repository": m.settingsAutomationFilterRepository,
+  "github/workflow_run_succeeded/workflow": m.settingsAutomationFilterRunWorkflow,
+  "github/workflow_run_succeeded/branch": m.settingsAutomationFilterRunBranch,
   "tasks/task_tagged/tasks": m.settingsAutomationFilterTaggedTasks,
   "tasks/task_tagged/tag": m.settingsAutomationFilterTaggedTag,
   "mcp/thread_replied/thread": m.settingsAutomationFilterSlackThread,

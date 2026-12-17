@@ -123,6 +123,13 @@ export type FiledAfterMergeStep = {
 };
 
 /**
+ * A required action a merge raised, still open on the app's own card for the
+ * captain, as the settled wake names it so the first mate can drop one another
+ * task already does (part 2 of INF-6496's plan).
+ */
+export type RaisedRequiredAction = { key: string; title: string };
+
+/**
  * A first-mate step a merge hands over, as its settled wake names it: its
  * own row's key once the merge filed one (`FirstmateStepRow`).
  */

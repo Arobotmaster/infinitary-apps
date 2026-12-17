@@ -38,6 +38,12 @@ export const STATUS_TIMEOUT_MS = 20_000;
 export const CLAUDE_AUTH_STATUS_ARGS = ["auth", "status", "--json"] as const;
 /** A login is a human-paced browser flow; give it room, but not forever. */
 export const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
+/**
+ * How long `claude auth login` may run before printing its sign-in link.
+ * It prints the link as it starts; Pi's sign-ins allow 15 seconds for
+ * their first step, and this allows twice that.
+ */
+export const LOGIN_IDLE_MS = 30_000;
 /** A `--version` read is instant; anything slower is a wedged binary. */
 export const VERSION_TIMEOUT_MS = 10_000;
 /** A login shell can stall on a prompt; the lookup gets this and no more. */
@@ -479,6 +485,8 @@ export const runClaude: RunClaude = (args, configDir, options = {}) => {
   return new Promise<ClaudeRunResult>((resolve, reject) => {
     const child = spawn(executable, args, {
       stdio: ["pipe", "pipe", "pipe"],
+      // Without it, each status, sign-in and sign-out run opens a console window on Windows.
+      windowsHide: true,
       env: withoutAwsEnvironment({ ...claudeEnvFor(hostEnv(), configDir), ...options.env }),
     });
     let stdout = "";

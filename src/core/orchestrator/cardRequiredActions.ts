@@ -52,7 +52,7 @@ export class CardRequiredActions {
       taskId,
       action,
       shown.createdAt,
-      requiredActionProvenance(this.host.tasks),
+      requiredActionProvenance(this.host.tasks, this.host.cardStore),
     );
     this.seams.reviseBody(shown.id, next.body);
   }
@@ -90,7 +90,7 @@ export class CardRequiredActions {
           taskId,
           action,
           this.host.now(),
-          requiredActionProvenance(this.host.tasks),
+          requiredActionProvenance(this.host.tasks, this.host.cardStore),
         );
         const stamped = this.evidence.stamp({
           ...next,

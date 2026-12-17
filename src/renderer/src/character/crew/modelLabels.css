@@ -56,6 +56,9 @@
     animation-timing-function: linear;
   }
 }
+.fm-crew-model-names[data-crew-labels-mono] .fm-crew-model-name {
+  font-family: var(--font-mono);
+}
 .fm-crew-model-name:hover,
 .fm-crew-model-name:focus-visible {
   color: var(--fg-1);

@@ -1,6 +1,6 @@
 ---
 title: Manage Infinitary in your organization
-description: For administrators. Turn off the crew's browser, remote access, Diagnostics and a person's own usage reporting, ask for a yes before another device drives a computer, limit how much the crew does on its own and run your own hooks before each crew action, on the computers you manage, with a Mac profile, Windows Group Policy or a policy file, and send usage, errors and an audit log to your own collector.
+description: For administrators. Turn off the crew's browser, remote access, Diagnostics and a person's own usage reporting, limit the sites the crew's browser opens and the accounts it signs in to, ask for a yes before another device drives a computer, limit how much the crew does on its own and run your own hooks before each crew action, limit the MCP servers it reaches, the skills it reads and where its runbooks and panels come from, on the computers you manage, with a Mac profile, Windows Group Policy or a policy file, and send usage, errors and an audit log to your own collector.
 ---
 
 This page is for the administrator of computers that run Infinitary.
@@ -147,15 +147,187 @@ On Claude, a hook that Claude Code's own managed settings also hold is left to C
 Each sample carries both keys: in the Mac profile, delete the two lines of the comment around them; on Windows, enable **Run your organization's hooks**, with the hooks as JSON text on one line, and **Run only your organization's hooks**; with files, add `hooks.json` to `managed-policy.d`.
 Replace the sample's command with the path of the program you installed, since until a program is there the sample hook stops every shell command.
 
+## Allow only some MCP servers
+
+`allowedMcpServers` lists the MCP servers that may run, and `deniedMcpTools` lists tools the crew may not call on them, in the entry shapes of Claude Code's managed settings.
+An entry names a server by `serverUrl`, an address in which `*` stands for any run of characters, or by `serverCommand`, the program and its arguments exactly as they run.
+A `serverUrl` matches its scheme, host, port and path apart, so a `*` in the host never reaches into the path, and a host's case or a written default port such as `:443` changes nothing.
+A pattern with no path covers every path on its server, and one with no port covers only the scheme's default port, so write `:*` for any port; a pattern with no `://`, such as `*`, is matched against the whole address, so its `*` reaches into the path.
+
+```json
+{
+  "allowedMcpServers": [
+    { "serverUrl": "https://mcp.notion.com/*" },
+    { "serverUrl": "https://*.googleapis.com/*" },
+    { "serverCommand": ["npx", "-y", "@modelcontextprotocol/server-memory"] }
+  ],
+  "deniedMcpTools": [
+    { "serverUrl": "https://mcp.example.com/*", "tools": ["delete_page"] }
+  ]
+}
+```
+
+When several places set `allowedMcpServers`, a server runs only when every list names it; an empty list allows none, and so does a place that cannot be read.
+A tool any place denies is denied.
+A tool name may hold `*` too, so `delete_*` denies every tool whose name starts with `delete_`.
+Notion, Linear, Atlassian, Slack and Google's services connect through MCP servers too, matched by addresses such as `https://mcp.slack.com/mcp` and `https://gmailmcp.googleapis.com/mcp/v1`.
+While `allowedMcpServers` is set, a command that sets `PATH` or a variable that loads other code, such as `NODE_OPTIONS`, `LD_PRELOAD` or `DYLD_INSERT_LIBRARIES`, is refused, so a listed command runs only its own program.
+A server the list leaves out cannot be added, and one added earlier stops and shows **Blocked by your organization**, keeping its keys and sign-in, until the person removes it or you allow it.
+Google's row shows **Blocked by your organization** when the list allows none of Google's services, and its sign-in is kept; while the list allows some of them, the crew's actions on the others are refused.
+On Windows, write each entry as its JSON text on a line of its own, such as `{"serverUrl":"https://mcp.notion.com/*"}`.
+Infinitary reads only these keys: `allowedMcpServers` and `deniedMcpServers` in Claude Code's managed settings limit Claude Code, not Infinitary.
+Each sample carries both lists: in the Mac profile, delete the two lines of the comment around them, where each entry is a `<dict>` in an `<array>`; on Windows, enable **Allow only some MCP servers** and **Block some MCP tools**; with files, add `mcp-servers.json` to `managed-policy.d`.
+Replace the sample's entries with your own, since until you do the list allows only the servers it names.
+
+### The addresses of Infinitary's own MCP connections
+
+Slack, Google's services and the Notion, Linear and Atlassian picks in Settings connect at these addresses, so a list allows each one only when an entry matches its address:
+
+| Connection | Address |
+| --- | --- |
+| Slack | `https://mcp.slack.com/mcp` |
+| Gmail | `https://gmailmcp.googleapis.com/mcp/v1` |
+| Google Calendar | `https://calendarmcp.googleapis.com/mcp/v1` |
+| Google Drive | `https://drivemcp.googleapis.com/mcp/v1` |
+| Google Docs | `https://docsmcp.googleapis.com/mcp/v1` |
+| Google Sheets | `https://sheetsmcp.googleapis.com/mcp/v1` |
+| Notion | `https://mcp.notion.com/mcp` |
+| Linear | `https://mcp.linear.app/mcp` |
+| Atlassian | `https://mcp.atlassian.com/v2/mcp` |
+
+`https://*mcp.googleapis.com/*` covers all five of Google's services and no other Google address.
+A Google sign-in without Drive reaches only Gmail and Calendar, and its row stays usable while the list allows either of them.
+
+### MCP servers on this computer
+
+`restrictLoopbackMcp` set to `true` limits an MCP server on this computer to an address written with `localhost` or `127.0.0.1` and a port from 1024 to 65535, such as `http://localhost:3000/mcp`.
+Every other way to write an address on this computer is refused before anything connects: `[::1]`, another `127.` address, `0.0.0.0`, another name for this computer, an address with no port, and a port below 1024.
+A server added earlier at such an address stays listed with **Remove** but does not start, and one already running stops, until the person removes it or the key goes.
+A sign-in page on this computer that a server names is held to the same rule.
+A server Infinitary starts as a program is not reached at an address, so this key leaves it alone; `allowedMcpServers` limits it.
+Infinitary's own listeners on this computer, such as the one a sign-in comes back to, are not MCP servers and stay as they are.
+
+## Turn off skills and the person's own resources
+
+Three more switches decide what a crewmate reads besides its task and its project's code.
+
+| Key | What `true` turns off |
+| --- | --- |
+| `disablePersonalResources` | The person's own global instructions and skills, and their own runbooks, copies of built-in runbooks included. A built-in runbook that a copy replaced serves again in its place, and copying a built-in is refused. |
+| `disableClaudePluginSkills` | Skills from the Claude Code plugins the person turned on. |
+| `disableRepositorySkills` | Skills from a project's own folders, on every model. The project's `AGENTS.md`, or its `CLAUDE.md` where it has none, still loads, and so do the runbooks Infinitary serves. |
+
+A crew conversation reads these keys when it opens, so a change applies from a task's next start, and a conversation already open keeps what it read.
+A task follows them on every computer it runs on, and a computer that runs work under `disablePersonalResources` reads none of the person's resources, neither the copy sent from the first mate's computer nor its own.
+Antigravity loads a project's own skills by itself, so under `disableRepositorySkills` no crewmate starts on an Antigravity model; Claude models and the other providers' models still run.
+A computer that runs work with a version too old to leave project skills out takes no turn under `disableRepositorySkills`, and its task waits until that computer updates; one too old to leave plugin skills out gets none of the person's resources.
+
+## Limit what the crew's browser opens
+
+Five more keys limit the crew's browser on the computer it runs on, without turning it off.
+A task on another of the person's computers follows the strictest of that computer's policy and the policy where the first mate lives for these keys too, as for every other key.
+
+| Key | What it does |
+| --- | --- |
+| `browserBlockedUrls` | A list of addresses no page or frame of the crew's browser opens. |
+| `browserAllowedUrls` | A list of the only addresses a page or frame opens. An address both lists name stays blocked. |
+| `browserRequestHeaders` | Headers the browser adds to every request to the addresses each rule names. |
+| `disableBrowserDownloads` | `true` keeps the browser from saving any file a website offers. |
+| `disableBrowserHttpOverride` | `true` removes **Open over http**, so the browser never opens a public website over plain http. |
+
+Write each address as Chrome's `URLBlocklist` policy does, so a list you keep for Chrome can be pasted as it is:
+
+- `example.com` covers that site and every name under it, over any scheme and path;
+- `.example.com`, with a leading dot, covers only `example.com` itself;
+- `https://*` covers every https address, and `*` every address;
+- `example.com:8443` covers that port only, and `example.com/admin` that path and every path under it.
+
+`*.example.com` matches nothing, as in Chrome; write `example.com` instead.
+An address with a query, or a `file:` address, is listed in Settings as one this version does not read, and matches nothing.
+
+```json
+{
+  "browserBlockedUrls": ["example.com/admin", "files.example.net"],
+  "browserAllowedUrls": ["example.com", "github.com"],
+  "disableBrowserDownloads": true
+}
+```
+
+The lists judge the pages and frames the browser opens, as Chrome's list does: a picture or script a page loads from a blocked address still loads.
+When several places set a blocked list, every address any of them lists is blocked.
+When several places set an allowed list, only the addresses every one of them lists stay allowed, so write the same entries in each.
+An allowed list also keeps the browser from this computer's own pages, such as a development server or a preview a task serves; list `localhost` and `127.0.0.1` to keep them.
+Chrome is often set with a `URLBlocklist` of `*` and `URLAllowlist` exceptions; here an address a blocked list names stays blocked, so put those exceptions in `browserAllowedUrls` alone and leave `*` out of `browserBlockedUrls`.
+A place that cannot be read turns the crew's browser off.
+
+### Keep sign-ins to your organization's accounts
+
+Several sign-in services keep a browser to your organization's own accounts when every request to them carries a header naming those accounts.
+Each rule in `browserRequestHeaders` is an object with the addresses it goes to (`urls`, written as above), the header's `name` and its `value`:
+
+```json
+{
+  "browserRequestHeaders": [
+    {
+      "urls": ["google.com"],
+      "name": "X-GoogApps-Allowed-Domains",
+      "value": "example.com,example.org"
+    }
+  ]
+}
+```
+
+| Service | Header and value | Addresses | Vendor page |
+| --- | --- | --- | --- |
+| Microsoft Entra tenant restrictions v2 | `sec-Restrict-Tenant-Access-Policy`: `<tenant ID>:<policy ID>` | `.login.microsoftonline.com`, `.login.microsoft.com`, `.login.windows.net`, `.login.live.com` and the other sign-in hosts Microsoft lists | [Set up tenant restrictions v2](https://learn.microsoft.com/entra/external-id/tenant-restrictions-v2) |
+| Microsoft Entra tenant restrictions v1 | `Restrict-Access-To-Tenants`: your tenant domains or IDs, separated by commas; and `Restrict-Access-Context`: your directory ID | `.login.microsoftonline.com`, `.login.microsoft.com`, `.login.windows.net` | [Restrict access to a tenant](https://learn.microsoft.com/entra/identity/enterprise-apps/tenant-restrictions) |
+| Google Workspace | `X-GoogApps-Allowed-Domains`: your domains, separated by commas | `google.com` | [Block access to consumer accounts](https://knowledge.workspace.google.com/admin/security/block-access-to-consumer-accounts) |
+| Slack | `X-Slack-Allowed-Workspaces-Requester`: your workspace or organization ID; and `X-Slack-Allowed-Workspaces`: the allowed workspace or organization IDs, separated by commas | `slack.com` | [Approve Slack workspaces for your network](https://slack.com/help/articles/360024821873) |
+| Dropbox | The header and value Dropbox gives your team for network control | The addresses Dropbox names | [Network control](https://help.dropbox.com/security/network-control) |
+
+Dropbox's network control is part of its business plans, and Dropbox gives the header to each team rather than naming it on its page, so ask Dropbox for both before you write the rule.
+A service that needs two headers takes two rules with the same addresses.
+
+Rules from every place add up.
+When two rules give one header different values for the same address, the browser opens nothing at that address, since sending either value would loosen the other, and Settings names the header and its addresses.
+The browser itself sets some headers, such as `Host` and `Cookie`, and a rule that names one makes its place unreadable.
+
+On a Mac, write each rule as a `<dict>` in an `<array>`; in a file, as the objects above; on Windows, as the JSON text of one rule in each numbered value of a `browserRequestHeaders` subkey, as Chrome's list policies are written, or as one `REG_SZ` holding the whole JSON array.
+The blocked and allowed lists are written as any other list: an `<array>` of `<string>` items on a Mac, and a `REG_MULTI_SZ` or a subkey of numbered values on Windows.
+
+## Allow runbooks and panels only from places you choose
+
+`allowedInstallSources` lists the only places the first mate may add a runbook or panel from.
+Each entry is one line of text:
+
+| Entry | What it allows |
+| --- | --- |
+| `folder:/Library/Company/Runbooks` | That folder and everything inside it, with every link followed. |
+| `git:github.com/your-company` | Git addresses on that host under that path, over https or ssh. |
+| `npm:@your-company` | npm packages in that scope, or one package by its exact name, from npm's own registry. |
+| `npm:@your-company https://npm.example.com/` | The same, from your own registry, whatever the person's npm settings say. |
+
+```json
+{ "allowedInstallSources": ["git:github.com/your-company", "npm:@your-company"] }
+```
+
+An empty list allows no place, and a place that cannot be read allows none either.
+When several places set the list, a source must match an entry in every one.
+Infinitary checks the source before it fetches anything, and again when the person presses **Add it**.
+A runbook or panel added earlier from a place the list leaves out stops working, and Settings shows it as **Blocked by your organization** with **Remove**.
+Built-in runbooks keep working, and so do the runbooks and panels the person makes.
+Each sample carries the list: in the Mac profile, delete the two lines of the comment around it; on Windows, enable **Allow runbooks and panels only from some places** and put one entry on each line; with files, add `install-sources.json` to `managed-policy.d`.
+
 ## Download the samples
 
-Each sample sets all five switches to `true`, allows only **Automatic review** and **Ask first**, and gives one example rule in each review list.
+Each sample sets nine switches to `true`: the four in [What you can turn off](#what-you-can-turn-off), `requireLocalApproval`, `restrictLoopbackMcp` and the three in [Turn off skills and the person's own resources](#turn-off-skills-and-the-persons-own-resources).
+It allows only **Automatic review** and **Ask first**, and gives one example rule in each review list.
 Delete a key, or set a switch to `false`, to leave that part on, and replace the example rules with your own.
-Each also carries an example of your organization's hooks, set apart from the rest until you install the program it runs ([Run your organization's hooks](#run-your-organizations-hooks)).
+Each also carries examples of your organization's hooks, an MCP server list and a list of places to add runbooks and panels from, set apart from the rest until you write your own ([Run your organization's hooks](#run-your-organizations-hooks), [Allow only some MCP servers](#allow-only-some-mcp-servers), [Allow runbooks and panels only from places you choose](#allow-runbooks-and-panels-only-from-places-you-choose)).
 
 - [Mac configuration profile](/policy/infinitary.mobileconfig) (`infinitary.mobileconfig`)
 - [Windows administrative template](/policy/Infinitary.admx) (`Infinitary.admx`) and [its English language file](/policy/en-US/Infinitary.adml) (`en-US/Infinitary.adml`)
-- [Policy file](/policy/managed-policy.json) (`managed-policy.json`), and for its `managed-policy.d` folder a [hooks file](/policy/managed-policy.d/hooks.json), a [policy address file](/policy/managed-policy.d/policy-address.json) and a [remote access list file](/policy/managed-policy.d/remote-access.json) that allows phones and work on other computers
+- [Policy file](/policy/managed-policy.json) (`managed-policy.json`), and for its `managed-policy.d` folder a [hooks file](/policy/managed-policy.d/hooks.json), a [policy address file](/policy/managed-policy.d/policy-address.json), a [remote access list file](/policy/managed-policy.d/remote-access.json) that allows phones and work on other computers, an [MCP server list file](/policy/managed-policy.d/mcp-servers.json) and an [install sources file](/policy/managed-policy.d/install-sources.json)
 
 ## Where the policy lives
 
@@ -279,16 +451,24 @@ A place that cannot be read, and keys or values this version does not know, each
   **Set by your organization** lists the allowed modes and how many rules each review list holds.
 - With hooks set, **Hooks** in Settings → **General** lists your organization's hooks under **Set by your organization**, read-only, each with its command, time limit, the place it comes from and whether it runs.
   With only your organization's hooks allowed, **Hooks** reads **Off** with the place that sets it, and the person's own hooks cannot be turned on or changed.
+- With added runbooks and panels limited, the **Where runbooks and panels come from** row lists your entries, and each blocked one reads **Blocked by your organization**, in Settings → **Runbooks** or under **Your panels** in Settings → **General**.
+- With MCP servers limited, a server the list leaves out shows **Blocked by your organization** in Settings → **Integrations**, and a blocked tool is marked the same way among its server's actions.
+  With `restrictLoopbackMcp` set, **MCP servers on this computer** reads **Limited**, and the MCP form says why it refuses an address.
+- With skills or the person's own resources off, **Global instructions and skills**, **Claude Code plugin skills** or **Project skills** reads **Off** under **Set by your organization**, and the person's own runbooks in Settings → **Runbooks** say your organization turned them off.
 
 See [Settings](/settings/#general) for the rest of General, and [What leaves your computer](/what-leaves-your-computer/) for what each part sends.
 
-## What the switches leave out
+## What the keys leave out
 
 - A crewmate's shell can still run a command that opens the person's default browser, such as `open` on a Mac or `xdg-open` on Linux.
 - Claude's own web fetch and web search tools, and any network command a crewmate's shell runs, keep working with the crew's browser off.
 - Links and sign-ins the person opens keep opening in their default browser.
 - The iPhone and iPad app reads no policy of its own: it shows a computer whose remote access is off as out of reach, without naming the policy.
 - With remote access off, the computer still reaches the AI providers you use and the hosts where projects live, and still checks for updates.
+- With `disableRepositorySkills` on, a project's `AGENTS.md` or `CLAUDE.md` still reaches every crewmate whole, and a crewmate's shell can still read any file in the project, a skill's file included.
+- `allowedMcpServers` and `deniedMcpTools` limit MCP connections only: GitHub, GitLab, GitHub Enterprise, Bitbucket and the Infinitary command are not MCP connections and stay as they are.
+- A crewmate's shell can run any program its approval mode lets it, an MCP client or a server's own program included, and no MCP key sees it; `allowedApprovalModes`, `autoReview` and `hooks` limit what the shell runs.
+- Claude crewmates never load a project's `.mcp.json`, the person's claude.ai connectors or their Claude Code plugins' MCP servers, whatever the policy says.
 
 ## Send usage, errors and an audit log to your collector
 
@@ -514,6 +694,7 @@ A model on either answers to two policies, this page's and its program's; a mode
 
 - **Claude Code** reads its managed settings in every session: its `deny` and `ask` rules, its hooks, its sandbox, its MCP server lists, its auto mode's `autoMode` rules and the permission modes it accepts.
   Infinitary asks it only for a mode those settings allow: permission bypass when allowed, otherwise auto mode, otherwise ask-first mode, where every action but a read or an edit inside the crewmate's own copy waits for the person's yes on a card.
+  Server-managed settings can reach Claude Code only after it starts: when they turn permission bypass off, a crewmate's Claude Code moves to the mode they allow and the crewmate keeps working.
   An action Claude Code holds for a person runs only after the person's yes on a card.
   When your Claude Code policy forces auto mode, Claude's own reviewer decides each action, with your `autoReview` rules passed to it as its `autoMode` setting, and Infinitary's reviewer is not asked as well, so two reviews never stack.
   Settings → **General** names a Claude Code policy that turns permission bypass off, and says which mode Claude crewmates work in.

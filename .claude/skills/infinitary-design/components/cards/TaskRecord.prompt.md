@@ -3,6 +3,10 @@ Its top row is the status pill, the reason beside it, and the task key, then the
 The pill uses the shared eight-state task mark and word (`components/now/NowPanel`, Shared task status).
 The whole pill tints for Waiting on you (`accent`) or Interrupted/failed Dropped (`danger`); its mark never changes because of tint.
 The key gives way (ellipsis).
+While the record is first read the pill reads Loading alone.
+When that read fails, the pill reads Not loaded, untinted, since the failure is the read's and not the task's; beside it "This record could not be read." and `Try again` (secondary, small, a Tab stop), which is pending while it reads, and nothing is drawn below.
+The record also comes by itself once the link to the first mate's computer is back.
+A record already shown keeps its facts when a later read of it fails.
 The model is not in the top row: it is a cell of the Info tab's row of facts, read the way the crew summary reads it (FI3-565 piece 2).
 
 **Spend.**
@@ -48,7 +52,7 @@ A Dropped work record has only Start again in its next slot unless a replacement
 | Starting | empty | `Starting`, unavailable | Still starting. You can keep working. after 15 seconds, or Checking whether it started if contact is lost. |
 | Backlog, could not start | Drop task | `Try again` | - (the bar says Could not start and the concrete reason between its buttons) |
 | Backlog or Queued, blocked | Drop task | `Start`, disabled | Waiting on FI3-6 (a dropped dependency: A task it waits on was dropped, Ask your first mate about its dependencies before starting.) |
-| Backlog, with parts and no program (its pill reads its open parts' most pressing word, Working or Waiting on you among them) | Drop task | empty | What its open parts wait on: Its last part waits for your Start, FI3-9 is in your backlog. This task closes by itself once its parts close. Several open: Waiting for 2 of its 5 parts, 1 working and 1 in your backlog. |
+| Backlog, with parts and no program (its pill reads the most pressing word of its open parts and of the open work under its finished parts, Working or Waiting on you among them) | Drop task | empty | What its open parts wait on: Its last part waits for your Start, FI3-9 is in your backlog. This task closes by itself once its parts close. Several open: Waiting for 2 of its 5 parts, 1 working and 1 in your backlog. Open work under a finished part follows as Under its finished parts: 1 working; with no part of its own open, the title is Waiting for the work under its finished parts. |
 | Queued with parts, or a program | Drop task | empty | Its queue line: Waiting for its parts · since Nov 17, 4:44 PM |
 | Queued, held or not | Drop task | empty - no Start now | - (held: what it waits for and what ends the wait, Waiting for a premium model, You asked for premium, and no premium model has allowance now. It starts by itself once one does. Ask your first mate to start it sooner on another model.) |
 | Dropped, with no replacement or parts | empty | `Start again` | - |

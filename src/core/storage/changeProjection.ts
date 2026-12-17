@@ -89,19 +89,69 @@ export function storyLedgers(
 }
 
 /**
- * The story ledger of the change on `branch` (INF-2490): each change keeps
+ * Which of a branch's requests a story is for (#354): the host keeps one open for each base the
+ * branch goes onto, so a request is named by its number, or by its base until it has one.
+ */
+export type StoryRequest = { number?: number; base?: string };
+
+/** The number of the request a story went to, once the host gave it one. */
+export function storyNumberOf(ledger: ChangePresentationRecord): number | undefined {
+  return (
+    ledger.forkNumber ??
+    ledger.published?.number ??
+    ledger.publication?.number ??
+    ledger.reconciled?.number
+  );
+}
+
+/**
+ * The story ledgers of the changes on `branch` (INF-2490): each change keeps
  * its own. A ledger saved before then names no branch and is the task's own
  * branch's.
+ */
+export function branchStories(
+  delivery: Pick<TaskDelivery, "presentation" | "presentations"> | null | undefined,
+  ownBranch: string,
+  branch: string,
+  forkNumber?: number,
+): ChangePresentationRecord[] {
+  return storyLedgers(delivery).filter(
+    (ledger) => (ledger.branch ?? ownBranch) === branch && ledger.forkNumber === forkNumber,
+  );
+}
+
+/**
+ * The ledger kept for one request of a branch: the one that went to its number, else the one
+ * whose opening onto its base has no number yet, else the one nothing was sent from.
+ */
+export function storyKeptFor(
+  stories: readonly ChangePresentationRecord[],
+  request: StoryRequest,
+): ChangePresentationRecord | undefined {
+  const { number, base } = request;
+  const numbered =
+    number !== undefined ? stories.find((ledger) => storyNumberOf(ledger) === number) : undefined;
+  if (numbered || base === undefined) return numbered;
+  const unnumbered = stories.filter((ledger) => storyNumberOf(ledger) === undefined);
+  return (
+    unnumbered.find((ledger) => ledger.publication?.base === base) ??
+    unnumbered.find((ledger) => !ledger.publication)
+  );
+}
+
+/**
+ * The story ledger `branch` answers with (INF-2490): the one kept for the request named, else
+ * the branch's first, which is the current change's where it is on this branch (`placeStories`).
  */
 export function storyLedgerOf(
   delivery: Pick<TaskDelivery, "presentation" | "presentations"> | null | undefined,
   ownBranch: string,
   branch: string,
   forkNumber?: number,
+  request: StoryRequest = {},
 ): ChangePresentationRecord | undefined {
-  return storyLedgers(delivery).find(
-    (ledger) => (ledger.branch ?? ownBranch) === branch && ledger.forkNumber === forkNumber,
-  );
+  const stories = branchStories(delivery, ownBranch, branch, forkNumber);
+  return storyKeptFor(stories, request) ?? stories[0];
 }
 
 /**
@@ -126,14 +176,15 @@ export function storyNeverSent(ledger: ChangePresentationRecord): boolean {
  * change's in `presentations`.
  */
 export function placeStories(
-  ledgers: readonly ChangePresentationRecord[],
+  ledgers: ChangePresentationRecord[],
   ownBranch: string,
   currentBranch: string,
   forkNumber?: number,
+  currentNumber?: number,
 ): Pick<TaskDelivery, "presentation" | "presentations"> {
-  const current = ledgers.find(
-    (ledger) => (ledger.branch ?? ownBranch) === currentBranch && ledger.forkNumber === forkNumber,
-  );
+  const current = storyLedgerOf({ presentations: ledgers }, ownBranch, currentBranch, forkNumber, {
+    number: currentNumber,
+  });
   const others = ledgers.filter((ledger) => ledger !== current);
   return { presentation: current, presentations: others.length > 0 ? others : undefined };
 }
@@ -214,7 +265,7 @@ function ownFacts(delivery: TaskDelivery, branch: string): TaskDelivery {
   if (delivery.checkTarget && referenced.has(delivery.checkTarget.number)) delete own.checkTarget;
   // Each change keeps its own story (INF-2490): this change's is the ledger
   // kept for its branch, while it was not published on another's pull request.
-  const story = storyLedgerOf(delivery, branch, branch);
+  const story = storyLedgerOf(delivery, branch, branch, undefined, { number: own.prNumber });
   const storyNumber = story?.published?.number ?? story?.publication?.number;
   delete own.presentations;
   if (story && (storyNumber === undefined || !referenced.has(storyNumber)))
@@ -455,7 +506,18 @@ function consentAt(
 ): ChangeConsent | null {
   const consent: ChangeConsent = {};
   const authorization = delivery.mergeAuthorization;
-  if (authorization?.approvedHead === head)
+  if (
+    authorization?.approvedHead === head &&
+    authorization.issuer === "direction" &&
+    authorization.direction
+  ) {
+    consent.direction = {
+      id: authorization.direction.id,
+      revision: authorization.direction.revision,
+      row: authorization.direction.row,
+      status: authorization.status,
+    };
+  } else if (authorization?.approvedHead === head && authorization.issuer !== "direction")
     consent.click = {
       authorization: authorization.id,
       generation: authorization.generation,
@@ -523,7 +585,7 @@ function receiptOf(
       ...(head ? { head } : {}),
       ...(sha ? { sha } : {}),
       // The app's own merge under autonomy is not the captain's (INF-2744).
-      ...((authorization?.receipt && authorization.issuer !== "autonomy") ||
+      ...((authorization?.receipt && authorization.issuer === "captain") ||
       reviewed?.by === "captain"
         ? { by: "captain" as const }
         : {}),
@@ -712,6 +774,7 @@ export function projectOtherChange(
       )
         ? number
         : undefined,
+      { number },
     ),
   );
   const review =

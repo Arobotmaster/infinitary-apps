@@ -522,18 +522,21 @@ export class TaskWriter {
     const delivery = { ...(record.delivery ?? {}), ...patch, mode };
     // The current change's story ledger is the one in `presentation`, so a
     // write that selects another change moves its ledger there (INF-2490).
-    if (delivery.presentation || delivery.presentations)
+    if (delivery.presentation || delivery.presentations) {
+      const current = currentChange(delivery, record.branch);
       Object.assign(
         delivery,
         placeStories(
           storyLedgers(delivery),
           record.branch,
-          currentChange(delivery, record.branch).branch,
+          current.branch,
           delivery.checkTarget && isForkReview(delivery.checkTarget)
             ? delivery.checkTarget.number
             : undefined,
+          current.number,
         ),
       );
+    }
     // Kept files own the bytes. CI polls and event rows never copy transcripts.
     if (delivery.liveValidation)
       delivery.liveValidation = {

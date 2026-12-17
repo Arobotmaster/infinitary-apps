@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-merge-card-parts-test-steady",
+      "reason": "Test fix only: the Android merge card parts test answers the browser strip's second read of its task's record, which could go out as the wait before it ended and leave the test waiting until it timed out. The app is unchanged."
+    }
+  ]
+}

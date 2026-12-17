@@ -263,7 +263,7 @@ Sometimes a change needs something after it merges that only you can do, such as
 The merge card then lists it after its account of the change, under "After merging, you need to…", with what happens if you wait.
 A plan can need such a step too, such as a purchase or a request in your name.
 Its card lists it under "Steps only you can do", and once you approve the plan, the parts that need the step wait for it.
-A plan split into parts shows "When each part and step starts" as a chart after its own words and questions, with these steps right after it; any other plan lists its steps at the top.
+A plan split into parts shows "When each part and step starts" as a chart after its own words and questions, with these steps right after it; any other plan lists its steps after its own words and questions, each saying when it asks you, with a step's command under “The command it runs”.
 In the chart, each part and step is a bar where it starts, such as when you approve the plan or once an earlier part merges, with a dashed line from each thing it waits for.
 Every bar is the same length: the app knows the order parts start in, not how long each takes.
 A key under the chart names each mark it draws, and a part that ships a change has its careful review tick in its row; a part that only finds an answer says it changes nothing and has no tick.
@@ -272,6 +272,8 @@ A step's card comes only once the crew has finished the work the step needs.
 A step can also wait for a release: its card comes back once one of your project's tags holds that work, and names the tag.
 A plan can say this on its card, for a step or for a part that should start only once a release holds the work it needs, and the chart names that wait in its row.
 
+The crew lists only what it cannot do itself.
+Work it can do, such as setting something up on a website once you sign in there, starts as a task after the merge, and work another task already does is left to that task.
 The offer and the step’s own card explain why the crew cannot do the step for you.
 After you merge the change or approve the plan, each of these comes back as a card of its own.
 Do what it says, then press its button to confirm.
@@ -285,6 +287,7 @@ In Infinitary's window on a computer the step names, **Run in Terminal** opens t
 Your terminal shows the command again and runs it only when you press Return; closing the window runs nothing.
 How it ended comes back to the card's thread with the end of its output, and a step that is done when its command succeeds completes on its own.
 In a window on another computer, or on your phone, the card says where to press **Run in Terminal**.
+When a crewmate needs such a step before anything is approved, such as a disk report only an administrator can run, the step's own card comes up at once, and the crewmate's card says it is up now.
 
 ## Past cards
 

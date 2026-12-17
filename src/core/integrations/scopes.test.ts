@@ -21,12 +21,13 @@ describe("Allow for this task's place on a forge (INF-7339 piece 1)", () => {
     expect(put).toEqual({
       key: "changes /repos/octo/queue-proof-4ca5",
       words: "adds and changes in octo/queue-proof-4ca5",
-      forge: {
+      place: {
         size: "changes",
-        project: "octo/queue-proof-4ca5",
+        container: "octo/queue-proof-4ca5",
         path: "contents/total.txt",
         removes: false,
       },
+      screen: { method: "PUT" },
     });
     for (const [method, path] of [
       ["POST", "/repos/octo/queue-proof-4ca5/git/refs"],
@@ -44,9 +45,9 @@ describe("Allow for this task's place on a forge (INF-7339 piece 1)", () => {
     });
     expect(removal.key).toBe("removals /repos/octo/queue-proof-4ca5");
     expect(removal.words).toBe("removals in octo/queue-proof-4ca5");
-    expect(removal.forge).toEqual({
+    expect(removal.place).toEqual({
       size: "removals",
-      project: "octo/queue-proof-4ca5",
+      container: "octo/queue-proof-4ca5",
       path: "git/refs/heads/x",
       removes: true,
     });
@@ -110,7 +111,7 @@ describe("Allow for this task's place on a forge (INF-7339 piece 1)", () => {
     expect(github({ method: "POST", path: "/user/repos?visibility=private" })).toEqual({
       key: "POST /user/repos",
       words: "POST requests to /user/repos",
-      forge: { size: "outside", path: "/user/repos", removes: false },
+      place: { size: "outside", path: "/user/repos", removes: false },
     });
     for (const path of [
       "/repos/octo/queue-proof-4ca5/../../other/pulls",

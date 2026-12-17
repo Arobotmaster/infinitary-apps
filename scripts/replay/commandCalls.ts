@@ -11,6 +11,7 @@ import { decode } from "@toon-format/toon";
 import {
   appToolAxi,
   type BridgeToolSpec,
+  fieldToFlag,
   type JsonSchema,
   parseAppToolParams,
 } from "../../src/core/axi/appToolCommands.ts";
@@ -20,7 +21,10 @@ import {
   isBridgedAppTool,
 } from "../../src/core/axi/appToolRegistry.ts";
 import { parseAxiArguments, type TaskAxiCli } from "../../src/core/axi/cli.ts";
+import { SEAT_COMMAND_TOOL_NAME } from "../../src/core/axi/seatCommands.ts";
+import { SEAT_TOOL_NAMES, seatCommandWords } from "../../src/core/axi/seatRegistry.ts";
 import { CREWMATE_TOOLS } from "../../src/core/pi/crewmateTaskTools.ts";
+import type { BoundTool } from "../../src/core/session/tools.ts";
 import { cardIdFromEmitResult } from "../dispatch-corpus/cards.ts";
 import type { JsonRecord } from "./recording.ts";
 
@@ -34,6 +38,51 @@ const BRIDGED_SPECS_BY_TOOL = new Map<string, BridgeToolSpec>(
     },
   ]),
 );
+
+/** What a recorded call is played into: a served tool, or the command line it is written as. */
+export type PlayedTool = Pick<BoundTool, "run">;
+
+/**
+ * The tools a first mate's recorded calls play into, by the name the recording gives them. A
+ * first mate served commands (docs/axi-commands.md, "The first mate's commands") holds one tool, so
+ * each recorded call is written as its command's line and run through that tool.
+ *
+ * A recording may carry a field its tool has since lost. Played as a typed call, the tool's
+ * argument check drops it; a command refuses a key that is no field of its verb, so the line is
+ * written without it, from the flags the verb's own help lists.
+ */
+export function playedTools(
+  served: readonly BoundTool[],
+): Map<string, PlayedTool> {
+  const tools = new Map<string, PlayedTool>(served.map((tool) => [tool.name, tool]));
+  const command = tools.get(SEAT_COMMAND_TOOL_NAME);
+  if (!command) return tools;
+  const flags = new Map<string, Promise<Set<string>>>();
+  const flagsOf = (words: string) => {
+    const read =
+      flags.get(words) ??
+      Promise.resolve(command.run({ command: `${words} --help` })).then(({ text }) => {
+        const help = decode(text) as Record<"required" | "optional", { flag: string }[] | undefined>;
+        return new Set([...(help.required ?? []), ...(help.optional ?? [])].map((row) => row.flag));
+      });
+    flags.set(words, read);
+    return read;
+  };
+  for (const name of SEAT_TOOL_NAMES)
+    tools.set(name, {
+      run: async (args) => {
+        const words = seatCommandWords(name) ?? name;
+        const held = await flagsOf(words);
+        const call =
+          args !== null && typeof args === "object" && !Array.isArray(args)
+            ? Object.fromEntries(Object.entries(args).filter(([key]) => held.has(fieldToFlag(key))))
+            : args;
+        const input = JSON.stringify(call).replaceAll("'", "'\\''");
+        return command.run({ command: `${words} --input '${input}'` });
+      },
+    });
+  return tools;
+}
 
 const CLI_CACHE = new Map<string, TaskAxiCli<never>>();
 

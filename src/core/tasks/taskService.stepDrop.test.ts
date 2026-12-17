@@ -1,3 +1,4 @@
+import { captainActionResult } from "@shared/requiredActions";
 import { expect, it } from "vitest";
 import { openInMemoryDatabase } from "../storage/db";
 import { seedTask } from "./seedTask";
@@ -59,10 +60,23 @@ it("drops an unconfirmed step without confirming it and moves its wait to the re
     expect(tasks.get(step.id)).toMatchObject({
       status: "dropped",
       closedReason: "superseded",
-      delivery: { captainAction: { state: "cancelled", completedAt: expect.any(Number) } },
+      delivery: {
+        captainAction: {
+          state: "cancelled",
+          completedAt: expect.any(Number),
+          carriedBy: replacement.key,
+        },
+      },
     });
     expect(tasks.timeline(step.id).filter((event) => event.kind === "status")).toMatchObject([
-      { data: { status: "dropped", replacedBy: replacement.id, closingSentence: reason } },
+      {
+        data: {
+          status: "dropped",
+          replacedBy: replacement.id,
+          carriedBy: replacement.key,
+          closingSentence: reason,
+        },
+      },
     ]);
     expect(tasks.graph.linksFrom(step.id)).toContainEqual(
       expect.objectContaining({ type: "replaced-by", toId: replacement.id }),
@@ -89,6 +103,37 @@ it("refuses a done close of an unconfirmed step without writing a close", () => 
     expect(close).toThrow(/update_task drop.*replaced_by/);
     expect(tasks.get(step.id)).toEqual(step);
     expect(tasks.timeline(step.id)).toEqual(events);
+  } finally {
+    db.close();
+  }
+});
+
+// INF-6496 part 1: only a drop naming a replacement carries the step; a plain drop cancels it.
+it("cancels an unconfirmed step a plain drop takes down, naming no carrier", () => {
+  const db = openInMemoryDatabase();
+  try {
+    const tasks = new TaskService({ db, strict: true });
+    const step = installStep(tasks);
+    const waiter = seedTask(tasks, {
+      id: "test-device-link",
+      title: "Check the device link after the update",
+      status: "queued",
+      blockedBy: [step.id],
+    });
+
+    tasks.dropWithChildren(step.id, {
+      actor: "firstmate",
+      reason: "The captain no longer needs it.",
+    });
+
+    const action = tasks.get(step.id)?.delivery?.captainAction;
+    expect(tasks.get(step.id)).toMatchObject({ status: "dropped", closedReason: "cancelled" });
+    expect(action?.state).toBe("cancelled");
+    expect(action?.carriedBy).toBeUndefined();
+    expect(action && captainActionResult(action)).toBe("Cancelled");
+    expect(tasks.graph.linksTo(waiter.id)).toContainEqual(
+      expect.objectContaining({ type: "blocks", fromId: step.id }),
+    );
   } finally {
     db.close();
   }

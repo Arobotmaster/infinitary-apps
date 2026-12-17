@@ -103,6 +103,16 @@ A question that needs a structured answer uses the questions in the body ([decis
 - A crewmate's card reads live app data only through the reads and views its `emit_card` declared (`reads`, `sql`), names a custom panel may use, checked when it is emitted; the window grants them only while the card is open, and the first mate's and the host's cards declare none ([live-reads.md](live-reads.md)).
 - The card lint asks for shape, never a banned-phrase list: it refuses only a typed fact, consent for an effect, a physical limit or a product fact the captain ruled.
 
+## What a yes covers
+
+One check decides whether an outside write goes without the captain's click, whichever tool sends it: `cover` in [`src/core/yeses/outsideYeses.ts`](../src/core/yeses/outsideYeses.ts).
+The integrations service asks it for every integration call and the forge gateway for every `github_write`; neither keeps coverage rules of its own.
+It reads the place facts a kind declares and names no kind, and each store it reads keeps its one writer: the action's Settings rule, Always allow here and Allow for this task through [`IntegrationYeses`](../src/core/yeses/integrationYeses.ts), and a yes in words through the Already allowed list (`keptYeses`).
+It answers in order: an unsafe data reader's write waits for the click; a shipping task's write to its own project goes, and so does a run start or rerun there from a task that only answers or does an outside action; a typed yes goes; a yes in words the crewmate names goes where the write would be kept softly; otherwise it asks.
+A write that goes names the one source that let it go, by the audit stream's approval names for an integration call.
+One write to another repository still gets the typed yeses as an integration call and only the click as a `github_write`.
+Its rules are checked over every case in [`cover.bounded.test.ts`](../src/core/yeses/cover.bounded.test.ts), [`sentOnce.bounded.test.ts`](../src/core/yeses/sentOnce.bounded.test.ts) and [`lastingYes.bounded.test.ts`](../src/core/yeses/lastingYes.bounded.test.ts).
+
 ## Compositions
 
 - A finished change's merge card carries the saved change story and the host's settle facts strip; the merge itself is the delivery path in [projects-and-working-copies.md](projects-and-working-copies.md) and `docs/forge.md`.
@@ -121,7 +131,7 @@ A question that needs a structured answer uses the questions in the body ([decis
 - `emit_card` under a card that awaits the author's answer is refused unless it carries `reply`.
 - A write on someone else's card that names an older revision is refused with the current one, an unknown `card-` id is refused rather than filed as a new card, and nothing is written.
 - A computer without the shared-card change is refused these writes; a desktop view without it gets thread lines without who wrote them (`SHARED_CARDS`).
-- Cancellation or terminal session failure retires the task's open cards without releasing them; notes on a task that closes done stay until the captain closes them.
+- Cancellation or terminal session failure retires the task's open cards without releasing them; notes on a task that closes done stay until the captain closes them, as do those of a task whose session failed after its change merged, which closes done as that merge.
 
 ## Uses
 

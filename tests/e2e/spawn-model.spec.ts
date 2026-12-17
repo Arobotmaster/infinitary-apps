@@ -212,7 +212,7 @@ test("new work on a model the app cannot serve waits, says so once, and Firstmat
       },
       { timeout: 30_000 },
     )
-    .toBe(placementNamedModelWait(named));
+    .toBe(placementNamedModelWait(named).words);
   if (!id) throw new Error(`${NAMED_SPAWN_MISSING_TITLE} was never recorded`);
   const taskId = id;
   const key = (await board(page)).find((task) => task.id === taskId)?.key ?? taskId;
@@ -242,7 +242,7 @@ test("new work on a model the app cannot serve waits, says so once, and Firstmat
   const line = feedLineOf(page, {
     type: "firstmate_note",
     taskId,
-    text: `"${NAMED_SPAWN_MISSING_TITLE}": ${placementNamedModelWait(named)}`,
+    text: `"${NAMED_SPAWN_MISSING_TITLE}": ${placementNamedModelWait(named).words}`,
   });
   await expect(line).toHaveCount(1);
   const triesBefore = routingRules(launched.userDataDir, taskId).length;

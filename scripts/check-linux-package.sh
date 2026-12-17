@@ -20,8 +20,9 @@
 #                to; then, with git installed, it runs the crew turn. The
 #                container's own xdotool and ImageMagick work the question,
 #                so the runner needs only Xvfb
-#   nix          the Nix package built with nix-build against NIXPKGS and run
-#                from the Nix store on this runner
+#   nix          the Nix package built against NIXPKGS with the command its
+#                recipe names, which passes nothing, and run from the Nix
+#                store on this runner
 #
 # A container stands in for a clean copy of its system. It runs privileged,
 # so Chromium can make its sandbox's namespaces there, and the runner lifts
@@ -131,6 +132,27 @@ case "$exec" in
   "Exec=/opt/infinitary/resources/launcher/infinitary "*) ;;
   *) echo "the menu entry has ${exec:-no Exec line}, not the launcher" >&2; exit 1 ;;
 esac'
+
+# A desktop finds the menu entry's icon only in a size folder the system's
+# hicolor theme lists in its index.theme: the one 1024px picture the package
+# once installed sat in 1024x1024, which no hicolor index lists, so Ubuntu's
+# dock and search drew a generic icon (issue #1169). Every picture of the
+# icon must sit in a listed folder, and the 48px one, the size the icon theme
+# specification asks every application to install, must be there.
+# shellcheck disable=SC2016 # the shell in the box expands it
+MENU_ICON='icon="$(sed -n "s/^Icon=//p" /usr/share/applications/infinitary.desktop)"
+[ -n "$icon" ] || { echo "the menu entry names no icon" >&2; exit 1; }
+index=/usr/share/icons/hicolor/index.theme
+[ -f "$index" ] || { echo "this system has no hicolor index at $index" >&2; exit 1; }
+listed="$(sed -n "s/^Directories=//p" "$index" | tr , "\n")"
+pictures="$(cd /usr/share/icons/hicolor && find . -path "*/apps/$icon.*" | sed "s|^\./||" | sort)"
+echo "icon: $icon"
+echo "pictures: $(echo $pictures)"
+[ -n "$pictures" ] || { echo "the package installed no hicolor picture of $icon" >&2; exit 1; }
+for picture in $pictures; do
+  echo "$listed" | grep -qxF "$(dirname "$picture")" || { echo "$picture sits in a folder the hicolor index does not list" >&2; exit 1; }
+done
+echo "$pictures" | grep -qxF "48x48/apps/$icon.png" || { echo "the package installed no 48x48 picture of $icon" >&2; exit 1; }'
 
 # Secrets keeps its keys in the session's secret store, so the Ubuntu
 # package recommends one, the Fedora package carries the same as a weak
@@ -398,6 +420,7 @@ case "$SYSTEM" in
     [[ -f /etc/apparmor.d/infinitary ]] || fail "the package loaded no AppArmor profile"
     bash -euo pipefail -c "$OLD_PATH" || fail "the package left no link at Firstmate 3000's program path"
     bash -euo pipefail -c "$MENU_ENTRY" || fail "the menu entry does not start the package's launcher"
+    bash -euo pipefail -c "$MENU_ICON" | tee "$EVIDENCE/menu-icon.txt" || fail "a desktop finds no picture of the menu entry's icon"
     cat /etc/os-release > "$EVIDENCE/os-release.txt"
     INFINITARY_INSTALLED_APP=/usr/bin/infinitary INFINITARY_INSTALLED_VERSION="$VERSION" \
       INFINITARY_INSTALLED_EVIDENCE="$EVIDENCE" INFINITARY_INSTALLED_SECRET_POLICY="$SECRET_POLICY" \
@@ -410,6 +433,7 @@ case "$SYSTEM" in
     judge_store_case none "" gnome-keyring no
     in_box "$OLD_PATH" || fail "the package left no link at Firstmate 3000's program path"
     in_box "$MENU_ENTRY" || fail "the menu entry does not start the package's launcher"
+    in_box "$MENU_ICON" | tee "$EVIDENCE/menu-icon.txt" || fail "a desktop finds no picture of the menu entry's icon"
     # Only Ubuntu 24.04 keeps KeePassXC whole and KWallet at version 5; every
     # later release splits KeePassXC and ships kwallet6, so there the minimal
     # build must be installed and judged.
@@ -445,6 +469,7 @@ case "$SYSTEM" in
     judge_store_case keepassxc-full keepassxc "" no
     in_box "$OLD_PATH" || fail "the package left no link at Firstmate 3000's program path"
     in_box "$MENU_ENTRY" || fail "the menu entry does not start the package's launcher"
+    in_box "$MENU_ICON" | tee "$EVIDENCE/menu-icon.txt" || fail "a desktop finds no picture of the menu entry's icon"
     in_box "command -v git"
     journey_in_box /usr/bin/infinitary
     package_in_box "dnf install -y sudo shadow-utils util-linux"
@@ -462,6 +487,7 @@ case "$SYSTEM" in
     in_box "rpm -q infinitary" | tee "$EVIDENCE/rpm-installed.txt"
     in_box "$OLD_PATH" || fail "the package left no link at Firstmate 3000's program path"
     in_box "$MENU_ENTRY" || fail "the menu entry does not start the package's launcher"
+    in_box "$MENU_ICON" | tee "$EVIDENCE/menu-icon.txt" || fail "a desktop finds no picture of the menu entry's icon"
     in_box "command -v git"
     journey_in_box /usr/bin/infinitary
     ;;
@@ -473,6 +499,7 @@ case "$SYSTEM" in
     in_box "cd /tmp/build && su builder -c 'makepkg --cleanbuild --nodeps'"
     package_in_box "pacman -U --noconfirm /tmp/build/*.pkg.tar.*"
     in_box "$MENU_ENTRY" || fail "the menu entry does not start the package's launcher"
+    in_box "$MENU_ICON" | tee "$EVIDENCE/menu-icon.txt" || fail "a desktop finds no picture of the menu entry's icon"
     arch_packages="$(package_in_box 'pacman -Qq' | grep '^infinitary' | sort -u)"
     mapfile -t arch_names <<< "$arch_packages"
     package_in_box "pacman -Qi $(printf '%q ' "${arch_names[@]}")" | tee "$EVIDENCE/pacman.txt"
@@ -534,12 +561,19 @@ case "$SYSTEM" in
   nix)
     sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null
     mkdir -p "$RUNNER_TEMP/nix"
-    cp "$PACKAGES/nix/package.nix" "$DEB" "$RUNNER_TEMP/nix/"
+    cp "$PACKAGES/nix/package.nix" "$RUNNER_TEMP/nix/"
     # Resolve once: the package and its native-module check need the same libc,
     # not this Ubuntu runner's Node with libraries from a newer Nix system.
     NIX_SOURCE="$(nix-instantiate --find-file nixpkgs -I "nixpkgs=$NIXPKGS")"
+    # A release publishes the recipe's download only after this check. Added
+    # under its own name and checksum, the Ubuntu package already is that
+    # download's store path, so the build fetches nothing; a package whose
+    # bytes differ from the recipe's checksum is not, and the build then
+    # fails at the unpublished address.
+    nix-store --add-fixed sha256 "$DEB" >/dev/null
+    # As a person builds it: callPackage fills every argument from nixpkgs.
     (cd "$RUNNER_TEMP/nix" && nix-build --out-link result -I "nixpkgs=$NIX_SOURCE" \
-      -E "with import <nixpkgs> {}; callPackage ./package.nix { src = ./$(basename "$DEB"); }")
+      -E "with import <nixpkgs> {}; callPackage ./package.nix {}")
     NATIVE_NODE="$(nix-build --no-out-link -I "nixpkgs=$NIX_SOURCE" '<nixpkgs>' -A nodejs)/bin/node"
     printf '%s\n' "$NIX_SOURCE" "$NATIVE_NODE" > "$EVIDENCE/nix-native-runtime.txt"
     APP="$(readlink -f "$RUNNER_TEMP/nix/result")/bin/infinitary"

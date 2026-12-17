@@ -517,10 +517,15 @@ describe("a managed collector over gRPC or OTLP/HTTP with protobuf", () => {
     started.push(telemetry);
     const pi = fakeSessionFactory("pi");
     const factories = telemetry.factories({ pi });
+    // The ledger's database opens synchronously, which holds the event loop
+    // for seconds on a busy runner. It opens before start puts the
+    // heartbeat's Export call in flight, so no call's time limit runs down
+    // while it waits.
+    const report = ledger(company, telemetry);
     await telemetry.start();
     await factories.pi.open(spec("task-1", { provider: "openai-codex", id: "gpt-5.5" }));
     pi.sessions[0]?.emit({ type: "turn_failed", taskId: "task-1", error: "401 Unauthorized" });
-    await ledger(company, telemetry)();
+    await report();
     await telemetry.flush();
     expect(errorsOf(arrived()).map((e) => e["error.kind"])).toEqual(["signed_out"]);
     expect(points(arrived(), "infinitary.heartbeat")).toEqual([
@@ -541,7 +546,10 @@ describe("a managed collector over gRPC or OTLP/HTTP with protobuf", () => {
         () => org.received.map((r) => ({ path: r.signal, body: r.body })),
         settings,
       );
-      expect(org.received.every((r) => r.timeoutMs > 1000 && r.timeoutMs <= 3000)).toBe(true);
+      for (const call of org.received) {
+        expect(call.timeoutMs).toBeGreaterThan(1000);
+        expect(call.timeoutMs).toBeLessThanOrEqual(3000);
+      }
     } finally {
       await org.close();
     }

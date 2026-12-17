@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "stylus-journey-window-focus",
+      "reason": "Test-only: the Android stylus journey waits for the app's window to hold the input focus before each Ctrl+comma, and names the focused window when it never does. Nothing in the app changes."
+    }
+  ]
+}

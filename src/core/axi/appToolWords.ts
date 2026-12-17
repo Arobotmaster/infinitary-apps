@@ -5,6 +5,7 @@ import {
   type BridgedAppToolName,
   isBridgedAppTool,
 } from "./appToolRegistry";
+import { SEAT_TOOL_NAMES, type SeatToolName, seatCommandWords } from "./seatRegistry";
 
 /**
  * The one words helper for served mentions of the 22 bridged crewmate app
@@ -22,8 +23,18 @@ export type { BridgedAppToolName };
 
 export type AppToolWordsMode = "tools" | "commands";
 
-/** `"kept"`: text written now and read later by a reader whose words are not known yet. */
-const currentMode = new AsyncLocalStorage<AppToolWordsMode | "kept">();
+/**
+ * `"kept"`: text written now and read later by a reader whose words are not
+ * known yet. `"seat"`: text the first mate reads while its tools are commands
+ * (seatRegistry.ts); nothing saves it, so a crewmate's saved mode is never it.
+ */
+type StoredMode = AppToolWordsMode | "kept" | "seat";
+const currentMode = new AsyncLocalStorage<StoredMode | (() => StoredMode)>();
+
+function storedMode(): StoredMode | undefined {
+  const mode = currentMode.getStore();
+  return typeof mode === "function" ? mode() : mode;
+}
 
 /** Runs `work` with `mode` active for every `appTool` and `renderAppToolMentions` call inside it. */
 export function withAppToolWords<T>(mode: AppToolWordsMode, work: () => T): T {
@@ -40,16 +51,89 @@ export function keepAppToolMentions<T>(work: () => T): T {
   return currentMode.run("kept", work);
 }
 
+/**
+ * Runs `work` in the first mate's words: its commands while `commands` says
+ * so, otherwise its tools. Asked at each mention, since a drain or a message
+ * starts before the seat attaches and learns which runtime serves it.
+ */
+export function withSeatWords<T>(commands: () => boolean, work: () => T): T {
+  return currentMode.run(() => (commands() ? "seat" : "tools"), work);
+}
+
 /** The words mode a caller chose for the current async call chain, or none. */
 export function appToolWordsChosen(): AppToolWordsMode | undefined {
-  const mode = currentMode.getStore();
+  const mode = storedMode();
+  if (mode === "seat") return "tools";
   return mode === "kept" ? undefined : mode;
 }
 
-/** The active words mode for the current async call chain (`"tools"` when unset or kept). */
+/** The active words mode for the current async call chain (`"tools"` when unset, kept or the seat's). */
 export function appToolWordsMode(): AppToolWordsMode {
-  const mode = currentMode.getStore();
-  return mode === "kept" || mode === undefined ? "tools" : mode;
+  return appToolWordsChosen() ?? "tools";
+}
+
+/**
+ * Names a first mate tool in text written for it: its command while its tools
+ * are commands, and otherwise the tool, in a crewmate's words too, so a
+ * crewmate reads the first mate's tool by the one name every record gives it.
+ */
+export function seatTool(tool: SeatToolName): string {
+  return storedMode() === "seat" ? (seatCommandWords(tool) ?? tool) : tool;
+}
+
+/**
+ * A first mate tool named in fixed text. Prose also uses `tasks`, `knowledge`
+ * and `integrations` as ordinary words, so those count only in wording that
+ * can mean nothing but the tool; other text names them through `seatTool`.
+ * A name already written as its command's verb is left alone, so rewording
+ * twice changes nothing.
+ */
+// i18n-exempt: matches wording served to the first mate in English
+const NAMED_SEAT_TOOL = new RegExp(
+  [
+    "(?:[Tt]he )?(?<named>tasks|knowledge|integrations) (?:tool|query)(?!\\w)",
+    "tasks(?= by key\\b| with projects\\b| key read\\b|/crew_status\\b)",
+    "(?<=\\w_\\w+, or )tasks(?!\\w)",
+    "(?<=the task board or )tasks(?!\\w)",
+    "integrations(?= shows only\\b| read the same\\b| lists it\\b)",
+    "(?<=event_filter from )integrations(?!\\w)",
+    `(?:personalize|${SEAT_TOOL_NAMES.filter((name) => name.includes("_")).join("|")})(?!\\w)`,
+  ]
+    .map((wording) => `(?<![\\w{:.-]|(?<!tasks)/)(?<!-axi )${wording}`)
+    .join("|"),
+  "g",
+);
+
+/** A read the app's text names in words, such as `app_state read models.offered, args {"id": "..."}`. */
+// i18n-exempt: matches wording served to the first mate in English
+const NAMED_APP_READ =
+  /(?<![\w{:.-])app_state read (?<read>[\w-]+(?:\.[\w-]+)+)(?:, args (?<args>\{[^{}\n]*\}))?/g;
+
+/**
+ * Fixed app text, such as a prompt or a tool's description, with each first
+ * mate tool it names as its command. A read named in words becomes the flags
+ * that run it: copied as words it is a line the command refuses.
+ */
+export function inSeatCommands(text: string): string {
+  return text
+    .replace(NAMED_APP_READ, (_mention, read: string, args?: string) =>
+      [seatCommandWords("app_state"), "--read", read, ...(args ? [`--args '${args}'`] : [])].join(
+        " ",
+      ),
+    )
+    .replace(
+      NAMED_SEAT_TOOL,
+      (mention, named?: string) => seatCommandWords(named ?? mention) ?? mention,
+    );
+}
+
+/**
+ * Fixed app text in the reader's words (`inSeatCommands` for a first mate
+ * served commands). Only for words the app wrote: a person's own words that
+ * happen to name a tool stay as they wrote them.
+ */
+export function seatWords(text: string): string {
+  return storedMode() === "seat" ? inSeatCommands(text) : text;
 }
 
 /** All 22 bridged crewmate app tool names, in registry order. */
@@ -70,7 +154,11 @@ export const DISTINCTIVE_BRIDGED_APP_TOOLS: readonly BridgedAppToolName[] =
  * mode, or `<command> <verb>` in `"commands"` mode.
  */
 export function appTool(tool: BridgedAppToolName, given?: AppToolWordsMode): string {
-  if (given === undefined && currentMode.getStore() === "kept") return `{{tool:${tool}}}`;
+  if (given === undefined) {
+    const mode = storedMode();
+    if (mode === "kept") return `{{tool:${tool}}}`;
+    if (mode === "seat") return seatCommandWords(tool) ?? tool;
+  }
   const mode = given ?? appToolWordsMode();
   if (mode === "tools") return tool;
   const entry = appCommandForTool(tool);
@@ -97,10 +185,10 @@ export function findUnknownAppToolPlaceholders(text: string): string[] {
  */
 export function renderAppToolMentions(text: string, given?: AppToolWordsMode): string {
   if (!text.includes("{{tool:")) return text;
-  const kept = given === undefined && currentMode.getStore() === "kept";
+  const kept = given === undefined && storedMode() === "kept";
   return text.replace(TOOL_PLACEHOLDER, (match, name: string) => {
     if (!isBridgedAppTool(name)) throw new Error(`Unknown bridged app tool placeholder: ${name}`);
-    return kept ? match : appTool(name as BridgedAppToolName, given ?? appToolWordsMode());
+    return kept ? match : appTool(name as BridgedAppToolName, given);
   });
 }
 

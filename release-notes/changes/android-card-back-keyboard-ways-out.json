@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-back-keyboard-ways-out",
+      "reason": "On Android, a pull down on a card's back and a tap on its head now put the keyboard down and keep the typed words, as on its face and on the iPhone, and the back's reply steps the pager and the message box aside as the face's does; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

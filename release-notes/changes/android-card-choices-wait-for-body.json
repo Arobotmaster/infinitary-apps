@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "android-card-choices-wait-for-body",
+      "kind": "fix",
+      "area": "cards",
+      "title": "On Android a card's buttons wait until the card has drawn",
+      "body": "On an Android phone, a card's choices, a note's Done or Got it and a secret request's choices now stay dimmed and take no tap until the card's words have drawn, as the iPhone's choices do. With Swipe to decide on, a swipe toward a note's button waits the same way. Before, a tap in that moment could land on a button that was about to move down, or send a choice before the card knew its required questions.",
+      "noPicture": "The buttons are dimmed only for the moment before a card's words draw, which a still picture of a drawn card does not show.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

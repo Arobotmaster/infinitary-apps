@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "waiting-pastes-open",
+      "kind": "feature",
+      "area": "message-box",
+      "title": "Read a long paste before you send it",
+      "body": "A long paste or a text file waiting in the message box, a card's reply or a task's Crewmate tab now opens. Click its name, or reach it with Tab and press Enter, to read all of it over the window with its lines and size, and remove it from your message there. Esc brings you back to the box.",
+      "picture": {
+        "dark": "waiting-pastes-open-dark.webp",
+        "light": "waiting-pastes-open-light.webp",
+        "alt": "A pasted 40-line build log open over the window, with its first line as the title, its lines and size, and Remove from message at the top"
+      },
+      "docsSite": ["the-first-mate"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

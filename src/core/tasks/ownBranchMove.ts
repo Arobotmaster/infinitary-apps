@@ -1,5 +1,5 @@
 import { storyLedgers } from "../storage/changeProjection";
-import type { TaskWriter } from "./taskWriter";
+import { type TaskWriter, withShapeKey } from "./taskWriter";
 
 /** Where the task's work moved, the old branch's tip, and the timeline's line. */
 export type OwnBranchMove = { to: string; formerHead?: string; text: string };
@@ -24,11 +24,21 @@ export function moveOwnBranch(writer: TaskWriter, id: string, move: OwnBranchMov
     const ledgers = storyLedgers(record.delivery).map((ledger) =>
       ledger.branch ? ledger : { ...ledger, branch: from },
     );
-    writer.patch(id, { branch: move.to, updatedAt: at });
+    const received = record.shape?.home_copy;
+    writer.patch(id, {
+      branch: move.to,
+      updatedAt: at,
+      ...(received ? { shape: withShapeKey(record.shape, "home_copy", undefined) } : {}),
+    });
     writer.writeDeliveryRecords(id, {
       formerBranches: [
         ...(record.delivery?.formerBranches ?? []),
-        { branch: from, ...(move.formerHead ? { head: move.formerHead } : {}), at },
+        {
+          branch: from,
+          ...(move.formerHead ? { head: move.formerHead } : {}),
+          ...(received ? { homeCopy: { repoId: record.repoId, sha: received.sha } } : {}),
+          at,
+        },
       ],
       presentation: undefined,
       presentations: ledgers.length > 0 ? ledgers : undefined,
@@ -38,6 +48,7 @@ export function moveOwnBranch(writer: TaskWriter, id: string, move: OwnBranchMov
       prBase: undefined,
       headSha: undefined,
       unpushed: undefined,
+      localTip: undefined,
       checks: undefined,
       ci: undefined,
       ciAt: undefined,

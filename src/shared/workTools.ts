@@ -87,6 +87,8 @@ export const WORK_TOOL_REQUESTS = {
     request: asked({
       input: z.object({
         title: z.string(),
+        // An older home drops it, and the task reads its title's first three words (`short-titles.md`).
+        shortTitle: z.string().optional(),
         goal: z.string(),
         why: z.string(),
         blocksMe: z.boolean().optional(),
@@ -108,6 +110,7 @@ export const WORK_TOOL_REQUESTS = {
     request: asked({
       input: z.object({
         title: z.string().optional(),
+        shortTitle: z.string().optional(),
         goal: z.string().optional(),
         script: z.string().optional(),
         args: z.unknown().optional(),

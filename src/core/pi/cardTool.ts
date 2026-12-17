@@ -31,7 +31,7 @@ import {
 import { settingsPlaceRefusal } from "@shared/settingsPlaces";
 import { isPublishedView, SQL_VIEWS } from "@shared/sql";
 import { TASK_BROWSER_REQUEST_MAX } from "@shared/taskBrowser";
-import { TASK_TITLE_MAX } from "@shared/taskTitle";
+import { SHORT_TITLE_MAX, SHORT_TITLE_WORDS, TASK_TITLE_MAX } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
 import { parseWithZodRefusal, zodRefusal } from "@shared/zodRefusal";
 import { type Static, type TSchema, Type } from "typebox";
@@ -593,24 +593,50 @@ function crewActionParam<Effect extends TSchema>(effect: Effect) {
 }
 
 /**
- * The fields every emit_card carries, whichever role calls it. Only the
- * top-level ones are described: an action's rules ride `actions` and the
- * tool's own description (`CARD_PARAMS`).
+ * The first mate's card declares no plan parts, and the host refuses a step's
+ * `when`, `waits_for` and `moment` there and reads no `now`, so its copy leaves
+ * those two passages out (docs/orchestrator-contract.md, "The fixed-context
+ * budget"). Every other word is the crewmate's.
  */
-const REQUIRED_ACTIONS_DESCRIPTION =
-  "Required on merge cards, [] when none. Display-only obligations: id (stable kebab-case), optional sharedId (explicitly shared outstanding action), target, title (imperative), consequence, instructions (list), whyOnlyYou (one line, at most 100 characters, naming what the crew lacks), criterion, prerequisites (task IDs), completion (manual with label, device-version with deviceId and minVersion, or terminal), optional terminal {command: the exact text to run, newlines allowed; on: ids of the computers where it may open, this-mac for the first mate's own; folder?: absolute; version?: the full commit the folder must be at}, which the card shows whole with Copy and Run in Terminal and which exit status 0 completes for completion terminal, optional site (the host of the website a step is done on, such as example.com, so the captain can hand it to a task's browser), and on a plan card's step only, when? {question, values}, waits_for? and moment? tag with moment_tag? as a part's. Merge never performs them; only the captain can. Check available access and tools first, and whether the criterion already holds: declare no step already done; keep crew work with the crew and ask for consent, not manual work, when consent is all you lack. A plan card declares its steps only the captain can give the same way, which wait for approval, not a merge. The first mate may declare immediately required actions on a non-merge card.";
+function requiredActionsDescription(role: EmitCardRole): string {
+  const crewmate = role === "crewmate";
+  // i18n-exempt: a tool description served to the first mate and its crew
+  return `Required on merge cards, [] when none. Display-only obligations: id (stable kebab-case), optional sharedId (explicitly shared outstanding action), target, title (imperative), consequence, instructions (list), whyOnlyYou (one line, at most 100 characters, naming what the crew lacks), criterion, prerequisites (task IDs), completion (manual with label, device-version with deviceId and minVersion, or terminal), optional terminal {command: the exact text to run, newlines allowed; on: ids of the computers where it may open, this-mac for the first mate's own; folder?: absolute; version?: the full commit the folder must be at}, which the card shows whole with Copy and Run in Terminal and which exit status 0 completes for completion terminal, ${crewmate ? "" : "and "}optional site (the host of the website a step is done on, such as example.com, so the captain can hand it to a task's browser)${crewmate ? ", and on a plan card's step only, when? {question, values}, waits_for? and moment? tag with moment_tag? as a part's" : ""}. Merge never performs them; only the captain can. Each step later shows on a card of its own with only its own fields and the declaring card's files, so its instructions carry every value, command and file name verbatim (a terminal command in terminal) and never point at this or another card. Check available access and tools first, and whether the criterion already holds: declare no step already done. Declare only the captain's own part, such as a device in hand, a payment or a click only they can make, and ask for consent, not manual work, when consent is all you lack. Crew work goes in the story's afterMerge, website work a task's browser can do included: that task's browser asks for the sign-in it needs, so the sign-in is never declared. For crew work an open task already does, name that task's key in your report instead of declaring it or listing it in afterMerge; a captain step another task also needs is still declared, with that step's sharedId.${crewmate ? " A plan card declares its steps only the captain can give the same way, which wait for approval, not a merge; a crewmate's step with now: true on a card without a merge goes up on its own card at once instead, such as an administrator command a look needs before any approval." : ""} The first mate may declare immediately required actions on a non-merge card.`;
+}
 
-const sharedCardParams = {
-  required_actions: Type.Optional(
+/**
+ * The ids of a crewmate's steps marked `now: true`, read before the step
+ * schema strips the mark: `now` is the card's fact, never the step's, so the
+ * card's saved steps and every later copy of them keep their one shape.
+ */
+function stepsNowOf(steps: unknown): string[] {
+  if (!Array.isArray(steps)) return [];
+  return steps.flatMap((step) =>
+    step && typeof step === "object" && (step as { now?: unknown }).now === true
+      ? [String((step as { id?: unknown }).id ?? "")]
+      : [],
+  );
+}
+
+const requiredActionsParam = (role: EmitCardRole) =>
+  Type.Optional(
     // The description names every field and the host parses each entry
     // (`declaredRequiredActionsSchema`), so the served schema stays open rather than
     // repeating that shape.
     Type.Unsafe<RequiredAction[]>({
       type: "array",
       items: { type: "object", additionalProperties: true },
-      description: REQUIRED_ACTIONS_DESCRIPTION,
+      description: requiredActionsDescription(role),
     }),
-  ),
+  );
+
+/**
+ * The fields every emit_card carries, whichever role calls it. Only the
+ * top-level ones are described: an action's rules ride `actions` and the
+ * tool's own description (`CARD_PARAMS`).
+ */
+const sharedCardParams = {
+  required_actions: requiredActionsParam("crewmate"),
   title: Type.String({ description: CARD_PARAMS.title }),
   body: Type.String({ description: CARD_PARAMS.body }),
   id: Type.Optional(Type.String({ description: CARD_PARAMS.id })),
@@ -656,6 +682,7 @@ const riskParam = Type.Object({}, { additionalProperties: true, description: CAR
 
 /** The Firstmate's attribution and attach-first fields (task-system P1); no crewmate schema carries them. */
 const firstmateCardParams = {
+  required_actions: requiredActionsParam("firstmate"),
   // The first mate's fixed context is held to its boundary
   // (tests/firstmate-fixed-context.test.ts), and its descriptor already says
   // what body and id are (`CARD_MECHANICS`: a raw HTML fragment; reuse an open
@@ -800,7 +827,7 @@ export function cardReadsOf(
  * missed it on every two-part card; emit_card refuses a careful question
  * written in the body all the same (`carefulAskRefusal`).
  */
-const PLAN_PARTS_DESCRIPTION = `Only on an answer task's plan card: the tasks its approval files, each {id (kebab-case), title (at most ${TASK_TITLE_MAX} characters), goal (at most ${servedNumber(PLAN_PART_GOAL_MAX)} characters), repo? (project name, the plan's own when absent), kind (what it delivers: implement, fix or chore ships a change through its project's delivery; research, reproduce, retrieval or plan, a read-only plan of its own, finds something out, changes nothing and opens no pull request), when? {question, values}: filed only when the captain's answer holds one, review? (why you recommend a careful review of it), needs: [{on: a part id, step id or task key, moment: approved (default: it needs that work's code, files or output) or merged (only when something outside its working copy must see that work merged or released), why: what must see it, required with merged}], [] when none, waits_for?: {integration, event, filter?, why: a few words read after Waiting for, such as the runtime library's 1.8.0 release}: an outside event as an Automation rule names it, such as another project's release, which the part also waits for, moment?: tag with moment_tag?: a tag name expression, such as ^v[0-9], as update_task sets them: it starts only once a tag, matching moment_tag when given, holds the work it needs merged}. A step's prerequisites may name part ids. The app draws a careful review tick on each change part's row, one part included, ticked for a part with a review; an answer part takes no review and no merged need on it; the body asks no careful question. The first mate's one start_plan files them all.`;
+const PLAN_PARTS_DESCRIPTION = `Only on an answer task's plan card: the tasks its approval files, each {id (kebab-case), title (at most ${TASK_TITLE_MAX} characters), short_title (its name in at most ${SHORT_TITLE_WORDS} words and ${SHORT_TITLE_MAX} characters, in the title's language), goal (at most ${servedNumber(PLAN_PART_GOAL_MAX)} characters), repo? (project name, the plan's own when absent), kind (what it delivers: implement, fix or chore ships a change through its project's delivery; research, reproduce, retrieval or plan, a read-only plan of its own, finds something out, changes nothing and opens no pull request), when? {question, values}: filed only when the captain's answer holds one, review? (why you recommend a careful review of it), needs: [{on: a part id, step id or task key, moment: approved (default: it needs that work's code, files or output) or merged (only when something outside its working copy must see that work merged or released), why: what must see it, required with merged}], [] when none, waits_for?: {integration, event, filter?, why: a few words read after Waiting for, such as the runtime library's 1.8.0 release}: an outside event as an Automation rule names it, such as another project's release, which the part also waits for, moment?: tag with moment_tag?: a tag name expression, such as ^v[0-9], as update_task sets them: it starts only once a tag, matching moment_tag when given, holds the work it needs merged}. A step's prerequisites may name part ids. The app draws a careful review tick on each change part's row, one part included, ticked for a part with a review; an answer part takes no review and no merged need on it; the body asks no careful question. The first mate's one start_plan files them all.`;
 
 function crewmateCardParamsFor(mode?: AppToolWordsMode) {
   return Type.Object({
@@ -934,13 +961,13 @@ const BROWSER_HANDOFF_DESCRIPTION = [
 
 /**
  * The handoff's sign-in mark (docs/task-browser.md, "Signed-in sites"): the
- * captain's Take control opens the site in the computer's kept profile, so
- * the sign-in stays there for later tasks under the captain's rule. Its
+ * captain's Take control opens the kept profile for ordinary sessions; a
+ * Chrome-only session keeps its sign-in only until that session stops. Its
  * rules ride its own top-level description, which a Claude model reads.
  */
 const BROWSER_SIGN_IN_DESCRIPTION = [
   "Optional, only beside browser_handoff: true whenever the captain will sign in to the site or create an account there.",
-  "The captain's Take control then opens the site in this computer's kept browser profile, where the sign-in stays for later tasks under the captain's rule.",
+  "For an ordinary session, Take control opens the site in the kept profile, where the sign-in stays for later tasks under the captain's rule. For a Chrome-only session, tell the captain before handoff that the sign-in stays only until this browser stops.",
   "Never for a code, a payment or a review alone.",
 ].join(" ");
 
@@ -1322,6 +1349,9 @@ async function emitCard(
             { prefix: "required_actions", lead: "Card refused" },
           ),
         }
+      : {}),
+    ...(!firstmate && stepsNowOf(params.required_actions).length
+      ? { stepsNow: stepsNowOf(params.required_actions) }
       : {}),
     ...(planParts ? { planParts } : {}),
     ...(params.asking ? { asking: true } : {}),

@@ -243,6 +243,46 @@
       <string>%1$ld события, %2$@</string>
     </dict>
   </dict>
+  <key>automationWhenEveryHours</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Каждый %1$ld час</string>
+      <key>few</key>
+      <string>Каждые %1$ld часа</string>
+      <key>many</key>
+      <string>Каждые %1$ld часов</string>
+      <key>other</key>
+      <string>Каждые %1$ld часа</string>
+    </dict>
+  </dict>
+  <key>automationWhenEveryMinutes</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Каждую %1$ld минуту</string>
+      <key>few</key>
+      <string>Каждые %1$ld минуты</string>
+      <key>many</key>
+      <string>Каждые %1$ld минут</string>
+      <key>other</key>
+      <string>Каждые %1$ld минуты</string>
+    </dict>
+  </dict>
   <key>batchesPanelBatchTitle</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -1223,6 +1263,26 @@
       <string>У аккаунта %1$@ есть %2$ld сохранённых сброса, которыми можно сейчас восполнить лимит.</string>
     </dict>
   </dict>
+  <key>cardSkipStripExempt</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%3$@ сообщает, что ваш вход освобождён от набора правил %2$@, поэтому ни одно из его правил к этому слиянию не применяется.</string>
+      <key>few</key>
+      <string>%3$@ сообщает, что ваш вход освобождён от наборов правил %2$@, поэтому ни одно из их правил к этому слиянию не применяется.</string>
+      <key>many</key>
+      <string>%3$@ сообщает, что ваш вход освобождён от наборов правил %2$@, поэтому ни одно из их правил к этому слиянию не применяется.</string>
+      <key>other</key>
+      <string>%3$@ сообщает, что ваш вход освобождён от наборов правил %2$@, поэтому ни одно из их правил к этому слиянию не применяется.</string>
+    </dict>
+  </dict>
   <key>cardThreadJumpNew</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -1441,6 +1501,66 @@
       <string>Ещё %2$ld шагов не начато · ваш старпом продолжает работать на компьютере %1$@</string>
       <key>other</key>
       <string>Ещё %2$ld шага не начаты · ваш старпом продолжает работать на компьютере %1$@</string>
+    </dict>
+  </dict>
+  <key>devicesMoveStepAboutFiles</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>примерно %1$ld файл</string>
+      <key>few</key>
+      <string>примерно %1$ld файла</string>
+      <key>many</key>
+      <string>примерно %1$ld файлов</string>
+      <key>other</key>
+      <string>примерно %1$ld файла</string>
+    </dict>
+  </dict>
+  <key>devicesMoveStepFiles</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld файл</string>
+      <key>few</key>
+      <string>%1$ld файла</string>
+      <key>many</key>
+      <string>%1$ld файлов</string>
+      <key>other</key>
+      <string>%1$ld файла</string>
+    </dict>
+  </dict>
+  <key>devicesMoveStepProjectCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld проект</string>
+      <key>few</key>
+      <string>%1$ld проекта</string>
+      <key>many</key>
+      <string>%1$ld проектов</string>
+      <key>other</key>
+      <string>%1$ld проекта</string>
     </dict>
   </dict>
   <key>feedBatchFormedMany</key>
@@ -3083,6 +3203,26 @@
       <string>%1$ld открытые задачи переходят в проект %2$@, номера сохраняются:</string>
     </dict>
   </dict>
+  <key>projectsPickerCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Выбран %1$ld из %2$@</string>
+      <key>few</key>
+      <string>Выбрано %1$ld из %2$@</string>
+      <key>many</key>
+      <string>Выбрано %1$ld из %2$@</string>
+      <key>other</key>
+      <string>Выбрано %1$ld из %2$@</string>
+    </dict>
+  </dict>
   <key>projectsSetupBatchTitle</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -3101,6 +3241,26 @@
       <string>Добавить %1$ld проектов?</string>
       <key>other</key>
       <string>Добавить %1$ld проекта?</string>
+    </dict>
+  </dict>
+  <key>projectsTagCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld проект</string>
+      <key>few</key>
+      <string>%1$ld проекта</string>
+      <key>many</key>
+      <string>%1$ld проектов</string>
+      <key>other</key>
+      <string>%1$ld проекта</string>
     </dict>
   </dict>
   <key>recordAgeDays</key>
@@ -3803,6 +3963,26 @@
       <string>Каждый раз, когда приходят новые события. Infinitary проверяет их раз в %1$ld минуты.</string>
     </dict>
   </dict>
+  <key>settingsDecisionsAnswerTagsFit</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>подходит %1$ld метка</string>
+      <key>few</key>
+      <string>подходят %1$ld метки</string>
+      <key>many</key>
+      <string>подходят %1$ld меток</string>
+      <key>other</key>
+      <string>подходят %1$ld метки</string>
+    </dict>
+  </dict>
   <key>settingsDevicesCarryAsk</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -4103,6 +4283,66 @@
       <string>%1$ld действия</string>
     </dict>
   </dict>
+  <key>settingsIntegrationsHomeLine</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Компьютер старпома. Старпом и экипаж на каждом компьютере попадают в %2$@ через этот вход.</string>
+      <key>few</key>
+      <string>Компьютер старпома. Старпом и экипаж на каждом компьютере попадают в %2$@ через эти входы.</string>
+      <key>many</key>
+      <string>Компьютер старпома. Старпом и экипаж на каждом компьютере попадают в %2$@ через эти входы.</string>
+      <key>other</key>
+      <string>Компьютер старпома. Старпом и экипаж на каждом компьютере попадают в %2$@ через эти входы.</string>
+    </dict>
+  </dict>
+  <key>settingsPhoneAutomationActive</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld активная</string>
+      <key>few</key>
+      <string>%1$ld активные</string>
+      <key>many</key>
+      <string>%1$ld активных</string>
+      <key>other</key>
+      <string>%1$ld активные</string>
+    </dict>
+  </dict>
+  <key>settingsPhoneAutomationPaused</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%2$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$@ · %2$ld на паузе</string>
+      <key>few</key>
+      <string>%1$@ · %2$ld на паузе</string>
+      <key>many</key>
+      <string>%1$@ · %2$ld на паузе</string>
+      <key>other</key>
+      <string>%1$@ · %2$ld на паузе</string>
+    </dict>
+  </dict>
   <key>settingsPhonePauseAllAsk</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -4121,6 +4361,46 @@
       <string>Поставить на паузу все %1$ld действующих автоматизаций?</string>
       <key>other</key>
       <string>Поставить на паузу все %1$ld действующие автоматизации?</string>
+    </dict>
+  </dict>
+  <key>settingsPhoneRunbooksOff</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%2$@ · выключено: %1$ld</string>
+      <key>few</key>
+      <string>%2$@ · выключено: %1$ld</string>
+      <key>many</key>
+      <string>%2$@ · выключено: %1$ld</string>
+      <key>other</key>
+      <string>%2$@ · выключено: %1$ld</string>
+    </dict>
+  </dict>
+  <key>settingsPhoneRunbooksOn</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>включено: %1$ld</string>
+      <key>few</key>
+      <string>включено: %1$ld</string>
+      <key>many</key>
+      <string>включено: %1$ld</string>
+      <key>other</key>
+      <string>включено: %1$ld</string>
     </dict>
   </dict>
   <key>settingsProjectsBatchGapHours</key>
@@ -4881,6 +5161,26 @@
       <string>первый в очереди · свободно: %2$ld процессоров и %1$@ ГБ</string>
       <key>other</key>
       <string>первый в очереди · свободно: %2$ld процессора и %1$@ ГБ</string>
+    </dict>
+  </dict>
+  <key>uiTaskResourceRunProgramEnded</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%2$#@processes@</string>
+    <key>processes</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Программа завершилась на компьютере %1$@ · остался %2$ld процесс</string>
+      <key>few</key>
+      <string>Программа завершилась на компьютере %1$@ · осталось %2$ld процесса</string>
+      <key>many</key>
+      <string>Программа завершилась на компьютере %1$@ · осталось %2$ld процессов</string>
+      <key>other</key>
+      <string>Программа завершилась на компьютере %1$@ · осталось %2$ld процесса</string>
     </dict>
   </dict>
   <key>uiTaskResourceRunWaited</key>

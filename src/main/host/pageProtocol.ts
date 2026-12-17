@@ -24,6 +24,7 @@ import {
   type HostPageStorage,
 } from "@core/host";
 import { TASK_BROWSER_PASTE_MAX } from "@shared/taskBrowser";
+import { type Holding, holdPage, holdReady, newHolding } from "./pageHold";
 import { cropPng } from "./pngCrop";
 import { PageFrames, type SessionSend } from "./taskBrowserFrames";
 import { type ProtocolSend, wheelScroll } from "./wheelScroll";
@@ -104,20 +105,36 @@ const CHOOSE_OPTION = `function (wanted) {
  * told to the host (docs/task-browser.md, "Where a page may go"). A form is
  * stopped as it is sent, since Chrome acts on a form's move before the
  * page's navigate event.
+ * The clipboard is written only while the captain holds the browser
+ * (docs/task-browser.md, "Copy"): until the host says so with `holdKey`
+ * (`holdScript` in pageHold.ts), a page's copy and cut commands and its
+ * clipboard writes are refused.
  * This runs in every document, a frame's too, before the page's own script,
  * tells the host through a binding whose name it removes at once, and hears
  * the host's answer through a function only the host knows the name of.
  */
-export function pickerGuard(binding: string, answerName: string): string {
+export function pickerGuard(binding: string, answerName: string, holdKey: string): string {
   return `(() => {
   const tell = globalThis[${JSON.stringify(binding)}];
   delete globalThis[${JSON.stringify(binding)}];
   const say = (kind) => { try { tell(kind); return true; } catch { return false; } };
   const answers = new Map();
   let asked = 0;
+  // The page may find the answer function by its name, but never the key.
+  const holdKey = ${JSON.stringify(holdKey)};
+  let held = false;
   Object.defineProperty(globalThis, ${JSON.stringify(answerName)}, {
-    value: (n, allow) => { const answer = answers.get(n); answers.delete(n); if (answer) answer(allow === true); },
+    value: (n, allow, key) => {
+      if (n === "hold") { if (key === holdKey) held = allow === true; return; }
+      const answer = answers.get(n); answers.delete(n); if (answer) answer(allow === true);
+    },
   });
+  // Read before the page's own script can replace them, so the clipboard's
+  // guards below call only what the browser gave.
+  const apply = Reflect.apply;
+  const lower = String.prototype.toLowerCase;
+  const reject = Promise.reject;
+  const Pending = Promise;
   const ask = (kind) => new Promise((resolve) => {
     const n = ++asked;
     answers.set(n, (allow) => resolve({ n, allow }));
@@ -175,15 +192,51 @@ export function pickerGuard(binding: string, answerName: string): string {
   }
   // A write and a copy are told, never what they hold: the host reads its own
   // clipboard once the write ends, for a captain's window on another computer.
-  for (const name of ["write", "writeText"]) {
-    replace(globalThis.Clipboard && Clipboard.prototype, name, (own) =>
-      ({ [name]() {
-        say("write");
-        const call = own.apply(this, arguments);
-        Promise.resolve(call).then(() => say("written"), () => say("refused"));
-        return call;
-      } })[name]);
-  }
+  // Unheld, a write is refused here, before the browser's own grant: in
+  // Chrome's kept profile that grant is by site, so it also covers a page
+  // the crewmate drives in another browser of the profile.
+  const guardWrites = (owner, told) => {
+    for (const name of ["write", "writeText"]) {
+      replace(owner, name, (own) =>
+        ({ [name]() {
+          if (!held) return apply(reject, Pending, [refused()]);
+          if (!told) return apply(own, this, arguments);
+          say("write");
+          const call = apply(own, this, arguments);
+          Promise.resolve(call).then(() => say("written"), () => say("refused"));
+          return call;
+        } })[name]);
+    }
+  };
+  // Unheld, a copy or cut command is refused as a browser refuses one no
+  // click asked for. The name is read once, so the command checked is the
+  // command run.
+  const guardCommands = (owner) =>
+    replace(owner, "execCommand", (own) =>
+      function execCommand(command) {
+        if (arguments.length === 0) return apply(own, this, arguments);
+        const name = \`\${command}\`;
+        const named = apply(lower, name, []);
+        if (!held && (named === "copy" || named === "cut")) return false;
+        return apply(own, this, [name, arguments[1], arguments[2]]);
+      });
+  guardWrites(globalThis.Clipboard && Clipboard.prototype, true);
+  guardCommands(globalThis.Document && Document.prototype);
+  // A window the page opens gets a guard of its own only once the browser
+  // reaches it, while the page reaches into it at once: this page's hold
+  // also covers that window's clipboard writes and copy commands, for as
+  // long as the window keeps the globals it opened with.
+  replace(globalThis, "open", (own) =>
+    function open() {
+      const opened = apply(own, this, arguments);
+      try {
+        guardWrites(opened.Clipboard && opened.Clipboard.prototype, false);
+        guardCommands(opened.Document && opened.Document.prototype);
+      } catch {
+        // No window, or one of another site, which the page cannot reach into.
+      }
+      return opened;
+    });
   // A copy or cut is told as it starts and, once the page's handlers and the
   // browser's own copy ran, whether it put words, so the host reads its
   // clipboard only after a copy that did, never before a press: on Linux
@@ -249,9 +302,22 @@ export function pickerGuard(binding: string, answerName: string): string {
     if (!selection || selectionText.call(selection) === "") return false;
     return !cut || (editable(selection.anchorNode) && editable(selection.focusNode));
   };
+  const stopNow = Event.prototype.stopImmediatePropagation;
+  const unselect = Selection.prototype.removeAllRanges;
   for (const type of ["copy", "cut"]) {
     addEventListener(type, (event) => {
       if (!event.isTrusted) return;
+      // Unheld, a copy command the wrapper above never saw, such as one run
+      // through a function the page took from a window it opened before that
+      // window's guard ran, still writes nothing: no handler of the page's
+      // sets words, and the browser's own copy, which looks at the selection
+      // only after this event, finds none.
+      if (!held) {
+        apply(stopNow, event, []);
+        const selection = apply(selectionOf, globalThis, []);
+        if (selection) apply(unselect, selection, []);
+        return;
+      }
       const data = clipboardData && clipboardData.call(event);
       const copy = { event, data, put: false };
       if (data && dataTypes && phase) copies.set(data, copy);
@@ -512,6 +578,8 @@ export type ProtocolState = {
   pickerBinding: string;
   /** The guard's function the host answers an ask through, in the asking document. */
   answerName: string;
+  /** Whether the captain holds the browser, which its documents' clipboard follows. */
+  holding: Holding;
   /** Each ask let run or still waiting, by its document's session and number. */
   asking: Map<string, { context: number; sessionId?: string; end: () => void }>;
   /** What the page's guard told of its clipboard and its menu since the page opened, which each captain input compares at its own turn. */
@@ -572,6 +640,7 @@ export function protocolState(
     watcher: undefined,
     pickerBinding: `b${randomUUID().replaceAll("-", "")}`,
     answerName: `a${randomUUID().replaceAll("-", "")}`,
+    holding: newHolding(),
     asking: new Map(),
     copying: {
       writes: 0,
@@ -594,7 +663,8 @@ export function protocolState(
 
 /**
  * What every document of the page gets before its own script runs: the
- * guard against the Mac's pickers and passkey prompts, the in-page lists, a
+ * guard against the Mac's pickers and passkey prompts, held for the
+ * clipboard while the captain holds the browser, the in-page lists, a
  * request for a file brought to the host, the belief that it is in front,
  * and its own frames from other sites attached the same way.
  */
@@ -613,9 +683,13 @@ async function prepareDocument(
   await sendTo("Runtime.addBinding", { name: state.pickerBinding }, sessionId);
   await sendTo(
     "Page.addScriptToEvaluateOnNewDocument",
-    { source: pickerGuard(state.pickerBinding, state.answerName), runImmediately: true },
+    {
+      source: pickerGuard(state.pickerBinding, state.answerName, state.holding.key),
+      runImmediately: true,
+    },
     sessionId,
   );
+  await holdReady(page, state, sessionId);
   await sendTo(
     "Page.addScriptToEvaluateOnNewDocument",
     { source: IN_PAGE_LISTS, runImmediately: true },
@@ -923,19 +997,37 @@ export async function restream(send: ProtocolSend, state: ProtocolState): Promis
 const FRAME_WAIT_MS = 1_000;
 
 /** Two frames: the one in flight, then one drawn with the document as it is now. */
-export function pageDrawn(send: ProtocolSend): Promise<unknown> {
+export function pageDrawn(send: ProtocolSend): Promise<boolean> {
   return Promise.race([
-    send("Runtime.evaluate", {
+    send<{ result?: { value?: boolean }; exceptionDetails?: unknown }>("Runtime.evaluate", {
       // i18n-exempt: a script the page runs
       expression:
         "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))",
       awaitPromise: true,
-    }).catch(() => undefined),
-    new Promise((resolve) => setTimeout(resolve, FRAME_WAIT_MS)),
+    })
+      .then((answer) => answer.result?.value === true && !answer.exceptionDetails)
+      .catch(() => false),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), FRAME_WAIT_MS)),
   ]);
 }
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+export class CaptureCleanupError extends Error {}
+
+export function captureCleanupError(): CaptureCleanupError {
+  return new CaptureCleanupError(
+    "The previous screenshot did not finish cleanup; reopen the browser.",
+  );
+}
+
+async function stopPicture(send: ProtocolSend, strict: boolean): Promise<void> {
+  try {
+    await send("Page.stopScreencast");
+  } catch {
+    if (strict) throw captureCleanupError();
+  }
+}
 
 /**
  * One PNG of the page as it is laid out now, from its picture stream, which
@@ -948,6 +1040,7 @@ async function streamPicture(
   send: ProtocolSend,
   state: ProtocolState,
   signal: AbortSignal,
+  strict = false,
 ): Promise<Buffer> {
   const size = { ...state.size };
   let taken = false;
@@ -969,19 +1062,25 @@ async function streamPicture(
       };
       // Chrome refuses a second stream while one runs, so a watched page's stops first.
       void send("Page.stopScreencast")
-        .catch(() => undefined)
-        .then(() =>
-          send("Page.startScreencast", {
+        .catch(() => {
+          if (strict) throw captureCleanupError();
+        })
+        .then(() => {
+          if (strict && signal.aborted) return;
+          return send("Page.startScreencast", {
             format: "png",
             maxWidth: size.width,
             maxHeight: size.height,
-          }),
-        )
+          });
+        })
         .catch(reject);
     });
   } finally {
-    await send("Page.stopScreencast").catch(() => undefined);
-    state.picture = undefined;
+    try {
+      await stopPicture(send, strict);
+    } finally {
+      state.picture = undefined;
+    }
   }
 }
 
@@ -998,29 +1097,44 @@ export async function streamCapture(
   send: ProtocolSend,
   state: ProtocolState,
   box: (target: number) => Promise<HostBrowserBox | null>,
-  options: { fullPage: boolean; target?: number },
+  options: { fullPage: boolean; target?: number; requireDraw?: boolean },
   signal: AbortSignal,
 ): Promise<{ png: Buffer; width: number; height: number } | null> {
   const answer = (png: Buffer) => ({ png, ...pngSize(png) });
+  const ensureRunning = () => {
+    if (options.requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
+  };
+  const drawn = async (): Promise<void> => {
+    if (!(await pageDrawn(send)) && options.requireDraw)
+      throw new Error("The page did not confirm it had drawn.");
+  };
+  let cleanupFailed = false;
   try {
+    ensureRunning();
     if (options.target !== undefined) {
       const at = await box(options.target);
+      ensureRunning();
       if (!at) return null;
       // The stream starts with the last frame Chrome drew, so the scroll
       // that brought the element into view is drawn first.
-      await pageDrawn(send);
-      return answer(cropPng(await streamPicture(send, state, signal), at));
+      await drawn();
+      ensureRunning();
+      return answer(cropPng(await streamPicture(send, state, signal, options.requireDraw), at));
     }
     if (!options.fullPage) {
       // As above, for a scroll asked for just before the picture.
-      await pageDrawn(send);
-      return answer(await streamPicture(send, state, signal));
+      await drawn();
+      ensureRunning();
+      return answer(await streamPicture(send, state, signal, options.requireDraw));
     }
-    // A whole page waits for no drawing: it is scrolled before it takes the
-    // picture's size, and only a frame at that size is taken.
-    return answer(await wholePage(send, state, signal));
+    // The full-page layout scrolls to the top before resizing; only a frame
+    // at the resulting size is taken.
+    return answer(await wholePage(send, state, signal, options.requireDraw === true));
+  } catch (error) {
+    cleanupFailed = error instanceof CaptureCleanupError;
+    throw error;
   } finally {
-    if (state.watcher) screencast(send, state);
+    if (state.watcher && !cleanupFailed) screencast(send, state);
   }
 }
 
@@ -1028,34 +1142,55 @@ async function wholePage(
   send: ProtocolSend,
   state: ProtocolState,
   signal: AbortSignal,
+  requireDraw: boolean,
 ): Promise<Buffer> {
   const own = { ...state.size };
   const metrics = await send<{
     cssContentSize?: { width: number; height: number };
     cssVisualViewport: { pageX: number; pageY: number };
   }>("Page.getLayoutMetrics");
+  if (requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
   const scrolled = { x: metrics.cssVisualViewport.pageX, y: metrics.cssVisualViewport.pageY };
   const whole = fullPageClip(own, metrics.cssContentSize ?? own, FULL_PAGE_MAX_HEIGHT);
   try {
     // A whole-page picture starts at the top, and a page taller than the
     // picture's cap would keep its scroll inside the larger layout.
     if (scrolled.x !== 0 || scrolled.y !== 0) {
-      await send("Runtime.evaluate", {
-        expression: 'window.scrollTo({ left: 0, top: 0, behavior: "instant" })',
-      });
+      await scrollTo('window.scrollTo({ left: 0, top: 0, behavior: "instant" })');
     }
+    if (requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
     state.size = whole;
     await layOut(send, state);
-    return await streamPicture(send, state, signal);
+    if (requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
+    if (requireDraw && !(await pageDrawn(send)))
+      throw new Error("The page did not confirm it had drawn.");
+    if (requireDraw && signal.aborted) throw new Error("The screenshot was cancelled.");
+    return await streamPicture(send, state, signal, requireDraw);
   } finally {
     // A resize the core asked for meanwhile is the page's size now.
     if (state.size === whole) state.size = own;
-    await layOut(send, state).catch(() => undefined);
+    await restore();
+  }
+
+  async function scrollTo(expression: string): Promise<void> {
+    const answer = await send<{ exceptionDetails?: unknown }>("Runtime.evaluate", { expression });
+    if (requireDraw && answer.exceptionDetails)
+      throw new Error("The page could not scroll for the screenshot.");
+  }
+
+  async function restore(): Promise<void> {
+    let failed = false;
+    await layOut(send, state).catch(() => {
+      failed = true;
+    });
     if (scrolled.x !== 0 || scrolled.y !== 0) {
-      await send("Runtime.evaluate", {
-        expression: `window.scrollTo({ left: ${scrolled.x}, top: ${scrolled.y}, behavior: "instant" })`,
-      }).catch(() => undefined);
+      await scrollTo(
+        `window.scrollTo({ left: ${scrolled.x}, top: ${scrolled.y}, behavior: "instant" })`,
+      ).catch(() => {
+        failed = true;
+      });
     }
+    if (failed && requireDraw) throw captureCleanupError();
   }
 }
 
@@ -1075,6 +1210,8 @@ export type ProtocolCommands = Pick<
   | "choose"
   | "capture"
   | "input"
+  | "allowCopies"
+  | "revokeAsks"
 >;
 
 export function protocolCommands(page: ProtocolPage, state: ProtocolState): ProtocolCommands {
@@ -1099,17 +1236,22 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     return resolved.object?.objectId;
   };
 
-  const boxOf = async (target: number, scroll = true): Promise<HostBrowserBox | null> => {
+  const boxOf = async (
+    target: number,
+    scroll = true,
+    signal?: AbortSignal,
+  ): Promise<HostBrowserBox | null> => {
     try {
       const at = frames.placeOf(target);
       if (!at) return null;
       // A frame from another site measures in its own viewport: moved by
       // where it sits on the page, and cut to the part of it the page shows.
-      const frame = at.chain.length > 0 ? await frames.offset(at.chain, scroll) : undefined;
-      if (frame === null) return null;
+      const frame = at.chain.length > 0 ? await frames.offset(at.chain, scroll, signal) : undefined;
+      if (signal?.aborted || frame === null) return null;
       if (scroll) {
         await sendTo("DOM.scrollIntoViewIfNeeded", { backendNodeId: at.node }, at.sessionId);
       }
+      if (signal?.aborted) return null;
       const { quads } = await sendTo<{ quads?: number[][] }>(
         "DOM.getContentQuads",
         { backendNodeId: at.node },
@@ -1155,7 +1297,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         }
       });
     },
-    box: boxOf,
+    box: (target, signal) => boxOf(target, true, signal),
     setFiles: async (target, paths) => {
       const { sessionId, node } = placed(target);
       await sendTo("DOM.setFileInputFiles", { backendNodeId: node, files: [...paths] }, sessionId);
@@ -1285,7 +1427,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         | undefined;
       return value ?? { kind: "not-a-list" };
     },
-    capture: async ({ fullPage, target }) => {
+    capture: async ({ fullPage, target, signal }) => {
       const size = state.size;
       // A clip is in document coordinates, so the visible page starts where
       // the page is scrolled to, never at the document's top: a clip at
@@ -1293,7 +1435,9 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       // (INF-2375). A whole page starts at the top.
       let clip = { x: 0, y: 0, width: size.width, height: size.height, scale: 1 };
       if (target !== undefined || !fullPage) {
-        const box = target === undefined ? { x: 0, y: 0, ...size } : await boxOf(target);
+        const box =
+          target === undefined ? { x: 0, y: 0, ...size } : await boxOf(target, true, signal);
+        if (signal?.aborted) throw new Error("The screenshot was cancelled.");
         if (!box) return null;
         const { cssVisualViewport } = await send<{
           cssVisualViewport: { pageX: number; pageY: number };
@@ -1305,6 +1449,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
           scale: 1,
         };
       }
+      if (signal?.aborted) throw new Error("The screenshot was cancelled.");
       if (fullPage) {
         const metrics = await send<{ cssContentSize?: { width: number; height: number } }>(
           "Page.getLayoutMetrics",
@@ -1313,6 +1458,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         const fitted = fullPageClip(size, content, FULL_PAGE_MAX_HEIGHT);
         clip = { ...clip, width: fitted.width, height: fitted.height };
       }
+      if (signal?.aborted) throw new Error("The screenshot was cancelled.");
       const shot = await send<{ data: string }>("Page.captureScreenshot", {
         format: "png",
         clip,
@@ -1342,12 +1488,13 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       // input never hides what the page did after this one.
       let since = { wrote: copying.wrote, began: copying.began, copied: copying.copied };
       let ran: Promise<unknown> = Promise.resolve();
-      let synced: Promise<unknown> = Promise.resolve();
       // Inputs reach the page in the order they came, so a release never
       // overtakes the press that waits for its site's grant; each is issued
       // without waiting for the one before it to run.
       const turn = state.inputs.then(async () => {
-        // The site his press reaches may write the clipboard while he holds the browser.
+        // The site the captain's press reaches may write the clipboard while
+        // the captain holds the browser, once its documents hear so.
+        if (pressed) await state.holding.queue;
         if (pressed) await page.grants.allowWrites(originOf(page.url())).catch(() => undefined);
         if (watched) since = { wrote: copying.wrote, began: copying.began, copied: copying.copied };
         if (input.kind === "pointer" && input.button === "right" && input.type === "down") {
@@ -1368,14 +1515,17 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         }
         if (carry && watched && !putBack) copying.beforeWrite.add(beforeWrite);
         ran = dispatchInput(input);
-        // What the guard told while the input ran arrives ahead of this answer.
-        if (watched) synced = send("Runtime.evaluate", { expression: "0" }).catch(() => undefined);
       });
       state.inputs = turn.catch(() => undefined);
       try {
         await turn;
         await ran;
-        await synced;
+        // What the guard told while the input ran, such as a right click it
+        // left to the browser, comes on the page's own channel, which the
+        // input's answer does not wait for, and the page may run a command
+        // sent beside the input before the input itself. A round trip on that
+        // channel begun once the input's answer is in comes back behind it.
+        if (watched) await send("Runtime.evaluate", { expression: "0" }).catch(() => undefined);
         const answer: HostBrowserInputAnswer = {};
         if (input.kind === "pointer" && input.button === "right" && input.type === "up") {
           if (copying.menu) answer.menu = true;
@@ -1413,11 +1563,18 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         copying.beforeWrite.delete(beforeWrite);
       }
     },
+    allowCopies: () => {
+      page.grants.holdWrites();
+      void holdPage(page, state, true);
+    },
+    revokeAsks: async () => {
+      await Promise.all([page.grants.revoke(), holdPage(page, state, false)]);
+    },
   };
 
   /**
    * Issues the input's commands at once and answers when the engine has run
-   * them: the engine runs one session's commands in the order they were sent.
+   * them: the engine runs one session's input commands in the order they were sent.
    */
   function dispatchInput(input: HostBrowserInput): Promise<unknown> {
     switch (input.kind) {

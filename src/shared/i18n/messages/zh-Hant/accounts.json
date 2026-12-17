@@ -48,7 +48,9 @@
   "accountsArrivalAway": "{computer} 連絡不上。它恢復後會開始登入。",
   "accountsArrivalReconnecting": "{computer} 正在重新連線。它恢復後會開始登入。",
   "accountsClaudeAlreadyConnected": "此 Claude 帳號已連接。若要新增另一個，請登入其他 Claude 帳號。",
+  "accountsClaudeChecking": "正在檢查 Claude Code...",
   "accountsClaudeInstallFirst": "請先安裝 Claude Code",
+  "accountsClaudeLoginSilent": "Claude Code 在半分鐘內沒有開啟登入頁面，因此登入已停止。請更新 Claude Code，然後再試一次。",
   "accountsClaudeLoginUnfinished": "Claude 登入失敗。請檢查 {here} 的網路連線，然後再試一次。",
   "accountsClaudeLoginUnreadable": "Infinitary 無法讀取 {here} 上的 Claude 登入，因此沒有在它之上開始新的登入。請再試一次；如果持續發生，請結束 Infinitary，然後從 Dock 開啟它。",
   "accountsClaudeLoginUnreadableReopen": "Infinitary 無法讀取 {here} 上的 Claude 登入，因此沒有在它之上開始新的登入。請再試一次；如果持續發生，請結束 Infinitary，然後重新開啟它。",
@@ -415,5 +417,6 @@
   },
   "accountsSavedResetUsedAutoChecking": "為讓等待中的工作繼續，Infinitary 使用了 {account} 的一次已儲存的重設。它正在重新檢查額度。",
   "accountsSavedResetUsedChecking": "已使用 {account} 的一次已儲存的重設。Infinitary 正在重新檢查它的額度。",
+  "accountsSignInNoAnswer": "{name} 在一分鐘內沒有回應，因此登入沒有開始。請再試一次。",
   "accountsUseSavedResetsSignInFirst": "Codex 尚未登入 {account}，因此「自動使用已儲存的重設」保持關閉。請在設定中該帳號那一列開啟它，讓 Codex 登入。"
 }

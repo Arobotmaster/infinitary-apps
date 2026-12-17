@@ -26,10 +26,13 @@ export function homeMoveHandlers(
       if (!move) throw new Error(NO_MOVE);
       return move.ready(deviceId, leave, address, { devices: true });
     },
-    "inf:home-move:start": (deviceId, leave, address) => {
+    "inf:home-move:start": (deviceId, leave, address, startAtLogin) => {
       mayMove();
-      return move ? move.start(deviceId, leave, address) : { ok: false, text: NO_MOVE };
+      return move
+        ? move.start(deviceId, leave, address ?? undefined, startAtLogin)
+        : { ok: false, text: NO_MOVE };
     },
+    "inf:home-move:now": () => move?.now() ?? null,
     "inf:home-move:cancel": () => (move ? move.cancel() : { ok: false, text: NO_MOVE }),
     "inf:home-move:start-here": () => (move ? move.startHere() : { ok: false, text: NO_MOVE }),
     "inf:home-move:look-for-space": (deviceId, line) => {

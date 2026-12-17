@@ -1,7 +1,7 @@
 {
   "crewAPart": "一个部分",
   "crewFirstmateLabel": "大副 - {state}",
-  "crewModelNames": "船员的模型名称",
+  "crewLabels": "船员标签",
   "crewNextComputers": "下一组电脑",
   "crewNextProjects": "下一组项目",
   "crewOrbitLabel": "船员 - {working} 个工作中，{idle} 个空闲",

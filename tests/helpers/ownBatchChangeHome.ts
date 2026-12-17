@@ -18,7 +18,6 @@ import { seedProject } from "../../src/core/workspace/seedProject";
 import type { ChangePresentation } from "../../src/shared/changePresentation";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "../../src/shared/risk";
 import { BATCH_BASE, BatchHostForge, METER_DESTINATION, standInGit } from "./batchHost";
-import { BUNDLED_NAMING } from "./namingRunbook";
 import { type CheckedOut, insertTask, setup } from "./prCiHarness";
 
 /**
@@ -38,6 +37,10 @@ export const STORY: ChangePresentation = {
   taskId: TASK,
   revision: 1,
   title: "fix(parser): read dates with a time zone",
+  squash: {
+    subject: "fix(parser): read dates with a time zone",
+    body: "Dates with a time zone are read as written.",
+  },
   base: BATCH_BASE,
   head: HEAD,
   destination: METER_DESTINATION,
@@ -111,7 +114,6 @@ export function home(
     repos: at.repos,
     forgeFor: () => forge,
     now: tick,
-    naming: () => BUNDLED_NAMING,
     // As the app reads it: the captain's standing approval covers the version, or the
     // stand-in's own click for a change that has none on its record.
     approved: (taskId, version, repo) => {

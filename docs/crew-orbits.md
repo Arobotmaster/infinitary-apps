@@ -4,7 +4,7 @@ The home character seats every live work crew roster (working **or** idle) on th
 One orbit widens as crew arrive; once its seats are full, a second orbit opens inside it, on another tilt and spinning the other way.
 No third orbit ever opens.
 There is no permanent orbit guide.
-Model-name labels are described below; their visibility does not change the formation or motion.
+Crew labels are described below; their visibility does not change the formation or motion.
 The pointer does: near it the whole stage slows, and on a crewmate it pauses and that crewmate's summary opens ("Slowing near the pointer and the crewmate summary" below).
 
 ## Approved configuration
@@ -85,7 +85,7 @@ Each orbit's crew sit on its own arm in their order round the orbit, evenly by a
 Every clip rides along: sparks, departures, reports, waiting circles and arrows, the warps and the black hole's rush (which speeds the galaxy's turn with the orbits'), and a crewmate moving orbit moves between the two arms.
 A waiting or reviewing crewmate's circle and a program's rings shrink with the glyphs of the arm they sit on (`FleetLook.circleShare`), so as the arms fill each circle stays round its own crewmate (the captain's choice, "Scale moon rings and reviewer circles with arm glyphs").
 The scene's reach grows to the galaxy's rim, so the window fit and the clusters' spacing follow it; a fixed star keeps its place in the sky.
-Hover targets follow the drawn size, and the model-name rule is unchanged, since names never show past eight crew.
+Hover targets follow the drawn size, and the crew label rule is unchanged, since labels never show past twelve crew.
 Reduced motion paints one settled frame: the galaxy whole past 48, the orbits at 48 or fewer, with no glide, shimmer or twinkle.
 An unreachable computer's cluster freezes its glide and dust along with its crew, dimmed until it returns.
 The near crew canvas publishes settled galaxies in `data-large-fleet` and formations between looks in `data-gliding-fleets`, both as sorted, space-separated computer ids (`home` for the home stage), compare-before-write.
@@ -114,7 +114,7 @@ The first mate stays at its original 300 px size.
 
 **Every cluster is the home formation at half its size** (`CLUSTER_LAYOUT.sizeShare`): the same growing ring, tilts, seats, directions and degrees per second, only scaled, so one orbit widens from 75 px to 128 px over its first 24 crew and a second opens inside it from the 25th, growing to 105 px, as home does.
 Remote glyphs start at 23 px (18 px past twelve crew) with home's depth cue, nearer larger; in the galaxy they scale with their arm.
-Model names follow the home rule cluster by cluster, under the same Appearance switch: shown while that cluster has one occupied orbit with eight crew or fewer, hidden past that (`crewModelLabelsVisible` over that cluster's frames); a hidden name stays readable to the keyboard.
+Crew labels follow the home rule cluster by cluster, under the same Appearance choice: shown while that cluster has one occupied orbit with twelve crew or fewer, hidden past that (`crewModelLabelsVisible` over that cluster's frames); a hidden name stays readable to the keyboard.
 
 **Seats.**
 The clusters with crew on the page sit in two wings (`ComputerOrbits.targets`): the first computer in pairing order right of the home formation, the second left, the third right again, stacked top to bottom within a wing and centered on the first mate's height.
@@ -126,6 +126,7 @@ The machine name sits 20 px under the cluster's edge and follows its seat.
 **The crew layer is the window.**
 With one computer or several, the two crew canvases grow to the window's width and to its height less the room the activity line and the input keep (`sceneBox` in `CrewOrbit.tsx`), centered on the first mate and never smaller than the home formation's 560 px square or than the scene reaches; they already lie under the rails, their panels, the cards and the message box, and nothing in the app moves or resizes for them.
 At rest the scene keeps clear of each rail that reserves room from it (below); a crewmate under a panel or a card takes no pointer and no hover, since the pointer counts only on the stage itself.
+A rail's empty space is stage: only its panels, the create-your-own-panel slot and More take the pointer (`design/styles.css`), so a crewmate under the space above collapsed headers at a rail's foot opens its summary and its task as anywhere else (`tests/browser/crew-under-rail.test.tsx`).
 No box holds a crewmate in (captain, INF-5726: "why can't we just let the crewmates render anywhere without being bounded? two computers' animations can totally overlap"): a companion's circle and a task's moons keep their formation-scaled radii wherever they ride, so they may pass beyond the window's edge, under the top bar or the input, or over another computer's cluster or the first mate, and no cluster's seat moves apart for them.
 The whole scene, the first mate included, shrinks only when the window is shorter than the home formation (the existing fit) or shorter than the wings (`sceneHeightFit`; the model publishes how far the scene reaches up and down as `OrbitFrame.scene`), or when it is wider than the room the side panels leave (below), never below 30 percent from that width.
 At 1280 by 800 with no panel expanded, two computers of eight shrink nothing; five computers of twenty-four each fit at about 60 percent.
@@ -424,39 +425,52 @@ Attachment/transport loss invalidates the previous membership.
 Until the installed client supplies a valid list, absence of background work is unknown (the current SDK emits no startup list).
 This does not change recovery or assume every installed client supports that signal.
 
-## Model-name labels
+## Crew labels
 
-Captain-approved after the playable prototype: the current model name follows each crewmate’s painted frame, 4 px above its glyph sphere, in secondary 11 px text with a 128 px maximum width.
-It follows the sequenced task board (including reroutes) and the available catalog, including by-name offerings.
-An unknown model falls back to its ID; before assignment the label stays empty (captain: “when it's not assigned yet, just leave it empty”).
+Each crewmate's label shows one thing, the captain's choice in Settings → Appearance → Crew labels (INF-13224's plan, the captain's words: "a choice between a few options: model name, task key, or a short max-3-word desc of the task"):
+
+| Choice | The label |
+| --- | --- |
+| Model, the default | the current model's display name; empty before a model is assigned |
+| Task key | the task's key, such as `INF-12`, in the code font, from the crewmate's arrival |
+| Short title | the task's short title as its author wrote it, else its title's first three words with an ellipsis (`taskShortTitle`, `docs/task-record.md`, "A task's short title"), from the crewmate's arrival |
+| Off | no label |
+
+Captain-approved after the playable prototype: the label follows each crewmate’s painted frame, 4 px above its glyph sphere, in secondary 11 px text with a 128 px maximum width.
+It follows the sequenced task board (including reroutes and title changes) and, for Model, the available catalog, including by-name offerings (`crewLabelNames`, `crew/useCrewBoard.ts`).
+An unknown model falls back to its ID; before assignment a model label stays empty (captain: “when it's not assigned yet, just leave it empty”).
 Known OpenRouter maker prefixes are removed for display by the namespace-keyed exact map in `src/shared/modelDisplayName.ts`.
 Unknown/custom labels remain unchanged; catalog labels, provider/model identity and routing are untouched.
 
-Labels show only while exactly one orbit is active and it holds eight crew or fewer (captain, INF-1179: "Show names only while the single orbit has eight crew or fewer, as today"), since the growing ring seats up to 24 on one orbit.
-A ninth crewmate or a second occupied orbit hides all labels; returning to eight on one orbit restores them only if the Settings switch remains on.
+Labels show only while exactly one orbit is active and it holds twelve crew or fewer, since the growing ring seats up to 24 on one orbit; the captain raised the count from eight (INF-1179) when labels became a choice: "actually let's increase the threshold to 12".
+A thirteenth crewmate or a second occupied orbit hides all labels, whichever choice is picked; returning to twelve on one orbit restores them unless the choice is Off.
 This reads the painted frames' occupied planes and the crew on them (`CREW_NAMES_UP_TO`), and excludes departing crew.
 Empty rosters show no names.
 
-A name fades in by opacity alone over `--dur-med` with `--ease-out` each time it shows: a model assigned while its crewmate orbits, a reroute's new name, the return from two orbits to one, the switch turned on, and every time the stage is drawn again (at launch and back from Settings).
+A label fades in by opacity alone over `--dur-med` with `--ease-out` each time it shows: a model assigned while its crewmate orbits, a reroute's new name, the return from two orbits to one, a choice other than Off picked, and every time the stage is drawn again (at launch and back from Settings).
 Under reduced motion it keeps an even `--dur-fade`, like the state word; hiding is immediate (captain, FI3-843: "a quick fade in - consistent with our other transitions").
 Labels narrow at the canvas edge and ellipsize, never shrink the type.
 The formation’s fit is countered for the text so it remains 11 px even at the minimum window height.
-A name is part of its crewmate: pointing at it, or focusing it from the keyboard, opens that crewmate's summary - which carries the complete display name - and pauses the stage like pointing at the crewmate itself; a click or Enter opens its task record, and Esc lets it go.
+A label is part of its crewmate: pointing at it, or focusing it from the keyboard, opens that crewmate's summary - which carries the complete model name and title - and pauses the stage like pointing at the crewmate itself; a click or Enter opens its task record, and Esc lets it go.
 The separate full-name plate under the formation is gone (captain, FI3-398: "fold it in").
 The formation and choreography do not change for the labels.
 Labels hide with the character’s mounted, inert frame behind cards and do not take focus there.
 The last turn above the input is separate (`docs/composer.md` "The last turn").
 
-Settings → Appearance → Crew model names is on by default, also on older installs, and writes the existing core-owned appearance record through ShellPreferencesService.
+Settings → Appearance → Crew labels is four pills, Model, Task key, Short title and Off, and writes the core-owned appearance record through ShellPreferencesService (`crewLabels`).
+It reads Model on a fresh install and an older one, and Off where the older Crew model names switch was turned off: the look keeps that switch (`showCrewModelNames`) false for Off and true for every other choice, so an older build still shows or hides model names as the choice says (`crewLabelsOf`, `docs/saved-data-compatibility.md`).
 Automatic orbit visibility never changes that stored choice.
-The switch takes effect at once and survives a restart with a fresh window profile; theme and wash writes preserve the choice.
+The choice takes effect at once and survives a restart with a fresh window profile; theme and wash writes preserve it.
+A computer that shows another's first mate keeps its own choice, as it keeps the rest of its look (`docs/view.md`).
+The first mate changes it through the `crew-labels` line when asked; a panel reads and changes `crew-labels`, and still reads and changes the older `crew-model-names`, whose visible means anything but Off and whose turning on keeps a chosen key or short title (`docs/ui-plugins.md`).
+The phone apps draw no crew labels and have no such row.
 
 A crewmate's state word ("Working" while ember, "Idle" once cyan) is a second line on the same anchors, 4 px under the solid, drawn for someone new until each word has been seen in full (docs/first-launch.md "The crewmate's state words").
 It reads these frames - only phase `orbiting` with the working blend settled - and follows every orbit, whether or not model names show.
 It hides with the character's frame behind cards, hides while its crewmate's summary is open, and never changes a color, a motion or a summary.
 
-`tests/e2e/crew-model-labels.spec.ts` verifies real catalog names, complete-name access through the summary (pointer and keyboard), default/on/off/restart behavior, unscaled text and bounds in both themes and narrow/roomy windows.
-It also exercises live 8 → 9 → 8 transitions on the one orbit, removes hidden names from accessibility and inspection, and preserves manual off through both transitions.
+`tests/e2e/crew-model-labels.spec.ts` verifies real catalog names, complete-name access through the summary (pointer and keyboard), task keys in the code font, short titles written and cut, default/off/restart behavior, unscaled text and bounds in both themes and narrow/roomy windows.
+It also exercises live 12 → 13 → 12 transitions on the one orbit, removes hidden labels from accessibility and inspection, and preserves Off through both transitions.
 The existing crew journey specs retain the motion, formation, lifecycle and tier checks.
 Product captures are written by `crew-model-labels.spec.ts` into the run's own results folder.
 No private prototype code is imported.

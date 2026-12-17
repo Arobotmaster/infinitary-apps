@@ -17,11 +17,12 @@ import { noNewWorkDayLine, noNewWorkWaitLine } from "@shared/deviceUpdateNudge";
 import { GITHUB_COM } from "@shared/forge";
 import { forgeSignInCardId } from "@shared/forges";
 import * as m from "@shared/i18n/messages.generated";
-import { type Said, said, saidLine } from "@shared/i18n/said";
+import { type Said, said, saidLine, wordSaid } from "@shared/i18n/said";
 import { findNamedOffering, namesOffering, offeringKey, type Slot } from "@shared/modelSlots";
 import {
   AUTOMATIC_COMPUTER,
   AUTOMATIC_WORD,
+  type PlacementWait,
   placementCandidateLines,
   placementReason,
   placementSignInWait,
@@ -35,6 +36,7 @@ import { RUNS_ON_SOURCE_WORDS, type TaskRunsOn } from "@shared/taskPolicies";
 import type { TaskPlace } from "@shared/tasks";
 import { resolveWorkComputer, takesNoNewWorkWords } from "@shared/workComputer";
 import { ANTIGRAVITY_ON_COMPUTERS } from "../antigravity/placedContract";
+import { seatTool } from "../axi/appToolWords";
 import { contractChange } from "../connection/contractChanges";
 import { providerWord } from "../placed/placedAccounts";
 import type { PreparedRouteOptions, RouteOptions, RouteResult, Router } from "../routing/router";
@@ -389,17 +391,15 @@ export class TaskPlacement {
     const before = this.options.tasks.get(record.id)?.shape?.placement_wait;
     this.options.tasks.placement.setPlacementWait(record.id, wait);
     if (before?.kind === wait.kind) return;
+    // A wait for the captain's model names it, even on the computer it chose.
+    const fact =
+      record.placement && wait.kind !== "model"
+        ? said("placeTaskChosenComputerWait", { title: record.title })
+        : wait.said && said("placeTaskWait", { title: record.title, wait: wait.said });
     this.options.broadcastEvent({
       type: "firstmate_note",
       taskId: record.id,
-      // A wait for the captain's model names it, even on the computer it chose.
-      text:
-        record.placement && wait.kind !== "model"
-          ? `"${record.title}" waits for its chosen computer to confirm preparation. It will not start elsewhere.`
-          : `"${record.title}": ${wait.words}`,
-      ...(wait.said && wait.kind === "model"
-        ? { said: said("placeTaskWait", { title: record.title, wait: wait.said }) }
-        : {}),
+      ...(fact ? saidLine(fact) : { text: `"${record.title}": ${wait.words}` }),
     });
   }
 
@@ -567,6 +567,7 @@ export class TaskPlacement {
         const ownName = machines?.ownNameOf?.(id);
         return { id, name: machines?.nameOf(id) ?? id, ...(ownName ? { ownName } : {}) };
       }),
+      seatTool("app_state"),
     );
     if (resolved !== AUTOMATIC_COMPUTER && resolved !== RUNS_ON_THIS_MAC && machines)
       if (!this.takesNewWork(resolved))
@@ -590,7 +591,7 @@ export class TaskPlacement {
       ask !== RUNS_ON_THIS_MAC &&
       !this.options.machines?.computers().includes(ask)
     )
-      return "No computer that runs work has that deviceId. Look with app_state.";
+      return `No computer that runs work has that deviceId. Look with ${seatTool("app_state")}.`;
     if (ask !== AUTOMATIC_COMPUTER && ask !== RUNS_ON_THIS_MAC && !this.takesNewWork(ask))
       return takesNoNewWorkWords(this.options.machines?.nameOf(ask) ?? ask);
     return undefined;
@@ -635,7 +636,7 @@ export class TaskPlacement {
           ? {
               reason:
                 record.startPolicy === "when-ready"
-                  ? (record.shape?.placement_wait ?? UNCOMPARED_WAIT).words
+                  ? waitWords(record.shape?.placement_wait ?? UNCOMPARED_WAIT)
                   : "Your first mate chooses a computer when this task starts. It stays there.",
             }
           : {}),
@@ -841,9 +842,9 @@ export class TaskPlacement {
     const held = this.options.accounts?.signInHold?.(null);
     if (!held) return false;
     const wait = placementSignInWait(providerWord(held.providerId));
-    this.options.tasks.placement.waitForPlacement(before.id, ignoreAsk, wait.words, wait.said);
+    this.options.tasks.placement.waitForPlacement(before.id, ignoreAsk, wait);
     if (before.shape?.placement_wait?.words === wait.words)
-      this.options.tasks.placement.setPlacementWait(before.id, before.shape.placement_wait);
+      this.options.tasks.placement.setPlacementWait(before.id, wait);
     else this.sayAutomaticWait(before, wait);
     return true;
   }
@@ -1171,6 +1172,11 @@ export class TaskPlacement {
       await this.host.dispatchQueuedTask(record.id);
     }
   }
+}
+
+/** A saved wait in this process's language, or its English when it has no fact this catalog words. */
+function waitWords(wait: PlacementWait): string {
+  return (wait.said && wordSaid(wait.said)) || wait.words;
 }
 
 /** An unsafe data reader: the first mate's mark on its shape (docs/agents-reach.md). */

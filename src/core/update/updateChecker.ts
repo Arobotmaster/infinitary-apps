@@ -15,6 +15,7 @@ import type {
 } from "@shared/update";
 import { UPDATE_LATER, UPDATE_NOTICES, UPDATE_PROBLEMS } from "@shared/updateWords";
 import { PublishedBuilds } from "../devices/publishedBuilds";
+import { firstCopyOnTrial } from "../helper/firstCopyTrial";
 import type { HostAppInfo } from "../host";
 import { hostEnv } from "../hostEnv";
 import { thisDeviceSystem } from "../platform";
@@ -139,6 +140,12 @@ export type UpdateChecker = {
   installFollowed?: (version: string, stillWanted: () => boolean) => Promise<UpdateInstallResult>;
   /** Stops following a version, so the channel's own newest is the offer again. */
   unfollow?: () => void;
+  /**
+   * For a copy whose `follow` answers `installation` only until something
+   * here changes - a Windows window whose work does not keep its own copy
+   * yet - calls `ready` once, when it may follow; answers its stop.
+   */
+  whenFollowable?: (ready: () => void) => () => void;
 };
 
 /**
@@ -194,6 +201,19 @@ export type CreateUpdateCheckerOptions = {
    * as a Linux one reads its package's build.
    */
   windows?: WindowsInstallation;
+  /**
+   * How a Windows window follows its home's version by its installer
+   * (docs/view.md, "Following the home's version"): only while the work on
+   * this PC keeps a copy of its own (`keepsOwnCopy`, docs/helper.md, "A
+   * Windows PC's own copy"), which the installer never ends; one exact
+   * version's installer (`versionDownload`), and what runs it (`install`).
+   * Absent, a Windows copy cannot follow.
+   */
+  followWindows?: {
+    keepsOwnCopy: () => boolean;
+    versionDownload: (version: string) => Promise<BuildDownload | null>;
+    install: (plan: WindowsInstallPlan, beforeReplace?: () => Promise<void>) => Promise<void>;
+  };
   /** Runs an offered Windows installer (`createWindowsInstaller`); absent, nothing installs. */
   installWindows?: (plan: WindowsInstallPlan, beforeReplace?: () => Promise<void>) => Promise<void>;
   /**
@@ -310,6 +330,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
 
   const linux = options.linux;
   const windows = linux ? undefined : options.windows;
+  const windowsFollow = windows ? options.followWindows : undefined;
   // Both read the builds file of this build's own tap, never a cask's.
   const readsBuilds = !!(linux || windows);
   const buildsUrl = options.buildsUrl ?? publicBuildsUrl;
@@ -718,10 +739,14 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
       followed = { version, download: null };
       return { ok: true };
     }
-    if (!options.versionDownload || !linux?.package) return cannotFollow("installation");
+    // The installer would end work that runs the installed app; `whenFollowable` looks again.
+    if (windowsFollow && !windowsFollow.keepsOwnCopy()) return cannotFollow("installation");
+    const versionDownload =
+      windowsFollow?.versionDownload ?? (linux?.package ? options.versionDownload : undefined);
+    if (!versionDownload) return cannotFollow("installation");
     let download: BuildDownload | null;
     try {
-      download = await options.versionDownload(version);
+      download = await versionDownload(version);
     } catch {
       return { ok: false, failed: UPDATE_PROBLEMS.checkFailed };
     }
@@ -769,6 +794,22 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
             ...(linux.appImage ? { appImage: linux.appImage } : {}),
           },
           beforeReplace,
+        );
+      } else if (wanted.download && windows && options.followWindows) {
+        const { followWindows } = options;
+        await followWindows.install(
+          {
+            version,
+            channel: channelNow(),
+            download: wanted.download,
+            page: releasesPageFor(channelNow(), TAP),
+          },
+          async () => {
+            await beforeReplace();
+            // The work may have let its copy go while the crew's work was saved.
+            if (!followWindows.keepsOwnCopy())
+              throw new UpdateInstallProblem(m.updateNotFollowed());
+          },
         );
       } else {
         return { ok: false, problem: m.updateNotFollowed() };
@@ -846,7 +887,41 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
       followed = undefined;
     },
     ...(rootUpdater ? { passwordFreeOff } : {}),
+    ...(windowsFollow
+      ? { whenFollowable: (ready: () => void) => whenKept(windowsFollow, ready) }
+      : {}),
   };
+}
+
+/**
+ * How often a Windows window that could not follow looks again whether its
+ * work keeps a copy of its own now: the work writes that to `installed.json`
+ * from its own process, which tells the window nothing.
+ */
+export const WINDOWS_COPY_LOOK_MS = 15_000;
+
+/** Calls `ready` once `keepsOwnCopy` says yes, looking every `WINDOWS_COPY_LOOK_MS`; answers its stop. */
+function whenKept(follow: { keepsOwnCopy: () => boolean }, ready: () => void): () => void {
+  const timer = setInterval(() => {
+    if (!follow.keepsOwnCopy()) return;
+    clearInterval(timer);
+    ready();
+  }, WINDOWS_COPY_LOOK_MS);
+  return () => clearInterval(timer);
+}
+
+/**
+ * Whether the work keeps its own copy and its first copy's trial is not
+ * open. A first copy names itself in `installed.json` before its trial
+ * decides, and that trial's way back is the installed app: the window's
+ * installer must not replace it with the version on trial. A later trial
+ * goes back to the copy before, which the installer never touches.
+ */
+function keptAndSettled(follow: {
+  keepsOwnCopy: () => boolean;
+  workDataDir: string;
+}): () => boolean {
+  return () => follow.keepsOwnCopy() && !firstCopyOnTrial(follow.workDataDir);
 }
 
 export type InstalledUpdateCheckerOptions = {
@@ -869,6 +944,21 @@ export type InstalledUpdateCheckerOptions = {
    * no Update and restart.
    */
   endForInstaller?: () => void;
+  /**
+   * A window that does not install its own updates follows its home's
+   * version on Windows by its installer, ending itself with `end`, only
+   * while `keepsOwnCopy` says the work here keeps a copy of its own
+   * and its first copy's trial in `workDataDir` is not open (docs/view.md,
+   * "Following the home's version"); absent, it cannot.
+   */
+  followWindows?: {
+    end: () => void;
+    keepsOwnCopy: () => boolean;
+    /** The work's data folder, whose first copy's open trial holds the follow. */
+    workDataDir: string;
+    /** Task Scheduler's start of the work's entry, which an installer's hand-over runs once it ends. */
+    startWork?: () => readonly string[] | null;
+  };
   /** Read for the development stand-ins below; the process's own by default. */
   env?: NodeJS.ProcessEnv;
   /**
@@ -1040,10 +1130,11 @@ export function createInstalledUpdateChecker(
   // Which copies get one exact version by themselves (docs/view.md,
   // "Following the home's version"): a direct Mac copy (above), an AppImage,
   // which installs its own builds, and a Homebrew copy, by its cask's own
-  // upgrade while the cask offers exactly that version. A package manager installs
-  // Arch and NixOS copies, a deb or an rpm asks a password to install, a
-  // Windows PC's installer would end the work it runs, and a run from
-  // source is no installation.
+  // upgrade while the cask offers exactly that version, and a Windows window
+  // by its installer while the work there keeps its own copy. A package
+  // manager installs Arch and NixOS copies, a deb or an rpm asks a password
+  // to install, a Windows PC's installer would end work that runs the
+  // installed app, and a run from source is no installation.
   const appImage = linux?.package === "appimage" && options.relaunch ? linux : undefined;
   const brew = installation?.kind === "homebrew" && options.relaunch ? options.relaunch : undefined;
   const followReason: AppFollowReason =
@@ -1070,7 +1161,32 @@ export function createInstalledUpdateChecker(
             brew();
           },
         }
-      : { cannotFollow: followReason };
+      : windows && options.followWindows
+        ? {
+            followWindows: {
+              keepsOwnCopy: keptAndSettled(options.followWindows),
+              versionDownload: (version: string) =>
+                new PublishedBuilds({
+                  version,
+                  dir: app.userDataDir,
+                  fetchImpl,
+                  ...(overrides.buildsUrl ? { buildsUrl: overrides.buildsUrl } : {}),
+                }).downloadFor({ system: "windows", chip: "x64", kind: "exe" }),
+              install: createWindowsInstaller({
+                dataRoot: app.userDataDir,
+                fetchImpl,
+                env: () => hostEnv(),
+                end: options.followWindows.end,
+                currentVersion,
+                executable: process.execPath,
+                ...(openedOnSwitch(process.argv) ? { openedOn: app.userDataDir } : {}),
+                ...(options.followWindows.startWork
+                  ? { afterInstall: options.followWindows.startWork }
+                  : {}),
+              }),
+            },
+          }
+        : { cannotFollow: followReason };
   const checker = createUpdateChecker({
     currentVersion,
     // The installer's marker in this run's own data root: a dev or
@@ -1124,6 +1240,9 @@ export function createInstalledUpdateChecker(
             executable: process.execPath,
             // A copy opened on another data folder opens on it again.
             ...(openedOnSwitch(process.argv) ? { openedOn: app.userDataDir } : {}),
+            ...(options.followWindows?.startWork
+              ? { afterInstall: options.followWindows.startWork }
+              : {}),
           }),
         }
       : {}),

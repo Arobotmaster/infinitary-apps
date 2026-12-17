@@ -1,6 +1,6 @@
 {
   "name": "Infinitary",
-  "about": "A desktop AI studio: a first mate and a crew of agents working on the person's own computer and subscriptions.",
+  "about": "Infinitary 0.8.20-alpha.204 (a5ea5522b87a31833f8e40db422dbe542be84d84) is the release baseline. The mapped local main at 3ce2bb601 diverges from that release and includes local changes to task browsers and network readings. A desktop AI studio: a first mate and a crew of agents working on the person's own computer and subscriptions. A link stands for a value import or a use its why names, so a part that imports only another part's types may have no link to it, even when it calls an object of those types handed in at start.",
   "groups": [
     {
       "name": "Desktop app",
@@ -8,7 +8,7 @@
     },
     {
       "name": "Phone",
-      "why": "Runs on an iPhone or iPad paired with a Mac"
+      "why": "Reads and controls a paired computer from iPhone, iPad or Android"
     },
     {
       "name": "Bundled files",
@@ -19,7 +19,7 @@
     {
       "name": "core",
       "path": "src/core",
-      "about": "Everything the app does with no window: tasks, crew, models, projects and saved state",
+      "about": "The first mate assigns work and schedules rules. Crewmates work on tasks. Both use cards, knowledge and integrations.",
       "group": "Desktop app"
     },
     {
@@ -37,13 +37,13 @@
     {
       "name": "renderer",
       "path": "src/renderer",
-      "about": "What the window draws",
+      "about": "The desktop window, card overlay and Settings pages",
       "group": "Desktop app"
     },
     {
       "name": "panels",
       "path": "src/panels",
-      "about": "The app's own side panels, built like any other panel folder",
+      "about": "The Activity, Tasks, Knowledge and Automation panels that ship with the app",
       "group": "Desktop app"
     },
     {
@@ -61,7 +61,13 @@
     {
       "name": "ios",
       "path": "ios",
-      "about": "The phone app that reads a paired Mac",
+      "about": "The iPhone and iPad view of a paired computer",
+      "group": "Phone"
+    },
+    {
+      "name": "android",
+      "path": "android",
+      "about": "The Android view of a paired computer",
       "group": "Phone"
     },
     {
@@ -130,7 +136,7 @@
     },
     {
       "name": "push relay",
-      "about": "Infinitary's service that hands sealed cards to Apple, which wakes the phone"
+      "about": "Forwards sealed card alerts to phone push services"
     },
     {
       "name": "usage collectors",
@@ -227,7 +233,7 @@
     {
       "from": "core",
       "to": "main",
-      "why": "asks the shell for what only it can do"
+      "why": "asks the host for system services, including secret custody"
     },
     {
       "from": "core",
@@ -300,6 +306,11 @@
       "why": "lists their manifests"
     },
     {
+      "from": "shared",
+      "to": "runbooks",
+      "why": "lists the batches panel's manifest"
+    },
+    {
       "from": "personal workspace",
       "to": "renderer",
       "why": "the lesson panel draws with the design library"
@@ -317,7 +328,7 @@
     {
       "from": "ios",
       "to": "core",
-      "why": "reads a paired Mac over the connection, and asks a computer that keeps a copy to take over"
+      "why": "reads tasks, answers cards and asks a computer with a copy to take over"
     },
     {
       "from": "ios",
@@ -373,6 +384,36 @@
       "from": "core",
       "to": "search services you add",
       "why": "sends a crewmate's search query with the person's key while that service is added and allowed"
+    },
+    {
+      "from": "runbooks",
+      "to": "renderer",
+      "why": "the batches panel draws with the design library"
+    },
+    {
+      "from": "android",
+      "to": "core",
+      "why": "reads tasks, answers cards and asks a computer with a copy to take over"
+    },
+    {
+      "from": "android",
+      "to": "shared",
+      "why": "uses the connection contract and translated messages"
+    },
+    {
+      "from": "android",
+      "to": "renderer",
+      "why": "runs the generated card and panel runtime in a WebView"
+    },
+    {
+      "from": "android",
+      "to": "Tailscale",
+      "why": "joins the network when enabled"
+    },
+    {
+      "from": "android",
+      "to": "push relay",
+      "why": "registers for sealed card alerts"
     }
   ]
 }

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-cards-place-holds-both-reads",
+      "reason": "Test-only: the Android cards-place journey now holds both reads the message area can draw a card reply's answer from, the last turn and the conversation page, so its check of the thread's foot passes again; the test home's hold can name a list of channels. Nothing in the app changes."
+    }
+  ]
+}

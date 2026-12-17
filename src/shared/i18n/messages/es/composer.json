@@ -13,9 +13,13 @@
     "many": "{count} de líneas",
     "other": "{count} líneas"
   },
+  "composerPictureOpen": "Abrir {name}",
+  "composerPicturePeekHint": "Haz clic o pulsa Enter para abrir",
   "composerPictureTooBig": "Esa imagen es demasiado grande, así que no se añadió. Cada imagen puede tener hasta {max} MB.",
   "composerPicturesBudget": "Un mensaje lleva hasta {max} MB de imágenes en total.",
+  "composerPicturesNotSent": "Imágenes aún sin enviar",
   "composerReplacesLast": "Reemplaza tu último mensaje",
+  "composerTextNotSent": "Texto aún sin enviar",
   "composerTextTooBig": "Ese texto es demasiado grande, así que no se añadió. El texto pegado puede tener hasta {max} MB.",
   "composerTooLargeForHome": "Este mensaje es demasiado largo para enviarlo de una vez a la otra computadora. Envía menos imágenes o archivos más cortos con él, o actualiza Infinitary allí.",
   "composerTooLongShorten": "Demasiado largo para enviar. Acórtalo primero.",

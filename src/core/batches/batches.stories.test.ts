@@ -1,5 +1,5 @@
 import type { BatchChange } from "@shared/batches";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   APP_ACCOUNT,
   id,
@@ -123,12 +123,17 @@ describe("a batch whose stories pass the host's description limit", () => {
     );
   });
 
-  it("names a story too long for a comment of its own as missing, once, and never cuts it", async () => {
+  // Intent: a bug being fixed, in the words of its task: "in a batch of several Activity says
+  // plainly why the story cannot be carried", where it said the story is added as soon as it can
+  // be and read the pull request again on every pass for it.
+  it("says once in Activity that a story too long for a comment of its own cannot be carried, and never cuts it", async () => {
     const changes = CHANGES.slice(0, 3);
     const home = approvedBatch(changes);
     const [first, longest, last] = changes as [BatchChange, BatchChange, BatchChange];
     // A story as long as GitHub keeps in a description, as the change's own pull request would carry it.
     home.storyLengths.set(longest.taskId, presentationBodyLimit("github.com") - 100);
+    await home.pass();
+    const reads = vi.spyOn(home.forge, "ownComments");
     await home.pass();
     await home.pass();
 
@@ -137,8 +142,45 @@ describe("a batch whose stories pass the host's description limit", () => {
     expect(storiesRead(pull, home.host.comments.get(31))).toEqual([first.taskId, last.taskId]);
     expect(home.heard.notes).toEqual([
       BATCH_WORDS.formed("meter", "#31", 3),
-      BATCH_WORDS.noStory("meter", "#31", [longest.title]),
+      BATCH_WORDS.storyTooLong("meter", "#31", [longest.title]),
     ]);
+    expect(reads).not.toHaveBeenCalled();
+    expect(home.host.rewrites).toEqual([]);
+  });
+});
+
+// Intent: a bug being fixed, in the words of its task: "A change whose story alone passes the
+// host's description limit can never leave its batch stuck: its batch of one opens". GitHub
+// refused such a description with the same 422 on every pass, so the pull request never opened.
+describe("a batch of one whose story alone passes the host's description limit", () => {
+  it("opens without the story, says why once, and carries the story once it is shortened", async () => {
+    const change = CHANGES[0] as BatchChange;
+    const home = setup();
+    // A story with a long verification list, longer than GitHub keeps in a description.
+    home.storyLengths.set(change.taskId, presentationBodyLimit("github.com") + 4_000);
+    home.approve(change);
+    await home.pass();
+
+    const pull = home.host.pulls.get(31) as StandInPull;
+    expect(pull.title).toBe(change.title);
+    expect(pull.body).toBe(home.storyOf(change).projectText);
+    expect(home.heard.notes).toEqual([
+      BATCH_WORDS.formed("meter", "#31", 1),
+      BATCH_WORDS.storyTooLong("meter", "#31", [change.title]),
+    ]);
+    await home.pass();
+    await home.pass();
+    expect(home.host.rewrites).toEqual([]);
+    expect(home.heard.notes).toHaveLength(2);
+
+    // Its crewmate shortens the story and confirms it again at the same version.
+    home.storyLengths.set(change.taskId, STORY_LENGTHS[0] as number);
+    await home.batches.revise(REPO, change);
+    await home.pass();
+    const { projectText, region } = home.storyOf(change);
+    expect(pull.body).toBe(`${projectText}\n\n${region}`);
+    expect(home.host.rewrites).toEqual([{ number: 31, title: change.title }]);
+    expect(home.heard.notes).toHaveLength(2);
   });
 });
 

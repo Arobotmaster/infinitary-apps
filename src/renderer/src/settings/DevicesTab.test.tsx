@@ -1023,6 +1023,24 @@ describe("Settings -> Devices", () => {
     expect(followed).not.toContain("out of reach");
   });
 
+  // INF-13043: a work service whose join into the first mate beside it was taken back keeps running,
+  // and its row says so; a row of a service that joined, or never tried, says nothing.
+  it("says on a computer's row when its work could not join the first mate beside it, offering no switch to run it there", () => {
+    const abilities = { control: { on: false }, work: { on: true } };
+    const html = render({ devices: [{ ...BUILDER, abilities, joinFailed: true }] });
+    expect(html).toMatch(
+      /data-notice="join-failed"[^>]*><span[^>]*>Its work could not join your first mate on the same computer, so it keeps running as before\. Your first mate tries again after its next update\.<\/span>/,
+    );
+    // The first mate already runs on that computer: Can run and Runs your first mate are not its row's.
+    const row = (markup: string) => markup.slice(markup.indexOf('data-device-row="builder"'));
+    expect(row(html)).toMatch(/data-ability="work"/);
+    expect(row(html)).not.toMatch(/data-ability="runs?"/);
+    const other = render({ devices: [{ ...BUILDER, abilities }] });
+    expect(other).not.toContain('data-notice="join-failed"');
+    expect(row(other)).toMatch(/data-ability="run"/);
+    expect(row(other)).toMatch(/data-ability="runs"/);
+  });
+
   it("says when a computer in reach has another version of Firstmate, and offers Update", () => {
     const older: DeviceView = {
       ...BUILDER,
@@ -1333,10 +1351,10 @@ describe("Settings -> Devices", () => {
   });
 
   // INF-4260's plan, piece 10, and review INF-4743 (the captain's pick: say
-  // to install the newer Infinitary on that PC): a Windows PC updates itself
-  // only from its own Version row (INF-4258), and the home sends it no build
-  // over the connection, so its row says to install the newer Infinitary
-  // there, with no Update button.
+  // to install the newer Infinitary on that PC): a Windows PC from before
+  // `windows-work-copy` updates itself only from its own Version row
+  // (INF-4258), and the home sends it no build over the connection, so its
+  // row says to install the newer Infinitary there, with no Update button.
   it("says to install the newer Infinitary on a Windows PC on another version, with no Update", () => {
     const pc: DeviceView = {
       ...MINI,
@@ -1350,6 +1368,27 @@ describe("Settings -> Devices", () => {
     );
     expect(html).not.toContain(`>${m.settingsDevicesMatch()}<`);
     expect(acts(html)).toContain("remove");
+  });
+
+  // INF-12171's plan, part 2 ("Give the Windows work its own copy, as on a
+  // Mac"): a PC whose work keeps its own copy is updated over the connection
+  // as a Mac is, so its row offers Match rather than an install there.
+  it("offers Match for a Windows PC whose work keeps its own copy", () => {
+    const pc: DeviceView = {
+      ...MINI,
+      system: "windows",
+      inReach: true,
+      otherVersion: {
+        app: "0.1.20",
+        than: "older",
+        takesWork: false,
+        updateBy: "connection",
+        downloads: true,
+      },
+    };
+    const html = render({ devices: [pc] });
+    expect(html).toContain(`>${m.settingsDevicesMatch()}<`);
+    expect(html).not.toContain("Install the newer Infinitary on that computer.");
   });
 
   it("says a Mac added by its address runs work for another Firstmate now, and asks only to remove it here now", () => {

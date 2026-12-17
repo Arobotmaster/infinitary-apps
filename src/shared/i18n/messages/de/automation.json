@@ -1,4 +1,14 @@
 {
+  "automationDaysEveryDay": "Jeden Tag",
+  "automationDaysFridays": "Freitags",
+  "automationDaysMondays": "Montags",
+  "automationDaysSaturdays": "Samstags",
+  "automationDaysSundays": "Sonntags",
+  "automationDaysThursdays": "Donnerstags",
+  "automationDaysTuesdays": "Dienstags",
+  "automationDaysWednesdays": "Mittwochs",
+  "automationDaysWeekdays": "Werktags",
+  "automationDaysWeekends": "Am Wochenende",
   "automationEventsSkipped": "Übersprungene Ereignisse",
   "automationKeptOffer": "Automatisierung beantwortet „{offer}“ jetzt mit „{choice}“, ohne Karte - {rule}",
   "automationLooksFailing": "Jede Suche nach neuen Ereignissen schlägt seit {since} fehl, daher erreicht deinen ersten Offizier nichts Neues. Sie läuft von selbst wieder, sobald eine Suche gelingt.",
@@ -23,6 +33,7 @@
     "one": "{count} pausiert",
     "other": "{count} pausiert"
   },
+  "automationPanelUnreadable": "Deine Automatisierungen können gerade nicht gelesen werden.",
   "automationPanelUnreadableSummary": "nicht lesbar",
   "automationRunAlsoSkipped": "{count} übersprungen",
   "automationRunFound": "Gefunden: {words}",
@@ -33,8 +44,27 @@
   },
   "automationRunSkippedState": "Übersprungen",
   "automationScreenedNote": "Nicht an deinen ersten Offizier gesendet: Das Entscheidungsmodell hat diese Ereignisse als eindeutig nicht passend zur Nur-wenn-Bedingung dieser Automatisierung gelesen.",
+  "automationStateCompleted": "Fertig",
+  "automationStateDraft": "Entwurf",
+  "automationStateEnabled": "Läuft",
   "automationStateFailing": "Schlägt fehl",
+  "automationStatePaused": "Pausiert",
   "automationWaitsFor": "Nur wenn",
   "automationWaitsForNote": "Dein erster Offizier handelt nur bei Ereignissen, die dies erfüllen. Solange die Ereignisprüfung in den Einstellungen an ist, überspringt ein Ereignis, das dies eindeutig nicht erfüllt, deinen ersten Offizier und steht weiter im Verlauf dieser Automatisierung.",
-  "automationWaitsForPlaceholder": "Jedes Ereignis"
+  "automationWaitsForPlaceholder": "Jedes Ereignis",
+  "automationWhenDaily": "Jeden Tag um {times}",
+  "automationWhenEventUnknown": "Wenn etwas in einer gerade nicht verbundenen Integration passiert",
+  "automationWhenEveryHour": "Jede Stunde",
+  "automationWhenEveryHours": {
+    "plural": "count",
+    "one": "Alle {count} Stunde",
+    "other": "Alle {count} Stunden"
+  },
+  "automationWhenEveryMinutes": {
+    "plural": "count",
+    "one": "Jede Minute",
+    "other": "Alle {count} Minuten"
+  },
+  "automationWhenOnce": "Einmal, {date}",
+  "automationWhenWeekly": "{days} um {times}"
 }

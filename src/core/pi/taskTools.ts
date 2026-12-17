@@ -5,10 +5,13 @@ import { HOLD_KINDS, isOverridable, type OverridableHold, overrideRefusal } from
 import { type ReasoningChoice, reasoningChoiceSchema } from "@shared/modelSlots";
 import type { PlacementRequirements } from "@shared/placement";
 import type { PlanChange } from "@shared/planParts";
+import { speedOffersLine } from "@shared/providers";
 import type { RequiredActionRevisionInput } from "@shared/requiredActions";
 import { CLASSIFIABLE_KINDS, type WorkShapeAsk } from "@shared/routingPolicy";
 import type { TaskPolicyEdits } from "@shared/taskPolicies";
+import { SHORT_TITLE_MAX, SHORT_TITLE_WORDS } from "@shared/taskTitle";
 import { type Static, Type } from "typebox";
+import { seatTool } from "../axi/appToolWords";
 import { answerKindRefusal, parseSpawnIntent, type SpawnIntent } from "../orchestrator/intentBrief";
 import { ANSWER_WHOLE_MAX_CHARACTERS } from "../session/answerFiles";
 import {
@@ -50,6 +53,7 @@ import {
 export type TaskToolsDelegate = {
   plan(input: {
     title: string;
+    shortTitle?: string;
     intent: SpawnIntent;
     repoId?: string;
     parent?: string;
@@ -67,9 +71,12 @@ export type TaskToolsDelegate = {
     task: string;
     correctRequiredAction?: boolean;
     policies?: TaskPolicyEdits;
+    /** Where the person gave an explicit autonomy instruction for this task. */
+    from?: string;
     /** The standing direction's id behind the model, runs_on and policy edits. */
     direction?: string;
     title?: string;
+    shortTitle?: string;
     goal?: string;
     priority?: number;
     /** A task ref, or the empty string to clear the parent. */
@@ -212,7 +219,7 @@ const START_POLICY = stringEnum(START_POLICY_VALUES, {
 
 function undeclaredPrerequisites(verb: "filed" | "changed") {
   return {
-    text: `Nothing was ${verb}. Follow HANDOFF and the plans guide. Queued work must declare blocked_by in this call, as create_task's blocked_by says.`,
+    text: `Nothing was ${verb}. Follow HANDOFF and the plans guide. Queued work must declare blocked_by in this call, as ${seatTool("create_task")}'s blocked_by says.`,
     details: { refusal: { kind: "undeclared-prerequisites" } },
   };
 }
@@ -221,6 +228,9 @@ const TAGS_PARAM = Type.Array(Type.String(), {
   description:
     "Its project's tag names (project-tags): exactly these, an empty list none. Set only as the captain asks.",
 });
+
+/** A task's short title as every tool that writes a title asks for it (docs/task-record.md). */
+export const SHORT_TITLE_DESCRIPTION = `Its name in at most ${SHORT_TITLE_WORDS} words and ${SHORT_TITLE_MAX} chars, in the title's language, where a label holds only a few words, e.g. "Bridge alpha". Write one with every title.`;
 
 export function createTaskTools(delegate: TaskToolsDelegate) {
   const tagsOf = (task: string, names: string[]): string =>
@@ -238,6 +248,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         description:
           'Sentence-case title saying what it does (max 64 chars), e.g. "Ship the bridge to alpha", not its place in a plan',
       }),
+      short_title: Type.Optional(Type.String({ description: SHORT_TITLE_DESCRIPTION })),
       goal: Type.String({ description: "As spawn_crewmate's goal." }),
       user_words: Type.Optional(Type.String({ description: "As spawn_crewmate's user_words." })),
       constraints: Type.Optional({
@@ -279,7 +290,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       doer: Type.Optional(
         stringEnum(["firstmate"], {
           description:
-            "firstmate assigns it to you, for work only you can do with your own tools, such as a change in the app: its start (start_now, the captain's Start, or blocked_by closing for when-ready) hands it to you and no crewmate starts on it; close it with settle_task done, why finished, with evidence, or update_task drop with a reason. Omit for crew work.",
+            "firstmate assigns it to you, for work only you can do with your own tools, such as a change in the app: its start (start_now, the captain's Start, or blocked_by closing for when-ready) hands it to you and no crewmate starts on it. Omit for crew work.",
         }),
       ),
       // Their rule is said once, in the served sequences guide (INF-799).
@@ -359,7 +370,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         ...(params.moment ? { side_effect_moment: params.moment } : {}),
         ...(params.moment_tag?.trim() ? { side_effect_tag: params.moment_tag.trim() } : {}),
         ...(params.unsafe_data_reader ? { unsafe_data_reader: true } : {}),
-        ...(params.branch?.trim() ? { branch: params.branch.trim() } : {}),
+        ...(params.branch === undefined ? {} : { branch: params.branch }),
         ...(into && "into" in into && into.into ? { into: into.into } : {}),
       };
       const intent = parseSpawnIntent({
@@ -372,6 +383,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       if (contradicts) return { text: `Nothing was filed. ${contradicts}` };
       const planned = delegate.plan({
         title: params.title,
+        ...(params.short_title !== undefined ? { shortTitle: params.short_title } : {}),
         intent,
         ...(params.repo_id ? { repoId: params.repo_id } : {}),
         ...(params.parent ? { parent: params.parent } : {}),
@@ -395,7 +407,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
     description: [
       "Edit tasks; only unstarted open work can change project.",
       "Only captain-requested start_again replaces dropped work, keeping saved work/waits and returning a new key.",
-      "Drop with drop true and reason; confirm true also supersedes open children. Use replaced_by for replacement, settle_task for started work.",
+      "Drop with drop true and reason; confirm true also supersedes open children. Use replaced_by for replacement, including a required action another task already does; settle_task for started work.",
       "start_now applies edits first, stops on refusals, and starts queued work on an available model despite allowance waits.",
       "When the user names a model, pass override_model_id (start_now starts it): it keeps its key and links; never drop it to spawn a replacement.",
       "When their words keep started work going on another model, named or described (stronger, cheaper, another provider), override_model_id switches it in place, keeping its cards; with none named, pick from models_by_intelligence_bucket. A rejected result is the escalation guide's.",
@@ -405,6 +417,12 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
     parameters: Type.Object({
       task: Type.String({ description: "The task id or key" }),
       title: Type.Optional(Type.String({ description: "As create_task's title." })),
+      short_title: Type.Optional(
+        Type.String({
+          description:
+            "As create_task's short_title. A new title without one drops the old short title.",
+        }),
+      ),
       goal: Type.Optional(Type.String({ description: "New goal, one sentence" })),
       priority: Type.Optional(
         Type.Integer({ minimum: 0, maximum: 3, description: "As create_task's priority." }),
@@ -484,8 +502,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       program_bound: Type.Optional(Type.Integer()),
       crew_speed: Type.Optional(
         Type.Union([stringEnum(["standard", "fast", "ultrafast"]), Type.Null()], {
-          description:
-            "Captain-only crew/summary speed next request; null inherits Models. First mate/Decisions stay Standard. Unavailable: explained Standard, same model/account. Ultrafast: 8× allowance/6× credits.",
+          description: `Captain-only crew/summary speed next request; null inherits Models. First mate/Decisions stay Standard. Unavailable: explained Standard, same model/account. Offers: ${speedOffersLine(true)}.`,
         }),
       ),
       override_model_id: Type.Optional(
@@ -504,7 +521,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         Type.String({
           maxLength: 2000,
           description:
-            "With unstick move, on any started task whose report you read as its provider refusing the account (a suspension, a disabled service): the provider's words, quoted. Holds that account, so no new crew work starts there and crew work already on it waits, until the captain resumes it on the card that quotes them, except the account you run on; never pauses a sign-in.",
+            "With unstick move, on any started task whose report you read as its provider refusing the account (a suspension, a disabled service): the provider's words, quoted. What it holds: the delivery guide.",
         }),
       ),
       reasoning: Type.Optional(
@@ -546,7 +563,8 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       ),
       direction: Type.Optional(
         Type.String({
-          description: "Record the standing direction id (d:...) behind this edit.",
+          description:
+            "Record the standing direction id (d:...) behind this edit. When the merge decision use is on, do not set autonomy from directions; the app applies them at the merge offer.",
         }),
       ),
       // What start_again and start_now do is said once, in the description above.
@@ -555,7 +573,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       from: Type.Optional(
         Type.String({
           description:
-            "With start_now on a task its crew stopped: where the captain's words to start it are (as override's from); omit for this turn's, or pass reason naming how what the stop waited for cleared instead.",
+            "With autonomy or start_now on a task its crew stopped: where the captain's words for this edit or start are (as override's from); omit for this turn's, or pass reason naming how what the stop waited for cleared instead.",
         }),
       ),
       // The description says how to drop a task (drop true with reason), and the
@@ -867,6 +885,9 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       const edits = {
         task: params.task,
         ...(params.correct_required_action ? { correctRequiredAction: true } : {}),
+        ...(params.autonomy !== undefined && params.from?.trim()
+          ? { from: params.from.trim() }
+          : {}),
         ...(Object.keys(policies).length ? { policies } : {}),
         ...(params.direction?.trim() ? { direction: params.direction.trim() } : {}),
         ...(params.basis !== undefined ? { basis: params.basis } : {}),
@@ -905,6 +926,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
           ? { runsOn: params.runs_on.trim() === "project" ? null : params.runs_on.trim() }
           : {}),
         ...(params.title !== undefined ? { title: params.title } : {}),
+        ...(params.short_title !== undefined ? { shortTitle: params.short_title } : {}),
         ...(params.goal !== undefined ? { goal: params.goal } : {}),
         ...(params.priority !== undefined ? { priority: params.priority } : {}),
         ...(params.parent !== undefined ? { parent: params.parent } : {}),
@@ -994,7 +1016,7 @@ export const TASKS_QUERY_TOOL_NAME = "tasks";
  * over Pi and over Claude's tool server alike.
  */
 export const TASKS_QUERY_TOOL_DESCRIPTION = [
-  "Beyond context: a list row is key, status, title, waiting line and closing reason; a key read gives the rest.",
+  "Beyond context: a list row is key, status, title, waiting line, hold and closing reason; a key read gives the rest.",
   "Key reads: reports with their whole asks, cards, choices, brief, checks/reviews, sessions, earlier attempt. Timeline and exact sources only with field: timeline.",
   "Resolution is facts; HANDOFF governs authorization.",
   "A key read is an overview: long fields are named with their length, one field read away; card_words is the newest card's words, card its markup.",
@@ -1105,8 +1127,8 @@ export function renderProjectsResult(projects: readonly TaskQueryProject[]): str
 }
 
 /**
- * A list as tool text: each row's key, status, title, waiting line and
- * closing reason (`taskListRow`), so a page of the largest limit still fits.
+ * A list as tool text: each row's key, status, title, waiting line, hold
+ * and closing reason (`taskListRow`), so a page of the largest limit still fits.
  */
 export function renderTasksList(result: { rows: TaskQueryRow[]; total: number }): string {
   if (result.rows.length === 0) return "No tasks match.";

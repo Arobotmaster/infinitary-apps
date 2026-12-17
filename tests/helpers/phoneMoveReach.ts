@@ -38,8 +38,14 @@ export function phoneMoveReachControls(home: PhoneMoveReachHome) {
   }, HOME_REACH_LISTEN_MS / 2);
   keepListening.unref();
   let moved = "";
+  // The ports a phone on an emulator can reach only once its runner forwards them (scripts/android-journeys.ts): every
+  // listener's, and the one the home answers at after `reach-another-start`. The runner says which it has forwarded.
+  const listens: number[] = [];
+  let forwarded: number[] = [];
+  let prepared: { to: number; other: number; closed: number; pin: string } | undefined;
   const listening = (port: number, name = "Test Mac Studio") => {
     const own = createKeyIdentity(name);
+    listens.push(port);
     const listener = new ReachListener({
       own: () => own,
       addresses: () => [`127.0.0.1:${port}`],
@@ -52,6 +58,24 @@ export function phoneMoveReachControls(home: PhoneMoveReachHome) {
     const found = home.services.computers.list().find((device) => isPhone(device));
     if (!found) throw new Error("No phone is paired with the test home");
     return found;
+  };
+  const prepare = async () => {
+    if (!prepared) {
+      const to = await claimedPort();
+      const other = await claimedPort();
+      const closed = await claimedPort();
+      const { listener, pin } = listening(to);
+      const listened = [
+        await listener.answer(),
+        await listening(other, "Test Mac Pro").listener.answer(),
+      ];
+      if (listened.some(({ addresses }) => addresses.some((each) => "failure" in each)))
+        throw new Error(
+          `The computers a move could go to could not listen: ${JSON.stringify(listened)}`,
+        );
+      prepared = { to, other, closed, pin };
+    }
+    return [prepared.to, prepared.other, prepared.closed].map((port) => `127.0.0.1:${port}`);
   };
   return {
     /**
@@ -69,19 +93,11 @@ export function phoneMoveReachControls(home: PhoneMoveReachHome) {
         // A move's reach check: the computer it goes to listens at one address with its own key, another computer
         // with a key of its own at a second, and nothing at a third; the home asks the phone to dial all three, as it
         // asks every device before a move.
+        case "POST move-reach-listen":
+          return { addresses: await prepare() };
         case "POST move-reach-ask": {
-          const to = await claimedPort();
-          const other = await claimedPort();
-          const closed = await claimedPort();
-          const { listener, pin } = listening(to);
-          const listened = [
-            await listener.answer(),
-            await listening(other, "Test Mac Pro").listener.answer(),
-          ];
-          if (listened.some(({ addresses }) => addresses.some((each) => "failure" in each)))
-            throw new Error(
-              `The computers a move could go to could not listen: ${JSON.stringify(listened)}`,
-            );
+          await prepare();
+          const { to, other, closed, pin } = prepared as NonNullable<typeof prepared>;
           const ask = {
             addresses: [`127.0.0.1:${to}`, `127.0.0.1:${other}`, `127.0.0.1:${closed}`],
             pin,
@@ -104,6 +120,7 @@ export function phoneMoveReachControls(home: PhoneMoveReachHome) {
           const closed = await claimedPort();
           const at = await claimedPort();
           await home.listenAt(at);
+          listens.push(at);
           moved = `127.0.0.1:${at}`;
           return { otherKey: `127.0.0.1:${otherPort}`, closed: `127.0.0.1:${closed}`, moved };
         }
@@ -123,8 +140,17 @@ export function phoneMoveReachControls(home: PhoneMoveReachHome) {
             await new Promise((resolve) => setTimeout(resolve, 250));
           return { kept: kept(), phone: phone().id };
         }
-        default:
-          return undefined;
+        case "GET reach-listens":
+          return { listens: listens.map((port) => `127.0.0.1:${port}`) };
+        case "GET reach-forwarded":
+          return { forwarded };
+        default: {
+          // The runner names each port it forwarded in the command, since a control carries no body here.
+          const port = /^POST reach-forwarded-(\d+)$/.exec(command)?.[1];
+          if (port === undefined) return undefined;
+          forwarded = [...new Set([...forwarded, Number(port)])];
+          return { forwarded };
+        }
       }
     },
     stop(): void {

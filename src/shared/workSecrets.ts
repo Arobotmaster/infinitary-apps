@@ -55,6 +55,8 @@ export const placedSecretReceiptSchema = z.strictObject({
   request: z.string().min(1),
   state: secretStateSchema,
   exitCode: z.number().int().optional(),
+  /** Files the run left in its private folder, removed with it, to a computer listing `secret-run-files`. */
+  filesRemoved: z.number().int().positive().optional(),
   /** Why an unavailable use asked nothing, to a computer listing `secret-use-confirmation`. */
   reason: z.literal("confirmation").optional(),
 });
@@ -80,8 +82,15 @@ export const placedSecretUseInputSchema = z.discriminatedUnion("op", [
     op: z.literal("ended"),
     request: z.string().min(1),
     result: z.union([
-      z.strictObject({ exitCode: z.number().int() }),
-      z.strictObject({ signal: z.string() }),
+      // `filesRemoved` only to a home listing `secret-run-files`.
+      z.strictObject({
+        exitCode: z.number().int(),
+        filesRemoved: z.number().int().positive().optional(),
+      }),
+      z.strictObject({
+        signal: z.string(),
+        filesRemoved: z.number().int().positive().optional(),
+      }),
       z.strictObject({ outcome: z.enum(["changed", "undeliverable", "failed", "lost"]) }),
     ]),
   }),
@@ -92,7 +101,11 @@ export const placedSecretUseAnswerSchema = z.union([
     check: z.union([
       // `confirmation` only to a computer listing `secret-use-confirmation`.
       z.strictObject({ problem: z.enum(["secret", "unavailable", "confirmation"]) }),
-      z.strictObject({ decision: z.enum(["never", "ask", "allow"]) }),
+      // `inPlace`, the asking task's allowance covers it, only to a computer listing `secret-run-files`.
+      z.strictObject({
+        decision: z.enum(["never", "ask", "allow"]),
+        inPlace: z.literal(true).optional(),
+      }),
     ]),
   }),
   z.strictObject({

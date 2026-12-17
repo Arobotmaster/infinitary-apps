@@ -98,6 +98,21 @@ const CASES: WordsCases<FirstmateTurnWakeKind> = {
         '[fm-op] crewmate 61\'s turn on task 479823ee "Restructure the wakes file" failed: the Claude client exited with code 1. The crewmate is still steerable; you can retry, steer, or interrupt it.',
     },
     {
+      // Outside issue #1393: the first mate reads what a custom connection's server objected to.
+      name: "with the server's reason",
+      wake: {
+        facts: {
+          kind: "turn-failed",
+          task: TASK,
+          crewmate: "crewmate 61",
+          error: "The server refused the request (400)",
+          serverReason: "The block is bound to a different conversation.",
+        },
+      },
+      words:
+        '[fm-op] crewmate 61\'s turn on task 479823ee "Restructure the wakes file" failed: The server refused the request (400). The server\'s reason: "The block is bound to a different conversation.". The crewmate is still steerable; you can retry, steer, or interrupt it.',
+    },
+    {
       name: "a conversation over the context limit after one fresh start (a user report: the task stayed stuck)",
       wake: {
         facts: {
@@ -129,12 +144,26 @@ const CASES: WordsCases<FirstmateTurnWakeKind> = {
   ],
   "task-failed": [
     {
-      name: "its one wording",
+      name: "a task that failed",
       wake: {
         facts: { kind: "task-failed", task: TASK, error: "the working copy could not be made" },
       },
       words:
         '[fm-op] task 479823ee "Restructure the wakes file" failed: the working copy could not be made',
+    },
+    {
+      // #574: a client that cannot launch on the turn that hears the merge.
+      name: "a task whose change had merged",
+      wake: {
+        facts: {
+          kind: "task-failed",
+          task: TASK,
+          error: "Claude Code native binary at /opt/claude exists but failed to launch.",
+          merged: true,
+        },
+      },
+      words:
+        '[fm-op] the session of task 479823ee "Restructure the wakes file" failed after its change merged, so the task closed as merged, not failed. Whatever it still had to do after the merge is not done; you can spawn a follow-up for it. The failure: Claude Code native binary at /opt/claude exists but failed to launch.',
     },
   ],
   "guidance-set-aside": [

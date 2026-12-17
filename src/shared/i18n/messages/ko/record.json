@@ -164,6 +164,9 @@
     "other": "부분 {total}개 중 {open}개를 기다리는 중"
   },
   "recordPartsOpenGuidance": "{counts}. 부분이 모두 닫히면 이 작업은 저절로 닫혀요.",
+  "recordPartsOpenUnderFinishedGuidance": "{counts}. 끝난 부분 아래: {under}. 부분이 모두 닫히면 이 작업은 저절로 닫혀요.",
+  "recordPartsUnderFinished": "끝난 부분 아래의 작업을 기다리는 중",
+  "recordPartsUnderFinishedGuidance": "끝난 부분 아래: {under}.",
   "recordPersonalNone": "없음, {computer}",
   "recordPersonalVersion": "{when} 버전 {version}, {computer}",
   "recordPolicyParentTask": "상위 작업",

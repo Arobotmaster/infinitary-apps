@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-message-box-cursor-centered",
+      "reason": "In the Android app's message box the cursor and a one-line message now stand level with the hint, centered in the box, and with a stylus the box's first line at the top centers on Photos and Send; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

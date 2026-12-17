@@ -1,4 +1,7 @@
 {
+  "feedAddRefusedNowhere": "Không thể thêm \"{title}\": chính sách của tổ chức bạn không cho phép thêm quy trình và bảng từ bất kỳ đâu.",
+  "feedAddRefusedSources": "Không thể thêm \"{title}\": chính sách của tổ chức bạn chỉ cho phép thêm quy trình và bảng từ {entries}.",
+  "feedAddRefusedUnreadable": "Không thể thêm \"{title}\": không đọc được một nguồn trong chính sách của tổ chức bạn, nên không thể thêm quy trình hay bảng nào từ bất kỳ đâu.",
   "feedAmbientMusicOff": "{who}nhạc nền tắt, âm lượng {volume}%, phong cách {style}",
   "feedAmbientMusicOffThere": "{who}nhạc nền tắt, âm lượng {volume}%, phong cách {style} trên {computer}",
   "feedAmbientMusicOn": "{who}nhạc nền bật, âm lượng {volume}%, phong cách {style}",
@@ -37,6 +40,7 @@
   "feedBatchQueuedHost": "{project}: máy chủ dự án đã đưa {label} vào hàng chờ gộp của nhánh chính. Lô sẽ được gộp ở đó khi các kiểm tra của hàng chờ đạt.",
   "feedBatchRetried": "{project}: {label} đã được gom lại và các kiểm tra đang chạy lại.",
   "feedBatchSentBack": "{project}: “{title}” đã bị gửi trả lại từ lô của nó: {reason}",
+  "feedBatchStoryTooLong": "{project}: {label} đang mở mà chưa có bản mô tả của {titles}: bản mô tả này dài hơn mức một phần mô tả hoặc một nhận xét tại nơi lưu trữ dự án có thể chứa, nên lô không thể mang theo nó.",
   "feedBatchTrial": "{project}: {label} đang chạy các kiểm tra cùng bản sửa đã khai báo trước khi bản sửa được duyệt. Khi bản sửa được duyệt ở phiên bản này và các kiểm tra này đạt, lô sẽ được gộp nguyên trạng.",
   "feedBatchTrialFailed": "{project}: {label} vẫn đang tạm giữ vì {checks} thất bại với bản sửa đã khai báo. Thủy thủ phụ trách bản sửa đang sửa lại ở một phiên bản mới.",
   "feedBatchTrialFailedUnnamed": "{project}: {label} vẫn đang tạm giữ vì các kiểm tra thất bại với bản sửa đã khai báo. Thủy thủ phụ trách bản sửa đang sửa lại ở một phiên bản mới.",
@@ -151,6 +155,8 @@
   "feedRunsOnFromHere": "{name} hiện chạy {where}. Tác vụ tiếp theo sẽ bắt đầu ở đó; tác vụ đang chạy {here} sẽ hoàn tất {here}.",
   "feedRunsOnHere": "{name} hiện chạy trên {computer}. Tác vụ tiếp theo sẽ bắt đầu {here}.",
   "feedRunsOnThere": "{name} hiện chạy {where}. Tác vụ tiếp theo sẽ bắt đầu ở đó; tác vụ đang chạy sẽ hoàn tất ở nơi nó bắt đầu.",
+  "feedServerReason": "{line} · Máy chủ cho biết: {reason}",
+  "feedSignedOff": "Thủy thủ đã khép lại câu trả lời sau khi bạn trả lời bên dưới",
   "feedStarted": "Đã khởi chạy",
   "feedStopped": "Đã dừng",
   "feedTagCheckFinished": {

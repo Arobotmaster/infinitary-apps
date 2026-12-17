@@ -24,6 +24,7 @@ An integration keeps a key it signs in with, and each key an MCP server's Runs l
 
 - Owner: `IntegrationsService` ([`../src/core/integrations/service.ts`](../src/core/integrations/service.ts)), the one writer and the one door for every caller.
 - Binding contract: `IntegrationBinding`, `IntegrationActionSpec`, `IntegrationEventSpec`, `IntegrationSecretSlot` and `IntegrationOutcomeUnknown` ([`../src/core/integrations/binding.ts`](../src/core/integrations/binding.ts)).
+- Place facts: an action's scope may declare where a call lands (`PlaceFacts` on `IntegrationScope`, [`../src/shared/writeAsk.ts`](../src/shared/writeAsk.ts)) and whether a decision model may screen it; every reader of a yes reads those facts, never the kind's name, and a saved yes keeps them through one mapping ([`../src/shared/placeFacts.ts`](../src/shared/placeFacts.ts)).
 - Data from outside: the marks a kind's fenced answers and summaries carry, and `fencedSpans`, which finds them ([`../src/shared/outsideData.ts`](../src/shared/outsideData.ts)).
 - Kinds: [`../src/core/integrations/providers/`](../src/core/integrations/providers/) (`github.ts`, `mcp/`, `google/`, and the unpackaged-only `standIn.ts`).
 - Wire shape Settings draws and the first mate reads: [`../src/shared/integrations.ts`](../src/shared/integrations.ts); a kept ask is `IntegrationAsk` in [`../src/shared/writeAsk.ts`](../src/shared/writeAsk.ts).

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "computer-naming-vocabulary",
+      "reason": "Internal: clarifies computer naming in the repository vocabulary and translation glossaries without changing app copy or behavior."
+    }
+  ]
+}

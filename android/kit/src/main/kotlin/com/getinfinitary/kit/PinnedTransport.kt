@@ -19,6 +19,14 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.TlsVersion
 import java.io.IOException
+import java.net.ConnectException
+import java.net.InetSocketAddress
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLSocket
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.net.Proxy
 import java.net.Socket
 import java.security.Principal
@@ -38,11 +46,23 @@ import kotlin.coroutines.resumeWithException
 /**
  * One attempt's pinned connection to a computer: TLS 1.3 only, the computer trusted by the pin of its key alone, the
  * phone's own certificate presented, and no cookies, cache, proxy, redirects or silent retries. Each attempt owns one.
+ * With `tailscale`, every connection goes through the phone's own Tailscale device (`PhoneSocks5Sockets`), and the
+ * pinned TLS inside it is the same.
  */
-class PinnedTransport(private val pin: String, private val phone: PhoneIdentity, purpose: Purpose, sockets: SocketFactory = SocketFactory.getDefault()) {
+class PinnedTransport(
+    private val pin: String,
+    private val phone: PhoneIdentity,
+    purpose: Purpose,
+    private val sockets: SocketFactory = SocketFactory.getDefault(),
+    private val tailscale: PhoneTailscaleProxy? = null,
+) {
     enum class Purpose { Pairing, Connection }
 
     private val rejectedPin = AtomicBoolean(false)
+    private val answeredPreflight = AtomicBoolean(false)
+
+    /** True once a route answered the pinned preflight, so the pairing request may have been sent on it. */
+    val preflightAnswered: Boolean get() = answeredPreflight.get()
 
     /** True once the computer presented a key whose pin is not the one this transport trusts. */
     val pinRejected: Boolean get() = rejectedPin.get()
@@ -76,15 +96,17 @@ class PinnedTransport(private val pin: String, private val phone: PhoneIdentity,
         override fun chooseServerAlias(keyType: String?, issuers: Array<out Principal>?, socket: Socket?): String? = null
     }
 
+    private val context = SSLContext.getInstance("TLSv1.3").apply { init(arrayOf(keys), arrayOf(trust), null) }
+
     val client: OkHttpClient = run {
-        val context = SSLContext.getInstance("TLSv1.3").apply { init(arrayOf(keys), arrayOf(trust), null) }
         val pairing = purpose == Purpose.Pairing
         OkHttpClient.Builder()
             .sslSocketFactory(context.socketFactory, trust)
             .connectionSpecs(listOf(ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS).tlsVersions(TlsVersion.TLS_1_3).build()))
             // The pin, not the name, says which computer answered; its certificate names no address the phone dials.
             .hostnameVerifier { _, _ -> true }
-            .socketFactory(sockets)
+            .socketFactory(tailscale?.let(::PhoneSocks5Sockets) ?: sockets)
+            .apply { if (tailscale != null) dns(PhoneSocks5Sockets.TailnetNames) }
             .proxy(Proxy.NO_PROXY)
             .followRedirects(false)
             .followSslRedirects(false)
@@ -98,6 +120,33 @@ class PinnedTransport(private val pin: String, private val phone: PhoneIdentity,
             .callTimeout(if (pairing) 15 else 0, TimeUnit.SECONDS)
             .pingInterval(if (pairing) 0 else PING_EVERY_MS, TimeUnit.MILLISECONDS)
             .build()
+    }
+
+    /**
+     * One TLS 1.3 handshake to a computer, pinned to its key, the phone's own key offered as the computer asks. A
+     * computer's reach listener ends each connection once its handshake is done, so the finished handshake is the answer:
+     * the leaf key's pin is compared while it runs, which TLS 1.3's CertificateVerify then proves the computer holds.
+     */
+    suspend fun dial(address: String, millis: Int = PhoneMoveReach.DIAL_MS): PhoneMoveReach.Why? = withContext(Dispatchers.IO) {
+        val (host, port) = PhoneMoveReach.split(address) ?: return@withContext PhoneMoveReach.Why.Refused
+        val plain = (tailscale?.let(::PhoneSocks5Sockets) ?: sockets).createSocket()
+        try {
+            // A tailnet name resolves on the device, so it is sent unresolved.
+            plain.connect(if (tailscale != null) InetSocketAddress.createUnresolved(host, port) else InetSocketAddress(host, port), millis)
+            plain.soTimeout = millis
+            (context.socketFactory.createSocket(plain, host, port, true) as SSLSocket).startHandshake()
+            null
+        } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            when {
+                rejectedPin.get() -> PhoneMoveReach.Why.OtherKey
+                error is SocketTimeoutException || error is UnknownHostException || error is NoRouteToHostException -> PhoneMoveReach.Why.NoAnswer
+                error is ConnectException -> if (error.message?.contains("timed out", ignoreCase = true) == true) PhoneMoveReach.Why.NoAnswer else PhoneMoveReach.Why.Refused
+                else -> PhoneMoveReach.Why.Refused
+            }
+        } finally {
+            runCatching { plain.close() }
+        }
     }
 
     fun close() {
@@ -117,6 +166,7 @@ class PinnedTransport(private val pin: String, private val phone: PhoneIdentity,
             try {
                 val status = execute(Request.Builder().url(JoinLink.url(address, PhoneContract.connectionPath)).build()).use { it.code }
                 if (status != 426) continue
+                answeredPreflight.set(true)
             } catch (error: Exception) {
                 if (rejectedPin.get()) throw PhoneError.WrongMac
                 if (error is kotlinx.coroutines.CancellationException) throw error
@@ -188,10 +238,13 @@ class PinnedTransport(private val pin: String, private val phone: PhoneIdentity,
         return JoinedMac(addresses = link.routes, pin = link.pin, deviceId = id, name = link.computer)
     }
 
-    /** Opens the computer's WebSocket at `address`; returns once the pinned TLS, the phone's key and the upgrade passed. */
-    suspend fun socket(address: String): PhoneSocket {
-        val socket = OkHttpPhoneSocket(PhoneContract.maxFrameBytes)
-        socket.attach(client.newWebSocket(Request.Builder().url(JoinLink.url(address, PhoneContract.connectionPath, websocket = true)).build(), socket.listener))
+    /**
+     * Opens the computer's WebSocket at `address`; returns once the pinned TLS, the phone's key and the upgrade passed. A
+     * computer that keeps a copy answers phones at its own `path` with its own frame limit (`PhoneStandbyContract`).
+     */
+    suspend fun socket(address: String, path: String = PhoneContract.connectionPath, maxFrameBytes: Int = PhoneContract.maxFrameBytes): PhoneSocket {
+        val socket = OkHttpPhoneSocket(maxFrameBytes)
+        socket.attach(client.newWebSocket(Request.Builder().url(JoinLink.url(address, path, websocket = true)).build(), socket.listener))
         socket.opened()
         return socket
     }

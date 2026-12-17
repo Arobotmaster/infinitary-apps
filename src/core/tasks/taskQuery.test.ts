@@ -10,7 +10,7 @@ import { CardStore } from "../storage/cardStore";
 import { openInMemoryDatabase } from "../storage/db";
 import type { TaskRecord } from "../storage/taskRecords";
 import { seedTask } from "./seedTask";
-import { queryTasks, taskResolutionBody } from "./taskQuery";
+import { queryTasks, queryTasksAsync, taskResolutionBody } from "./taskQuery";
 import { TaskService } from "./taskService";
 import { taskTimeFrom } from "./taskTimeRead";
 
@@ -418,6 +418,37 @@ describe("the tasks query's page", () => {
     const read = rows.map((row) => row.task_id);
     expect(read).not.toContain("merged");
     expect(read).toHaveLength(new Set(read).size);
+  });
+});
+
+// INF-14038, the captain's pick: a crew read's main-thread time lands in the
+// freeze recorder's pass record, and a list read builds its rows on the main
+// thread only after the record's thread answers its page.
+describe("the tasks query's steps", () => {
+  it("builds a list read's rows inside the step, after its page comes back", async () => {
+    const { tasks } = setup();
+    seedTask(tasks, { id: "plan", title: "Steady the meter", status: "running" });
+    seedTask(tasks, { id: "gauge", title: "Calibrate the gauge", status: "queued" });
+    const answered: unknown[] = [];
+    const found = await queryTasksAsync(
+      tasks,
+      { status: "live" },
+      undefined,
+      undefined,
+      undefined,
+      {
+        select: async (input) => tasks.select(input),
+        step: (run) => {
+          const result = run();
+          answered.push(result);
+          return result;
+        },
+      },
+    );
+    expect(found.rows.map((row) => row.task_id).sort()).toEqual(["gauge", "plan"]);
+    expect(answered).toHaveLength(2);
+    expect(answered[0]).toBeInstanceOf(Promise);
+    expect(answered[1]).toEqual(found);
   });
 });
 

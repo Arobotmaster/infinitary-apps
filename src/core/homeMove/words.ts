@@ -159,6 +159,9 @@ export const HOME_MOVE_WORDS = {
     `${name} keeps a first mate's record of its own. The move sets it aside there and deletes nothing.`,
   signInAgain: (name: string, signIns: readonly string[]) =>
     `You sign in to ${list(signIns)} again on ${name}. The move copies no sign-in, and your first mate there asks you for each one.`,
+  /** `providers` are each one the first mate could run on there, any one of which is enough. */
+  firstMateStops: (name: string, providers: readonly string[]) =>
+    m.devicesMoveFirstMateStops({ computer: name, provider: formatList(providers, "or") }),
   destinationSsh: (computer: string) => m.devicesMoveDestinationSsh({ computer }),
   overSsh: (computer: string, name: string) =>
     `${computer} reaches your first mate only through ${HERE.this}'s SSH connection, so it is out of reach once your first mate runs on ${name}. Add it again from there after the move.`,
@@ -196,6 +199,13 @@ export const HOME_MOVE_WORDS = {
           : m.settingsDevicesMoveSecretsStayNoConfirm({ device: name }),
   integrations: (name: string, kinds: readonly string[]) =>
     `${list(kinds)} ${kinds.length === 1 ? "is" : "are"} signed in on ${HERE.this} only. Connect ${kinds.length === 1 ? "it" : "them"} again on ${name} after the move.`,
+  /** A path longer than the line has room for keeps its end, which names the program. */
+  programMissing: (server: string, program: string, computer: string) =>
+    m.devicesMoveProgramMissing({
+      server,
+      program: program.length > 300 ? `…${program.slice(-299)}` : program,
+      computer,
+    }),
   uncommitted: (path: string) =>
     `${path} has changes that are not committed. The move carries every commit and branch, and leaves these changes in the folder here.`,
   dictation: (name: string) =>
@@ -205,8 +215,32 @@ export const HOME_MOVE_WORDS = {
   cancelled: "The move was cancelled. Your first mate stays here.",
   tooLate: (name: string) =>
     `Your first mate has already stopped to move to ${name}, so the move can no longer be cancelled.`,
-  tasks: (count: number, name: string) =>
-    `Moving ${count === 1 ? "one started task" : `${count} started tasks`} to ${name} first.`,
+  /**
+   * Started tasks moving first: how many of those asked have moved, said in
+   * words so it never reads as the move's own step number.
+   */
+  tasks: (done: number, total: number, name: string) =>
+    total === 1
+      ? m.devicesMoveTask({ computer: name })
+      : m.devicesMoveTasks({
+          computer: name,
+          done: formatNumber(done),
+          total: formatNumber(total),
+        }),
+  /** `index` counts from 1: the project being bundled and sent now. */
+  projects: (index: number, count: number, name: string) =>
+    count === 1
+      ? m.devicesMoveProject({ computer: name })
+      : m.devicesMoveProjects({
+          computer: name,
+          index: formatNumber(index),
+          count: formatNumber(count),
+        }),
+  /** The record's walk into the move's list, with the files found so far once it has a count to say. */
+  listing: (name: string, found?: number) =>
+    found === undefined
+      ? m.devicesMoveListing({ computer: name })
+      : m.devicesMoveListed({ computer: name, count: formatNumber(found) }),
   copying: (name: string) => `Copying your first mate's record to ${name}.`,
   stopping: "Your first mate stopped for the last copy.",
   holding: (name: string) => `Your first mate is moving to ${name}. Try again once it has.`,

@@ -11,7 +11,8 @@
  *
  * `--dry-run` is the whole path at no spend: the fixture task under
  * `fixtures/mock-task`, the e2e mock provider, and the stub verifier.
- * Without `--mock` the attempt uses this machine's subscriptions.
+ * Without `--mock` the attempt runs on the Claude login of the crewmate's
+ * client whose shell started it (`crewLogin.ts`).
  */
 
 import { execFileSync } from "node:child_process";
@@ -144,8 +145,13 @@ async function main(): Promise<void> {
   const runner = await openModuleRunner();
   let mockServer: Awaited<ReturnType<MockModule["startMockProvider"]>> | undefined;
   try {
-    let provider: AttemptOptions["provider"] = { kind: "live" };
-    if (mock) {
+    let provider: AttemptOptions["provider"];
+    if (!mock) {
+      const { crewLogin } = await runner.import<typeof import("./crewLogin.ts")>(
+        join(HERE, "crewLogin.ts"),
+      );
+      provider = { kind: "live", login: crewLogin() };
+    } else {
       const mockModule = await runner.import<MockModule>(
         join(REPO_ROOT, "tests/e2e/mockProvider.ts"),
       );
@@ -209,3 +215,8 @@ async function main(): Promise<void> {
 }
 
 await main();
+// The app ends its own process rather than waiting for the core to let go of every handle, and a
+// live core keeps one past its dispose (the disk reader's kept thread), so the driver ends its
+// process once the row is written. Standard output is a pipe here, which macOS writes
+// asynchronously: the exit waits for what is already written.
+process.stdout.write("", () => process.exit());

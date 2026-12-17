@@ -33,7 +33,7 @@ source:
   "#computer-where-your-first-mate-lives":
     "83a7f690d4e71aa8"
   "#controlling":
-    "99168d68de8647f8"
+    "25ff0e7c86001454"
   "#copy-of-your-first-mate":
     "be61dea015d1c5e3"
   "#crews-browser":
@@ -92,6 +92,8 @@ source:
     "d242df58a8ef70b9"
   "#project":
     "7b6ff2df7e14b465"
+  "#project-files":
+    "fbd3d089994fe8b8"
   "#pull-request":
     "72007872944e1c2d"
   "#put-aside":
@@ -224,7 +226,7 @@ Siehe [Deine anderen Computer](/de/your-other-computers/#the-computer-where-your
 ### Steuert {#controlling}
 
 Was ein weiterer Computer, den du hinzugefügt hast, tut, solange Infinitary dort offen ist: Er zeigt deinen ersten Offizier von dem Computer aus, auf dem er lebt.
-Oben in seinem Fenster steht „Steuert deinen ersten Offizier auf“ und der Name dieses Computers.
+Oben in seinem Fenster steht der Name dieses Computers hinter einem Punkt; bleib mit dem Zeiger auf dem Punkt, oder erreiche ihn mit Tab, um zu lesen, dass dieser Computer gesteuert wird.
 Siehe [Deine anderen Computer](/de/your-other-computers/#control-your-first-mate-from-another-computer).
 
 ### Kopie deines ersten Offiziers {#copy-of-your-first-mate}
@@ -359,6 +361,12 @@ Siehe [Der Browser der Crew](/de/the-crews-browser/#private-sites).
 Woran deine Crew arbeitet: ein Repository oder mehrere, die zusammengehören.
 Jede Aufgabe gehört zu einem Projekt.
 Siehe [Projekte](/de/projects/).
+
+### Projektdateien {#project-files}
+
+Der Ordner `.infinitary` ganz oben in einem Repository, mit Einstellungen und Automatisierungen, die alle teilen, die daran arbeiten.
+Infinitary liest ihn aus dem Standard-Branch, und eine neue Automatisierung daraus wartet, bis du sie einschaltest.
+Siehe [Projektdateien](/de/project-files/).
 
 ### Pull Request {#pull-request}
 

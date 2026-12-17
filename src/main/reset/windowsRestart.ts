@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { powerShellWord } from "@core/devices/joinCommand";
 import { hostEnv } from "@core/hostEnv";
-import { windowsPowerShell } from "@core/storage/ownerOnly";
+import { windowsPowerShell, windowsPowerShellEnv } from "@core/storage/ownerOnly";
 import { RUN_INSTALLER_SCRIPT } from "@core/update/windowsInstall";
 
 /** How long the hand-over waits for this program to end before it starts the app anyway. */
@@ -48,7 +48,7 @@ export function restartOnWindows(
         ["-NoProfile", "-NonInteractive", "-Command", RUN_INSTALLER_SCRIPT],
         {
           env: {
-            ...env,
+            ...windowsPowerShellEnv(env),
             INFINITARY_UPDATE_HAND_OVER: Buffer.from(
               windowsRestartScript(values),
               "utf16le",

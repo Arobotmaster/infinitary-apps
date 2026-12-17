@@ -5,19 +5,32 @@ import { choosableLanguages } from "./i18n/start";
 import type { KeyReminders } from "./keyReminders";
 import {
   type Appearance,
+  type CrewLabels,
   crewGroupingSchema,
+  crewLabelsOf,
+  crewLabelsSchema,
   defaultCardSizeSchema,
   uiSizeSchema,
   washStrengthSchema,
 } from "./preferences";
 import {
   crewGroupingValue,
+  crewLabelsValue,
   crewModelNamesValue,
   sideBySideValue,
   sizeValue,
   washValue,
 } from "./settingValues";
 import { DEFAULT_USAGE_UNIT, usageUnitSchema } from "./usage";
+
+/** What a crew labels change's Activity line says each choice shows. */
+// i18n-exempt: a catalog action's Activity line without doneSaid stays English (docs/i18n.md, "Saved facts")
+const CREW_LABEL_DONE: Record<CrewLabels, string> = {
+  model: "show model names",
+  key: "show task keys",
+  short: "show short titles",
+  off: "off",
+};
 
 /**
  * Settings → Appearance's lines past the theme and fonts, and Usage's unit:
@@ -53,18 +66,46 @@ export const appearanceLines = {
     done: (v) => `window size ${v.size}%`,
     settled: (from, to) => `window size ${from.size}% → ${to.size}%`,
   },
+  "crew-labels": {
+    fields: ["crewLabels", "showCrewModelNames"],
+    area: "appearance",
+    tier: "asked",
+    change: "inf:settings:appearance:set",
+    current: "inf:settings:appearance:get",
+    value: z.strictObject({ label: crewLabelsSchema }),
+    // i18n-exempt: served to the first mate, a model, never shown
+    line: "What each crewmate's label in the crew animation shows, when asked: model (the default) names its model, key its task's key, short its task's short title, and off shows none. Labels show only while one orbit holds the crew, 12 or fewer.",
+    toRequest: (v, current) => [
+      {
+        ...(current as Appearance),
+        crewLabels: v.label,
+        showCrewModelNames: v.label !== "off",
+      },
+    ],
+    readValue: crewLabelsValue,
+    done: (v) => `crew labels ${CREW_LABEL_DONE[v.label as CrewLabels]}`,
+  },
+  // A panel's older switch (src/shared/panelSettings.ts): visible false is
+  // Off, and visible true shows models only when the labels were off, so
+  // it never undoes a key or short title someone chose.
   "crew-model-names": {
-    fields: ["showCrewModelNames"],
+    fields: ["crewLabels", "showCrewModelNames"],
+    saidBy: "crew-labels",
     area: "appearance",
     tier: "asked",
     change: "inf:settings:appearance:set",
     current: "inf:settings:appearance:get",
     value: z.strictObject({ visible: z.boolean() }),
     // i18n-exempt: served to the first mate, a model, never shown
-    line: "Show or hide crew model names when asked.",
-    toRequest: (v, current) => [{ ...(current as Appearance), showCrewModelNames: v.visible }],
+    line: "Show or hide the crew labels, kept for panels; use crew-labels to choose what they show.",
+    toRequest: (v, current) => {
+      const was = crewLabelsOf(current as Appearance);
+      const label: CrewLabels = !v.visible ? "off" : was === "off" ? "model" : was;
+      return [{ ...(current as Appearance), crewLabels: label, showCrewModelNames: v.visible }];
+    },
     readValue: crewModelNamesValue,
-    done: (v) => `crew model names ${v.visible ? "shown" : "hidden"}`,
+    // i18n-exempt: a catalog action's Activity line without doneSaid stays English (docs/i18n.md, "Saved facts")
+    done: (v) => `crew labels ${v.visible ? "shown" : "hidden"}`,
   },
   "side-by-side-views": {
     fields: ["sideBySideViews"],

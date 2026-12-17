@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { COMPUTER_LOCALE_ATTRIBUTE } from "@shared/i18n/languages";
 import * as m from "@shared/i18n/messages.generated";
+import { appPathsFor } from "../../src/core/paths";
 import { homebrewInstallationReceipt } from "../../src/core/update/macInstallation";
+import { UpdateFailureRecord } from "../../src/core/update/macUpdateFailures";
 import { INFINITARY_TAP, upgradeCommandFor } from "../../src/core/update/updateChannels";
 import {
   UPDATE_LATER,
@@ -513,6 +515,52 @@ test("Check for updates finds a release published within the same four hours, by
     await expect(page.getByRole("button", { name: "Update available: 0.1.32" })).toBeVisible();
     await untilFocused(button);
     await regionShot(version.locator(".."), test.info().outputPath("check-failed-dark.png"));
+  } finally {
+    await launched.close();
+  }
+});
+
+// A download the network ended says so, and the network's own error stays in this computer's
+// update record, so a later look can learn why the update did not go through.
+// Fixture: the real update controller, IPC and panel, with the download stood in
+// (tests/fixtures/mac-updates); the stand-in ends it with Electron's own network error.
+test("a download the network ended says it stopped, keeps its error in the update record, and Try again downloads anew", async () => {
+  const launched = await launchApp({ withMockProvider: true });
+  try {
+    const { page, app } = launched;
+    await resizeWindow(app, page, { width: 1280, height: 800 });
+    await arrangeMacUpdates(launched, "0.5.0-alpha.9");
+    await pressKey(page.getByRole("button", { name: /Update available/ }), "Enter");
+    const panel = page.locator("[data-update-channel]");
+    await pressKey(panel.getByRole("button", { name: UPDATE_WORDS.restart }), "Enter");
+    await expect.poll(() => app.evaluate(() => globalThis.__macUpdateFixture.downloads)).toBe(1);
+    await app.evaluate(() => globalThis.__macUpdateFixture.progress(42));
+    await expect(panel.getByRole("progressbar", { name: UPDATE_WORDS.progress })).toHaveAttribute(
+      "value",
+      "42",
+    );
+    await app.evaluate(() => globalThis.__macUpdateFixture.drop("net::ERR_CONNECTION_RESET"));
+    await expect(panel.getByRole("alert")).toContainText(m.updateDownloadStopped());
+    expect(await app.evaluate(() => globalThis.__macUpdateFixture.installations)).toBe(0);
+    await regionShot(panel, test.info().outputPath("download-stopped-dark.png"));
+    const record = new UpdateFailureRecord(
+      appPathsFor(launched.userDataDir).updateFailureRecordPath,
+    );
+    await expect
+      .poll(() => record.read())
+      .toEqual([
+        expect.objectContaining({
+          from: "0.5.0-alpha.9",
+          version: "0.5.1-alpha.11",
+          update: "own",
+          step: "download",
+          kind: "stopped",
+          code: "net::ERR_CONNECTION_RESET",
+          error: "net::ERR_CONNECTION_RESET",
+        }),
+      ]);
+    await pressKey(panel.getByRole("button", { name: UPDATE_WORDS.retry }), "Enter");
+    await expect.poll(() => app.evaluate(() => globalThis.__macUpdateFixture.downloads)).toBe(2);
   } finally {
     await launched.close();
   }

@@ -15,7 +15,7 @@ source:
   "#stable-or-alpha":
     "0f0cd436ad84740e"
   "#your-other-computers-and-your-phone":
-    "1405c36a95fea1a7"
+    "47feb8e1e1005954"
   "#remove-infinitary":
     "6e29f8f528dc984c"
   "#what-deletes-your-saved-work":
@@ -124,6 +124,7 @@ Wenn sie älter ist, holt sie sich diese Version von selbst und startet damit ne
 Ihre Zeile in Einstellungen → **Geräte** sagt, wie weit sie ist, und **App aktualisieren** holt die Version sofort.
 Worte, die dort getippt und noch nicht gesendet wurden, halten den Neustart auf, bis sie gesendet oder gelöscht sind.
 Eine Kopie von Homebrew führt ihr Homebrew-Upgrade aus, sobald Homebrew diese Version anbietet, und ein AppImage ersetzt seine Datei.
+Auf einem Windows-PC behält die Arbeit ab ihrem ersten Update eine eigene Kopie von Infinitary, getrennt von der installierten App; die App dort führt dann ihr Installationsprogramm aus, und diese Arbeit läuft weiter.
 Wenn sich diese App nicht von selbst aktualisieren kann, etwa eine Kopie aus einem .deb- oder .rpm-Paket, das nach einem Passwort fragt, sagen ihre Zeile und eine Karte, was dort zu tun ist.
 
 Von einem Computer aus, der deinen ersten Offizier steuert, kannst du auch den Computer aktualisieren, auf dem dein erster Offizier lebt.

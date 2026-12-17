@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "stylus-journey-handwriting-session-end",
+      "reason": "Test-only: the Android stylus journey waits for the keyboard's handwriting session to end before its next stroke, so it no longer fails on that race. Nothing in the app changes."
+    }
+  ]
+}

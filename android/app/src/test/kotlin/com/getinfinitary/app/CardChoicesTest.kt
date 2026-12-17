@@ -9,14 +9,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import com.getinfinitary.kit.PhoneCard
+import com.getinfinitary.kit.PhoneContract
 import com.getinfinitary.kit.PhoneJson
 import com.getinfinitary.kit.PhoneWords
 import com.getinfinitary.kit.get
@@ -114,6 +122,91 @@ class CardChoicesTest {
         compose.onRoot().captureRoboImage(File(pictures, "card-choices-answered.png").path)
     }
 
+    /**
+     * The iPhone's answers line (`answersCount` in `PhoneCardFoot.swift`, INF-11846): beside the
+     * survey's choices the count reads 2 to answer, then 1 to answer, then 2 of 2 once both questions have a pick. Each
+     * reads whole on one line between its arrows, the choices going on to the next line when it leaves them no room, as
+     * the iPhone's `PhoneChoiceRow` places them.
+     */
+    @Test fun theCountSaysWhatIsLeftToAnswerUntilEveryQuestionHasAPick() {
+        var reading by mutableStateOf<JsonElement?>(reading(day = null, boat = null))
+        val palette = PhonePalette.Light
+        compose.setContent {
+            PhoneLook(dark = false) {
+                Box(Modifier.background(palette.raised)) {
+                    CardChoices(survey, reading, enabled = true, onChoose = {}, onNoteDone = {}, onStep = { _, _ -> })
+                }
+            }
+        }
+
+        countShowsWhole("2 to answer")
+        compose.onRoot().captureRoboImage(File(pictures, "card-answers-unanswered.png").path)
+
+        reading = reading(day = "tuesday", boat = null)
+        compose.waitForIdle()
+        countShowsWhole("1 to answer · 1 changed")
+        compose.onRoot().captureRoboImage(File(pictures, "card-answers-one-left.png").path)
+
+        reading = reading(day = "tuesday", boat = "pilot")
+        compose.waitForIdle()
+        countShowsWhole("2 of 2 picked · 2 changed")
+        compose.onRoot().captureRoboImage(File(pictures, "card-answers-answered.png").path)
+    }
+
+    private fun countShowsWhole(words: String) {
+        compose.onNodeWithTag("card-answers").assertTextEquals(words)
+        val layouts = mutableListOf<TextLayoutResult>()
+        val laidOut = compose.onNodeWithText(words, useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertEquals("\"$words\" gave no layout", true, laidOut)
+        assertEquals("\"$words\" broke over lines beside the choices", 1, layouts.single().lineCount)
+        compose.onNodeWithTag("card-question-previous").assertIsDisplayed()
+        compose.onNodeWithTag("card-question-next").assertIsDisplayed()
+    }
+
+    /**
+     * The iPhone's stepper (`docs/keyboard.md`, "Moving between a card's questions"): the arrow before the count steps
+     * back, the count goes on to the next question with no answer, and the arrow after it steps on.
+     */
+    @Test fun theStepperStepsBackToTheNextUnansweredAndOn() {
+        val steps = mutableListOf<Pair<Int, Boolean>>()
+        compose.setContent {
+            PhoneLook(dark = false) {
+                CardChoices(survey, reading(day = null, boat = null), enabled = true, onChoose = {}, onNoteDone = {},
+                    onStep = { step, unpicked -> steps += step to unpicked })
+            }
+        }
+
+        compose.onNodeWithTag("card-question-previous").performClick()
+        compose.onNodeWithTag("card-answers").performClick()
+        compose.onNodeWithTag("card-question-next").performClick()
+
+        assertEquals(listOf(-1 to false, 1 to true, 1 to false), steps)
+    }
+
+    /**
+     * CardQuestionsJourney's settings card, as the iPhone's `testCardQuestionSteps` reads it: a preview's staged settings
+     * count as picked, and with no question a person can reach there is no stepper.
+     */
+    @Test fun stagedSettingsCountWithNoStepper() {
+        val settings = PhoneJson.obj(
+            "type" to JsonPrimitive("answers"), "answered" to JsonPrimitive(2), "of" to JsonPrimitive(2),
+            "steps" to JsonPrimitive(0), "changed" to JsonPrimitive(1), "picked" to JsonPrimitive(2),
+            "defaults" to JsonPrimitive(0), "answers" to JsonArray(listOf("theme" to "dark", "density" to "compact").map { (name, value) ->
+                PhoneJson.obj("name" to JsonPrimitive(name), "values" to JsonArray(listOf(JsonPrimitive(value))),
+                    "changed" to JsonPrimitive(name == "theme"))
+            }),
+        )
+        compose.setContent {
+            PhoneLook(dark = false) { CardChoices(survey, settings, enabled = true, onChoose = {}, onNoteDone = {}, onStep = { _, _ -> }) }
+        }
+
+        compose.onNodeWithText("2 of 2 picked · 1 changed").assertExists()
+        for (tag in listOf("card-answers", "card-question-previous", "card-question-next")) {
+            compose.onAllNodesWithTag(tag).assertCountEquals(0)
+        }
+    }
+
     /** #426, "Critique on plan cards": the core lists Critique after the plan's other non-default choices. */
     private val plan = PhoneCard.read(PhoneJson.obj(
         "id" to JsonPrimitive("card-plan"), "title" to JsonPrimitive("Plan"), "author" to JsonPrimitive("firstmate"),
@@ -150,5 +243,31 @@ class CardChoicesTest {
 
         assertEquals(listOf("critique"), chosen.map { it["id"].text })
         assertTrue("The tapped action reads as the Critique", PhoneCard.isCritique(chosen.single()))
+    }
+
+    /**
+     * The Mac's move card (`MOVE_CARD_SAID`, the phone test home's `move-card`): its buttons keep their English and its
+     * body carries the facts they were worded from (`cardWordsMark`), escaped as the Mac writes an attribute.
+     */
+    private val move = PhoneCard.read(PhoneJson.obj(
+        "id" to JsonPrimitive("card-project-change-project-move-p1"), "title" to JsonPrimitive("Move harbour-tides into harbour-charts?"),
+        "author" to JsonPrimitive("firstmate"),
+        "body" to JsonPrimitive("<template ${PhoneContract.cardWordsMark}=\"[{&quot;text&quot;:&quot;Move harbour-tides into harbour-charts?&quot;," +
+            "&quot;said&quot;:{&quot;m&quot;:&quot;projectsMoveTitleInto&quot;,&quot;a&quot;:{&quot;repositories&quot;:&quot;harbour-tides&quot;," +
+            "&quot;project&quot;:&quot;harbour-charts&quot;}}},{&quot;text&quot;:&quot;Apply move&quot;,&quot;said&quot;:{&quot;m&quot;:&quot;projectsMoveApply&quot;}}," +
+            "{&quot;text&quot;:&quot;Not now&quot;,&quot;said&quot;:{&quot;m&quot;:&quot;projectsMoveNotNow&quot;}}]\"></template>" +
+            "<p>Moving harbour-tides into harbour-charts.</p>"),
+        "actions" to JsonArray(listOf(
+            PhoneJson.obj("id" to JsonPrimitive("apply-t1"), "label" to JsonPrimitive("Apply move"), "default" to JsonPrimitive(true), "variant" to JsonPrimitive("primary")),
+            PhoneJson.obj("id" to JsonPrimitive("not-now-t1"), "label" to JsonPrimitive("Not now"), "variant" to JsonPrimitive("ghost")),
+        )),
+    ))
+
+    /** INF-11882: with the app in Arabic, the move card's buttons read the app's words for their facts, not the saved English. */
+    @Test @Config(qualifiers = "+ar") fun aCardSavedWithItsWordsFactsLabelsItsButtonsInTheAppsLanguage() {
+        compose.setContent { PhoneLook(dark = false) { CardChoices(move, null, enabled = true, onChoose = {}, onNoteDone = {}) } }
+
+        compose.onNodeWithTag("card-action-apply-t1").assertTextEquals("تطبيق النقل")
+        compose.onNodeWithTag("card-action-not-now-t1").assertTextEquals("ليس الآن")
     }
 }

@@ -44,6 +44,7 @@ describe("the work's run on a Windows PC with no home joined", () => {
           return { ok: true, output: "SUCCESS" };
         },
       },
+      homeDir: scratchDir("infinitary-cli-work-user-"),
       backgroundEnv: {},
       env: {},
       stdin: new PassThrough(),
@@ -104,6 +105,7 @@ describe("answering the yes at this computer from a terminal", () => {
       },
       launcher: { executable: "/usr/bin/infinitary", args: [] },
       serviceManager: null,
+      homeDir: scratchDir("infinitary-cli-yes-user-"),
       backgroundEnv: {},
       env: {},
       stdin: new PassThrough(),

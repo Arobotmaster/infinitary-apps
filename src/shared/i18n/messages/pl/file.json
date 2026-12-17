@@ -1,0 +1,16 @@
+{
+  "fileAdd": "Dodaj pliki",
+  "fileCancel": "Anuluj przygotowywanie pliku {name}",
+  "fileDropHere": "Upuść pliki, aby je dodać",
+  "filePathsAnnounce": {
+    "plural": "count",
+    "one": "Dodano {count} ścieżkę pliku jako tekst",
+    "few": "Dodano {count} ścieżki plików jako tekst",
+    "many": "Dodano {count} ścieżek plików jako tekst",
+    "other": "Dodano {count} ścieżki pliku jako tekst"
+  },
+  "filePreparing": "Przygotowywanie",
+  "fileReady": "Gotowe",
+  "fileReadyAnnounce": "Plik {name} gotowy",
+  "fileStaysOnComputer": "Zostaje na tym komputerze"
+}

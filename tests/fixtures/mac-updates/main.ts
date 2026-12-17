@@ -32,6 +32,8 @@ export function install(
     progress: (_: number) => {},
     finish: () => {},
     fail: (_: string) => {},
+    /** Ends the download with an error the host did not write, as a dropped connection does. */
+    drop: (_: string) => {},
     /**
      * The crew's work as an update saves it (`CrewWorkForUpdate`): with
      * `holdSave`, the save waits on `waitingFor` until `saved()`, and
@@ -119,6 +121,10 @@ export function install(
           state.fail = (message) => {
             signal.removeEventListener("abort", abort);
             reject(new MacUpdateProblem(message));
+          };
+          state.drop = (message) => {
+            signal.removeEventListener("abort", abort);
+            reject(new Error(message));
           };
           signal.addEventListener("abort", abort, { once: true });
         });

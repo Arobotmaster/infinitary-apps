@@ -1,6 +1,9 @@
 import type { Core } from "@core/index";
 import { keepPlanShown, planCritiqueOf, withPlanCritique } from "@core/orchestrator/planCritiques";
 import { seedTask } from "@core/tasks/seedTask";
+import { textOf } from "@shared/cardHeadings";
+import { CRITIQUE_LINE } from "@shared/quietRevision";
+import { parseDocument } from "htmlparser2";
 import { clearPhoneCards } from "./phoneCrewCards";
 
 const seededCardIds = new WeakMap<Core, Map<string, string>>();
@@ -331,15 +334,44 @@ export async function seedSwipePlanFixture(core: Core): Promise<Record<string, s
   return { plan: planner.title, behind: planner.behind.title };
 }
 
-/** The planner's critique as the computer recorded it: its state once a Critique press arrived, else none. */
-function swipePlanCritique(core: Core): { critique: string | null } {
-  return { critique: planCritiqueOf(core.services.tasks.get(planner.id))?.run?.state ?? null };
+/** A note whose script loops as it loads, so its body never draws and the phone offers Retry in its place. */
+async function seedSwipeStoppedNoteFixture(core: Core): Promise<Record<string, string>> {
+  await clearPhoneCards(core);
+  const title = "The mooring log stopped loading";
+  const cards = core.services.supervisor;
+  const id = cards.addFirstmateCard({
+    id: "swipe-stopped-note",
+    title,
+    body: "<p>The mooring log is ready.</p><script>while (true) {}</script>",
+    actions: [],
+  });
+  seededCardIds.set(core, new Map([["swipe-stopped-note", id]]));
+  cards.cards.closeOut({ kind: "firstmate" }, "turn-end");
+  cards.cards.flushBroadcast();
+  return { title };
+}
+
+/**
+ * The planner's critique as the computer recorded it: its state once a Critique press arrived, else none, and the
+ * words of the Critique line the plan card's body holds now, which the phone shows in the body once it draws that
+ * version.
+ */
+function swipePlanCritique(core: Core): { critique: string | null; line: string | null } {
+  const id = seededCardIds.get(core)?.get(planner.cardId);
+  const body = id ? core.services.supervisor.cards.get(id)?.body : undefined;
+  const element = body ? CRITIQUE_LINE.exec(body)?.[0] : undefined;
+  return {
+    critique: planCritiqueOf(core.services.tasks.get(planner.id))?.run?.state ?? null,
+    line: element
+      ? parseDocument(element, { decodeEntities: true }).children.map(textOf).join("")
+      : null,
+  };
 }
 
 /**
  * Handles `POST swipe-decide-fixture`, `POST swipe-deck-order-fixture`, `POST swipe-held-deck-fixture`,
- * `POST swipe-held-arrival`, `POST swipe-held-change`, `POST swipe-plan-fixture`, `GET swipe-plan-critique` and
- * `GET swipe-decide-state` for the `cards-swipe` journey part.
+ * `POST swipe-held-arrival`, `POST swipe-held-change`, `POST swipe-plan-fixture`, `GET swipe-plan-critique`,
+ * `POST swipe-stopped-note-fixture` and `GET swipe-decide-state` for the `cards-swipe` journey part.
  */
 export async function phoneSwipeCommand(core: Core, route: string): Promise<unknown> {
   if (route === "POST swipe-decide-fixture") {
@@ -354,6 +386,7 @@ export async function phoneSwipeCommand(core: Core, route: string): Promise<unkn
   if (route === "POST swipe-held-arrival") return raiseHeldDeckArrival(core);
   if (route === "POST swipe-held-change") return changeHeldDeckFirst(core);
   if (route === "POST swipe-plan-fixture") return await seedSwipePlanFixture(core);
+  if (route === "POST swipe-stopped-note-fixture") return await seedSwipeStoppedNoteFixture(core);
   if (route === "GET swipe-plan-critique") return swipePlanCritique(core);
   if (route === "GET swipe-decide-state") {
     const cards = core.services.supervisor.cards;

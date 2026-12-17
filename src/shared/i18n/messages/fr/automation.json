@@ -1,4 +1,14 @@
 {
+  "automationDaysEveryDay": "Tous les jours",
+  "automationDaysFridays": "Le vendredi",
+  "automationDaysMondays": "Le lundi",
+  "automationDaysSaturdays": "Le samedi",
+  "automationDaysSundays": "Le dimanche",
+  "automationDaysThursdays": "Le jeudi",
+  "automationDaysTuesdays": "Le mardi",
+  "automationDaysWednesdays": "Le mercredi",
+  "automationDaysWeekdays": "En semaine",
+  "automationDaysWeekends": "Le week-end",
   "automationEventsSkipped": "Événements ignorés",
   "automationKeptOffer": "L’automatisation répond désormais à « {offer} » par « {choice} », sans carte - {rule}",
   "automationLooksFailing": "Chaque vérification des nouveaux événements échoue depuis {since}, donc rien de nouveau n’arrive à votre second. Elle reprend d’elle-même dès qu’une vérification réussit.",
@@ -26,6 +36,7 @@
     "many": "{count} en pause",
     "other": "{count} en pause"
   },
+  "automationPanelUnreadable": "Impossible de lire vos automatisations pour le moment.",
   "automationPanelUnreadableSummary": "illisible",
   "automationRunAlsoSkipped": "{count} ignoré(s)",
   "automationRunFound": "Trouvé : {words}",
@@ -37,8 +48,29 @@
   },
   "automationRunSkippedState": "Ignoré",
   "automationScreenedNote": "Non envoyé à votre second : le modèle de décision a lu ces événements comme ne remplissant clairement pas la condition Seulement si de cette automatisation.",
+  "automationStateCompleted": "Terminée",
+  "automationStateDraft": "Brouillon",
+  "automationStateEnabled": "Active",
   "automationStateFailing": "En échec",
+  "automationStatePaused": "En pause",
   "automationWaitsFor": "Seulement si",
   "automationWaitsForNote": "Votre second n’agit que sur les événements qui remplissent cette condition. Tant que le tri des événements est activé dans les Réglages, un événement qui ne remplit clairement pas cette condition ne passe pas par votre second et reste listé dans l’historique de cette automatisation.",
-  "automationWaitsForPlaceholder": "Chaque événement"
+  "automationWaitsForPlaceholder": "Chaque événement",
+  "automationWhenDaily": "Tous les jours à {times}",
+  "automationWhenEventUnknown": "Quand quelque chose se produit dans une intégration non connectée pour l’instant",
+  "automationWhenEveryHour": "Toutes les heures",
+  "automationWhenEveryHours": {
+    "plural": "count",
+    "one": "Toutes les {count} heures",
+    "many": "Toutes les {count} heures",
+    "other": "Toutes les {count} heures"
+  },
+  "automationWhenEveryMinutes": {
+    "plural": "count",
+    "one": "Toutes les minutes",
+    "many": "Toutes les {count} minutes",
+    "other": "Toutes les {count} minutes"
+  },
+  "automationWhenOnce": "Une fois, {date}",
+  "automationWhenWeekly": "{days} à {times}"
 }

@@ -48,6 +48,8 @@ export const placedCardSchema = z.object({
   interim: z.boolean().optional(),
   riskDeclaration: riskDeclarationSchema.optional(),
   requiredActions: requiredActionsSchema.optional(),
+  /** Its steps filed at once rather than at an approval (`card-steps-now.md`); an older home drops them. */
+  stepsNow: z.array(z.string()).optional(),
   /** A plan card's parts (`plan-parts.md`); an older home drops them. */
   planParts: planPartsSchema.optional(),
   asking: z.boolean().optional(),
@@ -94,6 +96,11 @@ export const placedCardSchema = z.object({
   standing: z.object({ covers: z.string() }).optional(),
 });
 
+/**
+ * `ci-cap`, the retired CI round cap's reason, is one no build gives any more; it stays in this
+ * closed set until the contract's next major, since removing a member breaks a side written
+ * against it (`docs/contract.md`, "The version rule").
+ */
 export const cardRefusalReasonSchema = z.enum(["checks", "ci-cap", "review", "shape", "other"]);
 
 /** A card answer: shown, or refused with the typed reason a completion card's refusal keeps. */

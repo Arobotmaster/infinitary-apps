@@ -1,28 +1,20 @@
 import { existsSync } from "node:fs";
-import type {
-  AfterMergeShown,
-  FiledAfterMergeStep,
-  FirstmateAfterMergeStep,
-} from "@shared/afterMerge";
 import { isRoutineMergeCard, isStoryNote, keepsTaskOpen } from "@shared/cards";
 import { readyPresentation } from "@shared/changePresentation";
 import { currentCheckStatus } from "@shared/checkSnapshot";
 import type { FolderRefreshRefusal } from "@shared/folderRefresh";
-import { fixedHoldWords, overridePasses, softHoldWords, withoutHoldWords } from "@shared/holds";
-import { englishOf, type Said, said } from "@shared/i18n/said";
+import { fixedHoldWords, overridePasses, softHoldWords } from "@shared/holds";
+import { englishOf, said } from "@shared/i18n/said";
 import type { MergeReview } from "@shared/mergeReview";
-import { plainProblemSaid } from "@shared/plainProblem";
 import { hostedPresentation } from "@shared/presentationDestination";
 import { opensPullRequest } from "@shared/repos";
+import { seatTool, seatWords } from "../axi/appToolWords";
 import type { ForgePull } from "../forge";
 import { currentChange } from "../storage/changeProjection";
-import type { MergeWait, TaskRecord } from "../storage/taskRecords";
-import { CLOSE_EVENT_KIND } from "../tasks/taskCloses";
-import { captainMergeCard } from "../tasks/taskDeliveries";
-import { SETTLE_FOLD } from "../tasks/taskFeed";
+import type { DirectionApproval, TaskRecord } from "../storage/taskRecords";
 import type { SettleRefusal } from "../tasks/taskGraph";
 import { TaskService } from "../tasks/taskService";
-import { type MergeGuard, mergedReceipt, type PrOutcome } from "./changeMerge";
+import { type MergeGuard, mergedNote, mergedReceipt, type PrOutcome } from "./changeMerge";
 import { afterMergeWords } from "./deliveryWakes";
 import type { KeptApproval } from "./keptApproval";
 import {
@@ -36,6 +28,10 @@ import type { MergeIssuer } from "./mergeIssuerWords";
 import { asksAbout, openReviewQuestions } from "./reviewCard";
 import type { SettleOutcome, SettleServiceHost } from "./settleHost";
 import type { SettleLease, SettleLocks } from "./settleLocks";
+import { closeActor, SettleReports } from "./settleReports";
+
+export { settleFeedLine, settleFeedSaid } from "./settleReports";
+
 import {
   closeGateRefusal,
   type MergeActor,
@@ -44,9 +40,9 @@ import {
   openCurrentMerge,
 } from "./settleRefusals";
 import {
-  cannotMergeSaid,
   changeName,
   folderNotUpdatedText,
+  mergedInLine,
   mergedOnLine,
   placeOf,
   settlingSaid,
@@ -54,41 +50,6 @@ import {
 import type { TaskClose, TaskClosing } from "./taskClose";
 import type { TaskDrop } from "./taskDrop";
 import { mergesInOwnBatch, taskContributesUpstream } from "./workShape";
-
-/**
- * The feed line for a settle the captain clicked. An outcome with no raw
- * failure is already written in the app's words and reads as-is; one that
- * quotes a git, gh or network error says what it means instead (the
- * vocabulary's error row, `plainProblem`), and the raw text stays on the
- * task's timeline.
- */
-export function settleFeedLine(
-  mode: "merge-pr" | "land" | "discard",
-  result: { ok: boolean; text: string; problem?: string; plain?: string; followup?: string },
-): string {
-  const line = settleFeedSaid(mode, result);
-  return typeof line === "string" ? line : englishOf(line);
-}
-
-/**
- * The settle's feed line (`settleFeedLine`) as a fact where the app words
- * it; an outcome already written in words reads as written.
- */
-export function settleFeedSaid(
-  mode: "merge-pr" | "land" | "discard",
-  result: { ok: boolean; text: string; problem?: string; plain?: string; followup?: string },
-): string | Said {
-  // A hold's sentence tells an agent how it passes; his line leaves it out.
-  if (!result.problem && !result.plain) return withoutHoldWords(result.text);
-  const plain = result.problem ? plainProblemSaid(result.problem) : (result.plain as string);
-  if (mode === "discard") {
-    if (!result.ok) return said("settleCouldNotDiscard", { problem: plain });
-    return result.followup
-      ? said("settleDiscardedPullOpenThen", { problem: plain, followup: result.followup })
-      : said("settleDiscardedPullOpen", { problem: plain });
-  }
-  return cannotMergeSaid(plain);
-}
 
 /** The record's state in the words the tools and refusals use. */
 export function describeStatus(record: TaskRecord): string {
@@ -124,7 +85,11 @@ export class SettleService {
     private readonly approvals: KeptApproval,
     private readonly closing: TaskClosing,
     private readonly drops: TaskDrop,
-  ) {}
+  ) {
+    this.reports = new SettleReports(host);
+  }
+
+  private readonly reports: SettleReports;
 
   /**
    * The one merge gate (INF-2744): whether the captain's click, the first
@@ -140,7 +105,7 @@ export class SettleService {
     mode: "merge-pr" | "land",
     actor: MergeActor,
     asksFirst?: string,
-    scope?: { review?: string },
+    scope?: { review?: string; head?: string; decision?: number | null },
   ): SettleRefusal | undefined {
     return mergeGate(this.host, record, mode, actor, asksFirst, scope);
   }
@@ -156,6 +121,8 @@ export class SettleService {
     mode: "merge-pr" | "land",
     actor: MergeActor,
     proceedWithOpen: boolean,
+    direction?: DirectionApproval,
+    questionHead?: string,
   ) {
     const initial = this.host.tasks.get(taskId);
     const signature = initial ? JSON.stringify(this.host.tasks.policiesOf(initial)) : "";
@@ -186,7 +153,15 @@ export class SettleService {
         return "the requested destination does not match its current delivery policy";
       const gate = closeGateRefusal(this.host, taskId, mode, proceedWithOpen);
       if (gate) return gate.text;
-      const autonomy = this.mergeRefusal(record, mode, actor);
+      if (questionHead && head !== questionHead) return englishOf(said("mergeDirectionStale"));
+      if (direction && head !== direction.head) return englishOf(said("mergeDirectionStale"));
+      const autonomy = this.mergeRefusal(
+        record,
+        mode,
+        actor,
+        undefined,
+        direction ? { head, decision: direction.row } : undefined,
+      );
       if (autonomy) return autonomy.text;
       // The version a version-long override is read at: the one being sent.
       const at = head ?? record.delivery?.headSha;
@@ -201,9 +176,9 @@ export class SettleService {
         // only another commit stops the click.
         const ready = readyPresentation(record.delivery?.presentation);
         if (!ready || !initialStory || ready.head !== at)
-          return `the newest story is not ready at this version. ${softHoldWords("story", "firstmate")}`;
+          return `the newest story is not ready at this version. ${seatWords(softHoldWords("story", "firstmate"))}`;
         if (ready.head !== initialStory.head)
-          return `another commit came after the merge card. ${softHoldWords("story", "firstmate")}`;
+          return `another commit came after the merge card. ${seatWords(softHoldWords("story", "firstmate"))}`;
       }
       if (!clickedByCaptain(record, actor)) {
         const decisions = this.decisionsHold(record, taskId, at);
@@ -270,7 +245,7 @@ export class SettleService {
               ? "the task is waiting for your plan's allowance"
               : "the task is parked on the captain"
           : undefined;
-    return reason ? `${reason}. ${softHoldWords("decisions", "firstmate")}` : undefined;
+    return reason ? `${reason}. ${seatWords(softHoldWords("decisions", "firstmate"))}` : undefined;
   }
 
   /**
@@ -296,6 +271,8 @@ export class SettleService {
         record.pendingSettle.proceedWithOpen,
         record.pendingSettle.continues ? "continue" : undefined,
         record.pendingSettle.actor === "app" ? "app" : "captain",
+        record.pendingSettle.direction,
+        record.pendingSettle.questionHead,
       );
     }
   }
@@ -305,6 +282,7 @@ export class SettleService {
     actor: MergeActor,
     beforeDispatch?: (head?: string) => string | undefined,
     after?: "close" | "continue",
+    direction?: DirectionApproval,
   ): Promise<SettleOutcome> {
     if (this.locks.working(taskId)) {
       return {
@@ -342,15 +320,26 @@ export class SettleService {
           throw new Error("The current local story cannot be checked.");
         storyHead = await this.host.validateLocalStory(taskId);
       }
+      const story = this.host.tasks.get(taskId)?.delivery?.presentation?.revisions.at(-1);
+      const authored =
+        story?.squash && story.head === storyHead
+          ? { ...story.squash, head: story.head }
+          : undefined;
       const { mode, into } = await this.host.workspace.landTaskWork(
         {
           taskId,
           cwd: record.worktreeDir,
           branch: record.branch,
           repoDir,
+          ...(authored ? { authored } : {}),
         },
         beforeDispatch,
       );
+      if (direction)
+        this.host.tasks.delivery.recordChangeEvidence(taskId, {
+          mergedByDirection: direction,
+          landedHead: direction.head,
+        });
       this.host.broadcastEvent({ type: "task_landed", taskId, title: record.title, mode });
       // A question still open on the task keeps it open past the merge (INF-2525).
       const stillOpen = await this.stillOpen(record, undefined, after);
@@ -392,6 +381,7 @@ export class SettleService {
     guard?: MergeGuard,
     beforeDispatch?: (head: string, mark?: boolean) => string | undefined,
     after?: "close" | "continue",
+    direction?: DirectionApproval,
   ): Promise<SettleOutcome> {
     if (this.locks.working(taskId)) {
       return {
@@ -411,7 +401,7 @@ export class SettleService {
     if (!opensPullRequest(this.host.taskDelivery(taskId))) {
       return {
         ok: false,
-        text: `Cannot merge: task ${taskId} does not deliver as a pull request; close it with settle_task land.`,
+        text: `Cannot merge: task ${taskId} does not deliver as a pull request; close it with ${seatTool("settle_task")} land.`,
         plain: "it does not deliver as a pull request",
       };
     }
@@ -449,6 +439,8 @@ export class SettleService {
         ...(refusal ? { refusal } : {}),
       };
     }
+    if (direction && !result.receipt?.already && result.receipt?.head === direction.head)
+      this.host.tasks.delivery.recordChangeEvidence(taskId, { mergedByDirection: direction });
     if (guard) this.approvals.consumeStanding(taskId, result.receipt);
     // Something else on the task is still open (INF-2525): the merge went
     // through and the task stays, for its crewmate to judge what is next.
@@ -543,25 +535,7 @@ export class SettleService {
       // Another of its pull requests still open keeps the task open (INF-2525).
       const other = await this.otherOpenChange(current, pull.number);
       const closes = this.closeDeclaredBy(current, pull);
-      if (
-        other !== undefined ||
-        !closes ||
-        this.locks.working(taskId) ||
-        current.activity === "starting" ||
-        current.activity === "running" ||
-        current.activity === "interrupted" ||
-        this.host.hasRunningJobs?.(taskId) ||
-        current.delivery?.checkBack ||
-        [...this.host.cards.values()].some(
-          (card) =>
-            asksAbout(card, taskId, this.host.tasks) &&
-            card.actions.length > 0 &&
-            !isRoutineMergeCard(card),
-        ) ||
-        this.host.inbox.allFor(taskId).length > 0 ||
-        this.host.inbox.inFlight(taskId).length > 0 ||
-        closeGateRefusal(this.host, taskId, "merge-pr", false)
-      ) {
+      if (other !== undefined || !closes || this.closeWaits(current, "merge-pr")) {
         const once = `external-merge:${pull.number}:${pull.headSha}`;
         if (!this.host.inbox.woken(taskId, once)) {
           // A merge card the card calls would refuse (INF-3799): the wake
@@ -602,6 +576,95 @@ export class SettleService {
     } finally {
       lease.release();
     }
+  }
+
+  /**
+   * The local twin of `reconcileExternalMerge` (#1074): a local-only task
+   * whose branch is already in the branch its merge lands in, merged there
+   * by hand. Its open merge card that closes the task, offered at the head
+   * now in, declares that close, as a pull request's card does; with
+   * nothing else open on the task it closes as landed, as a press of that
+   * card would have. Otherwise nothing closes: the card's press still lands
+   * it, and a later pass reads it again. It reads the project's folder here,
+   * where a task on a computer that runs work has its branch once it came
+   * home, so it holds for every computer.
+   */
+  async reconcileLocalLand(taskId: string): Promise<boolean> {
+    const record = this.host.tasks.get(taskId);
+    const open = this.host.cards.openMergeAction(taskId, { review: undefined });
+    if (
+      !record?.repoDir ||
+      !record.branch ||
+      TaskService.isClosed(record) ||
+      opensPullRequest(this.host.taskDelivery(taskId)) ||
+      open?.after !== "close" ||
+      typeof this.host.workspace.landedHead !== "function" ||
+      this.locks.holder(taskId)
+    )
+      return false;
+    const { repoDir, branch } = record;
+    const offered = record.delivery?.completionOffers?.find(
+      (offer) => offer.cardId === open.cardId,
+    );
+    const head = await this.host.workspace
+      .landedHead({ taskId, branch, repoDir })
+      .catch(() => undefined);
+    if (!head || head !== offered?.headSha || this.locks.holder(taskId)) return false;
+    const lease = this.locks.claim(taskId, "land");
+    try {
+      const current = this.host.tasks.get(taskId);
+      if (
+        !current ||
+        TaskService.isClosed(current) ||
+        current.branch !== branch ||
+        this.host.cards.openMergeAction(taskId, { review: undefined })?.cardId !== open.cardId ||
+        this.closeWaits(current, "land")
+      )
+        return false;
+      const merged = mergedInLine({ commit: head.slice(0, 12) });
+      await this.closing.closeTask(
+        taskId,
+        {
+          status: "done",
+          reason: "landed",
+          actor: "host",
+          text: merged.line,
+          data: merged,
+          delivery: { landedHead: head },
+        },
+        { recordBeforeStop: true },
+      );
+      void this.host.sweepGates(this.host.now());
+      return true;
+    } finally {
+      lease.release();
+    }
+  }
+
+  /**
+   * Whether something still open on the task keeps a merge made outside
+   * the app from closing it (INF-458): its crewmate at work, a job, a
+   * check-back, a question card, a wake not yet delivered, or the close gate.
+   */
+  private closeWaits(current: TaskRecord, mode: "merge-pr" | "land"): boolean {
+    const taskId = current.id;
+    return (
+      this.locks.working(taskId) ||
+      current.activity === "starting" ||
+      current.activity === "running" ||
+      current.activity === "interrupted" ||
+      this.host.hasRunningJobs?.(taskId) === true ||
+      Boolean(current.delivery?.checkBack) ||
+      [...this.host.cards.values()].some(
+        (card) =>
+          asksAbout(card, taskId, this.host.tasks) &&
+          card.actions.length > 0 &&
+          !isRoutineMergeCard(card),
+      ) ||
+      this.host.inbox.allFor(taskId).length > 0 ||
+      this.host.inbox.inFlight(taskId).length > 0 ||
+      Boolean(closeGateRefusal(this.host, taskId, mode, false))
+    );
   }
 
   /**
@@ -937,7 +1000,7 @@ export class SettleService {
           actor === undefined ? undefined : closeActor(actor),
         );
         this.host.tasks.delivery.activateFirstmateSteps(taskId);
-        this.host.tasks.note(taskId, result.text, { news: true, feed: true, actor: "host" });
+        this.host.tasks.note(taskId, result.text, mergedNote(result));
       },
       () => {},
     );
@@ -958,7 +1021,7 @@ export class SettleService {
     proceedWithOpen = false,
   ): Promise<string> {
     const result = await this.settleTaskGuarded(taskId, mode, confirm, actor, proceedWithOpen);
-    this.recordRefusal(taskId, mode, result);
+    this.reports.recordRefusal(taskId, mode, result);
     return result.text;
   }
 
@@ -981,49 +1044,21 @@ export class SettleService {
     const result =
       approved ??
       (await this.settleTaskGuarded(taskId, mode, confirm, actor, proceedWithOpen ?? false));
-    this.recordRefusal(taskId, mode, result);
+    this.reports.recordRefusal(taskId, mode, result);
     // The first mate's own merge hears what it filed in its tool result, as
     // the captain's click's wake says it (INF-2796).
     const merged = result.ok && mode !== "discard";
     const afterMerge = merged ? this.host.tasks.delivery.filedAfterMergeSteps(taskId) : [];
     const firstmateSteps = merged ? this.host.tasks.delivery.firstmateAfterMergeSteps(taskId) : [];
+    const raised = merged ? this.host.tasks.delivery.raisedRequiredActions(taskId) : [];
     return {
       text:
-        afterMerge.length || firstmateSteps.length
-          ? `${result.text} ${afterMergeWords(afterMerge, firstmateSteps)}`
+        afterMerge.length || firstmateSteps.length || raised.length
+          ? `${result.text} ${afterMergeWords(afterMerge, firstmateSteps, raised)}`
           : result.text,
       ok: result.ok,
       ...(result.refusal ? { refusal: result.refusal } : {}),
     };
-  }
-
-  /**
-   * A refused merge is a row on the task's record, whatever stopped it
-   * (FI3-1189's rule 1), and the tasks the refusal names - the blockers it
-   * waits on, the parts still open - read it too (`TaskService.note`'s
-   * `about`). Contention is not an outcome, and a refused discard is a row
-   * only with a problem, as before.
-   */
-  private recordRefusal(
-    taskId: string,
-    mode: "merge-pr" | "land" | "discard",
-    result: SettleOutcome,
-  ): void {
-    if (result.ok || result.contention || !this.host.tasks.get(taskId)) return;
-    if (mode === "discard") {
-      if (result.problem) {
-        this.host.tasks.note(taskId, result.text, {
-          news: true,
-          data: { problem: result.problem },
-        });
-      }
-      return;
-    }
-    this.host.tasks.note(taskId, result.text, {
-      news: true,
-      data: { refused: mode, ...(result.problem ? { problem: result.problem } : {}) },
-      about: result.refusal?.tasks.map((task) => task.id) ?? [],
-    });
   }
 
   /** Same as settleTask, with the ok/refused distinction a card retry needs. */
@@ -1035,6 +1070,8 @@ export class SettleService {
     proceedWithOpen = false,
     guard?: MergeGuard,
     after?: "close" | "continue",
+    direction?: DirectionApproval,
+    questionHead?: string,
   ): Promise<SettleOutcome> {
     const pending = this.locks.holder(taskId);
     if (pending) {
@@ -1053,7 +1090,7 @@ export class SettleService {
       if (!record) throw new Error(`Unknown task "${taskId}".`);
       return {
         ok: false,
-        text: `Task ${taskId} "${record.title}" builds in place on the personal workspace: its changes are already there and committed, so there is nothing to merge, land, or discard. Close it with settle_task done, why finished and evidence once its report is verified${
+        text: `Task ${taskId} "${record.title}" builds in place on the personal workspace: its changes are already there and committed, so there is nothing to merge, land, or discard. Close it with ${seatTool("settle_task")} done, why finished and evidence once its report is verified${
           this.host.runtimeState(taskId) ? ", or interrupt it with mode cancel to stop it" : ""
         }. ${fixedHoldWords("nothing-to-merge")}`,
         plain: `it builds in place on your personal workspace, so there is nothing to ${mode === "discard" ? "discard" : "merge"}`,
@@ -1084,7 +1121,7 @@ export class SettleService {
       if (this.host.deliverableOf(record) === "answer") {
         return {
           ok: false,
-          text: `Nothing to ${mode === "merge-pr" ? "merge" : "land"}: task ${taskId} "${record.title}" delivers an answer, not a change - it commits nothing and opens no pull request, and its card is the deliverable. It closes when the captain resolves that card, or with settle_task done, why answered once its answer is handed on. ${fixedHoldWords("nothing-to-merge")}`,
+          text: `Nothing to ${mode === "merge-pr" ? "merge" : "land"}: task ${taskId} "${record.title}" delivers an answer, not a change - it commits nothing and opens no pull request, and its card is the deliverable. It closes when the captain resolves that card, or with ${seatTool("settle_task")} done, why answered once its answer is handed on. ${fixedHoldWords("nothing-to-merge")}`,
           plain: "it delivers an answer, not a change, so there is nothing to merge",
         };
       }
@@ -1092,7 +1129,15 @@ export class SettleService {
     // One owner across cards, the shell, and conversational tools. Claim
     // before the first await, and retain it through worktree cleanup.
     const lease = this.locks.claim(taskId, mode);
-    const boundary = this.mergeBoundary(lease, taskId, mode, actor, proceedWithOpen);
+    const boundary = this.mergeBoundary(
+      lease,
+      taskId,
+      mode,
+      actor,
+      proceedWithOpen,
+      direction,
+      questionHead,
+    );
     try {
       if (mode === "merge-pr" || mode === "land") {
         const existing = this.host.tasks.get(taskId)?.pendingSettle;
@@ -1108,6 +1153,8 @@ export class SettleService {
             actor,
             requestedAt: this.host.now(),
             proceedWithOpen,
+            ...(direction ? { direction } : {}),
+            ...(questionHead ? { questionHead } : {}),
             ...(after === "continue" ? { continues: true as const } : {}),
             ...(story ? { story } : {}),
           },
@@ -1128,6 +1175,7 @@ export class SettleService {
         guard,
         boundary,
         after ?? this.declaredThen(taskId, actor),
+        direction,
       );
     } finally {
       if (mode === "merge-pr" || mode === "land") {
@@ -1147,6 +1195,7 @@ export class SettleService {
     guard?: MergeGuard,
     boundary?: (head?: string, mark?: boolean) => string | undefined,
     after?: "close" | "continue",
+    direction?: DirectionApproval,
   ): Promise<SettleOutcome> {
     const record = this.host.tasks.get(taskId);
     if (!record) throw new Error(`Unknown task "${taskId}".`);
@@ -1188,7 +1237,13 @@ export class SettleService {
       if (pull) return this.closeMergedOutside(taskId, actor, pull);
     }
     if (mode === "merge-pr" || mode === "land") {
-      const held = this.mergeRefusal(record, mode, actor);
+      const held = this.mergeRefusal(
+        record,
+        mode,
+        actor,
+        undefined,
+        direction ? { head: direction.head, decision: direction.row } : undefined,
+      );
       if (held) return { ok: false, text: held.text, refusal: held };
       // The review's questions wait on the captain, whoever merges: his own
       // click too (INF-5396's audit, finding 2).
@@ -1196,10 +1251,10 @@ export class SettleService {
       if (asked) return asked;
     }
     if (mode === "merge-pr") {
-      return this.mergePrTaskOnce(taskId, actor, guard, boundary, after);
+      return this.mergePrTaskOnce(taskId, actor, guard, boundary, after, direction);
     }
     if (mode === "land") {
-      return this.landTaskOnce(taskId, actor, boundary, after);
+      return this.landTaskOnce(taskId, actor, boundary, after, direction);
     }
 
     throw new Error(`Task ${taskId}: ${mode} is not a merge or a land.`);
@@ -1220,7 +1275,7 @@ export class SettleService {
     return {
       ok: false,
       // i18n-exempt: a refusal served to the first mate, not shown to a person
-      text: `Cannot merge yet: the review's open ${one ? "question" : "questions"} ${names} ${one ? "waits" : "wait"} for the captain's answer, and the merge waits for it. ${softHoldWords("decisions", "firstmate")}`,
+      text: `Cannot merge yet: the review's open ${one ? "question" : "questions"} ${names} ${one ? "waits" : "wait"} for the captain's answer, and the merge waits for it. ${seatWords(softHoldWords("decisions", "firstmate"))}`,
       stop: "questions",
     };
   }
@@ -1312,7 +1367,7 @@ export class SettleService {
       proceedWithOpen,
     );
     if (kept)
-      this.settleLine(
+      this.reports.settleLine(
         taskId,
         keptFeedSaid(
           kept.wait,
@@ -1332,6 +1387,8 @@ export class SettleService {
     proceedWithOpen?: boolean,
     after?: "close" | "continue",
     actor: "captain" | "app" = "captain",
+    direction?: DirectionApproval,
+    questionHead?: string,
   ): Promise<SettleOutcome> {
     const record = this.host.tasks.get(taskId);
     const title = record?.title ?? taskId;
@@ -1340,7 +1397,7 @@ export class SettleService {
       const number = record.delivery?.prNumber;
       const change =
         mode === "merge-pr" && number !== undefined ? changeName(record, number) : undefined;
-      this.settleLine(taskId, settlingSaid(mode, change, waitsForTurn));
+      this.reports.settleLine(taskId, settlingSaid(mode, change, waitsForTurn));
     }
     const { result, kept, authorization } = await this.attemptApproved(
       taskId,
@@ -1349,15 +1406,22 @@ export class SettleService {
       actor,
       proceedWithOpen,
       after,
+      direction,
+      questionHead,
     );
     // Only the captain's own click leaves them with no card to read (INF-2913).
-    const clicked = actor === "captain" && authorization?.issuer !== "autonomy";
-    this.reportOutcome(
+    const clicked = actor === "captain" && (!authorization || authorization.issuer === "captain");
+    this.reports.reportOutcome(
       taskId,
       title,
       mode,
       confirm,
-      { ...result, issuer: authorization?.issuer ?? (actor === "app" ? "autonomy" : "captain") },
+      {
+        ...result,
+        issuer:
+          authorization?.issuer ??
+          (direction ? "direction" : actor === "app" ? "autonomy" : "captain"),
+      },
       kept?.wait,
       clicked,
       actor,
@@ -1378,6 +1442,8 @@ export class SettleService {
     actor: MergeActor,
     proceedWithOpen?: boolean,
     after?: "close" | "continue",
+    direction?: DirectionApproval,
+    questionHead?: string,
   ) {
     // The click's own approval, minted with its card resolution (FI3-304):
     // this attempt merges only the head that approval covers.
@@ -1396,6 +1462,8 @@ export class SettleService {
         proceedWithOpen ?? authorization?.proceedWithOpen ?? false,
         authorization ? this.approvals.guardOf(taskId, authorization, false) : undefined,
         after ?? authorization?.after,
+        direction ?? authorization?.direction,
+        questionHead ?? authorization?.questionHead,
       );
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : String(caught);
@@ -1415,242 +1483,26 @@ export class SettleService {
       const place = placeOf(this.host.repos, this.host.tasks.get(taskId));
       result = {
         ...result,
-        text: `${result.text}\n\n${keptNote(kept.issuer, kept.wait, kept.head, place, currentCheckStatus(this.host.tasks.get(taskId)?.delivery), this.approvals.batchWarning(taskId, kept.wait), result.skip, this.approvals.guidanceHoldOf(taskId, standingAuthorization(this.host.tasks.get(taskId)?.delivery)))}`,
+        text: `${result.text}\n\n${keptNote(kept.issuer, kept.wait, kept.head, place, currentCheckStatus(this.host.tasks.get(taskId)?.delivery), this.approvals.batchWarning(taskId, kept.wait), result.skip, this.approvals.guidanceHoldOf(taskId, standingAuthorization(this.host.tasks.get(taskId)?.delivery)), Boolean(authorization?.questionHead))}`,
       };
     }
     return { result, kept, authorization };
   }
 
-  /**
-   * A settle's line in Activity, on its task's record so it carries the
-   * task's key: the click, then whatever became of it, each taking the
-   * last one's place (`SETTLE_FOLD`, INF-1845).
-   */
-  settleLine(taskId: string, line: string | Said): void {
-    if (!this.host.tasks.get(taskId)) return;
-    // A line in the app's words is saved as a fact beside its English (docs/i18n.md, "Saved facts").
-    const fact = typeof line === "string" ? undefined : line;
-    this.host.tasks.note(taskId, fact ? englishOf(fact) : (line as string), {
-      news: true,
-      feed: true,
-      data: { feedLine: true, feedOnce: SETTLE_FOLD, ...(fact ? { said: fact } : {}) },
-    });
+  /** The settle's Activity line (`SettleReports.settleLine`). */
+  settleLine(...args: Parameters<SettleReports["settleLine"]>): void {
+    this.reports.settleLine(...args);
   }
 
-  reportOutcome(
-    taskId: string,
-    title: string,
-    mode: "merge-pr" | "land" | "discard",
-    confirm: boolean | undefined,
-    result: SettleOutcome & { issuer?: MergeIssuer },
-    kept: MergeWait | undefined,
-    clicked = true,
-    actor?: MergeActor,
-  ): void {
-    // The persistent feed is always a receipt of the outcome; the wake below
-    // is what makes a refusal actionable. The card that triggered this
-    // already vanished on click (instant acknowledgement), and the host
-    // raises no retry card of its own (cards/tasks/agents P0, WI-3): a retry
-    // is the Firstmate re-settling, or a decision card it emits. A raw
-    // failure never reaches the feed (the vocabulary's error row): the line
-    // says what it means, the raw text is kept on the task's timeline one
-    // click deeper, and the wake carries it verbatim for the Firstmate.
-    this.recordRefusal(taskId, mode, result);
-    // The click's line on the task's record gives way to its outcome
-    // (`SETTLE_FOLD`, INF-1845). A merge that closed the task already has
-    // its line: the close's own ("Merged #709 on GitHub"), and so has a
-    // discard that closed it with nothing more to say ("Discarded").
-    const record = this.host.tasks.get(taskId);
-    const merged =
-      (result.ok && result.continued) ||
-      (result.ok &&
-        record &&
-        TaskService.isClosed(record) &&
-        (mode !== "discard" || (!result.problem && !result.plain)));
-    if (kept)
-      this.settleLine(
-        taskId,
-        keptFeedSaid(
-          kept,
-          placeOf(this.host.repos, record, ""),
-          currentCheckStatus(record?.delivery),
-          record?.delivery?.pullReview,
-        ),
-      );
-    // Contention settled nothing: the attempt that owns the task says what became of it.
-    else if (!merged && !result.contention) this.settleLine(taskId, settleFeedSaid(mode, result));
-    // A wait in line for a batch needs no decision, card or first mate turn.
-    if (kept === "queue") return;
-    // Nor does a version the host's own merge queue holds: the host reads the queue on its own.
-    if (kept === "host-queue") return;
-    // A merge that went through is the feed line above and nothing more,
-    // unless it freed work only a start begins (friction 7 of the
-    // captain's Oct 22 audit: 45 of 62 merge wakes were idle turns).
-    // It also wakes once when the merge filed its story's after-merge steps
-    // (INF-2796), so the first mate can drop one another task already covers.
-    // A step its story left to the first mate, a change in the app, wakes it
-    // too, naming the row the merge filed for it.
-    const wentThrough = result.ok && mode !== "discard";
-    const afterMerge = wentThrough ? this.host.tasks.delivery.filedAfterMergeSteps(taskId) : [];
-    const firstmateSteps = wentThrough
-      ? this.host.tasks.delivery.firstmateAfterMergeSteps(taskId)
-      : [];
-    // A clicked card's steps the merge filed none of wake it too, naming them.
-    const unfiled =
-      wentThrough && afterMerge.length === 0 && firstmateSteps.length === 0
-        ? this.unfiledShownSteps(taskId, actor)
-        : [];
-    if (
-      wentThrough &&
-      afterMerge.length === 0 &&
-      firstmateSteps.length === 0 &&
-      unfiled.length === 0 &&
-      !this.freesWorkAwaitingStart(taskId)
-    )
-      return;
-    this.wakeOnSettle(
-      taskId,
-      title,
-      confirm ? `${mode} (confirmed)` : mode,
-      { ...result, text: result.text },
-      afterMerge,
-      clicked,
-      firstmateSteps,
-      unfiled,
-    );
+  /** A settle's receipt and wake (`SettleReports.reportOutcome`). */
+  reportOutcome(...args: Parameters<SettleReports["reportOutcome"]>): void {
+    this.reports.reportOutcome(...args);
   }
 
-  /**
-   * The after-merge steps the merge card the captain clicked showed, when the
-   * merge that went through filed none of them: the click trusted they
-   * follow, so the task's record says so, once. Read from the clicked offer
-   * as recorded, never from the story the merge read, which is what missed
-   * them. The click is the one the filing read (`captainMergeCard`), which
-   * weighs who merged: the close's actor when the merge closed the task,
-   * else this settle's `actor`, as a merge that keeps the task open hands
-   * it to the filing (`finishContinued`). Empty when no click of the
-   * captain's merged it or the card showed no step.
-   */
-  private unfiledShownSteps(taskId: string, actor: MergeActor | undefined): AfterMergeShown[] {
-    const record = this.host.tasks.get(taskId);
-    const closing = record?.closedReason ? CLOSE_EVENT_KIND[record.closedReason] : undefined;
-    const closedBy = closing
-      ? this.host.tasks.timeline(taskId).findLast((event) => event.kind === closing)?.actor
-      : actor && closeActor(actor);
-    const card = record && captainMergeCard(record, closedBy);
-    if (!card) return [];
-    const shown = this.host.offeredAfterMerge?.(card.id, card.offerId) ?? [];
-    if (shown.length === 0) return shown;
-    const fact = said("mergedFiledNoShownStep", {
-      steps: shown.map((step) => `"${step.title}"`).join(", "),
-    });
-    this.host.tasks.note(taskId, englishOf(fact), {
-      news: true,
-      feed: false,
-      actor: "host",
-      data: {
-        said: fact,
-        afterMergeUnfiled: { card: card.id, offer: card.offerId, steps: shown },
-      },
-    });
-    return shown;
+  /** The wake a settle sends the first mate (`SettleReports.wakeOnSettle`). */
+  wakeOnSettle(...args: Parameters<SettleReports["wakeOnSettle"]>): void {
+    this.reports.wakeOnSettle(...args);
   }
-
-  /**
-   * Whether this merged task held open work that now waits on nothing and
-   * that the ready sweep will not start - on request, or held by a gate
-   * (`TaskService.graph.awaitsStart`). Only the Firstmate or the captain begins
-   * it, and a task the Firstmate linked to wait on this merge - one its
-   * report says it covers - is such work, so its after-merge check runs.
-   * An active waiter needs no wake: the ready sweep steers it when this
-   * task closes (`dependency-closed`).
-   */
-  private freesWorkAwaitingStart(taskId: string): boolean {
-    const tasks = this.host.tasks;
-    return tasks.graph
-      .blocking(taskId)
-      .some(
-        (record) =>
-          record.status === "open" &&
-          tasks.graph.waitingOn(record.id).length === 0 &&
-          tasks.graph.awaitsStart(record),
-      );
-  }
-
-  /**
-   * A host-owned settle the captain triggered - a card's land, merge-pr or
-   * discard, and the shell's delete - comes back to the Firstmate as a
-   * wake, exactly as a declared card choice would. The host answered on the
-   * agent's behalf, so the agent hears the answer.
-   *
-   * Every refusal and failure wakes, and every discard: there is
-   * deliberately no branch sorting the orchestratable ones from the rest,
-   * because that classification is what broke this path - a discard
-   * refused for want of `confirm` reads "call again with confirm true
-   * after the captain chooses", an instruction that reached only the feed,
-   * so no one could act on it. A merge or land that went through wakes
-   * only when it freed work that only a start begins
-   * (`freesWorkAwaitingStart`); any other success is its feed line alone.
-   *
-   * Three things this must get right:
-   * - It runs only once the settle has fully resolved and after any close
-   *   purge, so its task ref survives while anchoring the consuming decision.
-   * - Only host-initiated settles come through here. Firstmate's own
-   *   settle_task receives this same text as its tool result, so waking
-   *   there too would deliver it twice.
-   * - Contention is not an outcome (see SettleOutcome): nothing was
-   *   settled, and the attempt that owns the task reports its own result.
-   *   Waking here would announce a settle that never ran.
-   *
-   * A structured refusal (WI-12) rides the wake as its prose plus a fenced
-   * JSON block, so the Firstmate can answer with one card whose actions
-   * carry the `ways` as effects. The feed line stays the prose alone.
-   *
-   * A merge that did not go through raises no card of the host's own
-   * (INF-2913): the captain sees only its Activity line, so the wake marks
-   * it `unseen` and the Firstmate raises a card only when the next step is
-   * the captain's. `clicked` false is the app's own merge under autonomy
-   * (INF-2744): no click was made and its card is back up, so it is not
-   * marked.
-   */
-  wakeOnSettle(
-    taskId: string,
-    title: string,
-    chose: string,
-    result: SettleOutcome & { issuer?: MergeIssuer },
-    afterMerge: FiledAfterMergeStep[] = [],
-    clicked = true,
-    firstmateSteps: FirstmateAfterMergeStep[] = [],
-    unfiledSteps: AfterMergeShown[] = [],
-  ): void {
-    if (result.contention) return;
-    this.host.notifyOp(
-      {
-        facts: {
-          kind: "settled",
-          issuer: result.issuer,
-          task: { id: taskId, title },
-          chose,
-          outcome: result.text,
-          // A clicked merge that did not go through shows the captain no
-          // card of the host's own (INF-2913): the wake says so.
-          ...(clicked && !result.ok && !chose.startsWith("discard")
-            ? { unseen: true as const }
-            : {}),
-          ...(result.refusal ? { refusal: result.refusal } : {}),
-          ...(afterMerge.length ? { afterMerge } : {}),
-          ...(firstmateSteps.length ? { firstmateSteps } : {}),
-          ...(unfiledSteps.length ? { unfiledSteps } : {}),
-        },
-      },
-      "agent",
-      taskId,
-    );
-  }
-}
-
-function closeActor(actor: MergeActor): TaskClose["actor"] {
-  return actor === "app" ? "host" : actor;
 }
 
 /**
@@ -1663,5 +1515,5 @@ function closeActor(actor: MergeActor): TaskClose["actor"] {
 function clickedByCaptain(record: TaskRecord, actor: MergeActor): boolean {
   if (actor !== "captain") return false;
   const approval = standingAuthorization(record.delivery);
-  return approval?.issuer !== "autonomy" && !approval?.fromWords;
+  return (!approval || approval.issuer === "captain") && !approval?.fromWords;
 }

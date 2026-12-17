@@ -841,7 +841,7 @@ describe("an Antigravity crewmate", () => {
     expect(run.launches).toEqual([]);
   });
 
-  it("reports a spent plan as typed headroom, the one failure the program types", async () => {
+  it("reads the protocol's refusal stop as a spent plan, though the program does not send it", async () => {
     const run = setUp({ turns: [[{ say: "Starting." }, { stop: "refusal" }]] });
     const session = await run.start();
     await session.prompt("Go.");

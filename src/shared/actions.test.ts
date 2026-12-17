@@ -273,6 +273,37 @@ describe("action permissions and channel parity", () => {
       strength: DEFAULT_APPEARANCE.washStrength,
     });
   });
+  // The captain's ask (INF-13224): crew labels show the model, the task key, a
+  // short title, or nothing, and a panel's older show-or-hide switch keeps working.
+  it("reads and saves each crew label choice, and keeps a chosen label through the panel switch", () => {
+    const labels = ACTIONS["crew-labels"];
+    const saved = { theme: "dark" as const, showCrewModelNames: true };
+    expect(labels.readValue(saved)).toEqual({ label: "model" });
+    expect(labels.readValue({ ...saved, showCrewModelNames: false })).toEqual({ label: "off" });
+    expect(labels.readValue({ ...saved, crewLabels: "short" })).toEqual({ label: "short" });
+    expect(labels.toRequest({ label: "key" }, saved, (path) => path)).toEqual([
+      { ...saved, crewLabels: "key", showCrewModelNames: true },
+    ]);
+    expect(labels.toRequest({ label: "off" }, saved, (path) => path)).toEqual([
+      { ...saved, crewLabels: "off", showCrewModelNames: false },
+    ]);
+    expect(labels.value.safeParse({ label: "title" }).success).toBe(false);
+    expect(labels.done({ label: "short" })).toBe("crew labels show short titles");
+
+    const names = ACTIONS["crew-model-names"];
+    const short = { ...saved, crewLabels: "short" as const };
+    expect(names.readValue(short)).toEqual({ visible: true });
+    expect(names.toRequest({ visible: true }, short, (path) => path)).toEqual([
+      { ...short, crewLabels: "short", showCrewModelNames: true },
+    ]);
+    expect(names.toRequest({ visible: false }, short, (path) => path)).toEqual([
+      { ...short, crewLabels: "off", showCrewModelNames: false },
+    ]);
+    const off = { ...saved, showCrewModelNames: false };
+    expect(names.toRequest({ visible: true }, off, (path) => path)).toEqual([
+      { ...off, crewLabels: "model", showCrewModelNames: true },
+    ]);
+  });
   it("reads an appearance saved before the size control as 100%, and changes size alone", () => {
     const saved = { theme: "light" as const, washStrength: 37, showCrewModelNames: false };
     expect(ACTIONS["window-size"].readValue(saved)).toEqual({ size: 100 });

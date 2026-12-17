@@ -1,11 +1,13 @@
 import { parseServedInput } from "@shared/servedFrame";
 import { expect, it } from "vitest";
+import { freshDatabase } from "../../../tests/helpers/database";
 import { fakeClockEachTest, setup, tick, toolsOf } from "../../../tests/helpers/firstmateHarness";
 import { publishedStory, repaired, storyFixture } from "../../../tests/helpers/savedStory";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { standingApproval } from "../../../tests/helpers/settleHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { presentationCardBody } from "../forge/presentation";
+import { DecisionStore } from "../storage/decisionStore";
 import { seedTask } from "../tasks/seedTask";
 import { IDLE_IGNORED_MS, IDLE_WAKE_MS, STALL_WAKE_MS } from "./idleLadder";
 import { coveredNextStep, keptApprovalLine, keptNote } from "./mergeAuthorization";
@@ -80,7 +82,15 @@ const shape = { autonomy_ask: true, rigor_ask: "quick" as const, kind: "fix" as 
 
 function project() {
   const story = storyFixture();
+  const db = freshDatabase();
   const f = setup({
+    db,
+    mergeDecision: {
+      models: { allowsUse: () => true, switchMark: () => 0, decide: async () => ({}) },
+      words: () => "",
+      directions: () => [],
+      ledger: new DecisionStore(db),
+    },
     checkCi: async () => "red",
     completionPresentation: async () => ({
       title: story.title,
@@ -251,6 +261,13 @@ it("replays the crewmate's report and the first mate setting the held self-merge
   expect(f.supervisor.facts.taskAutonomy(taskId)).toBe(false);
   expect(heldFact(f, taskId)).toBeUndefined();
   expect(f.tasks.get(taskId)?.delivery?.ci).toBe("red");
+  const enable = await toolsOf(f.specs)
+    .get("update_task")
+    ?.execute("enable-without-captain-words", { task: taskId, autonomy: "on" });
+  expect(enable?.content[0]?.text).toContain(
+    "Enable autonomy only on the captain's explicit words",
+  );
+  expect(f.supervisor.facts.taskAutonomy(taskId)).toBe(false);
   const steer = `Revise your held story note ${card} as the usual Merge card. Keep its id.`;
   await toolsOf(f.specs)
     .get("steer_crewmate")

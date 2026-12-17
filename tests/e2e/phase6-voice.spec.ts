@@ -2,7 +2,6 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { DICTATION_KEY_PICKING } from "../../src/shared/dictation";
-import { STANDARD_PLACEHOLDER_SHORT } from "../../src/shared/firstRun";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { DICTATION_KEY, dictationCap, hintOnThisComputer } from "./dictation";
 import { type LaunchedApp, launchApp } from "./launch";
@@ -88,9 +87,7 @@ test("the one-row off switch releases the key and mic, and saves the chosen key 
   };
   try {
     let page = app.page;
-    await expect(
-      page.getByPlaceholder(hintOnThisComputer(STANDARD_PLACEHOLDER_SHORT)),
-    ).toBeVisible();
+    await expect(page.getByPlaceholder(hintOnThisComputer(m.shellPromptVoiceShort))).toBeVisible();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const row = page.locator('[data-setting="dictation"]');
     const sw = row.getByRole("switch", { name: "Dictation", exact: true });
@@ -115,7 +112,7 @@ test("the one-row off switch releases the key and mic, and saves the chosen key 
       .toEqual({ enabled: true, key: "MetaRight" });
     await page.keyboard.press("Escape");
     await expect(
-      page.getByPlaceholder(hintOnThisComputer(STANDARD_PLACEHOLDER_SHORT, "MetaRight")),
+      page.getByPlaceholder(hintOnThisComputer(m.shellPromptVoiceShort, "MetaRight")),
     ).toBeVisible();
     await page.keyboard.press(DICTATION_KEY);
     await expect(downloadOffer(page)).toHaveCount(0);
@@ -172,7 +169,7 @@ test("the one-row off switch releases the key and mic, and saves the chosen key 
     await page.getByRole("switch", { name: "Dictation", exact: true }).click();
     await page.keyboard.press("Escape");
     await expect(
-      page.getByPlaceholder(hintOnThisComputer(STANDARD_PLACEHOLDER_SHORT, "MetaRight")),
+      page.getByPlaceholder(hintOnThisComputer(m.shellPromptVoiceShort, "MetaRight")),
     ).toBeVisible();
     await page.keyboard.press("MetaRight");
     await expect(downloadOffer(page)).toBeVisible();
@@ -201,7 +198,7 @@ test("turning dictation off drops an active recording without losing typed text"
   });
   try {
     const { page } = app;
-    const input = page.getByPlaceholder(hintOnThisComputer(STANDARD_PLACEHOLDER_SHORT));
+    const input = page.getByPlaceholder(hintOnThisComputer(m.shellPromptVoiceShort));
     await expect(input).toBeVisible();
     await input.fill(TYPED_DRAFT);
     await input.evaluate((element, text) => {

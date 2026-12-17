@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "phone-card-body-typing-on-its-side",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A text box in a card you type in on an iPhone on its side shows your words whole",
+      "body": "With an iPhone on its side, the keyboard leaves only a short strip under the top bar, and typing in a text box inside a card cut the line of your words in half at the card's lower edge. While you type in a card's text box on an iPhone on its side, the card now reaches down to the keyboard, so the line you type shows whole.",
+      "picture": {
+        "dark": "phone-card-body-typing-on-its-side-dark.webp",
+        "light": "phone-card-body-typing-on-its-side-light.webp",
+        "alt": "An iPhone on its side with a card on Home, the text box in its body typed in and its words whole in the strip between the top bar and the keyboard"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

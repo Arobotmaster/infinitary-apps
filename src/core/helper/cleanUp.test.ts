@@ -9,21 +9,29 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { Worker } from "node:worker_threads";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { claudeOnComputer } from "../../../tests/helpers/computerClaude";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { accessLists, windowsZip, zipTar } from "../../../tests/helpers/windowsZip";
 import { MADE_LOGIN_FILE } from "../claude/claudeAuth";
 import { createKeyIdentity } from "../devices/identity";
 import { JoinedHome } from "../devices/joinedHome";
 import { HOME_ARRIVING_DIR } from "../homeMove/arriving";
 import { STANDBY_DIR } from "../standby/keeper";
 import { git } from "../workspace/git";
-import { type BackgroundContext, readInstalled, startInBackground } from "./background";
+import {
+  type BackgroundContext,
+  readInstalled,
+  startInBackground,
+  writeInstalled,
+} from "./background";
 import { cleanUp, LEFT_CLAUDE_ACCOUNTS, LEFT_CLAUDE_LOGIN } from "./cleanUp";
 import { HomeRoute } from "./route";
+import { unpackWindowsCopy, type WindowsCopies, windowsCopiesRoot } from "./windowsCopy";
+import type { Schtasks } from "./windowsTask";
 import { WorkingCopies } from "./workingCopies";
 
 /**
@@ -172,6 +180,48 @@ async function computer() {
 }
 
 describe("removing what Firstmate set up on a computer that runs work", () => {
+  // INF-12171's plan, part 2 ("Give the Windows work its own copy, as on a
+  // Mac"): removing the PC from its first mate takes its own copies away.
+  it("takes away every copy a Windows PC's work kept, and leaves another work folder's", async () => {
+    const dataDir = join(scratchDir("infinitary-cleanup-windows-"), "work");
+    mkdirSync(dataDir, { recursive: true });
+    const copies: WindowsCopies = {
+      localAppData: scratchDir("infinitary-cleanup-local-"),
+      tar: zipTar(),
+      powerShell: null,
+      access: accessLists(),
+    };
+    const earlier = await unpackWindowsCopy(copies, "release", dataDir, windowsZip("0.1.20"));
+    const running = await unpackWindowsCopy(copies, "release", dataDir, windowsZip("0.1.29"));
+    const otherDataDir = join(scratchDir("infinitary-cleanup-other-"), "work");
+    const other = await unpackWindowsCopy(copies, "release", otherDataDir, windowsZip("0.1.29"));
+    const service = { label: "Infinitary work", file: join(dataDir, "work-task.xml") };
+    writeFileSync(service.file, "<Task/>\n");
+    writeInstalled(dataDir, { service, app: running });
+    const asked: string[][] = [];
+    const schtasks = Object.assign(
+      async (args: readonly string[]) => {
+        asked.push([...args]);
+        return { ok: true, output: "" };
+      },
+      { program: "schtasks" },
+    ) as Schtasks;
+    const background: BackgroundContext = {
+      flavor: "release",
+      dataDir,
+      homeDir: scratchDir("infinitary-cleanup-windows-home-"),
+      uid: 1000,
+      schtasks,
+      account: "PC\\builder",
+      copies,
+    };
+
+    expect(await cleanUp({ dataDir, background })).toEqual({ kept: [] });
+    expect(existsSync(dirname(earlier))).toBe(false);
+    expect(existsSync(dirname(running))).toBe(false);
+    expect(readdirSync(windowsCopiesRoot(copies, "release"))).toEqual([basename(dirname(other))]);
+  });
+
   it("takes away its sign-ins, clones, working copies, the fetched app and the agent, and nothing else", async () => {
     const origin = await project();
     const at = await computer();

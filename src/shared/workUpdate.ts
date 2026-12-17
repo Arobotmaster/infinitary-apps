@@ -99,6 +99,13 @@ export type WorkRestartAnswer = z.infer<
 export const WORK_RESTART_CHANGE = "work-restart";
 
 /**
+ * The contract change by which a Windows PC that runs work keeps a copy of
+ * its own and takes the update orders with its home's published Windows zip
+ * (`windows-work-copy.md`; docs/devices.md, "Updating a Windows PC").
+ */
+export const WINDOWS_WORK_COPY_CHANGE = "windows-work-copy";
+
+/**
  * How long a restart waits for the crew's work there to be saved before it
  * goes on: a restart is usually for something stuck, so a stuck save never
  * holds it, where an update's save waits up to `UPDATE_SAVE_LIMIT_MS`.

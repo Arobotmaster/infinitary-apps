@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "voice-download-bar-counts-bytes",
+      "kind": "fix",
+      "area": "message-box",
+      "title": "The voice model's download bar moves with the download",
+      "body": "The first time you use voice, the bar under the message box now shows how much of the voice model has arrived. Before, it jumped to about 71% within a second and then barely moved while the largest part downloaded.",
+      "noPicture": "The download line looks the same; only the percent it shows at each moment changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

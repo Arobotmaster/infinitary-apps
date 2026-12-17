@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "drop-step-replaced-by-rule",
+      "reason": "Changes only what the first mate's update_task tool description says about dropping a required action another task already does; nothing a person sees changes."
+    }
+  ]
+}

@@ -40,6 +40,7 @@ type AttentionDetail = Pick<
   | "waits"
   | "waitChain"
   | "parts"
+  | "partsUnderFinished"
   | "startPolicy"
   | "program"
 >;
@@ -152,25 +153,35 @@ const PART_COUNTS: Record<string, (count: number) => string> = {
 
 /**
  * What an unstarted parent truly waits on: its open parts, by what each is
- * doing (INF-6805's plan, item 2). A parent's parts do its work and it has
- * no Start, so "Waiting for Start" misled. Null for any other task, for a
- * parent a blocker holds (its blocker leads), and on an older home that
- * sends no parts.
+ * doing (INF-6805's plan, item 2), and the open work under its finished
+ * parts, which its status word reads too (INF-13436's plan, the captain's
+ * answer "Count the work under finished parts in the sentence too"). A
+ * parent's parts do its work and it has no Start, so "Waiting for Start"
+ * misled. Null for any other task, for a parent a blocker holds (its blocker
+ * leads), and on an older home that sends no parts.
  */
 function partsAttentionOf(
   task: Pick<
     AttentionDetail,
-    "status" | "blockedBy" | "flags" | "parts" | "children" | "startPolicy" | "program"
+    | "status"
+    | "blockedBy"
+    | "flags"
+    | "parts"
+    | "partsUnderFinished"
+    | "children"
+    | "startPolicy"
+    | "program"
   >,
 ): { title: string; guidance: string } | null {
   if (!partsDoTheWork(task) || task.blockedBy.length > 0 || task.flags.blocked) return null;
   const open = (task.parts ?? []).filter(
     (part) => part.status === "open" || part.status === "active",
   );
-  if (open.length === 0) return null;
-  const marks = open.map((part) => ({ part, mark: taskStatusOf(part).mark }));
-  if (open.length === 1) {
-    const { part, mark } = marks[0] as { part: TaskView; mark: TaskStatus };
+  const deeper = task.partsUnderFinished ?? [];
+  if (open.length === 0 && deeper.length === 0) return null;
+  if (open.length === 1 && deeper.length === 0) {
+    const part = open[0] as TaskView;
+    const mark = taskStatusOf(part).mark;
     const key = part.key || part.id;
     if (mark === "backlog")
       return {
@@ -185,15 +196,32 @@ function partsAttentionOf(
     const said = LAST_PART[mark];
     return said ? { title: m.recordPartsLast(), guidance: said(key) } : null;
   }
-  const counts = PRESSING_STATUS.flatMap((mark) => {
-    const count = marks.filter((entry) => entry.mark === mark).length;
-    const said = PART_COUNTS[mark];
-    return count > 0 && said ? [said(count)] : [];
-  });
+  const countsOf = (tasks: readonly TaskView[]) => {
+    const marks = tasks.map((each) => taskStatusOf(each).mark);
+    return formatList(
+      PRESSING_STATUS.flatMap((mark) => {
+        const count = marks.filter((each) => each === mark).length;
+        const said = PART_COUNTS[mark];
+        return count > 0 && said ? [said(count)] : [];
+      }),
+      "and",
+    );
+  };
+  if (open.length === 0)
+    return {
+      title: m.recordPartsUnderFinished(),
+      guidance: m.recordPartsUnderFinishedGuidance({ under: countsOf(deeper) }),
+    };
   const total = task.parts?.length ?? open.length;
   return {
     title: m.recordPartsOpen({ open: formatNumber(open.length), total }),
-    guidance: m.recordPartsOpenGuidance({ counts: formatList(counts, "and") }),
+    guidance:
+      deeper.length > 0
+        ? m.recordPartsOpenUnderFinishedGuidance({
+            counts: countsOf(open),
+            under: countsOf(deeper),
+          })
+        : m.recordPartsOpenGuidance({ counts: countsOf(open) }),
   };
 }
 
@@ -229,7 +257,8 @@ export function partsDoTheWork(
  * status_word: parts). Undefined for any other task, for a parent a blocker
  * holds (its blocker leads, as in its sentence), and with no open part.
  * The host sets it as the row's `partsStatus`; each part is read as its own
- * row reads, its own `partsStatus` included.
+ * row reads, its own `partsStatus` included, and a finished part is passed
+ * as the open work under it (`settlePartsStatus`).
  */
 export function partsStatusOf(
   parent: Pick<TaskView, "status" | "children" | "startPolicy" | "program" | "blockedBy" | "flags">,

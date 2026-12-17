@@ -20,6 +20,7 @@ import {
   timelineActorWords,
   timelineConversationWords,
 } from "@shared/timelineWords";
+import { withoutReaderMarks } from "../orchestrator/readerData";
 import type { CardStore } from "../storage/cardStore";
 import {
   type TaskEvent,
@@ -196,7 +197,7 @@ export class TaskTimeline {
 
   /** Plain readings and exact retained details shared with Activity; no current-row substitution. */
   history(taskId: string): TimelineReading[] {
-    const { placed, records, activityGroups } = this.collect(taskId, undefined, true);
+    const { placed, records, activityGroups } = this.collect(taskId, undefined, true, shownEvent);
     const wordsOf = this.offerWords(taskId);
     return placed
       .map(({ entry }) => ({ entry, record: records.get(entry.id) ?? null }))
@@ -360,11 +361,17 @@ export class TaskTimeline {
     }
   }
 
-  /** Every entry up to `cut` (or up to now, which becomes the cut), aliases folded, in order. */
+  /**
+   * Every entry up to `cut` (or up to now, which becomes the cut), aliases
+   * folded, in order. `shown` rewrites each task event before its summary
+   * is cut to one line, so a summary keeps the words a reader's marks and
+   * reminders would push past its first line.
+   */
   private collect(
     taskId: string,
     cut?: TimelineCut,
     includeRecords = false,
+    shown: <T extends TaskEvent>(event: T) => T = (event) => event,
   ): {
     placed: Placed[];
     cut: TimelineCut;
@@ -373,8 +380,14 @@ export class TaskTimeline {
   } {
     const { tasks, cards } = this.options;
     const upTo = (id: number, bound: number | undefined) => bound === undefined || id <= bound;
-    const own = tasks.timeline(taskId).filter((event) => upTo(event.id, cut?.event));
-    const concerned = tasks.concerning(taskId).filter((event) => upTo(event.id, cut?.event));
+    const own = tasks
+      .timeline(taskId)
+      .filter((event) => upTo(event.id, cut?.event))
+      .map(shown);
+    const concerned = tasks
+      .concerning(taskId)
+      .filter((event) => upTo(event.id, cut?.event))
+      .map(shown);
     const observations = cards?.observationsForTask(taskId, cut?.observation) ?? [];
     const messages = cards?.messagesForTask(taskId, cut?.message) ?? [];
     const observedSessions = tasks.archive
@@ -827,6 +840,12 @@ function countByFile(actions: readonly SourcedAction[]): Record<string, number> 
   for (const action of actions)
     counts[action.file] = Math.max(counts[action.file] ?? 0, action.index + 1);
   return counts;
+}
+
+/** A task event as the person's history shows it: a reader's words without their marks. */
+function shownEvent<T extends TaskEvent>(event: T): T {
+  const text = withoutReaderMarks(event.text);
+  return text === event.text ? event : { ...event, text };
 }
 
 function oneLine(text: string): string {

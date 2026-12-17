@@ -199,6 +199,28 @@ describe("FirstmateAgent taking back a message", () => {
     expect(f.agent.takeBack(ask.id)).toEqual({ outcome: "refused", reason: "taken-back" });
   });
 
+  // INF-8248: work given ask_id "" answers no message, so the message's
+  // delivery record leaves it out and its take back never asks the first
+  // mate to undo it; work that leaves ask_id out is still the message's.
+  it("keeps work given an empty ask_id off the message's record and its undo list", async () => {
+    const f = setup({ silent: true });
+    await f.agent.converse("start a task to delete the old logs");
+    const ask = newest(f);
+    await createTask(f, { title: "Tidy the logs folder", ask_id: "" });
+    await createTask(f, { title: "Delete the old logs" });
+    const unrelated = f.tasks.list().find((task) => task.title === "Tidy the logs folder");
+    const filed = f.tasks.list().find((task) => task.title === "Delete the old logs");
+    expect(newest(f).deliveryFacts.entries.map((entry) => entry.ref)).toEqual([filed?.id]);
+    await finish(f);
+    expect(f.agent.takeBack(ask.id)).toEqual({ outcome: "undoing" });
+    await drained(f.session, 2);
+    const wake = f.session.prompts.find((prompt) => prompt.includes(TAKEN_BACK_OPENING)) ?? "";
+    expect(wake).toContain(`create_task on task ${filed?.id}`);
+    expect(wake).not.toContain(unrelated?.id ?? "unfiled");
+    expect(wake).not.toContain("Tidy the logs folder");
+    await finish(f, "Dropped it.");
+  });
+
   it("lists an action for the message that took effect after the take back", async () => {
     const f = setup({ silent: true });
     await f.agent.converse("drop the old logs task");

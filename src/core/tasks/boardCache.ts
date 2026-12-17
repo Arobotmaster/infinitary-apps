@@ -150,7 +150,7 @@ export function* rebuildParts(
   const links = new Map<string, TaskLink>();
   for (const link of tasks.graph.linksTouching(ids)) links.set(edgeKey(link), link);
   readEnds(reads, records, shown, links);
-  const childCounts = tasks.childCounts(ids);
+  const childCounts = partCountsOf(tasks, ids);
   const rows = ids.map((id) => records.get(id) as TaskRecord);
   // What replaced each dropped row, read for all of them at once; one at
   // a time, each read its task's whole timeline (INF-2070).
@@ -276,8 +276,17 @@ export function refresh(
   for (const [key, link] of links)
     if (!shown.has(link.fromId) && !shown.has(link.toId)) links.delete(key);
   readEnds(reads, records, shown, links);
+  // A parent's tree counts every task under it, so each parent's own
+  // parents count again; a shown row's parents are always in hand (`shownOf`).
+  for (const id of [...parents]) {
+    let parentId = records.get(id)?.parentId;
+    for (let depth = 0; parentId && !parents.has(parentId) && depth < 64; depth += 1) {
+      parents.add(parentId);
+      parentId = records.get(parentId)?.parentId;
+    }
+  }
   const counted = [...parents].filter((id) => shown.has(id));
-  const counts = tasks.childCounts(counted);
+  const counts = partCountsOf(tasks, counted);
   for (const id of counted) {
     const count = counts.get(id);
     if (count) cache.childCounts.set(id, count);
@@ -348,6 +357,16 @@ export function refresh(
   else if (rebuild.size > 0 || parentsMoved)
     rows = cache.tasks.map((view) => cache.views.get(view.id)?.view ?? view);
   return { ...cache, shown, graph, tasks: rows, ...linkViewsOf(links, shown, cache) };
+}
+
+/** Each parent's part counts, with its whole tree's on a parent whose parts have parts. */
+function partCountsOf(tasks: TaskService, ids: readonly string[]): Map<string, PartCounts> {
+  const counts = tasks.childCounts(ids);
+  for (const [id, tree] of tasks.treeCounts([...counts.keys()])) {
+    const count = counts.get(id);
+    if (count) counts.set(id, { ...count, tree });
+  }
+  return counts;
 }
 
 /**

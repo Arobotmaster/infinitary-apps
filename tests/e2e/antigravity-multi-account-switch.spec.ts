@@ -147,7 +147,7 @@ test("connects two Antigravity accounts, runs the active one out, clicks the swi
       // The OpenRouter key is already an account, so a new one asks where it is used first.
       const useOn = list.locator("[data-use-on]");
       const saveUseOn = useOn.getByRole("button", {
-        name: m.settingsSubscriptionsUseOnSave(),
+        name: m.projectsPickerSave(),
         exact: true,
       });
       await focusOn(saveUseOn);
@@ -240,7 +240,7 @@ test("connects two Antigravity accounts, runs the active one out, clicks the swi
 
       const useOn = list.locator("[data-use-on]");
       const saveUseOn = useOn.getByRole("button", {
-        name: m.settingsSubscriptionsUseOnSave(),
+        name: m.projectsPickerSave(),
         exact: true,
       });
       await focusOn(saveUseOn);

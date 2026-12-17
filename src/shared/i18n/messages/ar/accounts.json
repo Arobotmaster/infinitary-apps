@@ -48,7 +48,9 @@
   "accountsArrivalAway": "{computer} خارج المتناول. يبدأ تسجيل الدخول عند عودته.",
   "accountsArrivalReconnecting": "{computer} يعيد الاتصال. يبدأ تسجيل الدخول عند عودته.",
   "accountsClaudeAlreadyConnected": "حساب Claude هذا متصل بالفعل. لإضافة حساب آخر، سجّل الدخول إلى حساب Claude مختلف.",
+  "accountsClaudeChecking": "جارٍ التحقق من Claude Code...",
   "accountsClaudeInstallFirst": "ثبّت Claude Code أولًا",
+  "accountsClaudeLoginSilent": "لم يفتح Claude Code صفحة تسجيل الدخول خلال نصف دقيقة، لذا توقّف تسجيل الدخول. حدّث Claude Code، ثم حاول مرة أخرى.",
   "accountsClaudeLoginUnfinished": "تعذّر على Claude تسجيل الدخول. تحقّق من اتصال {here} بالإنترنت، ثم حاول مرة أخرى.",
   "accountsClaudeLoginUnreadable": "تعذّر على Infinitary قراءة تسجيل دخول Claude على {here}، لذا لم يبدأ تسجيل دخول جديدًا فوقه. حاول مرة أخرى، وإذا تكرر ذلك، فأغلق Infinitary وافتحه من شريط Dock.",
   "accountsClaudeLoginUnreadableReopen": "تعذّر على Infinitary قراءة تسجيل دخول Claude على {here}، لذا لم يبدأ تسجيل دخول جديدًا فوقه. حاول مرة أخرى، وإذا تكرر ذلك، فأغلق Infinitary وافتحه من جديد.",
@@ -455,5 +457,6 @@
   },
   "accountsSavedResetUsedAutoChecking": "استخدم Infinitary إعادة تعيين محفوظة لـ {account} كي يستمر العمل المنتظر. يعيد التحقق من الرصيد.",
   "accountsSavedResetUsedChecking": "استُخدمت إعادة تعيين محفوظة لـ {account}. يعيد Infinitary التحقق من رصيده.",
+  "accountsSignInNoAnswer": "لم يستجب {name} خلال دقيقة، لذا لم يبدأ تسجيل الدخول. حاول مرة أخرى.",
   "accountsUseSavedResetsSignInFirst": "لم يسجّل Codex الدخول إلى {account} بعد، لذا يبقى «استخدام إعادات التعيين المحفوظة تلقائيًا» متوقفًا. شغّله من صف الحساب في الإعدادات ليسجّل Codex الدخول."
 }

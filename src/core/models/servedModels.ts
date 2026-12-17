@@ -22,12 +22,9 @@
  * busy is DEFERRED, not failed: whatever was in hand stays in hand.
  */
 
-import type { CrewSpeed } from "@shared/crewSpeed";
+import { type CrewSpeed, SPEED_FRESH_MS } from "@shared/crewSpeed";
 
 export type ServedModel = { id: string; name?: string; speeds?: CrewSpeed[] };
-
-/** Metadata older than the daily catalog pass is not speed entitlement. */
-const SPEED_FRESH_MS = 24 * 60 * 60 * 1000;
 
 export type CatalogReadFailure =
   | "timeout"
@@ -84,6 +81,8 @@ export const CATALOG_READ_CEILING_MS = 120_000;
 export class ServedModels {
   private readonly latest = new Map<string, { models: ServedModel[]; at: number }>();
   private readonly speedMetadata = new Map<string, { models: ServedModel[]; at: number }>();
+  /** Each account and model's last served faster-request tier, keyed `account\nmodel`. */
+  private readonly servedSpeeds = new Map<string, { speed: CrewSpeed; at: number }>();
   private readonly inFlight = new Map<string, Promise<CatalogReadSettled>>();
   private readonly logged = new Map<string, string>();
   private readonly announced = new Map<string, string>();
@@ -172,10 +171,26 @@ export class ServedModels {
       : undefined;
   }
 
+  /**
+   * The speed a reply to a faster request last served on this account and
+   * model, for a provider whose replies are its availability (Grok): kept as
+   * long as list metadata, so a day-old reply says nothing.
+   */
+  noteServedSpeed(accountId: string, id: string, speed: CrewSpeed): void {
+    this.servedSpeeds.set(`${accountId}\n${id}`, { speed, at: this.now() });
+  }
+
+  servedSpeed(accountId: string, id: string): { speed: CrewSpeed; at: number } | undefined {
+    const served = this.servedSpeeds.get(`${accountId}\n${id}`);
+    return served && this.now() - served.at < SPEED_FRESH_MS ? served : undefined;
+  }
+
   /** Drop what is known about an account (it was removed). */
   forget(accountId: string): void {
     this.latest.delete(accountId);
     this.speedMetadata.delete(accountId);
+    for (const key of this.servedSpeeds.keys())
+      if (key.startsWith(`${accountId}\n`)) this.servedSpeeds.delete(key);
     this.logged.delete(accountId);
     this.announced.delete(accountId);
     this.tried.delete(accountId);

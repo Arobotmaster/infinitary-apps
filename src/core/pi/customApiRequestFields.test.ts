@@ -1,8 +1,16 @@
+import { normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
+import { customModelInputSchema } from "@shared/customApi";
 import { describe, expect, it } from "vitest";
-import { chatFrame, customChatCall, customChatText } from "../../../tests/helpers/customApiDialect";
+import {
+  chatFrame,
+  customChatCall,
+  customChatText,
+  customResponsesText,
+} from "../../../tests/helpers/customApiDialect";
 import { checkCustomApiModel, customModelFingerprint } from "./customApiCheck";
 import { readCustomApiFile } from "./customApiFile";
 import { customStatedCapabilities } from "./customApiModels";
+import { generateCustomApi } from "./customApiProtocol";
 import type { CustomApiTransport } from "./customApiTransport";
 
 const token = "FIRSTMATE_CUSTOM_API_OK";
@@ -100,6 +108,7 @@ describe("a connection file's maxTokensField and sampling parameters", () => {
   it.each([
     ["prompt", "in place of the conversation"],
     ["prompt_cache_retention", "over the person's cache choice"],
+    ["prompt_cache_options", "over the person's cache choice"],
   ])("drops %s, which a gateway would honor %s", (key) => {
     const connection = read("openai-responses", {
       id: "r",
@@ -218,5 +227,58 @@ describe("the import check and the request fields", () => {
     expect(customModelFingerprint(changed)).not.toBe(customModelFingerprint(kept));
     const { requestFields: _none, ...bare } = kept;
     expect(customModelFingerprint(bare)).not.toBe(customModelFingerprint(kept));
+  });
+});
+
+describe("prompt_cache_options in a saved connection", () => {
+  // A connection file could set it through sampling fields before the reader
+  // dropped it; such a saved model must keep loading and never send it.
+  const saved = {
+    samplingParams: { prompt_cache_options: { mode: "explicit" }, top_p: 0.5 },
+    samplingParamsByThinkingLevel: { low: { prompt_cache_options: { ttl: "24h" } } },
+  };
+
+  it("still loads a saved model whose sampling fields carry it", () => {
+    const parsed = customModelInputSchema.safeParse({
+      id: "r",
+      context: 32_768,
+      output: 4_096,
+      requestFields: saved,
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it.each([
+    ["openai-responses", "responses"],
+    ["openai-completions", "chat/completions"],
+  ] as const)("leaves it out of the %s request it sends", async (protocol, operation) => {
+    const bodies: Record<string, unknown>[] = [];
+    const transport: CustomApiTransport = {
+      async request(sent, raw) {
+        if (sent !== operation || !raw) throw new Error(`Expected a ${operation} request`);
+        const body = JSON.parse(raw);
+        bodies.push(body);
+        return new Response(
+          protocol === "openai-responses" ? customResponsesText(token) : customChatText(token),
+          { headers: { "Content-Type": "text/event-stream" } },
+        );
+      },
+      assertSafeOutput() {},
+      close() {},
+    };
+    await generateCustomApi(transport, {
+      protocol,
+      model: "r",
+      limits: { context: 32_768, output: 4_096 },
+      storage: { kind: "no-store" },
+      requestFields: saved,
+      context: normalizeContext({
+        systemPrompt: "Synthetic instructions.",
+        messages: [{ role: "user", content: "Synthetic request.", timestamp: 0 }],
+      }),
+    });
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]?.top_p).toBe(0.5);
+    expect(bodies[0]).not.toHaveProperty("prompt_cache_options");
   });
 });

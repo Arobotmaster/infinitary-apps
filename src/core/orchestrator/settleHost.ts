@@ -6,8 +6,8 @@ import { mergeActionsOf } from "@shared/mergeHeld";
 import type { MergeReview } from "@shared/mergeReview";
 import type { RepoDelivery } from "@shared/repos";
 import type { Deliverable } from "@shared/routingPolicy";
-import type { NamingRule } from "@shared/runbooks";
 import type { ServedWakeOrigin } from "@shared/servedFrame";
+import type { Unpushed } from "@shared/workCopies";
 import type { ComputerCopiesSide } from "../computers/copies";
 import type { ForgePull } from "../forge";
 import type { EmittedCardInput } from "../session/tools";
@@ -182,6 +182,8 @@ export type SettleServiceHost = {
    */
   placed?: {
     workStatus(taskId: string): Promise<{ dirty: boolean; unlandedCommits: number } | null>;
+    /** The commits its checkout there holds past `pushed` (`unpushedCommits`). */
+    unpushed?(taskId: string, pushed: string): Promise<Unpushed | undefined | null>;
     bringBranchHome(taskId: string): Promise<string | undefined>;
     retireClosedCopy?(
       taskId: string,
@@ -230,8 +232,6 @@ export type SettleServiceHost = {
    */
   keptStopped?: (taskId: string, wake: import("./wakes").TypedWake) => void;
   removeQueuedApproval?: (taskId: string, removal: QueueApprovalRemoval) => Promise<void>;
-  /** The active naming runbook's rule, which names the footers a story's squash carries. */
-  namingRule?: () => NamingRule | null;
   closePullRequest?: (taskId: string) => Promise<PrOutcome>;
   /**
    * The pinned pull request by its number, for a kept approval's reconcile
@@ -283,6 +283,9 @@ export type SettleServiceHost = {
   deliverableOf(record: TaskRecord): Deliverable;
   taskDelivery(taskId: string): RepoDelivery | undefined;
   taskAutonomy(taskId: string): boolean;
+  mergeDecision?: import("./mergeDirections").MergeDirections["current"];
+  /** Asks the merge question again for a direction-issued approval whose facts changed. */
+  recheckMergeDecision?: import("./mergeDirections").MergeDirections["recheck"];
   resolveTaskRef(ref: string, param: string): TaskRecord;
   notifyOp(wake: TypedWake, origin: ServedWakeOrigin, ref?: string): void;
   pokeInbox(): void;

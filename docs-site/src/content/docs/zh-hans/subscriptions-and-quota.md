@@ -9,7 +9,7 @@ source:
   "#more-than-one-claude-subscription":
     "4d8701f23ec98b6f"
   "#your-google-ai-plan-through-antigravity":
-    "0a5175a6617a3ed8"
+    "477c93a7179ac950"
   "#read-your-plans-allowance":
     "1ec09ec4907e7315"
   "#claude-code-access-through-a-hub":
@@ -17,9 +17,11 @@ source:
   "#amazon-bedrock-through-your-organization":
     "7018e53e6dc805ec"
   "#choose-which-account-does-what":
-    "8049cabb52c45143"
+    "6a1e6a723f6a7bfc"
   "#new-models":
     "b1f2cf4c64080fe7"
+  "#crew-speed":
+    "5ecb43eed8fed359"
   "#when-an-allowance-runs-out":
     "16dffff33b0481de"
   "#saved-codex-resets":
@@ -46,6 +48,8 @@ source:
     "10c7499e6c2c21a0"
   "#image-generation":
     "c71828a1d99f3fb1"
+  "#live-voice":
+    "8437309c70e55224"
   "#long-conversations":
     "f756a03c1df3f4c5"
 title: 订阅和额度
@@ -133,7 +137,7 @@ Infinitary 在每台电脑上使用 Antigravity CLI 已登录的 Google 账户�
 要使用其他 Google 账户，请在这台电脑上用该账户登录 Antigravity CLI；Infinitary 会跟随它。
 请先停止那台电脑上的所有 Antigravity 工作，因为正在运行的 Antigravity CLI 可能会把之前的账户写回去。
 如果你在一台电脑上连接过多个 Antigravity 账户，Infinitary 会保留当前使用的那个，移除其他账户，删除它之前保存的 Antigravity 登录，并用一张卡片告诉你。
-Infinitary 会在启动时、每隔几小时以及你在设置中打开 **智能** 时询问 Antigravity 你的套餐提供哪些 Gemini 模型，不发送任何消息，因此 Google 添加到你套餐中的模型会自动出现。
+Infinitary 会在你登录后、启动时、每隔几小时以及你在设置中打开 **智能** 时询问 Antigravity 你的套餐提供哪些 Gemini 模型，不发送任何消息，因此 Google 添加到你套餐中的模型会自动出现。
 Antigravity 的 Orchestrator 模型只能在 Antigravity 内使用，因此不包含在内。
 它的额度在你的船员使用它时每五分钟读取一次，你打开 **智能** 或按 **刷新** 时也会读取。
 
@@ -205,6 +209,7 @@ Amazon Bedrock 请求（包括直接发往 AWS 的请求）不再经过你电脑
 - **已暂停** 的开关打开时，这个账户上的所有工作都会停止。
 - **用于** 设置哪些项目可以使用这个账户：默认的 **所有项目**，或在行下方打开的列表里勾选的 **选定的项目**。
   受限的账户会显示数量，例如 **2 个项目**。
+  可按项目名称或键搜索，或使用“**全选显示的项目**”。
 - **断开连接** 把这个账户从 Infinitary 中移除。
 
 项目的工作只使用设为 **所有项目** 或列出了该项目的账户，在这台电脑和你的其他电脑上都是如此。
@@ -222,6 +227,19 @@ Infinitary 会在启动时、大约每四小时、你的方案变更后不久，
 Amazon Bedrock 和自定义 API 连接不会这样检查。
 要立即检查某个账户，打开它的 **⋯** 菜单并选择 **检查新模型**。
 这不占用额度，之后该行会显示 **刚刚已检查**，或说明无法检查的原因。
+
+## 船员速度 {#crew-speed}
+
+Codex 和 Grok 模型可以让船员以更高的花费更快地工作。
+在 **模型** 中选择一个 Codex 或 Grok 模型，再选择它的 **船员速度**：默认的 **Standard**，或更快的速度。
+你也可以让大副只为某一个任务更改速度。
+船员的工作及其对话摘要使用这个选择；大副和决策保持 **Standard**。
+
+- **Codex** 提供 **Fast** 和 **Ultrafast**。Fast 消耗套餐额度的 2.5 倍或购买积分的 2 倍，Ultrafast 为 8 倍或 6 倍。
+- **Grok** 提供 **Fast**，它请 Grok 在同一模型上优先处理。Grok 按 2 倍的 token 单价收费；使用 Grok 订阅时，在 Grok 4.5 到 4.7 上可能消耗约 **Standard** 6 倍的每周积分，在其他模型上为 2 倍。
+
+Grok 的每条回复都会说明处理时用的速度，模型面板会显示过去一天里 Grok 最近一次处理的速度。
+所选速度不可用时，任务会在同一模型和账号上使用 **Standard**，并在活动中说明原因。
 
 ## 额度用完时 {#when-an-allowance-runs-out}
 
@@ -414,6 +432,21 @@ Codex 免费套餐不能生成图片；套餐额度用完后，除非该账户�
 只有当 Grok 用量表显示还有共享点数时，你的船员才会用 Grok 生成图片。
 关闭某个开关后，你的船员就不会再用它生成图片。
 Tab 可移到每个开关，Space 可开启或关闭它。
+
+## 实时语音 {#live-voice}
+
+在 **智能** 下，**模型** 的最后一项是 **实时语音**：你呼叫大副时它说话所用的模型。
+这里列出你的登录能用到的每个实时语音模型：
+
+- **Grok Voice** 在这台电脑上连接了 Grok 订阅时才会显示，每次通话都计入其额度。
+- **Gemini** 的实时模型在你用该行菜单中的 **添加 Gemini 密钥** 添加 Gemini API 密钥后显示。Infinitary 把密钥保存在[机密](/zh-hans/secrets/)中，并列出 Google 向该密钥提供的实时模型。Google 会把每次通话的费用记到该密钥的账户上。
+
+在该行菜单中选择 **实时语音模型**，然后选一个模型。
+第一次选择来自 Grok 或 Google 的模型时，批准界面会说明一次通话会发送什么、花费多少，**打开** 即表示接受。
+随后 Infinitary 会用固定的话进行一次简短的测试通话，只有模型既开口说话又请求做某件事时才保留它。
+如果测试通话失败，该行会说明原因，并保留你原来的模型。
+同一菜单中的 **关闭通话** 会清除所选模型。
+通话的用量以其提供方报告的数据为准，和你船员的工作一样计入 **用量**。
 
 ## 长对话 {#long-conversations}
 

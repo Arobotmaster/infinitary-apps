@@ -39,7 +39,7 @@
     "derive:misses": "node scripts/derive-miss-candidates.ts",
     "derive:duplicates": "node scripts/derive-duplicate-candidates.ts",
     "replay:captain": "node scripts/replay-captain-session.ts",
-    "replay:gate": "node scripts/checks-mode.ts replay-gate && node scripts/replay-captain-session.ts --fixtures tests/fixtures/replay --baseline tests/fixtures/replay/baseline.json --out replay-report.json",
+    "replay:gate": "node scripts/checks-mode.ts replay-gate && node scripts/replay-captain-session.ts --fixtures tests/fixtures/replay --baseline tests/fixtures/replay/baseline.json --commands --out replay-report.json",
     "export:tasks": "node scripts/export-tasks.ts",
     "eval:accounts": "node scripts/evals/account-eval.ts",
     "eval:approval": "node scripts/evals/approval-handoff.ts",
@@ -49,6 +49,7 @@
     "score:computers": "node scripts/score-computer-choice.ts",
     "score:inside-job": "node scripts/score-inside-job.ts",
     "score:kinds": "node scripts/score-kind-classifier.ts",
+    "score:merge": "node scripts/score-merge.ts",
     "score:reviewers": "node scripts/score-reviewer-choice.ts",
     "score:tags": "node scripts/score-task-tags.ts",
     "bench:attempt": "node scripts/bench/run-attempt.ts",
@@ -60,7 +61,7 @@
     "generate:personal-env": "node scripts/generate-personal-env.ts",
     "generate:messages": "node scripts/generate-messages.ts",
     "generate:contract": "node scripts/generate-contract.ts && node scripts/generate-phone-contract.ts",
-    "postinstall": "node scripts/check-installed-packages.ts && node scripts/generate-messages.ts --compiled && node scripts/copy-ort-assets.mjs && node scripts/ensure-electron-installed.mjs && node scripts/ensure-bundled-git.ts && node scripts/prepare-local-codesign.mjs"
+    "postinstall": "node scripts/check-installed-packages.ts && node scripts/apply-skipped-patches.ts && node scripts/generate-messages.ts --compiled && node scripts/copy-ort-assets.mjs && node scripts/ensure-electron-installed.mjs && node scripts/ensure-bundled-git.ts && node scripts/prepare-local-codesign.mjs"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.234",
@@ -108,7 +109,7 @@
     "@vitest/browser-playwright": "4.1.12",
     "@vitest/coverage-v8": "4.1.12",
     "ajv": "8.20.0",
-    "electron": "43.8.13",
+    "electron": "43.9.2",
     "electron-builder": "26.15.3",
     "electron-vite": "5.0.0",
     "eslint": "10.8.1",

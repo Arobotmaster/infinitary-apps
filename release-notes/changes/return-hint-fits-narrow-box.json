@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "return-hint-fits-narrow-box",
+      "kind": "fix",
+      "area": "message-box",
+      "title": "The key hint in a narrow message box is no longer cut off",
+      "body": "With Vim, Tmux or Emacs keys, the empty message box names the key that brings you back to it. In a narrow window that sentence was cut off in most languages, and in English under Emacs keys. The box now shows a shorter form that still names the key, such as press ⌃X m to write.",
+      "picture": {
+        "dark": "return-hint-fits-narrow-box-dark.webp",
+        "light": "return-hint-fits-narrow-box-light.webp",
+        "alt": "The narrowest message box in a German window with Vim keys, its hint reading drück i zum Schreiben whole on one line"
+      },
+      "noDocsSite": "The docs site's keyboard page names the keys but does not quote the empty message box's hint, so no page changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

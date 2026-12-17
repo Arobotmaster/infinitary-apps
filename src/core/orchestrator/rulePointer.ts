@@ -1,3 +1,5 @@
+import { seatWords } from "../axi/appToolWords";
+
 /**
  * The pointer a wake about a task carries to the Automation rule whose run
  * led to it (docs/automation.md, "A rule's pointer on a wake"): the rule's
@@ -18,5 +20,5 @@ export const AUTOMATION_RULE_READ = "automation.rule";
 export function rulePointerText(rule: WakeRule | undefined, task = "This task"): string {
   if (!rule) return "";
   // i18n-exempt: a wake served to the first mate's model
-  return ` ${task}'s work came from a run of the automation "${rule.name}" (rule ${rule.id}). Follow that rule's prompt for it; if the prompt is not in your context whole, read it first with app_state read ${AUTOMATION_RULE_READ}, args {"id":"${rule.id}"}.`;
+  return ` ${task}'s work came from a run of the automation "${rule.name}" (rule ${rule.id}). Follow that rule's prompt for it; if the prompt is not in your context whole, read it first with ${seatWords(`app_state read ${AUTOMATION_RULE_READ}, args {"id":"${rule.id}"}`)}.`;
 }

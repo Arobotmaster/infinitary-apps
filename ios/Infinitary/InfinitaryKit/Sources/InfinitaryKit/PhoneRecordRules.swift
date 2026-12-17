@@ -309,19 +309,20 @@ public enum PhoneRecord {
         return title.isEmpty ? nil : Attention(title: title, guidance: guidance, urgent: urgent, danger: danger)
     }
 
-    /// `partsAttentionOf`: what an unstarted parent waits on, from what its open parts are doing, most pressing first;
-    /// nil on any other task, on a parent a blocker holds, and from an older Mac that sends no parts.
+    /// `partsAttentionOf`: what an unstarted parent waits on, from what its open parts and the open work under its
+    /// finished parts are doing, most pressing first; nil on any other task, on a parent a blocker holds, and from an
+    /// older Mac that sends no parts.
     static func partsAttention(_ task: PhoneTask) -> (String, String)? {
         // Only a parent that never runs itself: a program runs while open, and a when-ready parent starts later.
         guard task.status == "open", task.startPolicy == "on-request", task.program != true,
               task.blockedBy.isEmpty, task.flags?.blocked != true else { return nil }
         let parts = task.parts ?? []
         let open = parts.filter { $0.status == "open" || $0.status == "active" }
-        if open.isEmpty { return nil }
-        let marks = open.map { PhoneTaskFacts.status($0).mark }
-        if open.count == 1, let part = open.first, let mark = marks.first {
+        let deeper = task.partsUnderFinished ?? []
+        if open.isEmpty && deeper.isEmpty { return nil }
+        if open.count == 1, deeper.isEmpty, let part = open.first {
             let key = part.key.isEmpty ? part.id : part.key
-            switch mark {
+            switch PhoneTaskFacts.status(part).mark {
             case "backlog": return (PhoneMessages.recordPartsLastBacklog(), PhoneMessages.recordPartsLastBacklogGuidance(key: key))
             case "waiting": return (PhoneMessages.recordPartsLastWaiting(), PhoneMessages.recordPartsLastWaitingGuidance(key: key))
             case "interrupted": return (PhoneMessages.recordPartsLast(), PhoneMessages.recordPartsLastInterrupted(key: key))
@@ -341,12 +342,20 @@ public enum PhoneRecord {
             ("queued", { PhoneMessages.recordPartsCountQueued(count: $0) }),
             ("backlog", { PhoneMessages.recordPartsCountBacklog(count: $0) }),
         ]
-        let counts = said.compactMap { mark, words in
-            let count = marks.filter { $0 == mark }.count
-            return count > 0 ? words(count) : nil
+        let countsOf = { (tasks: [PhoneTask]) -> String in
+            let marks = tasks.map { PhoneTaskFacts.status($0).mark }
+            return PhoneFormats.list(said.compactMap { mark, words in
+                let count = marks.filter { $0 == mark }.count
+                return count > 0 ? words(count) : nil
+            })
         }
-        return (PhoneMessages.recordPartsOpen(open: open.count.formatted(.number.locale(PhoneFormats.locale)), total: parts.count),
-                PhoneMessages.recordPartsOpenGuidance(counts: PhoneFormats.list(counts)))
+        if open.isEmpty {
+            return (PhoneMessages.recordPartsUnderFinished(), PhoneMessages.recordPartsUnderFinishedGuidance(under: countsOf(deeper)))
+        }
+        let guidance = deeper.isEmpty
+            ? PhoneMessages.recordPartsOpenGuidance(counts: countsOf(open))
+            : PhoneMessages.recordPartsOpenUnderFinishedGuidance(counts: countsOf(open), under: countsOf(deeper))
+        return (PhoneMessages.recordPartsOpen(open: open.count.formatted(.number.locale(PhoneFormats.locale)), total: parts.count), guidance)
     }
 
     static var closeWords: [String: String] {

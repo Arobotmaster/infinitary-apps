@@ -1,3 +1,4 @@
+import { decisionLastAnswerLine } from "@shared/decisionAnswerWords";
 import type {
   DecisionConsentText,
   DecisionModelId,
@@ -267,6 +268,15 @@ export function DecisionsGroup({
         ? "ok"
         : "ring";
   const last = providerReady ? pickRow?.last : activeNative?.native?.last;
+  const lastUse = last?.use;
+  const lastLine = last
+    ? decisionLastAnswerLine(
+        last,
+        lastUse
+          ? (wordsOf(lastUse)?.name() ?? decisions.uses?.find((use) => use.id === lastUse)?.name)
+          : undefined,
+      )
+    : null;
 
   const switchUse = (use: DecisionUseView, on: boolean) => {
     if (use.kind === "always-on") return;
@@ -405,7 +415,7 @@ export function DecisionsGroup({
         line={line}
         tone={tone}
         danger={Boolean(rejected)}
-        last={last}
+        lastLine={lastLine}
         items={menu}
       />
       {picking && (
@@ -647,31 +657,34 @@ function DecisionAnswerer({
   line,
   tone,
   danger,
-  last,
+  lastLine,
   items,
 }: {
   line: string;
   tone: StatusDotTone;
   danger: boolean;
-  last: { value: string; tokens: number } | null | undefined;
+  lastLine: string | null;
   items: RowMenuItem[];
 }) {
   const lineFit = useOverflowTitle(line);
   return (
     <div
       data-decision-row="answerer"
-      style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}
+      style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0 }}
     >
       {/*
         Same columns as a slot-card model row (64 + flex): the StatusDot
         sits in the label column where a provider name would, and the
-        value column carries the answerer line.
+        value column carries the answerer line. The dot, the line and the
+        menu share the first line's height, so a last answer beneath the
+        line leaves them level.
       */}
       <span
         data-col="provider"
         style={{
           flexShrink: 0,
           width: 64,
+          height: "var(--space-5)",
           display: "flex",
           alignItems: "center",
           justifyContent: "flex-start",
@@ -681,32 +694,39 @@ function DecisionAnswerer({
       </span>
       <span
         data-col="value"
-        ref={lineFit.ref}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          fontFamily: "var(--font-mono)",
-          fontSize: "var(--text-sm)",
-          color: danger ? "var(--danger)" : "var(--fg-2)",
-          whiteSpace: "nowrap",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-        }}
+        style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}
       >
-        {line}
-      </span>
-      {last && (
         <span
+          ref={lineFit.ref}
           style={{
-            flexShrink: 0,
+            lineHeight: "var(--space-5)",
             fontFamily: "var(--font-mono)",
-            fontSize: "var(--text-xs)",
-            color: "var(--fg-3)",
+            fontSize: "var(--text-sm)",
+            color: danger ? "var(--danger)" : "var(--fg-2)",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
           }}
         >
-          {m.settingsDecisionsLastAnswer({ value: last.value, tokens: String(last.tokens) })}
+          {line}
         </span>
-      )}
+        {lastLine && (
+          // It names the use and each answer, longer than the row holds in
+          // a narrow window or a longer language, so it takes a line of its
+          // own and wraps rather than being cut.
+          <span
+            data-decision-last-answer
+            style={{
+              fontFamily: "var(--font-mono)",
+              fontSize: "var(--text-xs)",
+              color: "var(--fg-3)",
+              overflowWrap: "anywhere",
+            }}
+          >
+            {lastLine}
+          </span>
+        )}
+      </span>
       <RowMenu label={m.settingsDecisionsActions()} items={items} size={24} />
     </div>
   );
@@ -766,6 +786,7 @@ const USE_WORDS: Record<
       m.settingsDecisionUseInsideJobCost(),
     ],
   },
+  merge: { name: m.settingsDecisionUseMergeName, reads: m.settingsDecisionUseMergeReads },
   "action-review": {
     name: m.settingsDecisionUseActionReviewName,
     reads: m.settingsDecisionUseActionReviewReads,

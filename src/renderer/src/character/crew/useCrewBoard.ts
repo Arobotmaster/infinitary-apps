@@ -1,5 +1,7 @@
+import type { CrewLabels } from "@shared/preferences";
 import { type TaskFacts, taskFactsOf } from "@shared/taskFacts";
 import type { ProjectView, TaskBoard, TaskDetail, TaskView } from "@shared/tasks";
+import { taskShortTitle } from "@shared/taskTitle";
 import { useEffect, useMemo, useState } from "react";
 import { useModelNames } from "../../app/useModelNames";
 import { appReadExecutor } from "../../plugins/reads/appExecutor";
@@ -75,23 +77,47 @@ export function useBoardRows(): readonly TaskView[] | null {
   return tasks;
 }
 
-/** Names and facts follow the same sequenced board as Tasks, including reroutes,
+/** Labels and facts follow the same sequenced board as Tasks, including reroutes,
  * and the one model-name lookup (`useModelNames`), including by-name models.
+ * Off shows no labels, so it has none.
  */
-export function useCrewBoard(): {
-  names: Readonly<Record<string, string>>;
+export function useCrewBoard(labels: CrewLabels): {
+  names: Readonly<Record<string, string>> | undefined;
   facts: Readonly<Record<string, CrewFacts>>;
 } {
   const tasks = useBoardTasks();
   const modelName = useModelNames();
   return useMemo(
-    () => ({ names: crewModelNames(tasks, modelName), facts: crewFacts(tasks, modelName) }),
-    [tasks, modelName],
+    () => ({
+      names: labels === "off" ? undefined : crewLabelNames(tasks, labels, modelName),
+      facts: crewFacts(tasks, modelName),
+    }),
+    [tasks, labels, modelName],
   );
 }
 
 function inOrbit(task: Pick<TaskView, "kind" | "status">): boolean {
   return task.kind === "work" && task.status === "active";
+}
+
+/**
+ * Each crewmate's label for a choice other than Off: its model, or its task's
+ * key or short title (`taskShortTitle`), which a task has from its arrival.
+ */
+export function crewLabelNames(
+  tasks: readonly Pick<
+    TaskView,
+    "id" | "kind" | "status" | "model" | "key" | "title" | "shortTitle"
+  >[],
+  labels: Exclude<CrewLabels, "off">,
+  modelName: (model: string) => string,
+): Readonly<Record<string, string>> {
+  if (labels === "model") return crewModelNames(tasks, modelName);
+  return Object.fromEntries(
+    tasks.flatMap((task) =>
+      inOrbit(task) ? [[task.id, labels === "key" ? task.key : taskShortTitle(task)]] : [],
+    ),
+  );
 }
 
 /** A reroute or late catalog changes only the display projection. Before

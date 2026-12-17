@@ -1,16 +1,22 @@
 package com.getinfinitary.app.journeys
 
+import android.app.Activity
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import com.getinfinitary.app.CardAlerts
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -22,6 +28,8 @@ import java.io.File
 import java.net.Socket
 import java.net.URL
 import java.util.regex.Pattern
+import android.view.InputDevice
+import android.view.MotionEvent
 
 /**
  * The base every emulator journey shares (docs/testing.md, "The Android check on request"): the disposable test home
@@ -39,12 +47,31 @@ abstract class Journey {
     private val arguments = InstrumentationRegistry.getArguments()
 
     private val joinLink: String get() = requireNotNull(arguments.getString("joinLink")) { "joinLink names the test home's link" }
-    private val control: String get() = requireNotNull(arguments.getString("control")) { "control names the test home" }
+    protected val control: String get() = requireNotNull(arguments.getString("control")) { "control names the test home" }
+
+    /** An instrumentation argument the runner passed, such as the emulator shape this journey was dealt (`shapeArguments`). */
+    protected fun argument(name: String): String? = arguments.getString(name)
+
+    /**
+     * Folds the emulator through the runner's device control, which sends the emulator console's `fold`, `posture 2` and
+     * `unfold` (scripts/android-device-control.ts). The console answers before Android has settled into the new state, so
+     * a journey waits for what it reads after (`FoldControlJourney`). Only a foldable shape accepts them.
+     */
+    protected fun fold(pose: FoldPose): JSONObject = home(pose.path, at = requireNotNull(argument("deviceControl")) { "deviceControl names the runner's emulator control" })
+
+    protected enum class FoldPose(val path: String) { Closed("fold"), Half("half-fold"), Open("unfold") }
 
     // The journey runs inside the app's own process, so it never force-stops the app: a stop would end the test too.
     // A "relaunch" is a new activity from the launcher with the old task cleared.
     @Before fun startFromTheHomeScreen() {
+        CardAlerts.isolated = true
         device.pressHome()
+        // A class run before this one can leave the soft keyboard up, which squeezes a bottom sheet to a few pixels and
+        // hides its fields from the next class; Back closes the keyboard first.
+        if (device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")) {
+            device.pressBack()
+            device.waitForIdle()
+        }
     }
 
     /**
@@ -155,21 +182,52 @@ abstract class Journey {
 
     /** Presses a tab of the bar's strip: `home`, `tasks` or `activity`. */
     protected fun tab(name: String) {
-        tap(By.res("tab-$name"))
+        // A wide screen has no strip: the sidebar's picker holds Tasks, Activity and Panels, and Home is always beside it.
+        if (waitFor(By.res("phone-sidebar"), 1_500) != null) {
+            if (name != "home") tap(By.res("sidebar-tab-$name"))
+        } else {
+            tap(By.res("tab-$name"))
+        }
         device.waitForIdle()
     }
+
+    /** Whether the screen is wide enough for the sidebar, where the strip's tabs are the sidebar picker's and Home is always shown. */
+    protected fun isWide(): Boolean = device.findObject(By.res("phone-sidebar")) != null
+
+    /** The resource of a tab's button: the strip's, or on a wide screen the sidebar picker's. */
+    protected fun tabRes(name: String): String = if (isWide()) "sidebar-tab-$name" else "tab-$name"
+
+    /**
+     * Of the card pages the row draws, the one the stage shows: the widest on screen, by `width`. A neighbour peeks in as
+     * a sliver of 16 pixels at the row's edge, and a wide window's row is narrower than half its screen, so no fraction of
+     * the screen's width tells them apart.
+     */
+    protected fun <T> shownOf(pages: Iterable<T>, width: (T) -> Int): T? = pages.filter { width(it) > MIN_PAGE_PX }.maxByOrNull(width)
 
     /** The card whose title is on the stage, reached through the pager's chevrons the way a person pages. */
     protected fun showCard(title: String) {
         repeat(MOST_CARDS) {
-            if (runCatching { card()?.text }.getOrNull() == title) return
+            val shown = runCatching { card()?.text }.getOrNull()
+            if (shown == title) return
+            // A card back on the stage under its opening keeps the place it was read at, which can hold its title above
+            // its view (docs/android.md, "Home"): a shown card with no title in view is read at its top.
+            if (shown == null && CardNodes.toTop(device) && runCatching { card()?.text }.getOrNull() == title) return
             val pager = waitFor(By.res("card-pager"), 2_000) ?: return@repeat
+            val before = rowPlace()
             val chevrons = pager.children.filter { it.isClickable }
             chevrons.lastOrNull()?.click()
-            device.waitForIdle()
+            // The chevron turns the row in an animation waitForIdle does not wait for. While it runs both cards' titles
+            // show, and the first found is the card being left, which then slides away; read then, it names the wrong
+            // card and the next press turns the row back. So the title is read once the pager names the row's new place
+            // and one title is left on the stage.
+            CardNodes.waitUntil(TURN_MS) { rowPlace() != before && device.findObjects(By.res("card-title")).size <= 1 }
         }
         assertEquals("The card never came to the stage\n${dump()}", title, card()?.text)
     }
+
+    /** The row's place as its pager names it, such as 2 of 3; null while the pager is not drawn. */
+    private fun rowPlace(): String? =
+        runCatching { device.findObject(By.res("card-pager-count"))?.text }.getOrNull()
 
     /** The shown card's title, or null. */
     protected fun card(): UiObject2? = waitFor(By.res("card-title"), 5_000)
@@ -211,6 +269,66 @@ abstract class Journey {
         return target
     }
 
+    /**
+     * Taps a control the app may draw again between its find and the tap, such as the message area's newest round, which
+     * the conversation page read at each reach replaces with the page's own round. UiAutomator throws
+     * StaleObjectException before it sends any touch to a node gone by the tap, so finding it again taps once; a control
+     * still gone each time fails once the wait is spent.
+     */
+    protected fun tapRedrawn(selector: BySelector, timeout: Long = WAIT_MS) {
+        val deadline = SystemClock.uptimeMillis() + timeout
+        while (true) {
+            val target = waitFor(selector, maxOf(0L, deadline - SystemClock.uptimeMillis()))
+                ?: fail("Nothing to tap: $selector\n${dump()}").let { error("unreachable") }
+            try {
+                target.click()
+                return
+            } catch (gone: StaleObjectException) {
+                if (SystemClock.uptimeMillis() >= deadline) throw AssertionError("$selector left the window each time it was found\n${dump()}", gone)
+            }
+        }
+    }
+
+    /**
+     * Opens the page of the Settings list's row tagged `tag`. The list gains rows as the computer answers, Integrations
+     * among them, and a sheet shorter than the screen grows upward, so a row can move at any moment after Settings opens
+     * and a tap sent to where it was read lands on the row below. The finger goes down once the row has stood still, and
+     * lifts only with the row still under it: a press another row took is cancelled, and Compose drops the press of a row
+     * that moves off before the lift. Either way no page opens, and the row is pressed again where it then stands.
+     */
+    protected fun tapSettingsRow(tag: String) {
+        val row = By.res(tag)
+        requireVisible(row, "the Settings row $tag")
+        val deadline = SystemClock.uptimeMillis() + SETTINGS_ROW_MS
+        while (SystemClock.uptimeMillis() < deadline) {
+            val before = placeOf(row)
+            SystemClock.sleep(STILL_MS)
+            val place = placeOf(row)
+            if (place == null || place != before) continue
+            val down = SystemClock.uptimeMillis()
+            touch(MotionEvent.ACTION_DOWN, place, down)
+            val under = placeOf(row)?.contains(place.centerX(), place.centerY()) == true
+            touch(if (under) MotionEvent.ACTION_UP else MotionEvent.ACTION_CANCEL, place, down)
+            if (under && waitForGone(row)) return
+        }
+        fail("The Settings row $tag opened no page\n${dump()}")
+    }
+
+    /** Where what matches stands on the screen, or null while it is not shown or is drawn again. */
+    private fun placeOf(selector: BySelector): Rect? = try {
+        device.findObject(selector)?.visibleBounds
+    } catch (_: StaleObjectException) {
+        null
+    }
+
+    /** One touch event at the middle of `place`, of the press that went down at `down`; it returns once the app took it. */
+    private fun touch(action: Int, place: Rect, down: Long) {
+        val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, place.exactCenterX(), place.exactCenterY(), 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        instrumentation.uiAutomation.injectInputEvent(event, true)
+        event.recycle()
+    }
+
     protected fun requireVisible(selector: BySelector, why: String = "$selector", timeout: Long = WAIT_MS): UiObject2 =
         waitFor(selector, timeout) ?: run { fail("Never showed: $why\n${dump()}"); error("unreachable") }
 
@@ -236,6 +354,137 @@ abstract class Journey {
         )
     }
 
+    /**
+     * Finds `selector` in the open Settings sheet, wholly in view: from the sheet's top, it pages the sheet down by its
+     * accessibility action, as a screen reader does, since a swipe at the sheet's top would drag the sheet closed. A small
+     * phone shows only the first rows. A row cut by the sheet's foot lists only the lines above the cut, and a page down
+     * would carry it past the top, so a cut row is brought up by short swipes until it clears the foot.
+     */
+    protected fun settingsReveal(selector: BySelector, why: String, timeout: Long = WAIT_MS): UiObject2 {
+        val deadline = SystemClock.uptimeMillis() + timeout
+        fun foot(): Int? = runCatching { device.findObject(By.res("settings-sheet"))?.visibleBounds?.bottom }.getOrNull()
+        fun found(): UiObject2? = runCatching { device.findObject(selector) }.getOrNull()
+        // Null when the row was redrawn as it was read; a stale reading says nothing about where it stands.
+        fun whole(node: UiObject2): Boolean? = try {
+            node.visibleBounds.bottom < (foot() ?: Int.MAX_VALUE)
+        } catch (_: StaleObjectException) {
+            null
+        }
+        fun cleared(node: UiObject2): UiObject2 {
+            for (attempt in 0 until SETTINGS_NUDGES * 2) {
+                val now = found() ?: return node
+                when (whole(now)) {
+                    true -> return now
+                    null -> device.waitForIdle()
+                    false -> {
+                        val sheet = device.findObject(By.res("settings-sheet")) ?: return now
+                        sheet.setGestureMarginPercentage(0.25f)
+                        sheet.scroll(Direction.DOWN, 0.3f)
+                        device.waitForIdle()
+                    }
+                }
+            }
+            return found() ?: node
+        }
+        while (true) {
+            waitFor(selector, 500)?.let { if (whole(it) == true) return it }
+            settingsToTop()
+            for (step in 0 until SETTINGS_SCROLLS) {
+                found()?.let { return cleared(it) }
+                if (!settingsScroll(forward = true)) break
+            }
+            found()?.let { return cleared(it) }
+            if (SystemClock.uptimeMillis() > deadline) return requireVisible(selector, why, 1_000)
+        }
+    }
+
+    protected fun settingsToTop() {
+        repeat(SETTINGS_SCROLLS) { if (!settingsScroll(forward = false)) return }
+    }
+
+    protected fun settingsToBottom() {
+        repeat(SETTINGS_SCROLLS) { if (!settingsScroll(forward = true)) return }
+    }
+
+    /**
+     * Pages the open Settings sheet a step, false once it is at that end. The sheet animates a step, so the step waits
+     * until the sheet's parts stand still on two readings in a row, at most a second: a reading taken mid-step sees rows
+     * the next step carries past unread. The end is read from the sheet's offered actions, since a step's answer can say
+     * no while the sheet still moves on.
+     */
+    private fun settingsScroll(forward: Boolean): Boolean {
+        val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        val page = settingsSheet() ?: return false
+        if (page.actionList.none { it.id == action }) return false
+        val before = settingsPlaces()
+        page.performAction(action)
+        val deadline = SystemClock.uptimeMillis() + SCROLL_SETTLE_MS
+        var last = before
+        var moved = false
+        while (SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(SCROLL_READ_MS)
+            val now = settingsPlaces()
+            if (now != before) moved = true
+            if (moved && now == last) break
+            last = now
+        }
+        return true
+    }
+
+    /** Where the open Settings sheet's parts stand on screen, which changes while the sheet scrolls. */
+    private fun settingsPlaces(): List<Int> {
+        val page = settingsSheet() ?: return emptyList()
+        val bounds = Rect()
+        return (0 until page.childCount).mapNotNull { index -> page.getChild(index)?.let { it.getBoundsInScreen(bounds); bounds.top } }
+    }
+
+    protected fun settingsSheet(): AccessibilityNodeInfo? {
+        val automation = instrumentation.uiAutomation
+        return findSettings(automation.rootInActiveWindow) ?: automation.windows.firstNotNullOfOrNull { findSettings(it.root) }
+    }
+
+    /** How many windows show Settings: two while an activity made again for a new configuration replaces the old one. */
+    /** The app's resumed activity, or null while none is; read on the main thread, which owns the lifecycle monitor. */
+    protected fun resumedActivity(): Activity? {
+        var activity: Activity? = null
+        instrumentation.runOnMainSync {
+            activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull()
+        }
+        return activity
+    }
+
+    protected fun settingsWindows(): Int = instrumentation.uiAutomation.windows.count { findSettings(it.root) != null }
+
+    private fun findSettings(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        node ?: return null
+        if (node.viewIdResourceName == "settings-sheet") return node
+        for (index in 0 until node.childCount) findSettings(node.getChild(index))?.let { return it }
+        return null
+    }
+
+    /**
+     * A row of the open Filter sheet, scrolled to as a person scrolls down it. Only downward: a swipe down at the
+     * sheet's top would drag the sheet closed.
+     */
+    protected fun sheetRow(selector: BySelector, why: String): UiObject2 {
+        repeat(SHEET_SCROLLS) {
+            waitFor(selector, 1_000)?.let { return it }
+            scrollSheet()
+        }
+        return requireVisible(selector, why)
+    }
+
+    /**
+     * Moves the open Filter sheet a step down its rows, as a person's quick swipe up does: it first raises a half-open
+     * sheet, then scrolls its rows. A fling, since Material's half-open sheet settles back after a drag that stops
+     * short of halfway before it lets go, and UiAutomator's scroll is such a drag. The swipe starts a quarter of the
+     * sheet above its bottom edge: from UiAutomator's default tenth, a small screen's sheet starts it in the system's
+     * gesture strip, which sends the app to the launcher.
+     */
+    protected fun scrollSheet() {
+        waitFor(By.res("filter-sheet"), 1_000)?.apply { setGestureMarginPercentage(0.25f) }?.fling(Direction.DOWN)
+    }
+
     companion object {
         const val PACKAGE = "com.getinfinitary.app"
         const val WAIT_MS = 10_000L
@@ -244,7 +493,22 @@ abstract class Journey {
         const val OUT_OF_REACH_MS = 35_000L
         const val LAUNCH_MS = 20_000L
         private const val MOST_CARDS = 12
+        /** Narrower than any card page the stage shows, on the smallest emulator turned upright, and wider than a neighbour's sliver. */
+        private const val MIN_PAGE_PX = 200
+        const val SHEET_SCROLLS = 6
+        const val SETTINGS_SCROLLS = 20
+        const val SETTINGS_NUDGES = 4
+        /** The longest a step of the Settings sheet is waited for; a refused step moves nothing and waits it all. */
+        private const val SCROLL_SETTLE_MS = 1_000L
+        /** How far apart the sheet's places are read while a step settles: under a frame would read one frame twice. */
+        private const val SCROLL_READ_MS = 50L
+        /** The longest a turn of the row is waited for; on a busy emulator a turn takes about a second. */
+        private const val TURN_MS = 5_000L
         private const val CONTROL_BUDGET_MS = 60_000
         private const val DUMP_LIMIT = 8_000
+        /** Long enough for a press cancelled by each late row in turn, and for the page a press opened to be drawn. */
+        private const val SETTINGS_ROW_MS = 30_000L
+        /** The time between two readings of a row that must agree before it is pressed. */
+        private const val STILL_MS = 150L
     }
 }

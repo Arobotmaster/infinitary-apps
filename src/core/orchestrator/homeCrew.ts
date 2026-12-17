@@ -35,6 +35,7 @@ import { accountLimits } from "../placed/accountLimits";
 import type { AutomaticPlacement } from "../placed/automaticPlacement";
 import { accountKeyOn, accountOnKey } from "../placed/placedAccounts";
 import type { PlacedSessions } from "../placed/placedSessions";
+import { captainWords } from "../policy/actionGateService";
 import { taskPolicy } from "../policy/computerPolicies";
 import type { ProgramQuestions } from "../program/programQuestions";
 import type { HomeQuota } from "../quota/homeQuota";
@@ -60,10 +61,10 @@ import type { InboxStore } from "../storage/inboxStore";
 import type { SettingsStore } from "../storage/settingsStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { UsageStore } from "../storage/usageStore";
+import type { startHomeCrewRecords } from "../tasks/homeCrewRecords";
 import type { LeftoverPrograms } from "../tasks/leftoverPrograms";
 import type { TaskService } from "../tasks/taskService";
 import { taskStopsCommand } from "../tasks/taskStops";
-import type { TaskTimeline } from "../tasks/taskTimeline";
 import { webReadNetwork } from "../web/publicPage";
 import { resolveCommitName, sessionCommitName } from "../workspace/commitName";
 import type { ProjectContributions } from "../workspace/projectContributions";
@@ -111,7 +112,7 @@ export function startHomeCrew({
   classifier,
   workspace,
   repos,
-  timeline,
+  crewRecords,
   taskTime,
   cardStore,
   knowledge,
@@ -189,7 +190,7 @@ export function startHomeCrew({
   classifier: DecisionKindClassifier;
   workspace: WorkspaceService;
   repos: RepoRegistry;
-  timeline: TaskTimeline;
+  crewRecords: Pick<ReturnType<typeof startHomeCrewRecords>, "timeline" | "crewTranscripts">;
   taskTime: (record: TaskRecord) => TaskTime;
   cardStore: CardStore;
   knowledge: KnowledgeService;
@@ -216,7 +217,7 @@ export function startHomeCrew({
   githubGateway: GithubGatewayService;
   panelAsks: HomeIntegrations["panelAsks"];
   workflowEvidence: WorkflowEvidenceService;
-  batches: Pick<import("../batches/batches").Batches, "record" | "stackDisposition">;
+  batches: Pick<import("../batches/batches").Batches, "record" | "stackDisposition" | "standing">;
   forgeFor: HomeForges["forgeFor"];
   leftoverPrograms: LeftoverPrograms;
   step: <T>(name: string, run: () => T) => T;
@@ -241,7 +242,7 @@ export function startHomeCrew({
   /** Late-bound like it: a crew change, whose counts the presentation's pass announces. */
   crewCountsPass: () => void;
   notifier: Pick<ReturnType<typeof cardNotifiers>, "observe">;
-  cardDrafts: Pick<CardDrafts, "prefill">;
+  cardDrafts: Pick<CardDrafts, "prefill" | "replied">;
   emit: CoreEventSink;
   /** Late-bound: the first launch is built after the crew. */
   onCardsChanged: () => void;
@@ -295,6 +296,16 @@ export function startHomeCrew({
         forgeSignIns.commitIdentity(host),
       );
     },
+    mergeDecision: {
+      models: decisions,
+      ledger,
+      words: (record) =>
+        captainWords(
+          record,
+          crewRecords.crewTranscripts.of(record, tasks.timeline(record.id), false).lines,
+        ),
+      directions: (repo) => knowledge.directions.applying(repo),
+    },
     readerCheck: cardReader(decisions),
     reviewerChooser: reviewerChooser(decisions, knowledge.directions),
     prepareContribution: (taskId) => later.projectContributions().prepareTask(taskId, tasks, false),
@@ -307,6 +318,11 @@ export function startHomeCrew({
     modelName: (model) => slots.nameOf(model),
     personalResourcesEnabled: () => settings.getPersonalResourcesEnabled(),
     policyOf: (taskId) => taskPolicy(later.port(), tasks.get(taskId)?.deviceId ?? null),
+    computerPolicyOf: (taskId) =>
+      later
+        .port()
+        .at(tasks.get(taskId)?.deviceId ?? null)
+        .policy(),
     summaryPoint: () => settings.getSummaryPoint(),
     crewApproval,
     actionGate: (taskId, machineId, action, signal, approval) =>
@@ -346,7 +362,7 @@ export function startHomeCrew({
     workspace,
     repos,
     tasks,
-    taskTimeline: timeline,
+    taskTimeline: crewRecords.timeline,
     taskTime,
     cardStore,
     knowledge,
@@ -498,6 +514,7 @@ export function startHomeCrew({
     readMainChecks: (repoId) => changeDelivery.checks.readDefaultBranchChecks(repoId),
     readRunWatch: (taskId, runId) => workflowEvidence.readWatched(taskId, runId),
     stackDisposition: batches.stackDisposition.bind(batches),
+    batchStanding: batches.standing.bind(batches),
     readRunBatch: (taskId, run) => runBatchFacts({ tasks, repos, batches, forgeFor }, taskId, run),
     killJobs: (taskId) => jobs.killForOwner(taskId),
     leftovers: leftoverPrograms,
@@ -581,6 +598,7 @@ export function startHomeCrew({
     },
     onCardPlaced,
     prefillCard: (cardId, lifecycle, answers) => cardDrafts.prefill(cardId, lifecycle, answers),
+    emptyCardField: (cardId) => cardDrafts.replied(cardId),
     // One card's thread, whole, after any message lands on it (cards-as-
     // threads phase 1). A thread never notifies natively and never pings:
     // the captain is looking at the card he typed under.

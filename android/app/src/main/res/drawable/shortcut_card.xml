@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An app shortcut's icon (docs/android.md, "App shortcuts"): the app icon's tile with the shortcut's own mark. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/shortcut_card_glyph" />
+</adaptive-icon>

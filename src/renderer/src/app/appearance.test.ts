@@ -113,19 +113,19 @@ describe("appearance saves", () => {
           answer = resolve;
         }),
     );
-    useShellStore.getState().setShowCrewModelNames(false);
+    useShellStore.getState().setCrewLabels("off");
     await vi.waitFor(() => expect(answer).toBeDefined());
     // An echo of an older look while the write is unanswered changes nothing shown.
     useShellStore.getState().applyAppearance(SAVED);
-    expect(useShellStore.getState().showCrewModelNames).toBe(false);
+    expect(useShellStore.getState().crewLabels).toBe("off");
     const painted = wash.length;
     answer({ ...SAVED, showCrewModelNames: false });
     // The shown look already matches the answer, so only the wash the settled
     // write paints says it has landed; the save settles some promise turns
     // after its answer, and a push sent before then still gives way.
     await vi.waitFor(() => expect(wash.length).toBeGreaterThan(painted));
-    expect(useShellStore.getState().showCrewModelNames).toBe(false);
+    expect(useShellStore.getState().crewLabels).toBe("off");
     useShellStore.getState().applyAppearance({ ...SAVED, theme: "light" });
-    expect(useShellStore.getState()).toMatchObject({ theme: "light", showCrewModelNames: true });
+    expect(useShellStore.getState()).toMatchObject({ theme: "light", crewLabels: "model" });
   });
 });

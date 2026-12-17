@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "install-dependencies-without-pnpm-link",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "New crewmates' working copies install their dependencies after a tools update",
+      "body": "After your computer's developer tools were reinstalled or updated, a new crewmate's working copy could fail to install the project's dependencies, and the task's timeline showed a system error instead of a reason. The app now installs them through the tools still there, at the version the project names. When no installer can be found at all, the timeline says the installer was not found.",
+      "noPicture": "The task timeline keeps its look; only the words of its install line change.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

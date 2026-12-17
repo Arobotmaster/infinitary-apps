@@ -1,5 +1,6 @@
-import type { ForgePlace, IntegrationScope } from "@shared/writeAsk";
+import type { IntegrationScope, PlaceFacts } from "@shared/writeAsk";
 import type { ApiDialect } from "../forge/api";
+import { ordinaryChange, type ScreenedCall } from "./providers/forgeRoutes";
 
 /**
  * What one Allow for this task covers for each kind (docs/integrations.md,
@@ -57,6 +58,9 @@ const CHANGES = new Set(["POST", "PATCH", "PUT", "DELETE"]);
  * with this method; or, for a path outside a project or with a segment that
  * could leave one, that path exactly as written without its query.
  *
+ * Its place facts name the project as the container, and an ordinary add or
+ * change (`ordinaryChange`) is declared screenable by its method.
+ *
  * The keys inside a project start with a word no key before INF-7339 had,
  * so an allowance kept under an older key never covers a call it did not
  * cover then.
@@ -82,13 +86,13 @@ export function forgeScope(kind: ApiDialect): (input: unknown) => IntegrationSco
       return {
         key: `${method} ${exact}`,
         words: `${method} requests to ${exact}`,
-        forge: { size: "outside", path: exact, removes },
+        place: { size: "outside", path: exact, removes },
       };
     }
     const inside = found.rest.filter((part) => part !== "").join("/");
-    const forge = (size: ForgePlace["size"]): ForgePlace => ({
+    const facts = (size: PlaceFacts["size"]): PlaceFacts => ({
       size,
-      project: found.name,
+      container: found.name,
       path: inside,
       removes,
     });
@@ -97,19 +101,20 @@ export function forgeScope(kind: ApiDialect): (input: unknown) => IntegrationSco
       return {
         key: `project ${method} ${found.base}`,
         words: `${method} requests to ${found.said} itself`,
-        forge: forge("project"),
+        place: facts("container"),
       };
     // i18n-exempt: a scope's key, only compared, and its English words, served to the crew
     return removes
       ? {
           key: `removals ${found.base}`,
           words: `removals in ${found.said}`,
-          forge: forge("removals"),
+          place: facts("removals"),
         }
       : {
           key: `changes ${found.base}`,
           words: `adds and changes in ${found.said}`,
-          forge: forge("changes"),
+          place: facts("changes"),
+          ...(ordinaryChange(input as ScreenedCall, inside) ? { screen: { method } } : {}),
         };
   };
 }

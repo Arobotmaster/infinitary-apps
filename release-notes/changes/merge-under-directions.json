@@ -1,0 +1,12 @@
+{
+  "entries": [{
+    "id": "merge-under-directions",
+    "kind": "feature",
+    "title": "Your standing directions decide when a change merges",
+    "body": "When a crewmate offers a merge, Infinitary checks the card and changed files against your directions. A change you permitted can merge without another click, and its card names the direction. If you asked to decide, the card waits for you. Otherwise your project setting applies.",
+    "area": "cards",
+    "picture": {"dark":"merge-under-directions-dark.webp","light":"merge-under-directions-light.webp","alt":"A merged change naming the standing direction that approved it"},
+    "docsSite": ["projects"],
+    "provenance": {"origin":"change"}
+  }]
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-tasks-journey-waits-for-opened-card",
+      "reason": "The Android tasks test reads the title of the card a new card's notice opens once Home's card row has finished turning to it, since a title found during the turn can leave the screen before it is read. Test only, nothing in the app changes."
+    }
+  ]
+}

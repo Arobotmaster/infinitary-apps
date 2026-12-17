@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "commands-screening-set",
+      "reason": "Internal: the account evaluation docs gain the rule for screening a change to what a commands session is served before a live comparison round; nothing a person sees changes."
+    }
+  ]
+}

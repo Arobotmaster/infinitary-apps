@@ -132,8 +132,8 @@ export function connectionAt(first: string[]) {
     },
     live,
     running,
-    /** A computer's work says its version at its welcome. */
-    tellVersion(deviceId: string, version: WorkDeviceVersion) {
+    /** A computer's work says its version at its welcome, and null once its last connection went. */
+    tellVersion(deviceId: string, version: WorkDeviceVersion | null) {
       for (const listener of [...versionListeners]) listener(deviceId, version);
     },
     tellView(contact: ViewDeviceContact) {

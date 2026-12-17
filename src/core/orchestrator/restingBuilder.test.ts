@@ -40,7 +40,6 @@ const EVERY_WAIT: Record<MergeWait, true> = {
   repair: true,
   evidence: true,
   checks: true,
-  cap: true,
   protected: true,
   review: true,
   computing: true,

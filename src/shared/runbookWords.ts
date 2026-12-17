@@ -130,5 +130,6 @@ export function runbooksSummary(books: readonly { enabled: boolean; error?: stri
   const usable = books.filter((book) => !book.error);
   const on = usable.filter((book) => book.enabled).length;
   const off = usable.length - on;
-  return off > 0 ? `${on} on · ${off} off` : `${on} on`;
+  const onWords = m.settingsPhoneRunbooksOn({ count: on });
+  return off > 0 ? m.settingsPhoneRunbooksOff({ on: onWords, count: off }) : onWords;
 }

@@ -1,6 +1,6 @@
 import type { DeviceView, OwnComputerNames } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 /**
  * This computer's own name and the one chosen for it (docs/devices.md, "A
@@ -43,9 +43,4 @@ export function thisFacts(fromAView: boolean, names: OwnComputerNames | null): s
   if (!names?.chosen) return lives;
   const shownAs = fromAView ? [] : [m.settingsDevicesShownAsPart({ name: names.chosen })];
   return [lives, ...shownAs, m.settingsDevicesOwnNamePart({ name: names.name })].join(" · ");
-}
-
-/** The local worker retains its ID for task placement, but Home represents it in Devices. */
-export function useOtherDevices(devices: DeviceView[]): DeviceView[] {
-  return useMemo(() => devices.filter((device) => !device.homeWork), [devices]);
 }

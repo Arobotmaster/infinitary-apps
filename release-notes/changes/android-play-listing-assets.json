@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-play-listing-assets",
+      "reason": "Store listing copy and release tooling only; nothing in the installed app changes."
+    }
+  ]
+}

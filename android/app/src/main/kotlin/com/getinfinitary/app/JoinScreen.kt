@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -89,6 +91,8 @@ fun JoinScreen(home: PhoneHome) {
     val refused by home.nearby.refused.collectAsState()
     val problem by home.problem.collectAsState()
     val joining by home.joining.collectAsState()
+    val failedTailscaleJoin by home.failedTailscaleJoin.collectAsState()
+    val tailscaleState by home.tailscale.state.collectAsState()
     val offer by home.offer.collectAsState()
     val kept by home.kept.collectAsState()
     // Over a kept computer the first screen adds another: no sample, and Cancel or back returns to the computer shown.
@@ -98,11 +102,6 @@ fun JoinScreen(home: PhoneHome) {
     var addressing by rememberSaveable { mutableStateOf(false) }
     // Once the computer answers its link, the sheet closes and the phone joins with it.
     LaunchedEffect(joining) { if (joining) addressing = false }
-
-    DisposableEffect(Unit) {
-        home.nearby.start()
-        onDispose { home.nearby.stop() }
-    }
 
     if (scanning) {
         ScanScreen(onCode = { scanning = false; home.offer(it) }, onPaste = { scanning = false; pasting = true }, onClose = { scanning = false })
@@ -181,6 +180,16 @@ fun JoinScreen(home: PhoneHome) {
             problem?.let {
                 Spacer(Modifier.size(PhoneTheme.space4))
                 Text(it, style = PhoneFonts.callout, color = palette.warning, textAlign = TextAlign.Center, modifier = Modifier.testTag("join-problem"))
+            }
+            // A link no route answered while Tailscale in this app was off may answer through it: turning it on joins again.
+            if (failedTailscaleJoin != null && !tailscaleState.isRunning && !joining) {
+                Spacer(Modifier.size(PhoneTheme.space3))
+                // On a short screen the offer lands below the fold under the problem it answers, so it scrolls into view.
+                val offerInView = remember { BringIntoViewRequester() }
+                LaunchedEffect(Unit) { offerInView.bringIntoView() }
+                Box(Modifier.bringIntoViewRequester(offerInView)) {
+                    PhoneButton(PhoneMessages.`phoneTailscaleTurnOnForJoin`(), primary = true, tag = "join-turn-on-tailscale", onClick = home::turnOnTailscaleForJoin)
+                }
             }
         }
     }

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-shortcuts-journey-send-tap",
+      "reason": "The Android emulator journey for the app shortcuts taps Send only once the keyboard is up and the shortcut panel stands over it, so the keyboard coming late cannot move the panel out from under the tap; it changes only how the Android app is checked."
+    }
+  ]
+}

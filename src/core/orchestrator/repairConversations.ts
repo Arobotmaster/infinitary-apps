@@ -149,6 +149,7 @@ export async function prepareLaneOpen(
         from,
         changed: "repair",
         ...(standing ? { issuer: standing.issuer } : {}),
+        ...(standing?.questionHead ? { exactOffer: true as const } : {}),
         level: choice.level,
         ...(head ? { head } : {}),
         at: core.now(),

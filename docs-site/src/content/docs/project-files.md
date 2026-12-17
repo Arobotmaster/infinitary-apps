@@ -1,0 +1,132 @@
+---
+title: Project files
+description: Keep a repository's automations and some of its settings beside its code, in a .infinitary folder, so everyone who works on it shares them.
+---
+
+A repository can keep some of its own settings and its automations beside its code, in a `.infinitary` folder at its top.
+Everyone who adds the repository to Infinitary then shares its settings and automations, and a change to them is reviewed and merged like any other change.
+Infinitary reads the folder only from the repository's default branch, so an edit on another branch, or one not yet committed, changes nothing.
+A file can describe a setting or an automation, but never approve anything for you: a new automation waits for you to turn it on.
+
+## The folder
+
+```
+.infinitary/
+  settings.json
+  rules/
+    weekly-tidy.json
+    weekly-tidy.md
+```
+
+- `settings.json` sets the repository's own settings.
+- Each automation is a pair of files in `rules`: a `.json` file with its name and when it runs, and a `.md` file with its prompt.
+
+Infinitary reads no other file in the folder, and names any other file it finds there on the project's page.
+Every file is optional, and each file holds at most 64 KB of text.
+
+## Settings
+
+`settings.json` can set four of the settings on a project's page in **Settings → Projects**.
+Each one is optional:
+
+```json
+{
+  "$schema": "https://docs.getinfinitary.com/schemas/project-settings.schema.json",
+  "scope": "The website and its blog.",
+  "rigor": "reviewed",
+  "requireChecks": true,
+  "workingBranch": "staging"
+}
+```
+
+- `scope` is the project's **Scope**: what work belongs in it, as your first mate reads it, in at most 4,000 characters.
+- `rigor` is its **Rigor**: `quick`, `standard` or `reviewed`, for **Quick**, **Default** or **Careful**.
+  New tasks in the project start at this rigor.
+- `requireChecks` is **Require pull request checks**.
+  `false` says the repository runs no checks on its pull requests, so its changes merge without waiting for checks.
+- `workingBranch` is its **Working branch**: the branch new work starts from and goes into.
+  The file itself is still read from the default branch.
+
+A setting the file names shows on the project's page with the file and the version it came from, and changes only in the file.
+A setting the file leaves out stays yours to change in Settings, and removing a setting from the file brings back the value Settings kept.
+In a project of several repositories, each repository's file sets only its own settings.
+
+## Automations
+
+Each automation is two files with the same name, its key: lowercase letters and numbers in words joined by hyphens, such as `weekly-tidy`, at most 64 characters.
+
+`rules/weekly-tidy.json` gives its name, at most 80 characters, and when it runs:
+
+```json
+{
+  "$schema": "https://docs.getinfinitary.com/schemas/project-rule.schema.json",
+  "name": "Weekly tidy",
+  "when": {
+    "kind": "weekly",
+    "days": ["monday"],
+    "times": ["09:00"],
+    "timeZone": "Europe/Berlin"
+  }
+}
+```
+
+`rules/weekly-tidy.md` is its prompt, as your first mate gets it:
+
+```md
+List the tasks in this project that waited over a week.
+Say which ones to drop.
+```
+
+`when` takes one of four kinds, the same schedules as **Setup** offers except **When something happens**:
+
+| Kind | Fields | Example |
+| --- | --- | --- |
+| `every` | `minutes`, at least 15 | `{ "kind": "every", "minutes": 60 }` |
+| `daily` | `times`, and an optional `timeZone` | `{ "kind": "daily", "times": ["09:00", "17:30"] }` |
+| `weekly` | `days`, `times`, and an optional `timeZone` | `{ "kind": "weekly", "days": ["monday", "thursday"], "times": ["08:00"] }` |
+| `once` | `at`, a date and time with its offset | `{ "kind": "once", "at": "2027-03-01T09:00:00+01:00" }` |
+
+- Times are on a 24-hour clock, such as `"17:30"`, and two times of one day are at least 15 minutes apart.
+- Days are written in English and lowercase, from `"sunday"` to `"saturday"`.
+- `timeZone` is a name such as `"America/New_York"`.
+  Without one, a daily or weekly automation runs in the time zone of the computer where your first mate lives.
+
+Infinitary lists each automation in **Settings → Automation** with the file and the version it came from.
+A new one starts as a draft and runs only once you turn it on, as for any automation (see [Turn it on](/automation/#turn-it-on)).
+**Setup** shows its name, times and prompt but does not edit them: change its files instead.
+You can still pause and resume it.
+To delete it, remove both files from the default branch.
+
+## When a change takes effect
+
+- A change you merged yourself, by clicking its merge card, takes effect once it is on the default branch.
+  If it reaches the default branch from your working branch in one squashed commit, it waits for **Apply** instead.
+- Any other change waits, such as one merged by someone else or without asking you, or pushed straight to the default branch.
+  The project's page, or the automation's page, shows **Before**, **After** and **Apply**, and keeps what you approved until you choose **Apply**.
+- When you add a repository whose folder already sets something, its settings wait for **Apply** and its automations arrive as drafts.
+
+Before you merge a change to the folder, its merge card says what merging does, such as "Merging sets this repository's rigor to Careful."
+
+## What stays in Settings
+
+A file can never turn an automation on, approve work, or widen what anyone may do.
+Tags, **Where changes go**, **Ask before merging**, **Decision cards**, the cost limit, secrets, and the computer a project runs on stay in Settings.
+A file that names one of these is not used, and the project's page names the setting it tried to set.
+
+## When a file has a problem
+
+A file Infinitary cannot use, such as one that is not valid JSON, names a setting it does not know, has an automation file without its partner, has an empty prompt or runs more often than every 15 minutes, is named on the project's page in **Settings → Projects**, with the version Infinitary read.
+Your first mate also tells you on a note, once for each version with a problem.
+A problem holds back only its own file: an automation keeps its last applied version, the settings keep theirs, and everything else in the folder still applies.
+
+## Check a file as you write it
+
+An editor that understands JSON Schema, such as Visual Studio Code, checks a file and suggests its fields when the file names its schema in `$schema`:
+
+- `https://docs.getinfinitary.com/schemas/project-settings.schema.json` for `settings.json`
+- `https://docs.getinfinitary.com/schemas/project-rule.schema.json` for each automation's `.json` file
+
+## Next
+
+- [Projects](/projects/): add a project and choose how its changes are merged.
+- [Automation](/automation/): run a prompt on a schedule.

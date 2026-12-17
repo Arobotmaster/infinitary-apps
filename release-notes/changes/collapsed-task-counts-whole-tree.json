@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "collapsed-task-counts-whole-tree",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "A collapsed task's count and bar show work at every depth",
+      "body": "In Tasks, a task's count and its collapsed bar now include the parts of its parts, at every depth. Work filed under a finished part, such as the builds of a plan that closed as answered, gets its own segment, so a running build shows in orange instead of hiding behind the plan's grey segment. A task in your backlog whose parts do the work also takes its status from that work, and the top of its Info tab counts that work beside its open parts.",
+      "picture": {
+        "dark": "collapsed-task-counts-whole-tree-dark.webp",
+        "light": "collapsed-task-counts-whole-tree-light.webp",
+        "alt": "A collapsed task in Tasks reading 4/8, its bar showing four finished segments, then outlined open ones and one orange segment for a build working under the task's finished plan."
+      },
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "claude-pause-names-plan-reset",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "The first mate's allowance card says when Claude resets while extra usage is spent",
+      "body": "With Claude's extra usage switched on and used up, the card that pauses your first mate said no reset times were known, even though the session or weekly limit showed when it comes back. It now names that reset.",
+      "noPicture": "The card keeps its layout and only the reset in its first sentence changes, which the note's words already say.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

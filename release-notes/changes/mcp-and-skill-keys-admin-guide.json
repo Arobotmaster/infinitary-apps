@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "mcp-and-skill-keys-admin-guide",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "The administrator guide now covers MCP servers, local MCP addresses and the skills the crew reads",
+      "body": "Manage Infinitary in your organization, on the docs site in every language it speaks, now shows how to turn off a person's own instructions, skills and runbooks, Claude Code plugin skills and project skills, and how to keep MCP servers on a computer to localhost. It lists the MCP addresses Slack, Google, Notion, Linear and Atlassian use, and what these settings leave out. The Mac profile, Windows templates and policy files set the new switches and offer example MCP server and install source lists.",
+      "noPicture": "Nothing in the app changes; the guide and its files are on the docs site.",
+      "docsSite": [
+        "manage-in-your-organization"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-task-records-queries",
+      "reason": "Move the task record's tree and count queries into their own file to keep taskRecords.ts under the size warning line; nothing a person sees changes."
+    }
+  ]
+}

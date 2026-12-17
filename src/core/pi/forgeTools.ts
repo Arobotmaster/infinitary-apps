@@ -160,6 +160,7 @@ export function prepareChangeStoryDescription(mode?: AppToolWordsMode): string {
     "layout adjacent needs 2 media per state.",
     "Every After picture or poster carries faults, your answer for its final take to what a person using the view would call wrong: [] when nothing. Faults your change caused are refused (fix, retake, re-answer); before-change/chosen faults stay on the record, never drawn.",
     "One map view may sit beside noPicture when nothing on screen changed (PR shows its After picture).",
+    "squash: {subject, body} sets separate commit text, footers included; omit it to use the title and whatChanged paragraphs.",
     "Public-writing rules apply (write for a stranger); publishable true declares you read it whole once as that stranger and it holds nothing personal or local.",
     AFTER_MERGE_STORY_RULE,
   ].join(" ");
@@ -240,7 +241,7 @@ export function openChangeToolFor(mode?: AppToolWordsMode) {
       recovery: Type.Optional(
         zodParameter<PresentationRecovery>(presentationRecoverySchema, {
           description:
-            "Deliberate recovery only, never an automatic retry: retryOpening after the earlier uncertain opening was read and no open PR exists; retryUploads names the exact uncertain digests after a card disclosed possible orphan uploads and the captain chose another attempt; replaceRegion is the exact edited region shown with the saved story on a card, after the captain chose to republish.",
+            "Deliberate recovery only, never an automatic retry: retryOpening after the earlier uncertain opening was read and no open PR exists; retryUploads names the exact uncertain digests after a card disclosed possible orphan uploads and the captain chose another attempt; replaceRegion is the exact edited region shown with the saved story on a card, after the captain chose to republish. For a squash reconciliation, read the current PR and story, then pass squash: {reading, subject, body} alone with the reading named in the refusal. This changes no public text.",
         }),
       ),
       around: Type.Optional(

@@ -217,7 +217,7 @@ export type IntegrationAsk = {
    * (INF-2993), read from its input when it was asked; absent on the first
    * mate's, a panel's and older kept asks, whose cards offer no such choice.
    */
-  scope?: IntegrationScope;
+  scope?: SavedScope;
   /**
    * What Always allow saves on its card (INF-7339 piece 2): `place`, a
    * lasting yes for `scope` alone, offered as Always allow here; `none`, no
@@ -279,27 +279,54 @@ export type IntegrationAsk = {
 /**
  * The calls one allowance covers (`IntegrationActionSpec.scope`): `key`
  * compares two calls, and `words` say it to the captain and the crewmate,
- * such as "adds and changes in octo/repo". `forge` is a forge change's place
- * as typed facts, which the approval card words in the reader's language;
- * only `key` decides what an allowance covers.
+ * such as "adds and changes in octo/repo". `place` is where the call lands
+ * as typed facts any kind may declare, which the readers of a yes, the
+ * approval cards and Settings read without naming the kind; only `key`
+ * decides what an allowance covers. `screen` says a decision model may
+ * place the call in a job the captain allowed, as an ordinary add or
+ * change named by `method` (docs/integrations.md, "Inside a job you
+ * allowed"); it lives on the call alone and is never saved.
  */
-export type IntegrationScope = { key: string; words: string; forge?: ForgePlace };
+export type IntegrationScope = {
+  key: string;
+  words: string;
+  place?: PlaceFacts;
+  screen?: { method: string };
+};
 
 /**
- * Where a change through a forge's sign-in lands (INF-7339 piece 1):
- * `changes` is a POST, PATCH or PUT inside a project, `removals` a DELETE
- * inside it, `project` any change to the project's own path, and `outside`
- * a path in no project or one that could leave it, kept exact.
+ * Where a change through a connection lands (INF-7339 piece 1; INF-8231
+ * gap 4 made it any kind's): `changes` adds or changes something inside a
+ * container, such as a repository, `removals` removes something inside it,
+ * `container` changes or removes the container itself, and `outside` is
+ * an exact place in no container or one that could leave it.
  */
-export type ForgePlace = {
-  size: "changes" | "removals" | "project" | "outside";
-  /** The project as its host names it, such as `octo/meterlab`; absent outside one. */
-  project?: string;
-  /** The call's path inside the project, or the whole path outside one, without its query. */
+export type PlaceFacts = {
+  size: "changes" | "removals" | "container" | "outside";
+  /** The container as its host names it, such as `octo/meterlab`; absent outside one. */
+  container?: string;
+  /** The call's place inside the container, or the whole place outside one, without its query. */
   path: string;
-  /** A DELETE: the call removes rather than adds or changes. */
+  /** The call removes rather than adds or changes. */
   removes: boolean;
 };
+
+/**
+ * Place facts as a saved yes holds them, in the field `forge` with the
+ * container named `project`: the shape the first builds to keep places
+ * wrote, which an older build parses strictly (docs/saved-data-compatibility.md,
+ * "Always allow here"). `savedPlace` and `placeOfSaved` in
+ * `src/shared/placeFacts.ts` are the one mapping between the two.
+ */
+export type SavedPlace = {
+  size: "changes" | "removals" | "project" | "outside";
+  project?: string;
+  path: string;
+  removes: boolean;
+};
+
+/** A scope as a kept ask saves it (`IntegrationAsk.scope`): its place in the saved shape, and no `screen`. */
+export type SavedScope = { key: string; words: string; forge?: SavedPlace };
 
 /**
  * The captain's Always allow here (INF-7339 piece 2), kept by the
@@ -311,7 +338,7 @@ export type ForgePlace = {
 export type IntegrationPlaceGrant = {
   scope: string;
   words: string;
-  forge?: ForgePlace;
+  forge?: SavedPlace;
   signature: string;
   mark: string;
   at: number;
@@ -332,8 +359,8 @@ export type IntegrationAllowance = {
   signature: string;
   scope: string;
   words: string;
-  /** A forge change's place as typed facts, for Settings' words; absent on older allowances. */
-  forge?: ForgePlace;
+  /** Its place's facts in the saved shape (`SavedPlace`), for Settings' words and a decision model's screen; absent on older allowances. */
+  forge?: SavedPlace;
   /** The action's rule mark when it was chosen (`IntegrationSettingsStore.ruleMarks`). */
   mark: string;
   at: number;

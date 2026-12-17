@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import type { TaskRecord } from "../storage/taskRecords";
+import { changeFileStats } from "../workspace/changeFileStats";
 import { git, gitFailure } from "../workspace/git";
 import type { TaskWorkspace, WorkspaceService } from "../workspace/workspaceService";
 import { type ComputerCopiesSide, checkKeptFile, copyShapeOf, refuseUnkeptWork } from "./copies";
@@ -31,7 +32,12 @@ export function recordedCopy(
 /** What the home's side reads and changes of its own working copies. */
 export type HomeCopiesWorkspace = Pick<
   WorkspaceService,
-  "listWorktreeDirs" | "taskWorkStatus" | "keepUnlandedWork" | "removeTaskWorktree"
+  | "listWorktreeDirs"
+  | "taskWorkStatus"
+  | "keepUnlandedWork"
+  | "removeTaskWorktree"
+  | "routedReviewBase"
+  | "workingReviewBase"
 >;
 
 /**
@@ -69,6 +75,13 @@ export function homeCopies(
     };
   };
   return {
+    async fileStats(taskId, head, branch, batchBases) {
+      const found = await copy(taskId);
+      const base =
+        (await workspace.routedReviewBase(found.repoDir, found.branch, branch)) ??
+        (branch ? await workspace.workingReviewBase(found.repoDir, branch, false) : undefined);
+      return changeFileStats(found.repoDir, base, head, batchBases);
+    },
     list: async () => workspace.listWorktreeDirs(),
     status,
     shape: (taskId) => copyShapeOf(taskId, { status, closed }),

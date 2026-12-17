@@ -24,6 +24,8 @@ export const REVERSE_MIGRATION_102 =
   "DROP INDEX IF EXISTS captain_asks_typed; ALTER TABLE captain_asks DROP COLUMN typed_line; ALTER TABLE captain_asks DROP COLUMN typed_card_id; " +
   // INF-3898 piece 2's command mark is newer than every captain_asks shape these tests compare.
   "ALTER TABLE captain_asks DROP COLUMN through; " +
+  // A call's spoken mark (docs/live-voice.md) is newer than every captain_asks shape these tests compare.
+  "ALTER TABLE captain_asks DROP COLUMN spoken; " +
   // The approved correction source migration is newer than both historical schemas.
   // Undo its private ask column first, preserving the original full-shape assertions.
   "ALTER TABLE captain_asks DROP COLUMN captain_text; DROP INDEX IF EXISTS captain_asks_continues; DROP INDEX IF EXISTS captain_asks_unanswered; ALTER TABLE captain_asks DROP COLUMN followed; ALTER TABLE captain_asks DROP COLUMN continues; ALTER TABLE captain_asks DROP COLUMN answer_card_id; ALTER TABLE captain_asks DROP COLUMN accepted_at; ALTER TABLE captain_asks DROP COLUMN answered_at; ALTER TABLE captain_asks DROP COLUMN crewmate_asked_at;\n";
@@ -147,8 +149,12 @@ export const REVERSE_CARD_DRAFTS =
 export const REVERSE_SCHEDULE_NOTES = `${REVERSE_CARD_DRAFTS}DROP TABLE IF EXISTS schedule_notes;\n`;
 /** INF-3108's record of the close controls it gave back, undone: its one table. */
 export const REVERSE_CLOSE_CONTROL_RESTORE = "DROP TABLE IF EXISTS card_close_control_restore;\n";
-/** A crewmate card's declared live reads (the newest card column), undone. */
-export const REVERSE_CARD_LIVE_READS = "ALTER TABLE cards DROP COLUMN live_reads_json;\n";
+/** Undo the revision fields before any earlier migration drops the revision table. */
+export const REVERSE_CARD_WRITER = `ALTER TABLE card_revisions DROP COLUMN model_effort;
+ALTER TABLE card_revisions DROP COLUMN model;
+ALTER TABLE cards DROP COLUMN model_effort;
+`;
+export const REVERSE_CARD_LIVE_READS = `${REVERSE_CARD_WRITER}ALTER TABLE cards DROP COLUMN live_reads_json;\n`;
 /** INF-3898 piece 2's command mark on a card's resolution, with the later card column undone. */
 export const REVERSE_RESOLVED_THROUGH = `${REVERSE_CARD_LIVE_READS}ALTER TABLE cards DROP COLUMN resolved_through;\n`;
 /** INF-3846's put-off kept on a closed card, with the later card column undone. */

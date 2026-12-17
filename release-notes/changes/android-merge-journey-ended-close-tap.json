@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-merge-journey-ended-close-tap",
+      "reason": "The Android emulator journey for merge cards taps an ended card's Close and an answer note's Done only once the button can be pressed, so a card body that draws late cannot leave the tap on a disabled button; it changes only how the Android app is checked."
+    }
+  ]
+}

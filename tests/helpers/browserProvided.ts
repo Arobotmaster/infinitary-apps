@@ -99,6 +99,30 @@ export type GuardCopyCase = {
 /** What the page guard told the host on one click, and the words on Chromium's clipboard after it. */
 export type GuardCopyReading = { case: GuardCopyCase; told: string[]; after: string };
 
+/**
+ * One click on a site's copy button in `pageGuardHolds`: whether the guard
+ * was never held (the crewmate drives), held (the captain holds the browser),
+ * held and released (the captain returned it) or only told to hold by the
+ * page itself (forged), what the button does, and whose
+ * function it calls: the page's own, one from a window the page opened, or
+ * the browser's own copy command kept from before the guard ran.
+ */
+export type GuardHoldCase = {
+  who: "crewmate" | "captain" | "returned" | "forged";
+  action:
+    | {
+        kind: "command";
+        command: "copy" | "cut" | "COPY";
+        selection: "none" | "page" | "field";
+        handler: "none" | "own words";
+      }
+    | { kind: "write"; call: "writeText" | "write" };
+  path: "own" | "opened" | "kept";
+};
+
+/** What the button's call answered on one click, and the words on Chromium's clipboard after it. */
+export type GuardHoldReading = { case: GuardHoldCase; answered: string; after: string };
+
 /** A gesture of the mouse on words in a frame: clicks on their first letter, or a drag across them. */
 export type WordGesture =
   | { selector: string; words: string; clicks: number }
@@ -129,12 +153,15 @@ declare module "vitest/browser" {
     clickWordsInFrame(title: string, selector: string, words: string): Promise<void>;
     wordGesturesInFrame(title: string, gestures: WordGesture[]): Promise<void>;
     clickInFrame(title: string, selector: string, at: { x: number; y: number }): Promise<void>;
+    pressMouseOn(selector: string): Promise<void>;
+    releaseMouse(): Promise<void>;
     clearCookies(): Promise<void>;
     collectGarbage(): Promise<void>;
     seededHome(input?: unknown): Promise<FreshHomeAnswers>;
     layoutReadings(probes: LayoutProbe[]): Promise<LayoutReading[]>;
     firstmateIdleReadings(): Promise<IdleReading[]>;
     pageGuardCopies(held: string, cases: GuardCopyCase[]): Promise<GuardCopyReading[]>;
+    pageGuardHolds(held: string, cases: GuardHoldCase[]): Promise<GuardHoldReading[]>;
     loadReading(): Promise<LoadReading>;
     holdCommandProcess(milliseconds: number): Promise<void>;
     holdBootLine(milliseconds: number): Promise<void>;

@@ -11,11 +11,11 @@ source:
   "#take-back-a-message":
     "582900af3a0f234f"
   "#add-pictures-and-files":
-    "db34374a8b8bda8c"
+    "87bff9dba19626ee"
   "#talk-instead-of-typing":
-    "78d2c6a8f9f154f6"
+    "3adc744187b46873"
   "#answer-it-on-a-card":
-    "82d07dfd17f22414"
+    "677d2fa50dbf1d37"
   "#the-whole-conversation":
     "4b139bdd46dd4da0"
   "#choosing-its-model":
@@ -84,15 +84,25 @@ Imagens vão com a sua mensagem até 25 MB no total, 5 MB cada, e arquivos de te
 O imediato vê as primeiras quatro imagens; um tripulante que ele inicia ou orienta a partir da sua mensagem recebe todas.
 Para outros tipos de arquivo, como um PDF ou um arquivo de texto acima de 5 MB, a caixa adiciona um chip de arquivo (até 25 MB no total) e guarda uma cópia com a sua mensagem; um tripulante iniciado ou orientado a partir da mensagem recebe essa cópia no computador em que estiver rodando. No computador do seu imediato ou em outro computador que executa trabalho, um arquivo acima de 25 MB até 1 GB (ou que não caiba no limite de 25 MB) vira um chip que fica no computador de origem sem copiar nada no envio, e o tripulante o copia sob demanda de onde ele está; em um computador que apenas controla o seu imediato, ele é recusado com um aviso de 25 MB.
 
+Antes de enviar, cada imagem espera na caixa com uma prévia, o nome e o tamanho.
+Deixe o ponteiro parado sobre a prévia, ou chegue até ela com Tab, para ver a imagem maior logo acima da caixa.
+Clique nela ou pressione Enter para abri-la grande: as setas passam pelas outras imagens que esperam, **Remover da mensagem** tira da sua mensagem a que está sendo mostrada, e Esc fecha.
+
+Um texto longo colado ou um arquivo de texto que espera na caixa também abre: clique no nome, ou chegue até ele com Tab e pressione Enter, para ler tudo antes de enviar.
+As linhas e o tamanho aparecem no topo, com **Remover da mensagem**, e Esc fecha; outros arquivos, como um PDF, não abrem a partir da caixa.
+
 ### Falar em vez de digitar {#talk-instead-of-typing}
 
 Pressione ou segure a tecla de ditado para falar.
 A dica na caixa de mensagem diz qual é: “digite, ou pressione/segure o ⌥ direito para falar”.
 No Linux e no Windows, a tecla é o Ctrl direito.
 O que você diz vira texto no seu próprio computador, e você pode editá-lo antes de enviar.
+Você pode falar o quanto precisar: a cada dois minutos, mais ou menos, as palavras até ali entram na mensagem enquanto o Infinitary continua ouvindo. Depois de 20 minutos ele para de ouvir, mantém cada palavra e avisa abaixo da caixa de mensagem; o toque que você quis dar para parar não começa nada novo.
 Para trocar a tecla ou desativar o ditado, use **Ditado** em [Ajustes → Geral](/pt-br/settings/#general).
 
 ### Responder em um cartão {#answer-it-on-a-card}
+
+O cabeçalho de um cartão do seu imediato mostra qual modelo escreveu aquela versão e, quando conhecido, seu nível de raciocínio.
 
 Quando o seu imediato ou um tripulante traz um cartão, responda no próprio cartão.
 O que você digita embaixo de um cartão vai para quem o escreveu.

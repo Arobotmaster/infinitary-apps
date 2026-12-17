@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-sdk-install-retries",
+      "reason": "The Android check's journeys jobs install the emulator's SDK packages themselves before the emulator action, trying a corrupt download again, so a bad download no longer fails a job before its emulator boots; only how the project checks its Android app changes."
+    }
+  ]
+}

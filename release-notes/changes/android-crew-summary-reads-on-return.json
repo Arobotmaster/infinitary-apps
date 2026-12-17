@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "android-crew-summary-reads-on-return",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "On Android a crewmate's summary shows what it is doing as soon as your computer is back",
+      "body": "When your Android phone lost your computer for a moment and found it again, an open crewmate's summary kept showing fewer facts, without what the crewmate is doing now, for up to a second after your computer was back. The summary now reads the task again as soon as your computer is back, as the iPhone's does.",
+      "noPicture": "The fewer facts used to stay for under a second after the computer came back; a still picture of the summary looks the same before and after once they are back.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

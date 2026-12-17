@@ -13,6 +13,7 @@ import type React from "react";
 import { useState } from "react";
 import { Button } from "../design";
 import { messageOf } from "./automationParts";
+import { ProjectFilesLink } from "./ProjectFilesLink";
 import { fileSettingWords, PROJECT_POLICY_WORDS } from "./projectsWords";
 import { ROW_GAP, SettingError } from "./settingRows";
 
@@ -34,7 +35,7 @@ export function FileSettingLine({ repo, setting }: { repo: RepoView; setting: st
   if (!commit) return null;
   return (
     <span data-file-setting={setting} style={{ display: "block", color: "var(--fg-2)" }}>
-      {fileSettingWords(commit)}
+      {fileSettingWords(commit)} <ProjectFilesLink section="settings" />
     </span>
   );
 }

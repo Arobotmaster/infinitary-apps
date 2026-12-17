@@ -4,8 +4,6 @@ import { branchComparePage, forgePlace } from "@shared/forge";
 import type { ForgeProject } from "@shared/forges";
 import type { PresentationDestination } from "@shared/presentationDestination";
 import type { PullReviewer } from "@shared/pullReview";
-import type { NamingRule } from "@shared/runbooks";
-import { requireNamed } from "../../../workspace/naming";
 import type { ForgeApi } from "../../api";
 import type { ForgeComment, ForgePullComment } from "../../forge";
 import {
@@ -26,6 +24,8 @@ import {
   isFullCommitId,
   isSignInForgeFailure,
   type MergeAnswer,
+  type WhichChange,
+  whichOf,
 } from "../../forge";
 import {
   BITBUCKET_PAGE_PARAM,
@@ -79,10 +79,7 @@ import { BitbucketWorkflows } from "./workflows";
  * maintainers'.
  */
 
-export type BitbucketForgeOptions = BitbucketOptions & {
-  /** The active naming runbook's rule, read at each merge; null when none is on. */
-  namingRule?: () => NamingRule | null;
-};
+export type BitbucketForgeOptions = BitbucketOptions;
 
 type Endpoint = {
   branch?: { name?: string };
@@ -364,8 +361,13 @@ export class BitbucketForge implements Forge {
     );
   }
 
-  async changeFor(branch: string): Promise<ForgeChange | null> {
-    const query = `source.branch.name="${branch.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+  async changeFor(branch: string, which?: WhichChange): Promise<ForgeChange | null> {
+    const named = (field: string, value: string) =>
+      `${field}.branch.name="${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+    const query = [
+      named("source", branch),
+      ...(which && "base" in which ? [named("destination", which.base)] : []),
+    ].join(" AND ");
     const listed = await this.read<{ values?: PullRequestJson[] } | null>(
       `${this.repositoryPath()}/pullrequests?state=OPEN&pagelen=50&q=${encodeURIComponent(query)}`,
     );
@@ -375,13 +377,17 @@ export class BitbucketForge implements Forge {
     // Another repository's pull request from a branch of the same name is
     // not this branch's: a contribution's comes from the person's fork,
     // every other from this repository.
-    const open = listed.values.find(
+    const ours = listed.values.filter(
       (request) =>
         request.source?.branch?.name === branch &&
         (request.source?.repository?.full_name === undefined
           ? !this.location.source
           : request.source.repository.full_name.toLowerCase() === from),
     );
+    const open = whichOf(ours, which, (request) => ({
+      number: request.id,
+      base: request.destination?.branch?.name,
+    }));
     return open ? this.changeOf(open) : null;
   }
 
@@ -471,14 +477,9 @@ export class BitbucketForge implements Forge {
         `No merge strategy was read for #${id} on ${this.place}, so nothing was sent.`,
         true,
       );
-    const title = requireNamed(
-      change.title ?? "",
-      // i18n-exempt: names the request in an error served to the crewmate
-      "pull request title",
-      this.options.namingRule?.() ?? null,
-    );
-    // A saved story squashes under its plain summary, never its rendered evidence (INF-228 F2).
-    const body = (change.squashMessage ?? change.body)?.trim() ?? "";
+    const title = change.squashSubject ?? change.title ?? "";
+    // An explicitly empty squash body must not fall back to the public description.
+    const body = change.squashMessage ?? change.body?.trim() ?? "";
     let answer: { status: number; body: unknown; location: string | null };
     // Whether the merge request left: a failure before it (the branch read,
     // the sign-in) sent nothing, and says so (`ForgeError.beforeSend`).

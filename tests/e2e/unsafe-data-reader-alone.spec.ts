@@ -7,6 +7,7 @@ import { type GitHubStub, seedGitHubSignIn, startGitHubStub } from "./githubStub
 import { type LaunchedApp, launchApp } from "./launch";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { promptInput } from "./prompt";
+import { READER_MARKS, savedReport } from "./readerJourney";
 import { unsafeDataReaderAlone } from "./scenarios/unsafeDataReaderAlone";
 
 let launched: LaunchedApp | undefined;
@@ -40,9 +41,12 @@ test("an unsafe data reader with no project runs in an empty folder of its own a
   await input.click();
   await input.fill(`${SPAWN_PROMPT_MARKER} ${UNSAFE_DATA_READER_ALONE_MARKER}`);
   await input.press("Enter");
+  const reader = async () =>
+    (await page.evaluate(() => window.infinitary.tasks.board())).tasks.find((one) =>
+      one.title.includes(UNSAFE_DATA_READER_ALONE_MARKER),
+    );
   const report = async () => {
-    const board = await page.evaluate(() => window.infinitary.tasks.board());
-    const row = board.tasks.find((one) => one.title.includes(UNSAFE_DATA_READER_ALONE_MARKER));
+    const row = await reader();
     if (!row) return "";
     const detail = await page.evaluate((taskId) => window.infinitary.tasks.detail(taskId), row.id);
     return detail?.outcome ?? "";
@@ -51,7 +55,12 @@ test("an unsafe data reader with no project runs in an empty folder of its own a
   const reported = await report();
   const evidence = process.env.INFINITARY_TASK_EVIDENCE_DIR;
   if (evidence) writeFileSync(join(evidence, "unsafe-data-reader-alone-report.txt"), reported);
-  expect(reported).toMatch(/\[\[reader-data fence=[0-9a-f]{16} /);
+  // The record shows the person its words alone; the app keeps them between
+  // reader-data marks for every agent that reads them.
+  expect(reported).not.toMatch(READER_MARKS);
+  expect(savedReport(userDataDir, (await reader())?.id ?? "")).toMatch(
+    /\[\[reader-data fence=[0-9a-f]{16} /,
+  );
   // Its folder holds nothing: the default workspace would show its README.
   expect(reported).toContain("(empty directory)");
   expect(reported).not.toContain("README.md");

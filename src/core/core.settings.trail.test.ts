@@ -223,6 +223,41 @@ describe("the trail a change leaves, driven through the core with no Electron in
     }
   });
 
+  // The captain's ask (INF-13224) turned the crew model names switch into the
+  // crew labels choice; a panel's older switch still changes the same look,
+  // and one step writes one Activity line, never one for each line it moves.
+  it("writes one Activity line for a crew labels step, whichever line made it", async () => {
+    const appearance = await core.dispatch("inf:settings:appearance:get", []);
+    const changes: string[] = [];
+    const detach = core.events.subscribe((channel, payload) => {
+      const event = payload as FmEvent;
+      if (channel === "inf:event" && event.type === "personalized")
+        changes.push(`${event.actor} · ${event.text}`);
+    });
+    const change = createAppTools({
+      dispatch: core.dispatch,
+      actor: () => ({ kind: "firstmate", wake: "captain" }),
+    }).find((tool) => tool.name === "app_change");
+    if (!change) throw new Error("Missing app_change");
+    try {
+      await core.dispatch("inf:settings:appearance:set", [
+        { ...appearance, crewLabels: "off", showCrewModelNames: false },
+      ]);
+      await change.run({
+        action: "crew-model-names",
+        value: { visible: true },
+        evidence: "show the crew labels again",
+      });
+      expect(changes).toEqual([
+        "captain · crew labels off",
+        "firstmate · crew labels show model names",
+      ]);
+    } finally {
+      detach();
+      await core.dispatch("inf:settings:appearance:set", [appearance]);
+    }
+  });
+
   it("settles a run of the captain's steps on one setting into one line and one operation", async () => {
     const appearance = await core.dispatch("inf:settings:appearance:get", []);
     const wash = ACTIONS["window-wash"];
@@ -444,6 +479,69 @@ describe("the trail a change leaves, driven through the core with no Electron in
     await adding;
   }, 20_000);
 
+  // #1325: Settings' Always allow on an MCP server's action wrote "Changed approval for
+  // undefined's undefined", and its Remove wrote "Removed integration undefined". Each
+  // line names the server and the action, and steps on two actions never settle together.
+  it("names the MCP server and action whose approval the captain changed, and the server removed", async () => {
+    const notes = join(scratchDir("catalog-mcp-rule-"), "notes.json");
+    writeFileSync(notes, JSON.stringify({ notes: SAMPLE_NOTES }));
+    const runs = `'${process.execPath}' '${join(process.cwd(), "tests/helpers/mcpStandIn.ts")}' stdio modern '${notes}'`;
+    // Every step lands inside one settle window.
+    const clock = vi.spyOn(core.services.ticker, "now").mockReturnValue(Date.now());
+    const before = new Set(core.services.tasks.list().map((task) => task.id));
+    const operations = () =>
+      core.services.tasks
+        .list()
+        .filter((task) => task.kind === "operation" && !before.has(task.id))
+        // The title is cut to the board's length; the outcome keeps the whole line.
+        .map((task) => task.outcome);
+    const captain = (text: string) =>
+      feedLineFrom({ type: "personalized", actor: "captain", text })?.text;
+    const feed = async () => (await core.dispatch("inf:feed:recent", [])).map((line) => line.text);
+    let id: string | undefined;
+    try {
+      await core.dispatch("inf:integrations:add", [{ name: "Kitchen notes", runs }]);
+      const row = () => {
+        const found = core.services.integrations
+          .view()
+          .integrations.find((entry) => entry.name === "Kitchen notes");
+        if (!found) throw new Error("Missing the Kitchen notes row");
+        return found;
+      };
+      id = row().id;
+      const rule = (action: string, allowed: boolean) =>
+        core.dispatch("inf:integrations:rule", [row().id, action, allowed, row().runsRevision]);
+      await rule("list_notes", true);
+      await rule("add_note", true);
+      expect((await feed()).slice(-3)).toEqual([
+        captain("Added MCP server Kitchen notes"),
+        captain("Changed approval for Kitchen notes's list_notes to Always allowed"),
+        captain("Changed approval for Kitchen notes's add_note to Always allowed"),
+      ]);
+      // add_note back where its run started withdraws its line; list_notes' stays.
+      await rule("add_note", false);
+      expect((await feed()).slice(-2)).toEqual([
+        captain("Added MCP server Kitchen notes"),
+        captain("Changed approval for Kitchen notes's list_notes to Always allowed"),
+      ]);
+      expect(operations()).toEqual([
+        "Added MCP server Kitchen notes",
+        "Changed approval for Kitchen notes's list_notes to Always allowed",
+      ]);
+      await core.dispatch("inf:integrations:remove", [row().id]);
+      id = undefined;
+      expect(operations()).toEqual([
+        "Added MCP server Kitchen notes",
+        "Changed approval for Kitchen notes's list_notes to Always allowed",
+        "Removed integration Kitchen notes",
+      ]);
+      expect((await feed()).at(-1)).toBe(captain("Removed integration Kitchen notes"));
+    } finally {
+      clock.mockRestore();
+      if (id) await core.services.integrations.remove(id);
+    }
+  }, 20_000);
+
   // SCR-523 (INF-1137 friction 10): the captain connected Google and the
   // operation read "undefined sign-in started"; a click names what it signed in to.
   it("names the integration a captain's sign-in click started", async () => {
@@ -471,6 +569,66 @@ describe("the trail a change leaves, driven through the core with no Electron in
     } finally {
       google.mockRestore();
       server.mockRestore();
+    }
+  });
+
+  // INF-12223: the captain can ask the first mate to show a panel only in
+  // some projects, named as a person names them, and Activity says which.
+  it("sets the projects a panel shows in by name or key, refuses an unknown one with the list, and keeps them through a reset", async () => {
+    const old = await core.dispatch("inf:settings:layout:get", []);
+    await core.services.repos.setup({ kind: "init", name: "panel-site" });
+    await core.services.repos.setup({ kind: "init", name: "panel-api" });
+    const listed = await core.dispatch("inf:projects:list", []);
+    const projectOf = (name: string) => {
+      const found = listed.find((project) => project.name === name);
+      if (!found) throw new Error(`no project ${name}`);
+      return found;
+    };
+    const [siteProject, apiProject] = [projectOf("panel-site"), projectOf("panel-api")];
+    const feed: string[] = [];
+    let detach = () => {};
+    const change = createAppTools({
+      dispatch: core.dispatch,
+      actor: () => ({ kind: "firstmate", wake: "captain" }),
+    }).find((t) => t.name === "app_change");
+    if (!change) throw new Error("Missing app_change");
+    const projectsOfTasks = async () =>
+      (await core.dispatch("inf:settings:layout:get", [])).panelProjects?.now;
+    try {
+      detach = core.events.subscribe((channel, payload) => {
+        const event = payload as { type: string; text?: string };
+        if (channel === "inf:event" && event.type === "personalized") feed.push(event.text ?? "");
+      });
+      await change.run({
+        action: "panel",
+        value: { surface: "now", projects: ["Panel-Site", apiProject.key] },
+        evidence: "show tasks only in panel-site and panel-api",
+      });
+      expect(await projectsOfTasks()).toEqual([siteProject.id, apiProject.id]);
+      const refused = await change.run({
+        action: "panel",
+        value: { surface: "now", projects: ["nowhere"] },
+        evidence: "show tasks only in nowhere",
+      });
+      expect(refused.text).toContain('No project "nowhere"');
+      expect(refused.text).toContain(`panel-site (${siteProject.key})`);
+      expect(await projectsOfTasks()).toEqual([siteProject.id, apiProject.id]);
+      // Settings → Panels' Reset to defaults leaves each panel's projects.
+      await change.run({ action: "panel", value: { reset: true }, evidence: "reset my panels" });
+      expect(await projectsOfTasks()).toEqual([siteProject.id, apiProject.id]);
+      await change.run({
+        action: "panel",
+        value: { surface: "now", projects: "all" },
+        evidence: "show tasks in every project again",
+      });
+      expect(await projectsOfTasks()).toBeUndefined();
+      expect(feed.filter((line) => line.startsWith("Tasks"))).toEqual([
+        "Tasks shown only in panel-site, panel-api",
+        "Tasks shown in every project",
+      ]);
+    } finally {
+      detach();
+      await core.dispatch("inf:settings:layout:set", [{ ...old, panelProjects: {} }]);
     }
   });
 });

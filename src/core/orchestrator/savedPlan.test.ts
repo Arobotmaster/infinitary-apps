@@ -164,9 +164,16 @@ describe("the list handed back round-trips unchanged", () => {
       }));
       // A second apart, as notes are: compaction folds whole milliseconds.
       vi.setSystemTime(Date.now() + 1_000);
-      expect(await progress(`List ${n}.`, sent)).toBe(
-        "Noted on your task's timeline, with your plan.",
-      );
+      // The answer counts the list as sent: done items of those not skipped, and
+      // the first current item names the next note (INF-13427).
+      const tidy = (words: string) => words.replace(/\s+/g, " ").trim();
+      const doneCount = sent.filter((item) => item.state === "done").length;
+      const counted = sent.filter((item) => item.state !== "skipped").length;
+      const first = sent.find((item) => item.state === "current");
+      const answer = first
+        ? `Noted on your task's timeline, with your plan: ${doneCount} of ${counted} · ${tidy(first.label)}. When ${tidy(first.label)} finishes, send the whole list again in the same message as your next call.`
+        : "Noted on your task's timeline, with your plan.";
+      expect(await progress(`List ${n}.`, sent)).toBe(answer);
       const before = saved();
       // What the host saved is the list as readPlanItems tidies its spaces.
       expect(before).toEqual(
@@ -180,9 +187,7 @@ describe("the list handed back round-trips unchanged", () => {
       const fromNote = handedBack(await progress(`Still going ${n}.`));
       expect(fromNote).toEqual(before);
       vi.setSystemTime(Date.now() + 1_000);
-      expect(await progress(`Sent back ${n}.`, fromNote)).toBe(
-        "Noted on your task's timeline, with your plan.",
-      );
+      expect(await progress(`Sent back ${n}.`, fromNote)).toBe(answer);
       expect(saved()).toEqual(before);
       if (before?.some((item) => item.state === "current" || item.state === "next")) {
         const fromReport = handedBack(await report(`Report ${n}.`));

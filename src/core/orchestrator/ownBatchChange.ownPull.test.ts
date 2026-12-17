@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { BatchHostForge } from "../../../tests/helpers/batchHost";
-import { BUNDLED_NAMING } from "../../../tests/helpers/namingRunbook";
 import { BRANCH, HEAD, home, STORY, TASK } from "../../../tests/helpers/ownBatchChangeHome";
 import { ForgeError, type ForgePull, presentationCommitMessage } from "../forge";
 import { BATCH_OPEN_WORDS } from "./changePublication";
@@ -120,7 +119,7 @@ describe("a batched change whose story went to a pull request of its own first",
         branch: BRANCH,
         head: HEAD,
         title: STORY.title,
-        body: presentationCommitMessage(STORY, BUNDLED_NAMING),
+        body: presentationCommitMessage(STORY),
       },
     ]);
   });

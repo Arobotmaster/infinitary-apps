@@ -1,8 +1,7 @@
 import type { Card } from "@shared/cards";
 import { describe, expect, it } from "vitest";
-import { setup } from "../../../tests/helpers/cardServiceHarness";
+import { closesAnswerTask, setup } from "../../../tests/helpers/cardServiceHarness";
 import { seedTask } from "../tasks/seedTask";
-import { taskResultResponse } from "./answerTaskResponse";
 import { type AskEnding, askEndingOf } from "./askEnding";
 import type { CardService } from "./cardService";
 
@@ -32,18 +31,10 @@ function fixture() {
     clock.t += 1_000;
   };
   let ending: AskEnding | undefined;
-  // The answer task's close, as `DeclaredCloses.closeAnsweredTask` decides it.
   const cards: CardService = f.make(
     undefined,
     (card, response, action) => ending?.captainResponded(card, response, action),
-    {
-      closeAnsweredTask: (card, action, by) => {
-        const record = card.taskId ? f.tasks.get(card.taskId) : undefined;
-        if (!card.taskId || !taskResultResponse(card, record, action, by)) return false;
-        f.tasks.close(card.taskId, { status: "done", reason: "answered", actor: "captain" });
-        return true;
-      },
-    },
+    { closeAnsweredTask: closesAnswerTask(f.tasks) },
   );
   ending = askEndingOf(f.tasks, cards);
   seedTask(f.tasks, {

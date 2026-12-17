@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "journeys-list-places-journeys",
+      "reason": "Repo rule: the branch check's journeys-list job now also chooses and places the listed journeys through a shared choose-journeys action, and journeys.yml takes that placement instead of checking out and installing again to choose. Internal CI workflow change only; nothing a person using Infinitary sees changes."
+    }
+  ]
+}

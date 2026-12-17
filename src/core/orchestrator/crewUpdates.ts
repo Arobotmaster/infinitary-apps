@@ -84,6 +84,14 @@ type LocalUpdate = {
   saving: Promise<UpdateSaveOutcome>;
 };
 
+/**
+ * How long a computer that refused a turn for a save this Mac does not follow
+ * waits before the turn goes again when it could not be asked to let that
+ * save go (`letGoHeld`): its connection is closing, or it lets the save go by
+ * itself later, and asking again at once would only be refused again.
+ */
+export const HELD_ASK_AGAIN_MS = 10_000;
+
 /** A paused task's timeline line while this computer is updated. */
 const UPDATE_PAUSE_NOTE = "paused while Infinitary is updated";
 
@@ -155,6 +163,12 @@ export class CrewUpdates {
    */
   private readonly releasing = new Map<string, Promise<void>>();
   /**
+   * Computers that refused a turn for a save this Mac does not follow, each
+   * with that save's let-go under way (`letGoHeld`): their lanes wait as for
+   * a computer being updated (`lettingGoThere`) until it is over.
+   */
+  private readonly unfollowed = new Map<string, Promise<void>>();
+  /**
    * This computer's own update while it saves its crew's work and until
    * the copy is replaced or the update is let go (`saveForUpdate`): no
    * turn here starts, and each one running stops where nothing is lost.
@@ -196,6 +210,48 @@ export class CrewUpdates {
     return update ? remoteUpdateWait(update) : undefined;
   }
 
+  /** That computer refused a turn for a save this Mac does not follow, which is being let go (`letGoHeld`). */
+  lettingGoThere(deviceId: string): boolean {
+    return this.unfollowed.has(deviceId);
+  }
+
+  /**
+   * The task's computer refused its turn before its model took it, for a
+   * save there that no pause of this Mac's follows (`StoppedBeforeStartError`
+   * with no pause; docs/helper.md, "Saving its work before an update"): this
+   * Mac's update of it is over, its release went astray or is still on its
+   * way, or this Mac never asked it. The turn ends as a pause whose words go
+   * again, and the computer's lanes wait (`lettingGoThere`) while its save is
+   * let go as for a computer that came back (`letGoReturned`), after any
+   * release still on its way; then they carry on. One that could not be
+   * asked holds them `HELD_ASK_AGAIN_MS` first, so the turn is never sent
+   * again at once to be refused again. While this Mac updates it, its
+   * update's end carries the lanes on instead.
+   */
+  letGoHeld(task: TaskRuntime): void {
+    const deviceId = this.host.machineOf(task.id);
+    task.turn.hold({ unstarted: true, notOpen: true });
+    if (this.updating.has(deviceId) || this.unfollowed.has(deviceId)) return;
+    const letGo: Promise<void> = (async () => {
+      await this.releasing.get(deviceId);
+      if (this.host.disposed() || this.isUpdating(deviceId)) return;
+      const answered = await this.letGoReturned(
+        deviceId,
+        this.options.machines?.saveThere?.(deviceId),
+      );
+      if (!answered && !this.host.disposed() && !this.isUpdating(deviceId))
+        await new Promise<void>((resolve) => setTimeout(resolve, HELD_ASK_AGAIN_MS).unref?.());
+    })()
+      .catch((caught: unknown) => {
+        console.warn("[crew] a computer's save for an update could not be let go:", caught);
+      })
+      .finally(() => {
+        if (this.unfollowed.get(deviceId) === letGo) this.unfollowed.delete(deviceId);
+        if (!this.isUpdating(deviceId)) this.carryOn(deviceId);
+      });
+    this.unfollowed.set(deviceId, letGo);
+  }
+
   /**
    * A computer that saves its own work (`there`) came back in reach: unless
    * this Mac is updating it now, a save there for an update this Mac no
@@ -205,10 +261,11 @@ export class CrewUpdates {
    * never got - so its pause and its lane rows go, as `letGoThere` takes
    * them. That computer names a turn its save stopped until a turn starts
    * in that task there again, even after it restarted or let the save go
-   * by itself, so such a turn keeps both.
+   * by itself, so such a turn keeps both. Answers whether the computer
+   * answered the let-go.
    */
-  async letGoReturned(deviceId: string, there: SaveThere | undefined): Promise<void> {
-    if (this.isUpdating(deviceId)) return;
+  async letGoReturned(deviceId: string, there: SaveThere | undefined): Promise<boolean> {
+    if (this.isUpdating(deviceId)) return false;
     // The answer speaks only for rows written before it was asked: a turn a
     // save's limit cut while it was on its way keeps its own row and carries on.
     const later = new Set<number>();
@@ -222,7 +279,7 @@ export class CrewUpdates {
     } finally {
       stop();
     }
-    if (!answer) return;
+    if (!answer) return false;
     const rowsOf = (taskId: string) =>
       this.options.inbox
         .allFor(taskId)
@@ -251,6 +308,7 @@ export class CrewUpdates {
       const watch = watches.get(taskId);
       if (watch) this.host.restarts.forget(taskId, watch);
     }
+    return true;
   }
 
   /** This computer's own update is saving its crew's work, or saved it and has not replaced the copy. */

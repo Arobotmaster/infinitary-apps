@@ -268,7 +268,7 @@ The record's heading is the task's own title, with its key in mono at the start 
 Start and Continue follow the Mac’s own allowed moves; Steer sends to that crewmate, and Interrupt stops only its current turn.
 The actions sit at the record's foot like a card's footer: Start or Continue last with the accent fill, Interrupt outlined beside it, and above them a capsule message box whose arrow is Steer.
 A closed task remains readable without a message box or actions.
-New cards and answered replies announce themselves while the phone is open, following the Mac’s Notifications switch.
+New cards and answered replies announce themselves while the phone is open; the notice does not read the Mac’s Notifications switch, which covers only computers.
 The notice is a quiet pill at the top of every tab, under the top bar and over the stage beside the landscape sidebar: a mono New card or Reply label in the accent, then the card's title, on the raised surface with a hairline.
 On Home a new card is counted beside the pager instead, in the desktop's badge look (CardStack's accent mono Badge: capitals in the accent on its dim fill, kept 44 points tall to press), and only a reply's pill shows there.
 A press on it shows the first new card in the pager's order, as the desktop's badge does; the chevrons go round past either end and carry the new-card dot on either side (INF-4541).

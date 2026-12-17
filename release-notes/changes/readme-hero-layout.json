@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "readme-hero-layout",
+      "reason": "Documentation only: moves the coding session above the README introduction and updates its caption."
+    }
+  ]
+}

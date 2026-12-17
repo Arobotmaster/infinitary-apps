@@ -63,7 +63,7 @@ You can also join from the other computer: on its first launch, choose **Join by
 ## Control your first mate from another computer
 
 Once a computer has joined, opening Infinitary there shows your first mate.
-The top of the window reads "Controlling your first mate on" and that computer's name.
+The top of the window shows that computer's name after a dot; rest on the dot, or reach it with Tab, to read "Controlling" and that name.
 Your cards, tasks and conversation stay on the computer where your first mate lives.
 
 Each computer keeps its own Appearance, Keyboard and Panels.
@@ -196,9 +196,14 @@ If you know another address for that computer, such as a forwarded port, choose 
 If the new computer answers there, your devices try that address first after the move.
 On a Mac where macOS has not let Infinitary use your local network, the list says so and names where to allow it: System Settings › Privacy & Security › Local Network.
 Your other computers, windows and phones that are connected dial there too, each through its own built-in Tailscale when it is on, and the list names those that reached it; one that could not is named with each address it tried, as a warning, and **Move now** still goes, since you may reach your first mate another way after the move.
+The list also offers **Start the first mate when Mac mini signs in**, with that computer's own name, and it is on unless you clear it.
+When your first mate arrives, Activity says whether it starts at sign-in there; change it later with **Start at login** in Settings → **General** on that computer.
 Once it runs there, that computer can control and run your first mate.
 The computer it left keeps taking work, and keeps **Can control your first mate** and **Can run your first mate** on, unless you turned one of them off to start the move.
-Your [Secrets](/secrets/#when-your-first-mate-moves) go along once you confirm on the computer it leaves, and you sign in again there to your subscriptions.
+It keeps the subscriptions and other sign-ins your first mate had there, so it takes work without asking you to sign in again.
+Your [Secrets](/secrets/#when-your-first-mate-moves) go along once you confirm on the computer it leaves, and you sign in again there only to the subscriptions it lacks.
+What that computer already ran for you becomes your first mate's own: its subscriptions, its other sign-ins and its tasks, so it stays one computer in your list.
+If your first mate moved there on an earlier version, it does the same the first time it starts after an update, and Activity says so once; if it cannot, that computer's row in Settings → **Devices** says so, its work keeps running as before, and your first mate tries again after its next update.
 When the list says a computer lacks the disk space the move needs, **Look for space to free** under that line asks your first mate to look there; its card lists what can go, and nothing is deleted unless you pick it.
 
 ## Keep a copy on another computer

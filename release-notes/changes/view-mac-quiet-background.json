@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "view-mac-quiet-background",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A computer that controls your first mate elsewhere stops starting Infinitary in the background",
+      "body": "When a computer with Start at login on was added to your first mate on another computer while Infinitary was closed there, opening Infinitary there left its start at login in place: a background copy started at each login, found nothing to run and was started again about every ten seconds. Now opening Infinitary there takes that start at login away, and a copy that still starts ends once and takes it away itself.",
+      "noPicture": "Nothing on screen changes: the change is in what runs in the background.",
+      "provenance": { "origin": "change" }
+    },
+    {
+      "id": "prepared-code-kept-across-starts",
+      "kind": "fix",
+      "area": "updates",
+      "title": "Infinitary reuses the code it prepared at its last start",
+      "body": "Every start of the installed app wrote a new folder of prepared code, hundreds of files, and removed the last one, which also set off file indexing. Now one installed version writes that folder once and every later start reads it; an update writes one new folder.",
+      "noPicture": "Nothing on screen changes: the change is in the files Infinitary keeps for itself.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

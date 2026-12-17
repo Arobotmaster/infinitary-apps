@@ -24,6 +24,12 @@ const locationSchema = z.object({
   stalls: z.number().int().nonnegative(),
   stallMs: z.number().int().nonnegative(),
   cpuMs: z.number().int().nonnegative(),
+  /**
+   * Garbage collection time summed from its stalls' `gc` readings, part of
+   * `stallMs` and `cpuMs`, never added to them; absent on a location kept
+   * before it was counted, whose earlier stalls' collections are unknown.
+   */
+  gcMs: z.number().int().nonnegative().optional(),
   longestMs: z.number().int().nonnegative(),
   firstAt: z.string(),
   lastAt: z.string(),
@@ -130,6 +136,7 @@ function addLocation(tally, line) {
       stalls: 0,
       stallMs: 0,
       cpuMs: 0,
+      gcMs: 0,
       longestMs: 0,
       firstAt: line.at,
       lastAt: line.at,
@@ -142,6 +149,7 @@ function addLocation(tally, line) {
   location.stalls += 1;
   location.stallMs += line.wallMs;
   location.cpuMs += line.cpuMs;
+  if (typeof location.gcMs === "number") location.gcMs += line.gc?.ms ?? 0;
   location.longestMs = Math.max(location.longestMs, line.wallMs);
   seen(location, line.at);
   if (line.uncertain === "waited") location.waited += 1;

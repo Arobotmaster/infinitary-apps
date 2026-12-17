@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "hand-over-carries-every-object",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Moving your first mate no longer fills a project's folder with leftover files",
+      "body": "After your first mate moved to a computer that already ran its work, a project's folder there could gain gigabytes of leftover files a day, and some older versions of a task's work could not be brought back. A move now carries all of it. A computer your first mate already moved to is repaired the next time Infinitary starts there, and the leftover files go by themselves once they are two weeks old.",
+      "noPicture": "The fix is in the project's folder on disk; no screen changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -17,7 +17,6 @@ describe("the phone's held notices", () => {
     const hold = new PhoneHold({
       someoneHere: () => here,
       send: ({ kind, cardId, title }) => sent.push({ kind, cardId, title }),
-      switchedOn: () => true,
       words: (card, kind) => ({ kind, cardId: card.id, title: card.title, body: "" }),
       done: withdrawable,
     });

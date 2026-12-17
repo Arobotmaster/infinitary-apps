@@ -28,7 +28,7 @@ import {
  * option, a probability per option and a confidence. It is not a Pi provider:
  * Pi 1.8.0 has no Google decisions call, so the request and the reply are
  * read here, with the rules `JevDecisionModel` keeps: one bounded request, an unrecognised body is `schema` and never an
- * answer, certainty stays inside, and the abstention is withheld from the model.
+ * answer, certainty stays inside, and only questions with explicit abstention serve it as an option.
  *
  * The key is the user's own, placed in `x-goog-api-key` and nowhere else.
  */

@@ -7,7 +7,12 @@ import {
   secretRowReading,
 } from "@shared/secrets";
 import { withoutKept } from "./answersForUse";
-import { runWords, type SecretAllowsWhere, type SecretAsk, secretApprovers } from "./approvalCard";
+import {
+  runWords,
+  type SecretAllowsWhere,
+  type SecretAsk,
+  secretStillWaiting,
+} from "./approvalCard";
 import type { Rule } from "./authority";
 import type { ProtectedSecrets } from "./protected";
 import { SECRET_REQUEST_LIFETIME_MS, type SecretRequests } from "./requests";
@@ -63,11 +68,9 @@ export function answersForRows(context: {
   };
   const stillWaiting = async () => {
     if (rows.some((request) => owner.requests.status(request)?.state === "waiting")) {
-      await say(
-        (await owner.protected.canConfirm())
-          ? words.unconfirmed
-          : words.confirmElsewhere(secretApprovers(owner.protected)),
-      );
+      const message = await secretStillWaiting(owner.protected);
+      if (message) await say(message);
+      else await context.settle();
     } else await context.settle();
   };
   const allow =

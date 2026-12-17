@@ -1,10 +1,12 @@
 import type { CutOffClass } from "@shared/authFailure";
 import type { InvokeRequest, InvokeResponse } from "@shared/ipc";
+import type { BrowserRuleValues } from "@shared/managedPolicy";
 import type { ComputerSignIns, signInPlace } from "@shared/signIns";
 import type { placedTaskFolders, WorkingCopyBase, WorkOrderResponse } from "@shared/work";
 import type { CheckedOut, Unpushed } from "@shared/workCopies";
 import { type ContractChangeName, contractChange } from "../connection/contractChanges";
 import type { JobExit } from "../jobs/jobManager";
+import type { SaveThere } from "../orchestrator/crewUpdates";
 import type { ServedPool } from "../routing/computerPool";
 import type { PersonalVersion } from "../session/personalSet";
 import type { ModelSession, SessionFactories } from "../session/session";
@@ -202,7 +204,7 @@ export type PlacedHost = {
    * longer follows - it restarted, or lost that computer or its release - is
    * let go before anything waiting goes to it (`CrewUpdates.letGoReturned`).
    */
-  letGoUpdate?(machine: string): Promise<void>;
+  letGoUpdate?(machine: string): Promise<unknown>;
 };
 
 /** A read a computer that runs work answered "ask again", and how long it had waited. */
@@ -222,6 +224,12 @@ export type CrewMachines = {
   keepsTaskCommands?(machine: string): boolean;
   /** The task's computer is in reach and caught up, so its lane may go on. */
   ready(machine: string, taskId: string): boolean;
+  /**
+   * The save that computer does itself before its home updates it, while it
+   * is in reach and lists `work-update-saving` (`saveThereFor`); undefined
+   * for any other.
+   */
+  saveThere?(machine: string): SaveThere | undefined;
   /**
    * The bytes that computer's link would add now to an order on `channel` past the frame
    * `orderFrameBytes` gives it under the shortest request id in its shortest spelling (`frameRoom`),
@@ -618,6 +626,8 @@ export type PlacedBrowserSink = {
   privateSiteList?: (taskId: string) => string[];
   /** Whether this Mac's own managed policy turned off the built-in engine, read as a browser there opens. */
   installedOnly?: () => boolean;
+  /** This Mac's own managed policy's browser keys, which a browser there also follows. */
+  browserRules?: () => BrowserRuleValues;
   automaticSignIn?: (
     task: string,
     site: string,

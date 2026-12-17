@@ -112,6 +112,12 @@ export type EmittedCardInput = {
    */
   sinceSeen?: string;
   requiredActions?: RequiredAction[];
+  /**
+   * The ids of a crewmate's steps marked `now` on a card without a merge,
+   * filed at once with cards of their own instead of waiting for an approval
+   * (docs/required-actions.md, "A step the captain needs now").
+   */
+  stepsNow?: string[];
   /** A plan card's parts (docs/task-graph.md, "An approved plan's chain"). */
   planParts?: PlanPart[];
   /** The saved story's after-merge steps (INF-2796); the host's own, never a tool parameter. */
@@ -296,6 +302,8 @@ export function cardRefusalOf(error: unknown): Pick<CardRefusal, "reason" | "why
  */
 export type FollowupInput = {
   title: string;
+  /** At most three words naming it (docs/task-record.md, "A task's short title"). */
+  shortTitle?: string;
   goal: string;
   why: string;
   /** The crewmate's own task cannot finish until this lands. */
@@ -319,6 +327,8 @@ export type FollowupInput = {
  */
 export type StartProgramInput = {
   title?: string;
+  /** The program task's short title, as a follow-up's. */
+  shortTitle?: string;
   goal?: string;
   script?: string;
   args?: unknown;

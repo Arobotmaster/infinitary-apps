@@ -30,5 +30,11 @@
   "planStepAsksAfter": "{need} 물어봐요",
   "planStepAsksAfterAll": "다음이 모두 끝나면 물어봐요:",
   "planStepAsksAtApproval": "이 계획을 승인하면 물어봐요",
+  "planStepAtApproval": "승인하면 물어봐요",
+  "planStepAtApprovalAfterWork": "승인하고 기다리는 작업이 끝나면 물어봐요",
+  "planStepCardUpAfterWork": "기다리는 작업이 끝나면 전용 카드가 표시돼요",
+  "planStepCardUpNow": "전용 카드가 지금 표시돼요",
+  "planStepClosed": "이미 닫혀서 다시 묻지 않아요",
+  "planStepCommand": "실행할 명령",
   "planStepYou": "나"
 }

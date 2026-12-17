@@ -26,6 +26,7 @@ import { KeyedTurns } from "../keyedTurns";
 import { adoptTaskBranch } from "../workspace/adoptTaskBranch";
 import { writeArtifact } from "../workspace/artifacts";
 import { bundleRef, commitOf, sha256Of, takeBundle } from "../workspace/bundles";
+import { changeFileStats } from "../workspace/changeFileStats";
 import { cloneProject } from "../workspace/clone";
 import { copyKeeper } from "../workspace/copyKeeper";
 import { forgeAuthRequired } from "../workspace/forgeAuth";
@@ -143,9 +144,6 @@ export class WorkingCopies {
     this.bundlesDir = join(dataDir, "bundles");
     this.artifactsDir = join(dataDir, "artifacts");
     this.fetchTimeoutMs = options.fetchTimeoutMs ?? FETCH_TIMEOUT_MS;
-    // No naming rule here: the naming runbook lives at the home, and a
-    // commit this computer makes is a kept save the home reads, never a
-    // change it publishes.
     this.workspace = copyKeeper(
       {
         worktreesDir: this.worktreesDir,
@@ -155,7 +153,6 @@ export class WorkingCopies {
       },
       {
         ...(options.pnpm ? { pnpm: options.pnpm } : {}),
-        namingRule: () => null,
         knownHosts: this.knownHosts,
         pool: options.pool ?? {},
         fetchTimeoutMs: this.fetchTimeoutMs,
@@ -486,6 +483,7 @@ export class WorkingCopies {
     workingBranch?: string,
     /** As the order's `since`: the version a reviewer conversation last read. */
     since?: string,
+    fileStats?: true,
   ): Promise<WorkOrderResponse<"inf:working-copy:revision">> {
     const workspace = await this.workspaceOf(task);
     if (!workspace) throw new Error("The source task has no working copy here.");
@@ -502,6 +500,10 @@ export class WorkingCopies {
             freshReading === true,
           )
         : undefined);
+    if (fileStats) {
+      const files = await changeFileStats(workspace.repoDir, base, head, batchBases);
+      return { headSha: head, changedFiles: files.map((f) => f.path), fileStats: files };
+    }
     const from = await this.workspace.builtOnAt(workspace.repoDir, builtOn, head, base);
     const changedFiles = await this.workspace.reviewChangedFiles(
       workspace.repoDir,

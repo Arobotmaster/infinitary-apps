@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-session-changes-split",
+      "reason": "Internal: the phone session's handling of a person's own changes moves to its own file to keep both under the size line; nothing a person sees changes."
+    }
+  ]
+}

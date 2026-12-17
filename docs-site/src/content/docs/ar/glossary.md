@@ -33,7 +33,7 @@ source:
   "#computer-where-your-first-mate-lives":
     "83a7f690d4e71aa8"
   "#controlling":
-    "99168d68de8647f8"
+    "25ff0e7c86001454"
   "#copy-of-your-first-mate":
     "be61dea015d1c5e3"
   "#crews-browser":
@@ -92,6 +92,8 @@ source:
     "d242df58a8ef70b9"
   "#project":
     "7b6ff2df7e14b465"
+  "#project-files":
+    "fbd3d089994fe8b8"
   "#pull-request":
     "72007872944e1c2d"
   "#put-aside":
@@ -224,7 +226,7 @@ description: الكلمات التي يستخدمها Infinitary بمعنى خا
 ### التحكم {#controlling}
 
 ما يفعله حاسوب آخر أضفته ما دام Infinitary مفتوحًا عليه: يعرض نائب القبطان من الحاسوب الذي يقيم عليه.
-يظهر في أعلى نافذته «التحكم في نائب القبطان على» يليه اسم ذلك الحاسوب.
+يظهر في أعلى نافذته اسم ذلك الحاسوب بعد نقطة؛ اترك المؤشر على النقطة، أو اصل إليها بمفتاح Tab، لتقرأ «التحكم في» يليها ذلك الاسم.
 انظر [حواسيبك الأخرى](/ar/your-other-computers/#control-your-first-mate-from-another-computer).
 
 ### نسخة من نائب القبطان {#copy-of-your-first-mate}
@@ -359,6 +361,12 @@ description: الكلمات التي يستخدمها Infinitary بمعنى خا
 ما يعمل عليه الطاقم: مستودع واحد، أو عدة مستودعات مترابطة.
 كل مهمة تنتمي إلى مشروع.
 انظر [المشاريع](/ar/projects/).
+
+### ملفات المشروع {#project-files}
+
+المجلد `.infinitary` في أعلى المستودع، وفيه إعدادات وأتمتة يتشاركها كل من يعمل عليه.
+يقرؤه Infinitary من الفرع الافتراضي، والأتمتة الجديدة منه تنتظر حتى تشغّلها.
+انظر [ملفات المشروع](/ar/project-files/).
 
 ### طلب السحب {#pull-request}
 

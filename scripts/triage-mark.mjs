@@ -42,7 +42,9 @@ export const DISPOSITIONS = Object.freeze({
   duplicate: { add: ["duplicate"], close: "not_planned" },
   "needs-info": { add: [WAITING] },
   accepted: { add: [ACCEPTED] },
-  declined: { add: [], close: "not_planned" },
+  // A declined item was turned down, or its accepted work stopped without
+  // shipping, so it no longer reads as work the project took on.
+  declined: { add: [], remove: [ACCEPTED], close: "not_planned" },
   answered: { add: [], close: "completed" },
   "changes-requested": { add: [WAITING], only: "pull" },
   // The intake round thanks an accepted issue's reporter at its work's first

@@ -1,0 +1,8 @@
+{
+  "policyAsksFirst": "Najpierw pyta",
+  "policyCareBound": "Scalenie lokalne używa staranności „Standardowo”; dla pull requestów nadal obowiązuje „Starannie”.",
+  "policyHelper": "Poproś pierwszego oficera o zmianę tych ustawień dla tego zadania.",
+  "policySourceParent": "Zadanie nadrzędne",
+  "policySourceProject": "Ustawienie projektu",
+  "policySourceTask": "To zadanie"
+}

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "move-starts-at-login",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "A moved first mate starts when its new computer signs in",
+      "body": "Moving your first mate left Start at login off on the computer it moved to, so after a restart there nothing ran until you opened Infinitary. The list you read before a move now offers Start the first mate when that computer signs in, on unless you clear it, for Mac, Linux and Windows alike. When your first mate arrives, Activity says whether it starts there at sign-in.",
+      "picture": {
+        "dark": "move-starts-at-login-dark.webp",
+        "light": "move-starts-at-login-light.webp",
+        "alt": "The list before moving your first mate to Mac mini, with Start the first mate when Mac mini signs in ticked above Move now and Not now."
+      },
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

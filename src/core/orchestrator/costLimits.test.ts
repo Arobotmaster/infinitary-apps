@@ -7,11 +7,12 @@
  * harness (tests/helpers/crewHarness.ts) over a real usage ledger.
  */
 import { DEFAULT_COST_LIMIT } from "@shared/costLimit";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
   fakeCrewTimersEachTest,
   intentOf,
+  reboot,
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
@@ -427,6 +428,56 @@ describe("CostLimits", () => {
     await tick();
     expect(h.supervisor.costLimits.heldBy(part.id)).toBeUndefined();
     expect(h.supervisor.costLimits.limitFor(part)?.limit).toEqual({ usd: 100 });
+    await h.supervisor.disposeAll();
+  });
+
+  // INF-13256 piece 2 (#526): a version whose program closed itself left its
+  // cost card up, every choice refused, and the next launch restores it.
+  it("takes down at launch the cost card and hold a closed task kept, never an open task's", async () => {
+    const h = await heldTask();
+    h.crewmate.stops[0]?.();
+    await tick();
+    h.supervisor.costLimits.clearClosed();
+    expect(h.supervisor.cards.shown(costCardId(h.taskId))).toBeDefined();
+    expect(h.store().hold(h.taskId)).toBeDefined();
+
+    // The close that skipped the card's retirement, as a program's own close did.
+    h.tasks.close(h.taskId, {
+      status: "done",
+      reason: "finished",
+      actor: "host",
+      text: "its script finished",
+    });
+    await h.supervisor.disposeAll();
+    const next = reboot(
+      { paths: h.paths, db: h.db, workspace: h.workspace },
+      vi.fn(async () => fakeCrewmate()),
+      {
+        tasks: h.tasks,
+        cardStore: h.cardStore,
+        inbox: h.inbox,
+        repos: h.repos,
+        costLimits: { store: h.store(), appLimit: () => DEFAULT_COST_LIMIT },
+      },
+    );
+    expect(next.cards.shown(costCardId(h.taskId))).toBeDefined();
+    next.costLimits.clearClosed();
+    expect(next.cards.shown(costCardId(h.taskId))).toBeUndefined();
+    expect(h.cardStore.listOpen().map((card) => card.id)).not.toContain(costCardId(h.taskId));
+    expect(h.store().hold(h.taskId)).toBeUndefined();
+    await next.disposeAll();
+  });
+
+  // INF-13256 piece 3: the cost card has no Decline, so the first mate's
+  // refusal names what answers it from the captain's words instead.
+  it("refuses the first mate's close of a cost card, naming the limit that answers it", async () => {
+    const h = await heldTask();
+    expect(() => h.supervisor.cards.close(costCardId(h.taskId), { kind: "firstmate" })).toThrow(
+      /cost-limit card[\s\S]*update_task cost_limit/,
+    );
+    expect(() => h.supervisor.cards.close(costCardId(h.taskId), { kind: "firstmate" })).not.toThrow(
+      /Decline/,
+    );
     await h.supervisor.disposeAll();
   });
 });

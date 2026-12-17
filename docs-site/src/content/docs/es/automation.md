@@ -13,7 +13,7 @@ source:
   "#pause-change-or-delete":
     "efd7220e4a5e77e2"
   "#automations-from-a-projects-files":
-    "6d32cdeb12e0cfbb"
+    "ae4b4e5a2b0796f5"
   "#when-infinitary-is-closed":
     "75c517d6a88b9a2d"
   "#history":
@@ -112,15 +112,10 @@ Una automatización que se repite y que tu primer oficial crea por su cuenta esp
 ## Automatizaciones desde los archivos de un proyecto {#automations-from-a-projects-files}
 
 Un proyecto puede guardar automatizaciones junto a su código, en una carpeta `.infinitary` en la raíz de su repositorio.
-Cada automatización son dos archivos en `.infinitary/rules`: un archivo `.json` con su nombre y cuándo se ejecuta, y un archivo `.md` con su mensaje.
-Infinitary los lee de la rama predeterminada del proyecto y los muestra en **Configuración → Automatización**, con el archivo y la versión de la que vienen.
-
-- Una automatización nueva desde los archivos de un proyecto empieza como borrador y solo se ejecuta cuando la activas.
-- Para cambiar su nombre, sus horas o su mensaje, cambia sus archivos en la rama predeterminada.
-  **Configuración** los muestra pero no los edita.
-- Un cambio que fusionaste tú mismo se aplica de inmediato.
-  Cualquier otro cambio espera: la automatización muestra **Antes**, **Después** y **Aplicar**, y sigue ejecutando lo que aprobaste hasta que eliges **Aplicar**.
-- Un archivo que Infinitary no puede usar aparece en la página del proyecto en **Configuración → Proyectos**, y la automatización que declara conserva su última versión aplicada.
+Cada automatización son dos archivos en `.infinitary/rules`: un archivo `.json` con su nombre y cuándo se ejecuta, y un archivo `.md` con su indicación.
+Infinitary los lee de la rama predeterminada del proyecto y los muestra aquí como borradores, que solo se ejecutan cuando los activas.
+Para cambiar una, cambia sus archivos: un cambio que no fusionaste tú espera a **Aplicar** en la página de la automatización.
+Consulta [Archivos del proyecto](/es/project-files/#automations) para ver un ejemplo, cada horario y sus límites.
 
 ## Cuando Infinitary está cerrado {#when-infinitary-is-closed}
 

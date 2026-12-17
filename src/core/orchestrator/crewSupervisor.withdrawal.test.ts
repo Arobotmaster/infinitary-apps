@@ -98,7 +98,10 @@ describe("a decision its crewmate withdrew (INF-2828)", () => {
       withdrawn: [{ id: h.cardId, title: TITLE }],
     });
     expect(decisionsOf(h)).toEqual([
-      expect.objectContaining({ by: "crewmate", data: { cardId: h.cardId, action: "closed" } }),
+      expect.objectContaining({
+        by: "crewmate",
+        data: { cardId: h.cardId, action: "closed", how: "author-withdrawal" },
+      }),
     ]);
 
     // The card goes up again and the captain chooses on it: that ending is theirs,

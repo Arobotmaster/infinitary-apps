@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "repeated-wait-reaches-first-mate",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "The first mate hears when a task it started again is still waiting",
+      "body": "When the first mate started a task again within five minutes and it waited the same way as before, for something the task itself does not show such as a computer out of reach, the first mate was not told, so it could believe the task was running. Each such wait now reaches the first mate.",
+      "noPicture": "Nothing on screen changes: only what the first mate is told about a start that waits does.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

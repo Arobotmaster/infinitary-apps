@@ -201,8 +201,9 @@ export function outsideAtStart(choice: UserDataChoice): ResetOutsideKind[] {
 /**
  * The system's own confirmation, after the row's question: only the person at
  * this computer can give it. Where the system has none to ask (an isolated or
- * chosen folder, or no polkit agent), the row's question alone confirms, as
- * only the window's own page reaches the reset.
+ * chosen folder, no polkit agent, or a Windows account found to have no
+ * password), the row's question alone confirms, as only the window's own page
+ * reaches the reset.
  */
 export async function confirmPerson(
   authentication: FreshAuthentication | undefined,

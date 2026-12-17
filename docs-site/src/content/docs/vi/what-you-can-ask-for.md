@@ -7,7 +7,7 @@ source:
   "#a-question-answered":
     "874d102d02fd1a48"
   "#a-plan-before-building":
-    "cf8a5a58fd5cc4fc"
+    "5e49c9f051684600"
   "#research":
     "906ba319089d713f"
   "#a-schedule":
@@ -61,6 +61,8 @@ Xem [Thẻ và quyết định](/vi/cards-and-decisions/).
 Một thủy thủ đọc dự án của bạn và mang kế hoạch đến dưới dạng một thẻ.
 Thủy thủ chỉ hỏi những quyết định thuộc về bạn, và cho biết những gì nó đã tự quyết định.
 Trước khi đưa thẻ lên, thủy thủ đối chiếu kế hoạch với những gì dự án của bạn đã làm, công việc đã xong hoặc đang làm, và các lựa chọn trước đây của bạn, rồi gói những gì nó tìm thấy vào một phần có tên Phù hợp thế nào.
+Mọi thẻ đề xuất bắt đầu, lưu lại hay bỏ qua một thay đổi cũng làm như vậy, và nói rõ khi thay đổi đó không đảo ngược lựa chọn nào trước đây của bạn.
+Thẻ đề xuất nên hay không nên làm một thay đổi sẽ nói ngay cạnh đề xuất của nó vấn đề nghiêm trọng đến đâu, và bạn cùng những người khác sẽ nhận thấy, mất đi hay chịu rủi ro gì nếu làm theo.
 **Duyệt và xây dựng** bắt đầu công việc, và **Lưu và để sau** giữ kế hoạch để làm sau.
 
 Hãy yêu cầu một bản mẫu hoặc một bản phác thảo, và thẻ sẽ chứa một bản xem trước mà bạn có thể thử và điều chỉnh trước khi bất cứ thứ gì được xây dựng.

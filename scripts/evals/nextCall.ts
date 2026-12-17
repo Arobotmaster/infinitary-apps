@@ -9,14 +9,15 @@ import {
   renderAppToolReply,
 } from "../../src/core/axi/appToolCommands.ts";
 import { appCommandForTool, isBridgedAppTool } from "../../src/core/axi/appToolRegistry.ts";
-import { appCommandsNote } from "../../src/core/axi/appToolSwitch.ts";
+import { appCommandsNote, CLAUDE_TASK_COMMAND_DESCRIPTION_LINE, type HeldAppTool } from "../../src/core/axi/appToolSwitch.ts";
 import { appTool, BRIDGED_APP_TOOL_NAMES, type BridgedAppToolName } from "../../src/core/axi/appToolWords.ts";
 import { parseAxiArguments } from "../../src/core/axi/cli.ts";
 import { CREWMATE_TOOLS } from "../../src/core/pi/crewmateTaskTools.ts";
 import type { BoundTool } from "../../src/core/session/tools.ts";
 import { validateToolArgs } from "../../src/core/session/toolArgs.ts";
 import { commandShell } from "./commandShell.ts";
-import { bridgedCommandOf, commandLine, commandSegments, NotPlainCommand, shellQuote, shellWords } from "./commandCalls.ts";
+import { NotPlainCommand } from "../../src/core/axi/commandLine.ts";
+import { bridgedCommandOf, commandLine, commandSegments, shellQuote, shellWords } from "./commandCalls.ts";
 import type { Block, Entry } from "./refusalReplay.ts";
 import { inCommandWords, type ToolArm } from "./toolArm.ts";
 
@@ -233,6 +234,10 @@ export function forkBefore(
       inputSchema: tool.input_schema,
     }));
   const held = recordedTools.map((tool) => tool.name).filter((name) => isBridgedAppTool(name));
+  // The command lines' call templates read the session's own version of each bridged tool.
+  const heldSchemas = recordedTools
+    .filter((tool) => isBridgedAppTool(tool.name))
+    .map((tool) => ({ name: tool.name, description: tool.description, parameters: tool.inputSchema ?? {} }));
   const earlier = calls.filter((call) => call.row < at);
   const rewritten = new Map(
     arm === "commands" ? earlier.map((call) => [call.callId, rewriteCall(call)] as const) : [],
@@ -244,7 +249,7 @@ export function forkBefore(
       ...entry,
       sessionId,
       ...rewriteEntry(entry, arm, rewritten),
-      ...(arm === "commands" ? commandsSnapshot(entry, held) : {}),
+      ...(arm === "commands" ? commandsSnapshot(entry, heldSchemas) : {}),
     }));
   const place = recordedPlace(entries.slice(0, at));
   const owner = appCommandForTool(target.tool)!;
@@ -275,7 +280,7 @@ export function forkBefore(
       required: requiredOf(spec),
     },
     firstUse,
-    system: arm === "commands" ? commandsSystem(system, held) : system,
+    system: arm === "commands" ? commandsSystem(system, heldSchemas) : system,
     tools: arm === "commands" ? recordedTools.filter((tool) => !isBridgedAppTool(tool.name)) : recordedTools,
     held: arm === "commands" ? held : [],
     heldTools: arm === "commands" ? recordedTools.filter((tool) => isBridgedAppTool(tool.name)) : [],
@@ -324,8 +329,8 @@ const ROW_FIELDS = ["sessionId", "cwd", "version", "gitBranch", "userType", "ent
 /**
  * The commands fork with the help its seat would have read written into its history: before the
  * message that first runs each task command, a call of `<command> --help` and the real bridge's
- * answer over the session's own version of its tools, as the switch's prompt line asks of a command
- * before its first use. A command whose help the history already reads gets none. Without these the
+ * answer over the session's own version of its tools, the help a session that reads it at a
+ * command's first use would have. A command whose help the history already reads gets none. Without these the
  * seat reads a history that ran its commands with no help, so its own help read in the fork is one
  * after the command's first use (`nextCallVerdict`). The rows' ids are drawn from the fork's session
  * id, so a case forks the same way every time.
@@ -478,11 +483,10 @@ export function commandAnswer(
   const owner = appCommandForTool(tool);
   if (!owner) throw new Error(`${tool} has no command`);
   const text = result ? resultText(result) : "";
-  const help = [`Run \`${owner.command} ${owner.verb} --help\` for flags and rules`];
   try {
     if (result?.is_error) throw new AxiError(text || "Refused.", "REFUSED");
     return {
-      text: renderAppToolReply(owner.command, owner.verb, { kind: "answer", answer: { text } }, help, {
+      text: renderAppToolReply(owner.command, owner.verb, { kind: "answer", answer: { text } }, [], {
         toolName: tool,
         params,
       }),
@@ -556,16 +560,32 @@ const TOOL_NAMES_RULE = new RegExp(
   "g",
 );
 
+/** The sentence the Claude note's outputs sentence ends with, after which its commands form adds a line. */
+const OUTPUTS_END = "a turn's final text is read as a report only when you made none.";
+
 /**
- * The recorded prompt as the switch serves it: the Claude note's outputs named as commands and its
- * rule for full tool names gone, the tools named in {@link inForkCommandWords}, and the command
- * lines the switch serves.
+ * The Claude note as the switch serves it: its outputs named as commands, followed by the line that
+ * a bash call running only the app's tool commands needs no description, and its rule for full
+ * tool names gone.
  */
-export function commandsSystem(system: string, held: readonly string[]): string {
-  const text = inForkCommandWords(
-    system.replaceAll(TOOLS_OUTPUTS, COMMANDS_OUTPUTS).replace(TOOL_NAMES_RULE, ""),
-  );
-  const note = appCommandsNote(held.map((name) => ({ name })));
+function commandsNote(text: string): string {
+  const start = text.indexOf(TOOLS_OUTPUTS);
+  const end = start < 0 ? -1 : text.indexOf(OUTPUTS_END, start) + OUTPUTS_END.length;
+  const described =
+    start < 0 || end < OUTPUTS_END.length
+      ? text
+      : `${text.slice(0, end)} ${CLAUDE_TASK_COMMAND_DESCRIPTION_LINE}${text.slice(end)}`;
+  return described.replaceAll(TOOLS_OUTPUTS, COMMANDS_OUTPUTS).replace(TOOL_NAMES_RULE, "");
+}
+
+/**
+ * The recorded prompt as the switch serves it: the Claude note in its commands form
+ * ({@link commandsNote}), the tools named in {@link inForkCommandWords}, and the command lines the
+ * switch serves.
+ */
+export function commandsSystem(system: string, held: readonly HeldAppTool[]): string {
+  const text = inForkCommandWords(commandsNote(system));
+  const note = appCommandsNote(held);
   return note ? `${text}\n\n${note}` : text;
 }
 
@@ -576,13 +596,13 @@ export function commandsSystem(system: string, held: readonly string[]): string 
  * the tools prompt and offer every bridged tool. Each prompt part takes {@link commandsSystem}'s
  * words, the last one, the app's, gains the command lines, and the bridged tools leave the list.
  */
-export function commandsSnapshot(entry: Entry, held: readonly string[]): Pick<Entry, "attachment"> | Record<string, never> {
+export function commandsSnapshot(entry: Entry, held: readonly HeldAppTool[]): Pick<Entry, "attachment"> | Record<string, never> {
   const snapshot = entry.attachment;
   if (entry.type !== "attachment" || snapshot?.type !== "prompt_snapshot") return {};
   const parts = snapshot.systemPrompt ?? [];
-  const note = appCommandsNote(held.map((name) => ({ name })));
+  const note = appCommandsNote(held);
   const systemPrompt = parts.map((part, index) => {
-    const text = inForkCommandWords(part.replaceAll(TOOLS_OUTPUTS, COMMANDS_OUTPUTS).replace(TOOL_NAMES_RULE, ""));
+    const text = inForkCommandWords(commandsNote(part));
     return index === parts.length - 1 && note ? `${text}\n\n${note}` : text;
   });
   const tools = snapshot.tools?.filter(

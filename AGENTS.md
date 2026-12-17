@@ -14,6 +14,7 @@ Product vision and interaction model: `.claude/skills/infinitary-design/readme.m
 - **Hide the machinery.** A person meets the first mate and a few settings; the fewer concepts we expose, the better.
 - **Subscriptions run through Pi**; Claude, Antigravity and Cursor (through Grok Build, crew only) are the three exceptions (`docs/principles.md`, `docs/antigravity-client.md`).
 - **The phone apps add no feature the desktop app lacks** unless the captain approves it first (`docs/ios.md`, `docs/android.md`). VoiceOver, TalkBack and other accessibility work there waits until the captain asks.
+- **Phone changes edit both apps together**, or the change story names which needs no edit and why (`docs/principles.md`).
 - **The center crew animation changes on the desktop, iOS and Android apps in the same change.**
 - **Every feature works from the keyboard** (`docs/keyboard.md`, "A new feature").
 - **Reuse the primitives you already have**: read `primitives/README.md` before adding behavior.
@@ -28,7 +29,7 @@ Product vision and interaction model: `.claude/skills/infinitary-design/readme.m
 ## Rules no check will stop you from breaking
 
 - **Signing.** Never package with the release `electron-builder.yml`, and leave `pnpm dev`, `pnpm codesign:local` and `pnpm package:mac` to the person: they sign with this Mac's real material (`docs/local-code-signing.md`, "In a crewmate's working copy").
-- **Sign-ins.** Never let a test or probe start a real Claude sign-in or boot into the real home folders; launch through `tests/e2e/launch.ts` (`docs/e2e-contracts.md`, `docs/claude-client.md`).
+- **Sign-ins.** Never let a test or probe start a real Claude sign-in or boot into the real home folders; launch through `tests/e2e/launch.ts` (`docs/e2e-contracts.md`, `docs/claude-client.md`). Follow the [lab-copy safeguards](docs/testing.md#copying-a-real-record-for-a-lab-run) when using a copy of the real data folder.
 - **Tests.** Weakening, skipping or deleting a test that was there before the change waits for the captain's approval. Never run the full journey suite locally. Never call a test your change edited a flake.
 - **Pictures.** Photograph each changed view before the first edit and again after it, and show each reworded rule's old and new wording side by side (`docs/testing.md`, "Capturing pictures of a change").
 - **Architecture.** It is decided (`docs/architecture.md` §14): if reality contradicts a recorded decision, escalate with `needs-decision` instead of improvising.

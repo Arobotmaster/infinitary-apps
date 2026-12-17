@@ -47,10 +47,11 @@ describe("the journeys a Windows check request names", () => {
     );
   });
 
-  it("leave out the update check's journey, which runs in its own job", () => {
+  it("leave out the update check's journeys, which run in its own job", () => {
     const journeys = checkJourneys();
     expect(journeys).toContain("installed-windows");
     expect(journeys).not.toContain("windows-update");
+    expect(journeys).not.toContain("windows-work-copy");
   });
 });
 

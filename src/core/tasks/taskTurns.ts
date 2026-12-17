@@ -10,6 +10,7 @@ import type { HandoverFile } from "@shared/work";
 import { redactObserveText } from "../observe/redact";
 import type { ConversationLane } from "../orchestrator/repairLane";
 import { capWithOverflow, MESSAGE_EXCERPT_LIMIT } from "../overflow";
+import { formatServedLocalTime } from "../prompts/timeZone";
 import { withoutOutsideWords } from "../storage/outsideDataScrub";
 import type { TaskEventActor } from "../storage/taskEventStore";
 import type { AppUpdateWait, TaskActivity, TaskRecord } from "../storage/taskRecords";
@@ -562,7 +563,7 @@ export class TaskTurns {
       });
       return {
         ok: true as const,
-        text: `Held ${name} until ${new Date(hold.until).toISOString()}: ${reason}. Any turn of it ends the hold; if it is still held at that time, it hears once that its time came. A captain reply it has not answered still brings reminders.`,
+        text: `Held ${name} until ${formatServedLocalTime(hold.until)}: ${reason}. Any turn of it ends the hold; if it is still held at that time, it hears once that its time came. A captain reply it has not answered still brings reminders.`,
       };
     });
     return run();
@@ -607,6 +608,8 @@ export class TaskTurns {
     error: string,
     typed?: TypedFailure,
     retry?: { failures: number; since: number; stuck?: true },
+    /** The server's own reason beside `error`, as `turn_failed` carried it. */
+    serverReason?: string,
   ): void {
     const at = this.writer.now();
     const run = this.writer.write(() => {
@@ -625,6 +628,7 @@ export class TaskTurns {
           ...(typed?.access ? { access: typed.access } : {}),
           ...(typed?.refused ? { refused: typed.refused } : {}),
           ...(typed?.bypassWithheld ? { bypassWithheld: true } : {}),
+          ...(serverReason ? { serverReason } : {}),
           ...(retry ? { retry, feedOnce: providerOutageFold(retry.since) } : {}),
         },
       });

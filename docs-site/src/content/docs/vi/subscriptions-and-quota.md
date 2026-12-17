@@ -9,7 +9,7 @@ source:
   "#more-than-one-claude-subscription":
     "4d8701f23ec98b6f"
   "#your-google-ai-plan-through-antigravity":
-    "0a5175a6617a3ed8"
+    "477c93a7179ac950"
   "#read-your-plans-allowance":
     "1ec09ec4907e7315"
   "#claude-code-access-through-a-hub":
@@ -17,9 +17,11 @@ source:
   "#amazon-bedrock-through-your-organization":
     "7018e53e6dc805ec"
   "#choose-which-account-does-what":
-    "8049cabb52c45143"
+    "6a1e6a723f6a7bfc"
   "#new-models":
     "b1f2cf4c64080fe7"
+  "#crew-speed":
+    "5ecb43eed8fed359"
   "#when-an-allowance-runs-out":
     "16dffff33b0481de"
   "#saved-codex-resets":
@@ -46,6 +48,8 @@ source:
     "10c7499e6c2c21a0"
   "#image-generation":
     "c71828a1d99f3fb1"
+  "#live-voice":
+    "8437309c70e55224"
   "#long-conversations":
     "f756a03c1df3f4c5"
 title: Gói đăng ký và hạn mức
@@ -133,7 +137,7 @@ Mỗi máy tính kết nối một tài khoản Antigravity, tài khoản này p
 Để dùng một tài khoản Google khác, hãy đăng nhập Antigravity CLI bằng tài khoản đó trên máy tính; Infinitary sẽ theo nó.
 Hãy dừng mọi công việc trên Antigravity ở máy tính đó trước, vì Antigravity CLI đang chạy có thể ghi lại tài khoản cũ.
 Nếu bạn đã kết nối nhiều hơn một tài khoản Antigravity trên một máy tính, Infinitary giữ tài khoản đang hoạt động, gỡ các tài khoản khác, xóa các đăng nhập Antigravity mà nó từng lưu và một thẻ sẽ báo điều đó.
-Infinitary hỏi Antigravity xem gói của bạn cung cấp những mô hình Gemini nào khi khởi động, vài giờ một lần và khi bạn mở **Trí tuệ** trong Cài đặt, mà không gửi tin nhắn nào, nên mô hình Google thêm vào gói của bạn sẽ tự xuất hiện.
+Infinitary hỏi Antigravity xem gói của bạn cung cấp những mô hình Gemini nào ngay sau khi bạn đăng nhập, khi khởi động, vài giờ một lần và khi bạn mở **Trí tuệ** trong Cài đặt, mà không gửi tin nhắn nào, nên mô hình Google thêm vào gói của bạn sẽ tự xuất hiện.
 Các mô hình Orchestrator của Antigravity không được đưa vào vì chúng chỉ hoạt động bên trong Antigravity.
 Hạn mức của nó được đọc mỗi năm phút khi đội của bạn làm việc trên đó, và khi bạn mở **Trí tuệ** hoặc nhấn **Làm mới**.
 
@@ -205,6 +209,7 @@ Các cài đặt của tài khoản nằm đầu tiên, mỗi cài đặt có m�
 - **Đang tạm dừng** dừng mọi công việc trên tài khoản này trong lúc công tắc của nó bật.
 - **Dùng cho** đặt những dự án nào được dùng tài khoản này: **Tất cả dự án**, mặc định, hoặc **Dự án đã chọn**, được đánh dấu trong một danh sách mở ra dưới hàng.
   Một tài khoản bị giới hạn cho biết số dự án, chẳng hạn **2 dự án**.
+  Tìm theo tên hoặc mã của dự án, hoặc dùng **Chọn tất cả đang hiện**.
 - **Ngắt kết nối** gỡ tài khoản khỏi Infinitary.
 
 Công việc của một dự án chỉ dùng những tài khoản được đặt **Tất cả dự án** hoặc có liệt kê dự án đó, trên máy tính này và trên các máy tính khác của bạn.
@@ -222,6 +227,19 @@ Một lần kiểm tra không gửi yêu cầu nào, nên không dùng chút h�
 Amazon Bedrock và các kết nối API tùy chỉnh không được kiểm tra theo cách này.
 Để kiểm tra một tài khoản ngay lập tức, mở menu **⋯** của tài khoản và chọn **Kiểm tra mô hình mới**.
 Việc này không dùng hạn mức, và sau đó hàng sẽ ghi **Vừa kiểm tra xong** hoặc lý do lần kiểm tra không chạy được.
+
+## Tốc độ thủy thủ đoàn {#crew-speed}
+
+Các mô hình Codex và Grok có thể giúp thủy thủ đoàn làm việc nhanh hơn với chi phí cao hơn.
+Trong **Mô hình**, chọn một mô hình Codex hoặc Grok, rồi chọn **Tốc độ thủy thủ đoàn** của nó: **Standard**, mặc định, hoặc một tốc độ nhanh hơn.
+Bạn cũng có thể nhờ thuyền phó đổi tốc độ cho một nhiệm vụ.
+Công việc của thủy thủ đoàn và phần tóm tắt cuộc trò chuyện của họ dùng lựa chọn này; thuyền phó và Quyết định vẫn dùng **Standard**.
+
+- **Codex** có **Fast** và **Ultrafast**. Fast dùng gấp 2,5 lần hạn mức của gói hoặc gấp 2 lần tín dụng đã mua, còn Ultrafast gấp 8 hoặc 6 lần.
+- **Grok** có **Fast**, yêu cầu Grok phục vụ ưu tiên trên cùng mô hình. Grok tính gấp đôi giá mỗi token, và với gói đăng ký Grok, nó có thể dùng khoảng gấp 6 lần tín dụng hằng tuần của **Standard** trên Grok 4.5 đến 4.7, và gấp 2 lần trên các mô hình khác.
+
+Mỗi câu trả lời của Grok cho biết tốc độ đã phục vụ, và bảng của mô hình cho biết tốc độ Grok phục vụ gần nhất trong một ngày qua.
+Khi tốc độ đã chọn không có sẵn, nhiệm vụ dùng **Standard** trên cùng mô hình và tài khoản, và giải thích lý do trong Hoạt động của nó.
 
 ## Khi một hạn mức hết {#when-an-allowance-runs-out}
 
@@ -414,6 +432,21 @@ Gói Codex Free không tạo hình ảnh, và khi hạn mức của một gói �
 Thủy thủ đoàn chỉ tạo hình ảnh bằng Grok khi đồng hồ Grok còn hiển thị tín dụng dùng chung.
 Tắt một công tắc thì thủy thủ đoàn không tạo hình ảnh bằng mục đó nữa.
 Tab tới từng công tắc, và Space bật hoặc tắt nó.
+
+## Giọng nói trực tiếp {#live-voice}
+
+Dưới **Trí tuệ**, **Mô hình** kết thúc bằng **Giọng nói trực tiếp**: mô hình mà thuyền phó dùng để nói khi bạn gọi cho thuyền phó.
+Mục này liệt kê mọi mô hình giọng nói trực tiếp mà các đăng nhập của bạn tới được:
+
+- **Grok Voice** hiện khi có một gói đăng ký Grok được kết nối trên máy tính này, và mỗi cuộc gọi tính vào hạn mức của gói.
+- Các mô hình trực tiếp của **Gemini** hiện khi bạn thêm một khóa API Gemini bằng **Thêm khóa Gemini** trong menu của hàng. Infinitary giữ khóa trong [Bí mật](/vi/secrets/) và liệt kê các mô hình trực tiếp mà Google cung cấp cho khóa đó. Google tính phí mỗi cuộc gọi vào tài khoản của khóa.
+
+Chọn **Mô hình giọng nói trực tiếp** trong menu của hàng rồi chọn một mô hình.
+Lần đầu bạn chọn một mô hình của Grok hoặc của Google, một màn hình phê duyệt cho biết một cuộc gọi gửi đi những gì và tốn bao nhiêu, và **Bật** chấp nhận nó.
+Sau đó Infinitary thực hiện một cuộc gọi thử ngắn với những lời cố định, và chỉ giữ mô hình nếu nó vừa nói vừa yêu cầu làm một việc gì đó.
+Nếu cuộc gọi thử thất bại, hàng đó cho biết lý do và giữ mô hình bạn đã có.
+**Tắt cuộc gọi** trong cùng menu sẽ quên lựa chọn.
+Những gì một cuộc gọi sử dụng, theo báo cáo của nhà cung cấp, được tính trong **Sử dụng** như công việc của thủy thủ đoàn.
 
 ## Cuộc trò chuyện dài {#long-conversations}
 

@@ -9,6 +9,12 @@ export const offPanelSchema = z.object({
   by: z.string().nullable(),
   source: removablePanelSourceSchema,
   sharedData: z.literal(true).optional(),
+  /**
+   * An added panel the organization's policy keeps from serving, since it no
+   * longer allows the place it came from (`allowedInstallSources`): listed
+   * with Remove whether or not your panels are on.
+   */
+  blocked: z.literal(true).optional(),
 });
 
 export type OffPanel = z.infer<typeof offPanelSchema>;
@@ -19,7 +25,8 @@ export function sameOffPanel(a: OffPanel, b: OffPanel): boolean {
     a.identity === b.identity &&
     a.title === b.title &&
     a.by === b.by &&
-    a.sharedData === b.sharedData
+    a.sharedData === b.sharedData &&
+    a.blocked === b.blocked
   );
 }
 

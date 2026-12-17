@@ -1,4 +1,7 @@
 {
+  "feedAddRefusedNowhere": "تعذّرت إضافة \"{title}\": لا تسمح سياسة مؤسستك بإضافة أدلة التشغيل واللوحات من أي مكان.",
+  "feedAddRefusedSources": "تعذّرت إضافة \"{title}\": تسمح سياسة مؤسستك بإضافة أدلة التشغيل واللوحات من {entries} فقط.",
+  "feedAddRefusedUnreadable": "تعذّرت إضافة \"{title}\": تعذّرت قراءة أحد مصادر سياسة مؤسستك، لذا لا يمكن إضافة أي دليل تشغيل أو لوحة من أي مكان.",
   "feedAmbientMusicOff": "{who}الموسيقى الهادئة متوقفة، مستوى الصوت {volume}%، النمط {style}",
   "feedAmbientMusicOffThere": "{who}الموسيقى الهادئة متوقفة، مستوى الصوت {volume}%، النمط {style} على {computer}",
   "feedAmbientMusicOn": "{who}الموسيقى الهادئة تعمل، مستوى الصوت {volume}%، النمط {style}",
@@ -47,6 +50,7 @@
   "feedBatchQueuedHost": "{project}: أدخل مستضيف المشروع الدفعة {label} في قائمة انتظار الدمج للفرع الرئيسي. تُدمج هناك بعد نجاح فحوصات القائمة.",
   "feedBatchRetried": "{project}: أُعيد جمع الدفعة {label} وتُشغَّل فحوصاتها مرة أخرى.",
   "feedBatchSentBack": "{project}: أُرجع «{title}» من دفعته: {reason}",
+  "feedBatchStoryTooLong": "{project}: الدفعة {label} مفتوحة دون قصة {titles}، إذ إنها أطول مما يتسع له وصف واحد أو تعليق واحد حيث يُستضاف المشروع، لذا لا تستطيع الدفعة حملها.",
   "feedBatchTrial": "{project}: تشغّل الدفعة {label} فحوصاتها مع التصحيح المعلَن قبل الموافقة على التصحيح. حين يُوافق على التصحيح بهذا الإصدار وتنجح هذه الفحوصات، تُدمج الدفعة كما هي.",
   "feedBatchTrialFailed": "{project}: تبقى الدفعة {label} معلّقة لأن هذه الفحوصات فشلت مع التصحيح المعلَن: {checks}. يصلحه فرد طاقم التصحيح في إصدار جديد.",
   "feedBatchTrialFailedUnnamed": "{project}: تبقى الدفعة {label} معلّقة لأن فحوصاتها فشلت مع التصحيح المعلَن. يصلحه فرد طاقم التصحيح في إصدار جديد.",
@@ -171,6 +175,8 @@
   "feedRunsOnFromHere": "يعمل {name} الآن {where}. تبدأ مهمته التالية هناك؛ والمهمة التي تعمل {here} تنتهي {here}.",
   "feedRunsOnHere": "يعمل {name} الآن على {computer}. تبدأ مهمته التالية {here}.",
   "feedRunsOnThere": "يعمل {name} الآن {where}. تبدأ مهمته التالية هناك؛ والمهمة التي بدأت بالفعل تنتهي حيث بدأت.",
+  "feedServerReason": "{line} · قال الخادم: {reason}",
+  "feedSignedOff": "اختتم فرد الطاقم الإجابة بعد ردّك تحتها",
   "feedStarted": "بدأت",
   "feedStopped": "توقفت",
   "feedTagCheckFinished": {

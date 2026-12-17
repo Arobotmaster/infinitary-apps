@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "reader-words-without-marks",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A reading crewmate's report and follow-ups show without bracketed markers",
+      "body": "When a crewmate that reads words anyone can write, such as a public project's issues, reports, notes its progress or files a follow-up, its tasks now show just its words, on the Mac and on your phone. Before, those words came wrapped in bracketed markers and long reminder sentences meant for your first mate, and a follow-up's Now line showed a reminder instead of why it was filed. Your first mate and crewmates still read its words marked as words from outside.",
+      "picture": {
+        "dark": "reader-words-without-marks-dark.webp",
+        "light": "reader-words-without-marks-light.webp",
+        "alt": "A follow-up filed by a crewmate that reads words anyone can write, open on its Info tab: Why, Goal and Now show only its words about the export button, with no markers or reminder sentences"
+      },
+      "noDocsSite": "The Integrations page's section on a crewmate that reads words anyone can write says its words are marked for your first mate; it never said your screens show the markers.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

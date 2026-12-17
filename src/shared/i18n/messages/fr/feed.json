@@ -1,4 +1,7 @@
 {
+  "feedAddRefusedNowhere": "Impossible d’ajouter « {title} » : la politique de votre organisation n’autorise l’ajout de procédures et de panneaux depuis aucun emplacement.",
+  "feedAddRefusedSources": "Impossible d’ajouter « {title} » : la politique de votre organisation n’autorise l’ajout de procédures et de panneaux que depuis {entries}.",
+  "feedAddRefusedUnreadable": "Impossible d’ajouter « {title} » : une source de la politique de votre organisation est illisible, donc aucune procédure ni aucun panneau ne peut être ajouté depuis où que ce soit.",
   "feedAmbientMusicOff": "{who}musique d’ambiance désactivée, volume {volume} %, style {style}",
   "feedAmbientMusicOffThere": "{who}musique d’ambiance désactivée, volume {volume} %, style {style} sur {computer}",
   "feedAmbientMusicOn": "{who}musique d’ambiance activée, volume {volume} %, style {style}",
@@ -41,6 +44,7 @@
   "feedBatchQueuedHost": "{project} : l’hébergeur du projet a placé {label} dans la file de fusion de la branche principale. Il y sera fusionné une fois les vérifications de la file réussies.",
   "feedBatchRetried": "{project} : {label} a été regroupé de nouveau et ses vérifications s’exécutent de nouveau.",
   "feedBatchSentBack": "{project} : « {title} » a été renvoyée de son lot : {reason}",
+  "feedBatchStoryTooLong": "{project} : {label} est ouvert sans le récit de {titles} : il est plus long que ce que contient une description ou un commentaire là où le projet est hébergé, donc le lot ne peut pas le porter.",
   "feedBatchTrial": "{project} : {label} exécute ses vérifications avec son correctif déclaré, avant l’approbation du correctif. Une fois le correctif approuvé à cette version et ces vérifications réussies, le lot est fusionné tel quel.",
   "feedBatchTrialFailed": "{project} : {label} reste retenu, car ces vérifications ont échoué avec son correctif déclaré : {checks}. L’équipier du correctif le répare dans une nouvelle version.",
   "feedBatchTrialFailedUnnamed": "{project} : {label} reste retenu, car ses vérifications ont échoué avec son correctif déclaré. L’équipier du correctif le répare dans une nouvelle version.",
@@ -159,6 +163,8 @@
   "feedRunsOnFromHere": "{name} s’exécute désormais {where}. Sa prochaine tâche y démarre ; celle en cours {here} se termine {here}.",
   "feedRunsOnHere": "{name} s’exécute désormais sur {computer}. Sa prochaine tâche démarre {here}.",
   "feedRunsOnThere": "{name} s’exécute désormais {where}. Sa prochaine tâche y démarre ; une tâche déjà en cours se termine là où elle a commencé.",
+  "feedServerReason": "{line} · Le serveur a répondu : {reason}",
+  "feedSignedOff": "Son équipier a clos la réponse quand vous y avez répondu",
   "feedStarted": "Démarrée",
   "feedStopped": "Arrêtée",
   "feedTagCheckFinished": {

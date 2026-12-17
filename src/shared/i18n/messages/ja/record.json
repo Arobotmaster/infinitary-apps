@@ -164,6 +164,9 @@
     "other": "{total}件のパートのうち{open}件を待っています"
   },
   "recordPartsOpenGuidance": "{counts}。パートがすべて終了すると、このタスクは自動で終了します。",
+  "recordPartsOpenUnderFinishedGuidance": "{counts}。完了したパートの下：{under}。パートがすべて終了すると、このタスクは自動で終了します。",
+  "recordPartsUnderFinished": "完了したパートの下の作業を待っています",
+  "recordPartsUnderFinishedGuidance": "完了したパートの下：{under}。",
   "recordPersonalNone": "なし（{computer}）",
   "recordPersonalVersion": "{when} のバージョン {version}（{computer}）",
   "recordPolicyParentTask": "親タスク",

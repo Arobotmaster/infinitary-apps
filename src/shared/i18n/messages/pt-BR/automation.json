@@ -1,4 +1,14 @@
 {
+  "automationDaysEveryDay": "Todo dia",
+  "automationDaysFridays": "Às sextas",
+  "automationDaysMondays": "Às segundas",
+  "automationDaysSaturdays": "Aos sábados",
+  "automationDaysSundays": "Aos domingos",
+  "automationDaysThursdays": "Às quintas",
+  "automationDaysTuesdays": "Às terças",
+  "automationDaysWednesdays": "Às quartas",
+  "automationDaysWeekdays": "Em dias úteis",
+  "automationDaysWeekends": "Nos fins de semana",
   "automationEventsSkipped": "Eventos ignorados",
   "automationKeptOffer": "A automação agora responde a “{offer}” com “{choice}”, sem cartão - {rule}",
   "automationLooksFailing": "Toda verificação de novos eventos falha desde {since}, então nada novo chega ao seu imediato. Ela volta a funcionar sozinha assim que uma verificação der certo.",
@@ -26,6 +36,7 @@
     "many": "{count} pausadas",
     "other": "{count} pausadas"
   },
+  "automationPanelUnreadable": "Não é possível ler suas automações agora.",
   "automationPanelUnreadableSummary": "não pode ser lida",
   "automationRunAlsoSkipped": "{count} ignorados",
   "automationRunFound": "Encontrado: {words}",
@@ -37,8 +48,29 @@
   },
   "automationRunSkippedState": "Ignorado",
   "automationScreenedNote": "Não enviado ao seu imediato: o modelo de decisão leu estes eventos como claramente fora da condição Somente se desta automação.",
+  "automationStateCompleted": "Concluída",
+  "automationStateDraft": "Rascunho",
+  "automationStateEnabled": "Em execução",
   "automationStateFailing": "Com falha",
+  "automationStatePaused": "Pausada",
   "automationWaitsFor": "Somente se",
   "automationWaitsForNote": "Seu imediato só age nos eventos que atendem a isto. Enquanto o filtro de eventos estiver ativado nos Ajustes, um evento que claramente não atende a isto não chega ao seu imediato e continua no histórico desta automação.",
-  "automationWaitsForPlaceholder": "Todo evento"
+  "automationWaitsForPlaceholder": "Todo evento",
+  "automationWhenDaily": "Todo dia às {times}",
+  "automationWhenEventUnknown": "Quando algo acontece em uma integração não conectada agora",
+  "automationWhenEveryHour": "A cada hora",
+  "automationWhenEveryHours": {
+    "plural": "count",
+    "one": "A cada {count} hora",
+    "many": "A cada {count} horas",
+    "other": "A cada {count} horas"
+  },
+  "automationWhenEveryMinutes": {
+    "plural": "count",
+    "one": "A cada minuto",
+    "many": "A cada {count} minutos",
+    "other": "A cada {count} minutos"
+  },
+  "automationWhenOnce": "Uma vez, {date}",
+  "automationWhenWeekly": "{days} às {times}"
 }

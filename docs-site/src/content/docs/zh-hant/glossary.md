@@ -33,7 +33,7 @@ source:
   "#computer-where-your-first-mate-lives":
     "83a7f690d4e71aa8"
   "#controlling":
-    "99168d68de8647f8"
+    "25ff0e7c86001454"
   "#copy-of-your-first-mate":
     "be61dea015d1c5e3"
   "#crews-browser":
@@ -92,6 +92,8 @@ source:
     "d242df58a8ef70b9"
   "#project":
     "7b6ff2df7e14b465"
+  "#project-files":
+    "fbd3d089994fe8b8"
   "#pull-request":
     "72007872944e1c2d"
   "#put-aside":
@@ -224,7 +226,7 @@ description: Infinitary 賦予特定意思的詞語，每一個用一兩句話�
 ### 正在控制（Controlling） {#controlling}
 
 你加入的另一台電腦在開著 Infinitary 時做的事：從大副所在的電腦顯示你的大副。
-它的視窗頂端會顯示「控制大副：」和那台電腦的名稱。
+它的視窗頂端會在一個圓點後顯示那台電腦的名稱；把指標停在圓點上，或用 Tab 移到它上面，就能看到「正在控制」和那個名稱。
 請看 [你的其他電腦](/zh-hant/your-other-computers/#control-your-first-mate-from-another-computer)。
 
 ### 大副的副本（Copy of your first mate） {#copy-of-your-first-mate}
@@ -359,6 +361,12 @@ description: Infinitary 賦予特定意思的詞語，每一個用一兩句話�
 你的船員工作的對象：一個存放庫，或幾個彼此相關的存放庫。
 每項任務都屬於一個專案。
 請看 [專案](/zh-hant/projects/)。
+
+### 專案檔案（Project files） {#project-files}
+
+存放庫最上層的 `.infinitary` 資料夾，裡面是參與這個存放庫的每個人共用的設定和自動化。
+Infinitary 從預設分支讀取它，其中的新自動化會等你開啟它。
+請看 [專案檔案](/zh-hant/project-files/)。
 
 ### Pull request {#pull-request}
 

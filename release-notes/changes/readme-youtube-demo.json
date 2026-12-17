@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "readme-youtube-demo",
+      "reason": "Documentation only: replaces the README demo video without changing the app."
+    }
+  ]
+}

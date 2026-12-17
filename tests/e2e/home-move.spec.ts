@@ -18,16 +18,20 @@ import { CONNECTION_PORT } from "../../src/shared/connection";
 import { buildPairingLink, parsePairingLink, splitDialAddress } from "../../src/shared/devices";
 import type { HomeMoved } from "../../src/shared/homeMove";
 import * as m from "../../src/shared/i18n/messages.generated";
+import { CODEX_PROVIDER_ID } from "../../src/shared/providers";
 import { claimedPort } from "../helpers/claimedPort";
 import { scratchDir } from "../helpers/scratchDirs";
 import { writeTailscaleStandIn } from "../helpers/tailscaleStandIn";
+import { seedAccountRegistry, seedAccountRoot, seedAccountStore } from "./accountFixtures";
 import { endCommands } from "./commandRun";
 import { abilitySwitch, BUILDER, openDevices, selectDevice } from "./deviceFixtures";
 import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
 import { type HelperRun, startHelper } from "./helperRun";
 import { appVersion, MACBOOK, moveNow, projectRepository } from "./homeMoveFixtures";
 import { type LaunchedApp, launchApp } from "./launch";
+import { resizeWindow } from "./layout";
 import { heroShot, regionShot } from "./pictures";
+import { activityFrame } from "./rails";
 import { readyAddressRoutes } from "./scenarios/readyAddressRoutes";
 import { pressKey } from "./windowKeys";
 
@@ -43,15 +47,21 @@ import { pressKey } from "./windowKeys";
  * the record in place and starts the first mate there, which this journey
  * does by launching the built app on that folder at the address the work
  * mode gave. The old home's window then opens as a window of the new home
- * with no new link, the computer that runs work follows the new home, and
- * the new home keeps the project the old one kept, cloned with its branches.
+ * with no new link, the work mode that ran there ends once the first mate
+ * took its work over, so the computer is one device (docs/devices.md, "The
+ * work already there"), and the new home keeps the project the old one
+ * kept, cloned with its branches.
  *
  * Promised result: the move ends with the new home at number 2 holding the
  * old record, the old home's process ended and its window controlling the
- * new home, and the work computer in reach of the new home.
+ * new home, and the work mode there ended. While the work mode starts the
+ * first mate, the move panel's start row says so from its answer
+ * (INF-13037's approved plan, part move-start-steps: the start counts
+ * "files checked, the record put in place, project i of n cloned, then the
+ * first mate starting").
  * Data: a scratch home with one project repository with a second branch.
- * Completion signal: the window's Remote control reads in reach, and the
- * work mode reads in reach, both of the new home.
+ * Completion signal: the window's Remote control reads in reach of the new
+ * home, and the work mode's run ended as stopped.
  * Platform prerequisites: none beyond git; it runs on Linux and the Mac.
  * Shared resources: two loopback ports this journey claims.
  */
@@ -64,7 +74,7 @@ test.afterEach(async () => {
   endCommands();
 });
 
-test("the captain moves the live first mate to a computer that runs work: the old home stops and opens as a window of the new one, and the work computer follows", async () => {
+test("the captain moves the live first mate to a computer that runs work: the old home stops and opens as a window of the new one, and the work mode there hands its work over", async () => {
   test.setTimeout(300_000);
   const proDir = scratchDir("infinitary-home-move-pro-");
   const pro = await launchApp({
@@ -92,6 +102,16 @@ test("the captain moves the live first mate to a computer that runs work: the ol
   });
   if (!joined.ok) throw new Error(joined.reason);
   let mini: Promise<LaunchedApp> | null = null;
+  let starting = () => {};
+  const startAsked = new Promise<void>((resolve) => {
+    starting = resolve;
+  });
+  // Start at login on the computer it moves to, off there until the move arrives.
+  let atLogin = false;
+  let releaseStart = () => {};
+  const startHeld = new Promise<void>((resolve) => {
+    releaseStart = resolve;
+  });
   const started = startHelper({
     dataDir,
     say: () => {},
@@ -102,8 +122,11 @@ test("the captain moves the live first mate to a computer that runs work: the ol
     homeFolder: join(miniRoot, "home"),
     // The destination reads a disk with a terabyte free, so its room never depends on the runner's own disk.
     homeMoveFree: () => 1024 ** 4,
-    // The first mate starts there as the app on that folder, at the address the work mode gave.
+    // The first mate starts there as the app on that folder, at the address the work mode gave,
+    // once the journey has read the move panel's start row while it starts.
     startHome: async () => {
+      starting();
+      await startHeld;
       mini = launchApp({
         userDataDir: dirname(dataDir),
         env: {
@@ -113,6 +136,12 @@ test("the captain moves the live first mate to a computer that runs work: the ol
       });
       void mini.then((app) => apps.push(app));
       return true;
+    },
+    homeAtLogin: {
+      get: () => atLogin,
+      set: async (on) => {
+        atLogin = on;
+      },
     },
   });
   if (!started.ok) throw new Error(started.reason);
@@ -133,6 +162,12 @@ test("the captain moves the live first mate to a computer that runs work: the ol
     await expect(ready.getByRole("button", { name: m.settingsDevicesMoveNow() })).toBeEnabled();
     // Nothing blocks: every line is a note.
     await expect(ready.locator('[data-level="blocks"]')).toHaveCount(0);
+    // INF-13729's finding 2, the captain's answer: one choice, on by default.
+    await expect(
+      ready.getByRole("checkbox", {
+        name: m.settingsDevicesMoveStartAtLogin({ device: "Mac mini" }),
+      }),
+    ).toBeChecked();
     // The Ready list as the captain sees it, kept with the run's evidence.
     await regionShot(ready, test.info().outputPath("home-move-ready.png"));
   });
@@ -140,7 +175,26 @@ test("the captain moves the live first mate to a computer that runs work: the ol
   const exited = new Promise<void>((resolve) => pro.app.process().once("exit", () => resolve()));
   await test.step("Move now: the old home stops and its process ends", async () => {
     await pressKey(ready.getByRole("button", { name: m.settingsDevicesMoveNow() }), "Enter");
-    await expect(ready.locator('[role="status"]')).toBeVisible();
+    const panel = ready.locator("[data-home-move-panel]");
+    await expect(panel).toBeVisible();
+    await startAsked;
+    // While Mac mini starts the first mate, the start's row says so from its own answer.
+    const start = panel.locator('li[data-step="start"]');
+    await expect(start).toHaveAttribute("data-state", "now");
+    await expect(start).toHaveAttribute("data-phase", "starting", { timeout: 30_000 });
+    await expect(start).toContainText(m.devicesMoveStepLaunching());
+    // Its segment shows what the destination counted: three of its four steps, no stripe.
+    const segment = panel.locator('[role="progressbar"] [data-step="start"]');
+    await expect(segment).not.toHaveAttribute("data-busy");
+    // The fill the panel set from the step's count, read as the page keeps it: 75% to 99.x%.
+    await expect(segment.locator("i")).toHaveAttribute("style", /width: (7[5-9]|[89]\d)(\.\d+)?%/);
+    expect(Number(await panel.getByRole("progressbar").getAttribute("aria-valuenow"))).toBeLessThan(
+      100,
+    );
+    await regionShot(panel, test.info().outputPath("home-move-starting.png"));
+    // The release note's hero picture pair (docs/release-notes.md, "Hero pictures").
+    await heroShot(pro.app, pro.page, { region: panel, name: "move-start-steps" });
+    releaseStart();
     await exited;
     expect(readHomeNumber(join(miniRoot, "devices"))).toBe(2);
     // The old home kept a window's grant to the new home, at its next number.
@@ -165,6 +219,16 @@ test("the captain moves the live first mate to a computer that runs work: the ol
     expect(branches.split("\n")).toContain("footer");
   });
 
+  // INF-13729's finding 2: the arrival turns Start at login on there, and Activity says so.
+  await test.step("the new home starts at login there, and its Activity says so", async () => {
+    if (!mini) throw new Error("The work mode never started the first mate.");
+    const home = await mini;
+    expect(atLogin).toBe(true);
+    await expect(activityFrame(home.page).locator("[data-feed-row]")).toContainText([
+      m.devicesMovedAtLogin({ from: MACBOOK.INFINITARY_DEVICE_NAME, computer: "Mac mini" }),
+    ]);
+  });
+
   // #341, part 3: "The computer the first mate left keeps Can run on", and Runs turned on
   // elsewhere leaves Can control on there too.
   await test.step("the new home lists the old one with Can run and Can control on", async () => {
@@ -180,7 +244,12 @@ test("the captain moves the live first mate to a computer that runs work: the ol
     expect(named.standbys.map((each) => each.deviceId)).toContain(left?.id);
   });
 
-  await test.step("the old home opens as a window of the new home, and the work computer follows it", async () => {
+  await test.step("the old home opens as a window of the new home, and the work mode there ended", async () => {
+    // The work mode's own run ends once the first mate took its work over.
+    let ended: string | undefined;
+    void started.run.ended.then((how) => {
+      ended = how;
+    });
     const window = await launchApp({
       userDataDir: proDir,
       env: MACBOOK,
@@ -191,7 +260,7 @@ test("the captain moves the live first mate to a computer that runs work: the ol
       "in-reach",
       { timeout: 90_000 },
     );
-    await expect.poll(() => started.run.state().contact, { timeout: 90_000 }).toBe("in-reach");
+    await expect.poll(() => ended, { timeout: 90_000 }).toBe("stopped");
     await openDevices(window.page);
     await expect(window.page.locator('[data-device-row="this-mac"]')).toContainText(
       m.settingsDevicesLivesThere(),
@@ -836,9 +905,12 @@ test("a computer reached only over its built-in Tailscale: the Ready list says i
  * The captain presses Move now; once the record is crossing, the work mode
  * stops, and later starts again on the same folder.
  *
- * Promised result: the move does not fail while Mac mini is gone: the step
- * line says it waits for Mac mini, and once Mac mini is back the copy
- * carries on and the first mate moves there with every file whole.
+ * Promised result: the move does not fail while Mac mini is gone: the move
+ * panel's copy row turns to waiting and its line says it waits for Mac mini,
+ * a Devices tab opened again meanwhile shows the panel as it stands (the
+ * captain: a reopened tab showed a step long finished; INF-13037's plan,
+ * part move-panel), and once Mac mini is back the copy carries on and the
+ * first mate moves there with every file whole.
  * Data: a scratch home with 160 files of 2 MB of random bytes.
  * Completion signal: the old home's process ends and Mac mini holds home
  * number 2 with the record's files.
@@ -906,21 +978,42 @@ test("a destination that drops out part way through the copy: the move waits for
 
   const exited = new Promise<void>((resolve) => pro.app.process().once("exit", () => resolve()));
   const ready = await moveNow(pro.page, joined.grant.deviceId);
-  const status = ready.locator('[role="status"]');
+  const panel = ready.locator("[data-home-move-panel]");
+  const copy = panel.locator('li[data-step="copy"]');
+  const copied = () =>
+    panel
+      .getByRole("progressbar")
+      .locator('[data-step="copy"] > i')
+      .evaluate((fill) => Number.parseFloat((fill as HTMLElement).style.width));
 
   await test.step("Mac mini stops while the record crosses: the move waits for it, saying so", async () => {
-    await expect(status).toContainText(HOME_MOVE_WORDS.copying("Mac mini"), { timeout: 120_000 });
+    await expect(copy).toHaveAttribute("data-state", "now", { timeout: 120_000 });
+    // Earlier steps read done once the copy runs: none stays current behind it.
+    for (const step of ["tasks", "projects", "list"])
+      await expect(panel.locator(`li[data-step="${step}"]`)).toHaveAttribute("data-state", "done");
     // Part of the record has crossed, so carrying on is distinct from starting over.
-    await expect(status).toContainText(/\b[1-9]\d?%/, { timeout: 120_000 });
+    await expect.poll(copied, { timeout: 120_000 }).toBeGreaterThan(0);
     await first.stop();
-    await expect(status).not.toContainText(HOME_MOVE_WORDS.copying("Mac mini"), {
-      timeout: 60_000,
-    });
+    await expect(copy).toHaveAttribute("data-state", "waiting", { timeout: 60_000 });
     await regionShot(ready, test.info().outputPath("home-move-waits.png"));
-    await expect(status).toContainText(HOME_MOVE_WORDS.waitingInCopy("Mac mini"));
+    await expect(panel.locator('[role="status"]')).toContainText(
+      HOME_MOVE_WORDS.waitingInCopy("Mac mini"),
+    );
     await expect(ready.getByRole("button", { name: m.settingsDevicesMoveCancel() })).toBeVisible();
     // The release note's hero picture pair (docs/release-notes.md, "Hero pictures").
     await heroShot(pro.app, pro.page, { region: ready, name: "home-move-picks-up" });
+  });
+
+  await test.step("Devices opened again while it waits: the panel shows where the move stands", async () => {
+    const share = await panel.getByRole("progressbar").getAttribute("aria-valuenow");
+    await pro.page.getByRole("tab", { name: "Projects", exact: true }).click();
+    await expect(panel).toHaveCount(0);
+    await pro.page.getByRole("tab", { name: "Devices", exact: true }).click();
+    await selectDevice(pro.page, joined.grant.deviceId);
+    await expect(copy).toHaveAttribute("data-state", "waiting");
+    expect(
+      Number(await panel.getByRole("progressbar").getAttribute("aria-valuenow")),
+    ).toBeGreaterThanOrEqual(Number(share));
   });
 
   await test.step("Mac mini starts again: the copy carries on and the first mate moves there", async () => {
@@ -1044,5 +1137,83 @@ test("a computer short of space for the move offers Look for space to free, whic
     await openReady();
     await expect(look).toHaveCount(0);
     await regionShot(ready, test.info().outputPath("home-move-look-off.png"));
+  });
+});
+
+// INF-13003's finding 1: a first mate moved onto a computer with none of its sign-ins stopped
+// answering for nine hours. The Ready list says so before Move now and offers each sign-in there.
+test("a computer with none of the first mate's sign-ins: the Ready list warns that the first mate stops answering there, and its button lands on that computer's sign-ins", async () => {
+  test.setTimeout(240_000);
+  const proDir = scratchDir("infinitary-home-move-sign-ins-");
+  const codex = {
+    id: "acct-codex-home",
+    providerId: CODEX_PROVIDER_ID,
+    kind: "subscription_oauth",
+    label: "Codex",
+    enabled: true,
+    createdAt: Date.now(),
+  };
+  seedAccountRoot(proDir);
+  seedAccountStore(proDir, CODEX_PROVIDER_ID, codex.id);
+  seedAccountRegistry(proDir, [codex]);
+  const pro = await launchApp({ userDataDir: proDir, env: MACBOOK });
+  apps.push(pro);
+  const port = await claimedPort();
+  const miniRoot = scratchDir("infinitary-home-move-sign-ins-mini-");
+  const dataDir = join(miniRoot, "work");
+  const invite = await pro.page.evaluate(() => window.infinitary.devices.invite({ kind: "work" }));
+  const joined = await joinHome({
+    text: invite.link,
+    dataDir,
+    io: { say: () => {}, ask: async () => "yes" },
+    device: { name: "Mac mini", user: BUILDER },
+    timeoutMs: 5_000,
+  });
+  if (!joined.ok) throw new Error(joined.reason);
+  const started = startHelper({
+    dataDir,
+    say: () => {},
+    retryMs: [50],
+    log: () => {},
+    appVersion: appVersion(),
+    homeFolder: join(miniRoot, "home"),
+    homeMoveFree: () => 1024 ** 4,
+    homeFirewall: async () => null,
+    homeAddresses: () => [`127.0.0.1:${port}`],
+    startHome: async () => false,
+  });
+  if (!started.ok) throw new Error(started.reason);
+  runs.push(started.run);
+  await expect
+    .poll(() => started.run.state().contact, { timeout: FIRST_CONTACT_TIMEOUT_MS })
+    .toBe("in-reach");
+  const deviceId = joined.grant.deviceId;
+  const ready = pro.page.locator(`[data-home-move="${deviceId}"]`);
+  const line = ready.locator('[data-gap="sign-ins"]');
+  const signIn = line.getByRole("button", {
+    name: m.settingsDevicesStandbySignInThere({ name: "Codex" }),
+  });
+
+  await test.step("the sign-in line warns before Move now and offers the sign-in there", async () => {
+    await resizeWindow(pro.app, pro.page, { width: 1200, height: 800 });
+    await openDevices(pro.page);
+    await selectDevice(pro.page, deviceId);
+    await pressKey(abilitySwitch(pro.page, deviceId, "runs"), "Space");
+    await expect(ready.getByRole("button", { name: m.settingsDevicesMoveNow() })).toBeEnabled({
+      timeout: 30_000,
+    });
+    await expect(line).toHaveAttribute("data-tone", "warn");
+    await expect(line).toContainText(HOME_MOVE_WORDS.firstMateStops("Mac mini", ["Codex"]));
+    await expect(signIn).toBeVisible();
+    await pro.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await regionShot(ready, test.info().outputPath("home-move-sign-ins.png"));
+  });
+
+  await test.step("the button opens Settings on Mac mini's own sign-ins, keeping the Codex sign-in for when it answers", async () => {
+    // Out of reach, the sign-in waits rather than starting a real one on this computer.
+    await started.run.stop();
+    await pressKey(signIn, "Enter");
+    const group = pro.page.locator(`[data-account-group="${deviceId}"]`);
+    await expect(group.locator("[data-arrival-wait]")).toBeVisible({ timeout: 30_000 });
   });
 });

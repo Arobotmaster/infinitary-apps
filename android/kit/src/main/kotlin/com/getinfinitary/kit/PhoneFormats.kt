@@ -53,7 +53,7 @@ object PhoneFormats {
     val locale: Locale get() = Locale.getDefault()
 
     /** A language named in itself, as the system settings list it: `English`, `日本語`, `العربية`. */
-    fun languageName(tag: String = locale.toLanguageTag()): String {
+    fun languageName(tag: String): String {
         val own = Locale.forLanguageTag(tag)
         val name = own.getDisplayName(own)
         return if (name.isEmpty()) tag else name.replaceFirstChar { it.titlecase(own) }
@@ -95,9 +95,9 @@ object PhoneFormats {
 
     /**
      * Items joined as one list (`formatList`, src/shared/i18n/format.ts): `a, b and c` in English, as the Mac has always
-     * written them, and the app language's own form otherwise, which the words' source owns.
+     * written them, and the app language's own form otherwise, which the words' source owns; `or` joins choices: `a, b or c`.
      */
-    fun list(items: List<String>): String = PhoneWords.list(items)
+    fun list(items: List<String>, or: Boolean = false): String = PhoneWords.list(items, or)
 
     /** The time of day: `3:12 PM`. */
     fun time(at: Double, zone: ZoneId = ZoneId.systemDefault()): String =
@@ -136,6 +136,6 @@ object PhoneFormats {
 
     private fun instant(at: Double): Instant = Instant.ofEpochMilli(at.roundToLong())
 
-    private fun sameDay(a: Double, b: Double, zone: ZoneId): Boolean =
+    fun sameDay(a: Double, b: Double, zone: ZoneId): Boolean =
         instant(a).atZone(zone).toLocalDate() == instant(b).atZone(zone).toLocalDate()
 }

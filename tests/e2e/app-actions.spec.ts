@@ -59,14 +59,12 @@ test("captain clicks and Firstmate catalog changes share persisted settings and 
       )
       .toBe(42);
     await waitForFirstmateIdle(page);
-    await ask("crew-model-names", { visible: false });
+    await ask("crew-labels", { label: "key" });
     await expect
       .poll(() =>
-        page.evaluate(
-          async () => (await window.infinitary.settings.getAppearance()).showCrewModelNames,
-        ),
+        page.evaluate(async () => (await window.infinitary.settings.getAppearance()).crewLabels),
       )
-      .toBe(false);
+      .toBe("key");
     await waitForFirstmateIdle(page);
     await ask("projects-folder", { path: "~/catalog-projects" });
     await expect
@@ -81,10 +79,9 @@ test("captain clicks and Firstmate catalog changes share persisted settings and 
     if (THIS_DESKTOP.material) {
       await expect(page.getByRole("slider", { name: "Window wash" })).toHaveValue("42");
     }
-    await expect(settingRow(page, "crew-model-names").getByRole("switch")).toHaveAttribute(
-      "aria-checked",
-      "false",
-    );
+    await expect(
+      settingRow(page, "crew-labels").getByRole("radio", { name: "Task key", exact: true }),
+    ).toBeChecked();
     await page.screenshot({
       path: test.info().outputPath("after-settings.png"),
       animations: "disabled",

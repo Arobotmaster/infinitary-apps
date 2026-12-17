@@ -33,7 +33,7 @@ source:
   "#computer-where-your-first-mate-lives":
     "83a7f690d4e71aa8"
   "#controlling":
-    "99168d68de8647f8"
+    "25ff0e7c86001454"
   "#copy-of-your-first-mate":
     "be61dea015d1c5e3"
   "#crews-browser":
@@ -92,6 +92,8 @@ source:
     "d242df58a8ef70b9"
   "#project":
     "7b6ff2df7e14b465"
+  "#project-files":
+    "fbd3d089994fe8b8"
   "#pull-request":
     "72007872944e1c2d"
   "#put-aside":
@@ -224,7 +226,7 @@ Mac에서는 ⌘K, Linux와 Windows에서는 Ctrl+K를 누르세요.
 ### 제어 중 {#controlling}
 
 추가한 다른 컴퓨터에서 Infinitary가 열려 있는 동안 하는 일로, 일등항해사가 있는 컴퓨터의 일등항해사를 보여 줘요.
-그 창 맨 위에 "일등항해사 제어 중:"과 그 컴퓨터의 이름이 보여요.
+그 창 맨 위에 점 뒤로 그 컴퓨터의 이름이 보여요. 점 위에 포인터를 올려 두거나 Tab으로 점에 가면 그 이름과 "제어 중"이 보여요.
 [다른 컴퓨터](/ko/your-other-computers/#control-your-first-mate-from-another-computer)를 보세요.
 
 ### 일등항해사의 사본 {#copy-of-your-first-mate}
@@ -359,6 +361,12 @@ GitHub, Gmail, MCP 서버처럼 프로젝트 밖에 있는 것과의 연결로, 
 선원들이 일하는 대상으로, 저장소 하나이거나 한 묶음을 이루는 저장소 여러 개예요.
 모든 작업은 프로젝트에 속해요.
 [프로젝트](/ko/projects/)를 보세요.
+
+### 프로젝트 파일 {#project-files}
+
+저장소 맨 위의 `.infinitary` 폴더로, 그 저장소에서 일하는 모두가 함께 쓰는 설정과 자동화가 들어 있어요.
+Infinitary는 이 폴더를 기본 브랜치에서 읽고, 여기서 온 새 자동화는 여러분이 켤 때까지 기다려요.
+[프로젝트 파일](/ko/project-files/)을 보세요.
 
 ### 끌어오기 요청 {#pull-request}
 

@@ -66,8 +66,11 @@ jobs:
     # Every part of the Android lane, journeys included, at the resolved source; the upload waits for all of it.
     name: Requested Play upload · Android checks
     uses: ./.github/workflows/android.yml
+    # GitHub starts no job of a called workflow that asks for more than this grant, even one its condition skips:
+    # android.yml's replace-older-request job, which a call skips, asks for actions: write.
     permissions:
       contents: read
+      actions: write
     with:
       trigger: Requested Play upload
       ref: ${{ needs.resolve.outputs.source_commit }}
@@ -112,6 +115,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
         with:
           cache-read-only: true
+      # The same patience as android.yml's Gradle jobs, for the same reason: Gradle asks Maven Central again for a
+      # file main's cache recorded missing once a day has passed, and stops reading a repository after three refusals.
+      - &retries
+        name: Give a refused download minutes to recover
+        env:
+          MAX_TENTATIVES: 7
+          INITIAL_BACKOFF_MS: 5000
+        run: |
+          home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$home"
+          printf 'systemProp.org.gradle.internal.repository.%s\n' \
+            "max.tentatives=$MAX_TENTATIVES" "initial.backoff=$INITIAL_BACKOFF_MS" >> "$home/gradle.properties"
+      # Restored from main or built before the upload key exists; the bundle links it for every ABI.
+      - uses: ./.github/actions/android-tailscale
       - name: Lay out the upload key
         env:
           UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
@@ -193,10 +210,19 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/android-release.ts tag
 
+  play-pictures:
+    needs: resolve
+    if: needs.resolve.outputs.mode == 'closed' || needs.resolve.outputs.mode == 'production'
+    name: Requested Play move · Play listing pictures
+    uses: ./.github/workflows/android-play-pictures.yml
+    with:
+      ref: ${{ needs.resolve.outputs.source_commit }}
+      trigger: Requested Play move
+
   move:
     # scripts/phone-order.ts reads this job, in a run titled "to production", as the build Play offers people.
     name: Requested Play move · Publish the listing and move the build
-    needs: resolve
+    needs: [resolve, play-pictures]
     if: needs.resolve.outputs.mode == 'closed' || needs.resolve.outputs.mode == 'production'
     environment: android-release
     runs-on: ubuntu-24.04
@@ -222,6 +248,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
         with:
           cache-read-only: true
+      - *retries
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: play-store-listing
+          path: packaging/play-store/listings
       - name: Check the listing
         run: node scripts/android-release.ts check-listing packaging/play-store --move
       # Gradle Play Publisher reads a listing only from the app's src/main/play folder, which git ignores.
@@ -231,6 +262,9 @@ jobs:
           rm -rf app/src/main/play
           mkdir -p app/src/main/play
           cp -R ../packaging/play-store/listings app/src/main/play/listings
+          # The Android Publisher API has no foldable slot; keep those PNGs in the Console staging artifact.
+          find app/src/main/play/listings -type d -name foldable-screenshots -prune -exec rm -r {} +
+          find app/src/main/play/listings -path '*/graphics/*' -name '*.txt' -delete
           ./gradlew --stacktrace :app:publishListing
       - name: Move the build
         env:

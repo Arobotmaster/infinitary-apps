@@ -33,6 +33,7 @@ import {
   type SessionFactory,
   type SessionSpec,
 } from "../session/session";
+import { mergingClose } from "../storage/changeProjection";
 import { INBOX_ATTEMPT_MAX, type InboxRow } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
@@ -209,7 +210,7 @@ export class CrewSessions {
     if (this.core.options.runbooks) {
       const served = this.core.options.runbooks.crew(
         this.core.briefs.runbookFacts(task.id, briefed.procedure, binding.backend),
-        crewServing(policy),
+        crewServing(policy, this.core.options.computerPolicyOf?.(task.id)),
       );
       servedRunbooks = runbooksUnder(served.served, policy);
       Object.assign(briefed, {
@@ -701,6 +702,7 @@ export class CrewSessions {
             from: movedFrom,
             changed: "computer",
             to: this.core.moves.computerName(this.core.moves.computerOf(record)),
+            ...(moved?.joined ? { joined: true as const } : {}),
             ...(moved?.away
               ? {
                   leftBehind: {
@@ -1370,12 +1372,14 @@ export class CrewSessions {
       // After the purge and straight to the Firstmate: the task is closed,
       // so a triage wake would be set aside unread (WI-2), and a terminal
       // failure is the captain's to hear.
+      const merged = mergingClose(this.core.options.tasks.get(task.id)?.closedReason);
       this.core.hooks().notifyOp(
         {
           facts: {
             kind: "task-failed",
             task: { id: task.id, title: task.title },
             error: capWithOverflow(error ?? "unknown error", "task-failed"),
+            ...(merged ? { merged: true as const } : {}),
           },
         },
         "agent",

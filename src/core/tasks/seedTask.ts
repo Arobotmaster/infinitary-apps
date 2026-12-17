@@ -29,6 +29,8 @@ export type LegacyTaskStatus =
 export type TaskSeed = {
   id: string;
   title: string;
+  /** Its author's short title (docs/task-record.md, "A task's short title"). */
+  shortTitle?: string;
   prompt?: string;
   kind?: TaskKind;
   repoId?: string | null;
@@ -68,6 +70,7 @@ export function seedTask(tasks: TaskService, seed: TaskSeed): TaskRecord {
     id: seed.id,
     kind: seed.kind ?? "work",
     title: seed.title,
+    ...(seed.shortTitle ? { shortTitle: seed.shortTitle } : {}),
     prompt: seed.prompt ?? "",
     repoId: seed.repoId ?? null,
     ...(seed.parentId ? { parentId: seed.parentId } : {}),

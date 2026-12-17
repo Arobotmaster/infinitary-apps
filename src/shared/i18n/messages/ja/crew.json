@@ -1,7 +1,7 @@
 {
   "crewAPart": "パート",
   "crewFirstmateLabel": "一等航海士 - {state}",
-  "crewModelNames": "乗組員のモデル名",
+  "crewLabels": "乗組員のラベル",
   "crewNextComputers": "次のコンピューター",
   "crewNextProjects": "次のプロジェクト",
   "crewOrbitLabel": "乗組員 - {working}人が作業中、{idle}人が待機中",

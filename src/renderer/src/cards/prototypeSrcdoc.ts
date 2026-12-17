@@ -106,6 +106,44 @@ export const CARD_MEASURE_STYLE = `
 `;
 
 /**
+ * A box a table in the body's own flow may sit in: one that carries no style
+ * and no class but the design system's panel and type classes, so its width
+ * is its parent's and never its content's, as a flex row's, a grid's or a
+ * cell's may be.
+ */
+const TABLE_FLOW_BOX =
+  ":is(section, article, aside, div, details, ul, ol, li, dl, dd, figure, blockquote, fieldset, form):not([class]:not(.inf-panel, .inf-muted, .inf-mono), [style])";
+/**
+ * A body with no sheet of its own: a preview's sheet lays out its own tables.
+ * Change bars' anchors ride the only sheet another body carries, and a
+ * preview never takes bars.
+ */
+const TABLE_BODY = "body:is(:not(:has(style)), :has(> [data-inf-bars]))";
+/** A table in the body's own flow, at most five boxes deep, and neither hidden nor styled by its author. */
+const FLOW_TABLE = `:is(${Array.from({ length: 6 }, (_, depth) =>
+  [TABLE_BODY, ...Array<string>(depth).fill(TABLE_FLOW_BOX)].join(" > "),
+).join(", ")}) > table:not([hidden], [style])`;
+
+/**
+ * A table wider than its card scrolls sideways inside its own box: the
+ * card's frame never scrolls sideways, so it would cut the table off
+ * (docs/card-authoring.md, "Styling"). A table box cannot scroll, so the
+ * table becomes a block, and the browser wraps its rows in one table inside
+ * it, columns still lined up. An empty caption as wide as the block keeps a
+ * table that fits spanning the block, as its `width: 100%` did.
+ * The caption reads that width from the block as a size container, and a
+ * size container is sized without its content: inside a box sized by its
+ * content, a flex row's item or a cell, the table would be no width at all.
+ * So only a table in the body's own flow (FLOW_TABLE) takes this, and any
+ * other keeps a table's layout. Nothing here weighs, so an author's or a
+ * theme's rule wins, such as one that hides the table.
+ */
+export const CARD_TABLE_STYLE = `
+  :where(${FLOW_TABLE}) { display: block; overflow-x: auto; container-type: inline-size; }
+  :where(${FLOW_TABLE})::before { content: ""; display: table-caption; inline-size: 100cqi; }
+`;
+
+/**
  * The widest a maximized card lets a picture group, a table or code grow
  * (INF-10197's approved plan, question 4, Widen).
  */
@@ -141,7 +179,10 @@ export const MAXIMIZED_PICTURE_HEIGHT_PX = 720;
  * review: boxes stay whole). Tables, code and pictures take their own width up
  * to MAXIMIZED_WIDEST_PX, a table never narrower than a Full card so it reads
  * no narrower than on the stage, and a drawing the width `capFigures` gives
- * it, each centered on the column. A table with a fixed layout, such as a
+ * it, each centered on the column. A table wider than that scrolls sideways
+ * in its box (CARD_TABLE_STYLE); a table that breaks out sizes to its own
+ * width, which a size container cannot read, so its caption holds the Full
+ * card's width instead. A table with a fixed layout, such as a
  * story's Before and After, needs a definite width to keep its columns even,
  * so it takes the whole room; a picture in any table cell stands as tall as
  * one on its own.
@@ -180,6 +221,10 @@ export const CARD_MAXIMIZED_STYLE = `
   ${FLOW} > table { min-width: min(${CARD_SIZES.full}px, var(--inf-breakout)); }
   ${FLOW} > table:is([style*="table-layout:fixed"], [style*="table-layout: fixed"]) {
     width: var(--inf-breakout);
+  }
+  ${FLOW} > table:not([hidden], [style]) { container-type: normal; }
+  ${FLOW} > table:not([hidden], [style])::before {
+    inline-size: min(${CARD_SIZES.full}px, var(--inf-breakout));
   }
   ${FLOW} > .inf-pictures { width: var(--inf-breakout); justify-content: center; ${BREAKOUT} }
   ${READING} .inf-pictures > figcaption { max-width: 66ch; margin-inline: auto; padding-inline-end: 0; }
@@ -274,7 +319,7 @@ let cardStyle: string | undefined;
 
 /** The design system's stylesheet and the card's measure; a body's own `<style>` rides its markup. */
 export function cardStylesheet(): string {
-  cardStyle ??= `${frameStylesheet()}\n${CARD_MEASURE_STYLE}\n${CARD_CHANGES_STYLE}\n${CARD_INSET_STYLE}\n${AFTER_MERGE_STYLE}\n${REVISION_HIGHLIGHT_STYLE}\n${CARD_MAXIMIZED_STYLE}`;
+  cardStyle ??= `${frameStylesheet()}\n${CARD_MEASURE_STYLE}\n${CARD_TABLE_STYLE}\n${CARD_CHANGES_STYLE}\n${CARD_INSET_STYLE}\n${AFTER_MERGE_STYLE}\n${REVISION_HIGHLIGHT_STYLE}\n${CARD_MAXIMIZED_STYLE}`;
   return cardStyle;
 }
 

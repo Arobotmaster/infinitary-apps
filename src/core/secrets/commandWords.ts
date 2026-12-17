@@ -1,4 +1,4 @@
-import type { UseCheck, UseCheckProblem } from "./requests";
+import type { InjectAnswer, UseCheck, UseCheckProblem, UseReceipt } from "./requests";
 
 /** The one command name, shared by its launcher, help and a granted task's instructions. */
 export const SECRETS_COMMAND = "infinitary-secrets-axi";
@@ -73,10 +73,40 @@ export const SECRETS_CHECK_WORDS = {
   refused: `Nothing was asked: this request did not pass its checks. Run \`${SECRETS_COMMAND} check\` with the same --env and program to see which one, then inject again with a new --id.`,
 } as const;
 
+// i18n-exempt: served to the asking agent, which reads English
+const KEEP_FILES =
+  "name an absolute output folder as an argument and have the script write its files there.";
+
+/**
+ * Where a run's files go (docs/secrets.md, "Files a run saves"): said before
+ * the run, while its asker can still name an output folder, and after it, by
+ * number alone.
+ */
+export const SECRETS_FILES_WORDS = {
+  // i18n-exempt: served to the asking agent, which reads English
+  check: `The script and file arguments run from private copies, and their folder is removed when the run ends, with every file saved beside them. To keep files, ${KEEP_FILES}`,
+  // i18n-exempt: served to the asking agent, which reads English
+  waiting: `If this run saves files beside its script, cancel it and inject it again with that folder and a new --id.`,
+  // i18n-exempt: served to the asking agent, which reads English
+  removed: (files: number) =>
+    `${files === 1 ? "1 file the run left in its private folder was" : `${files} files the run left in its private folder were`} removed when it ended. To keep files, ${KEEP_FILES}`,
+} as const;
+
 export function checkWords(check: UseCheck): string {
-  return "problem" in check
-    ? SECRETS_CHECK_WORDS.problem[check.problem]
-    : SECRETS_CHECK_WORDS.decision[check.decision];
+  if ("problem" in check) return SECRETS_CHECK_WORDS.problem[check.problem];
+  const words = SECRETS_CHECK_WORDS.decision[check.decision];
+  return check.privateCopy && check.decision !== "never"
+    ? `${words} ${SECRETS_FILES_WORDS.check}`
+    : words;
+}
+
+/** What a receipt says beside its state; nothing when the state says it all. */
+export function receiptWords(receipt: InjectAnswer | UseReceipt): string | undefined {
+  if (receipt.filesRemoved) return SECRETS_FILES_WORDS.removed(receipt.filesRemoved);
+  if (!("privateCopy" in receipt) || !receipt.privateCopy) return undefined;
+  return receipt.state === "waiting"
+    ? `${SECRETS_FILES_WORDS.check} ${SECRETS_FILES_WORDS.waiting}`
+    : SECRETS_FILES_WORDS.check;
 }
 
 /**

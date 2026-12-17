@@ -11,11 +11,11 @@ source:
   "#take-back-a-message":
     "582900af3a0f234f"
   "#add-pictures-and-files":
-    "db34374a8b8bda8c"
+    "87bff9dba19626ee"
   "#talk-instead-of-typing":
-    "78d2c6a8f9f154f6"
+    "3adc744187b46873"
   "#answer-it-on-a-card":
-    "82d07dfd17f22414"
+    "677d2fa50dbf1d37"
   "#the-whole-conversation":
     "4b139bdd46dd4da0"
   "#choosing-its-model":
@@ -84,15 +84,25 @@ Kéo tệp vào ô tin nhắn, hoặc nhấn **Thêm tệp**.
 Thuyền phó xem bốn ảnh đầu tiên; một thủy thủ được thuyền phó khởi động hoặc điều hướng từ tin nhắn của bạn sẽ nhận mọi ảnh.
 Với các loại tệp khác, chẳng hạn PDF, hoặc một tệp văn bản lớn hơn 5 MB, ô sẽ thêm một chip tệp (tổng cộng tối đa 25 MB) và giữ một bản sao cùng tin nhắn của bạn; một thủy thủ được khởi động hoặc điều hướng từ tin nhắn sẽ nhận bản sao đó trên bất kỳ máy tính nào thủy thủ chạy. Trên máy tính của thuyền phó hoặc một máy tính khác chạy công việc, một tệp lớn hơn 25 MB đến 1 GB (hoặc một tệp không vừa ngân sách lưu giữ 25 MB) sẽ thành một chip nằm lại trên máy tính của nó mà không sao chép gì khi gửi, và thủy thủ sẽ sao chép tệp đó khi cần từ nơi tệp nằm; trên một máy tính chỉ điều khiển thuyền phó, tệp đó bị từ chối kèm thông báo về giới hạn 25 MB.
 
+Trước khi gửi, mỗi ảnh chờ trong ô kèm ảnh xem trước, tên và kích thước.
+Để con trỏ yên trên ảnh xem trước, hoặc nhấn Tab để đến đó, là thấy ảnh lớn hơn ngay phía trên ô.
+Nhấp vào hoặc nhấn Enter để mở lớn: các phím mũi tên chuyển qua những ảnh đang chờ khác, **Gỡ khỏi tin nhắn** bỏ ảnh đang xem khỏi tin nhắn của bạn, và Esc đóng lại.
+
+Một đoạn dán dài hoặc tệp văn bản đang chờ trong ô cũng mở được: nhấp vào tên của nó, hoặc nhấn Tab để đến đó rồi nhấn Enter, để đọc toàn bộ trước khi gửi.
+Số dòng và kích thước hiện ở trên cùng, cạnh **Gỡ khỏi tin nhắn**, và Esc đóng lại; các tệp khác, chẳng hạn PDF, không mở được từ ô.
+
 ### Nói thay vì gõ {#talk-instead-of-typing}
 
 Nhấn hoặc giữ phím đọc chính tả để nói.
 Gợi ý trong ô tin nhắn nêu tên phím đó: “nhập chữ, hoặc nhấn giữ phím ⌥ phải để nói”.
 Trên Linux và Windows, phím đó là Ctrl phải.
 Những gì bạn nói được chuyển thành chữ ngay trên máy tính của bạn, và bạn có thể sửa trước khi gửi.
+Bạn có thể nói lâu bao nhiêu tùy ý: khoảng mỗi hai phút, những lời đã nói được đưa vào tin nhắn trong khi Infinitary vẫn tiếp tục nghe. Sau 20 phút, nó ngừng nghe, giữ lại mọi lời và báo điều đó dưới ô tin nhắn; lần nhấn phím bạn định dùng để dừng sẽ không bắt đầu gì mới.
 Để đổi phím, hoặc tắt đọc chính tả, hãy dùng **Đọc chính tả** trong [Cài đặt → Chung](/vi/settings/#general).
 
 ### Trả lời trên thẻ {#answer-it-on-a-card}
+
+Đầu thẻ do thuyền phó viết cho biết mô hình nào đã viết phiên bản đó và mức suy luận nếu xác định được.
 
 Khi thuyền phó hoặc một thủy thủ mang đến một thẻ, hãy trả lời ngay trên thẻ đó.
 Những gì bạn gõ dưới một thẻ sẽ đến người đã viết thẻ.

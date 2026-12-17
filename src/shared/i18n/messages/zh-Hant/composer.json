@@ -11,9 +11,13 @@
     "plural": "count",
     "other": "{count} 行"
   },
+  "composerPictureOpen": "開啟 {name}",
+  "composerPicturePeekHint": "按一下或按 Enter 開啟",
   "composerPictureTooBig": "該圖片太大，未新增。每張圖片最大 {max} MB。",
   "composerPicturesBudget": "一則訊息的圖片合計最多 {max} MB。",
+  "composerPicturesNotSent": "尚未傳送的圖片",
   "composerReplacesLast": "取代你的上一則訊息",
+  "composerTextNotSent": "尚未傳送的文字",
   "composerTextTooBig": "該文字太大，未新增。貼上的文字最大 {max} MB。",
   "composerTooLargeForHome": "這則訊息太長，無法一次傳送到另一台電腦。請少附一些圖片或縮短檔案，或者更新那邊的 Infinitary。",
   "composerTooLongShorten": "太長了，無法傳送。請先縮短。",

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-crewmate-card-checks",
+      "reason": "Internal: the completion card's checks gate moves to its own file to keep crewmateCards.ts under the size warning line; the app is unchanged."
+    }
+  ]
+}

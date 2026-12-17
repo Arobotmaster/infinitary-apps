@@ -3,6 +3,7 @@
 <!--
   An administrator's policy for Infinitary on a Mac: https://docs.getinfinitary.com/manage-in-your-organization/
   Each key set to true turns its part of Infinitary off. Remove a key, or set it to false, to leave that part on.
+  restrictLoopbackMcp limits an MCP server on this Mac to localhost or 127.0.0.1 with a port from 1024 to 65535.
   allowedApprovalModes lists the crew's approval modes a person may pick: full, auto and ask. Remove it to allow all three.
   autoReview holds your organization's rules for the automatic reviewer; replace the example rules with your own.
 -->
@@ -32,6 +33,14 @@
 			<key>disableDiagnostics</key>
 			<true/>
 			<key>disableUsageConnection</key>
+			<true/>
+			<key>restrictLoopbackMcp</key>
+			<true/>
+			<key>disablePersonalResources</key>
+			<true/>
+			<key>disableClaudePluginSkills</key>
+			<true/>
+			<key>disableRepositorySkills</key>
 			<true/>
 			<!-- Remote access by kind: to allow only some kinds of remote connection, delete disableRemoteAccess above, this line and the line that ends this note, then list the kinds to allow: phones, computer-windows, work-computers or this-computer-users.
 			<key>allowRemoteAccess</key>
@@ -89,6 +98,49 @@
 			<key>allowManagedHooksOnly</key>
 			<true/>
 			End of the organization hooks note. -->
+			<!-- MCP servers: to allow only some MCP servers and block some of their tools, delete this line and the line that ends this note, then replace the example entries with your own. Each entry names a server by serverUrl, where * stands for any run of characters, or by serverCommand, the program and its arguments.
+			<key>allowedMcpServers</key>
+			<array>
+				<dict>
+					<key>serverUrl</key>
+					<string>https://mcp.slack.com/mcp</string>
+				</dict>
+				<dict>
+					<key>serverUrl</key>
+					<string>https://*mcp.googleapis.com/*</string>
+				</dict>
+				<dict>
+					<key>serverUrl</key>
+					<string>https://mcp.notion.com/*</string>
+				</dict>
+				<dict>
+					<key>serverCommand</key>
+					<array>
+						<string>npx</string>
+						<string>-y</string>
+						<string>@modelcontextprotocol/server-memory</string>
+					</array>
+				</dict>
+			</array>
+			<key>deniedMcpTools</key>
+			<array>
+				<dict>
+					<key>serverUrl</key>
+					<string>https://mcp.notion.com/*</string>
+					<key>tools</key>
+					<array>
+						<string>delete_*</string>
+					</array>
+				</dict>
+			</array>
+			End of the MCP servers note. -->
+			<!-- Install sources: to let the first mate add runbooks and panels only from places you choose, delete this line and the line that ends this note, then list your own places: folder:<path>, git:<host>/<path> or npm:<@scope> with an optional registry address after a space.
+			<key>allowedInstallSources</key>
+			<array>
+				<string>git:github.com/example-org</string>
+				<string>npm:@example-org</string>
+			</array>
+			End of the install sources note. -->
 			<!-- Policy address: to serve the policy from your own HTTPS address, delete this line and the line that ends this note, then put in your address and your own public key.
 			<key>policyAddress</key>
 			<string>https://policy.example.com/infinitary/policy.json</string>

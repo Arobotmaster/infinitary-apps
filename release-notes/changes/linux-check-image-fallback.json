@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "linux-check-image-fallback",
+      "reason": "The Linux package checks pull each container's system image from another registry that serves the same image when Docker Hub refuses, so a Docker Hub outage no longer fails a release's package checks; only how the project checks its Linux packages changes."
+    }
+  ]
+}

@@ -175,6 +175,8 @@ export type DispatchOptions = {
  * `CrewCore`.
  */
 export class CrewStarts {
+  /** Starts on different computers can overlap before either has recorded its branch. */
+  private readonly startingBranches = new Map<string, string>();
   /** Dispatches running now, by task, so a sweep never starts the same row twice at once. */
   private readonly dispatching = new Map<string, Promise<boolean | undefined>>();
   /**
@@ -363,12 +365,15 @@ export class CrewStarts {
     title: string,
   ): TaskBranchStem {
     return {
-      stem: taskBranchStem({
-        id: taskId,
-        key: record?.key || taskId,
-        title: record?.title ?? title,
-        written: record?.shape?.branch,
-      }),
+      ...(record?.shape?.branch
+        ? { name: record.shape.branch }
+        : {
+            stem: taskBranchStem({
+              id: taskId,
+              key: record?.key || taskId,
+              title: record?.title ?? title,
+            }),
+          }),
       savedByAnother: (branch) =>
         this.core.options.tasks.starts.branchSavedByAnother(record?.repoId ?? null, branch, taskId),
     };
@@ -467,7 +472,24 @@ export class CrewStarts {
     let step: StartStep = "checks";
     // Whether the working copy begins at its branch_from source (the brief says so).
     let fromSource = false;
+    const exact =
+      !record?.branch && !live && !inPlace && !readerFolder ? record?.shape?.branch : undefined;
+    const claim = exact && `${spec.repoId ?? ""}\0${exact}`;
     try {
+      if (claim && exact) {
+        if (this.startingBranches.has(claim))
+          throw new Error(
+            `Another task is starting on ${exact}. Give this task another branch name.`,
+          );
+        if (
+          record?.shape?.into === exact ||
+          (spec.repoId && this.core.options.repos.get(spec.repoId)?.workingBranch === exact)
+        )
+          throw new Error(
+            `${exact} is the branch work goes into. Give this task another branch name.`,
+          );
+        this.startingBranches.set(claim, taskId);
+      }
       if (record && deliverableOf(record) === "change") {
         const pending = await this.core.options.prepareContribution?.(taskId);
         if (pending) throw new Error(pending);
@@ -992,6 +1014,8 @@ export class CrewStarts {
       // A review held for its sign-in is queued: nobody waits on it to fail.
       if (forge && spec.fresh) return { taskId, crewmate: "queued" };
       throw new StartFailure(reason ?? message, { cause: caught });
+    } finally {
+      if (claim && this.startingBranches.get(claim) === taskId) this.startingBranches.delete(claim);
     }
     this.lostAt.delete(taskId);
     this.spent.started(taskId);
@@ -1216,6 +1240,7 @@ export class CrewStarts {
     const gate = record.gate;
     // A start the first mate asked for, which its answer already named.
     const asked = options.requested?.behind === true && options.requested.by !== "captain";
+    if (options.requested) this.settle.beginAttempt(taskId);
     const blockers = this.core.options.tasks.graph.blockers(taskId);
     try {
       await this.classifyQueued(record);
@@ -1297,7 +1322,7 @@ export class CrewStarts {
           waiting?.wait ??
           this.core.options.tasks.get(taskId)?.shape?.placement_wait ??
           UNCOMPARED_WAIT;
-        this.core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait.words);
+        this.core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait);
         this.core.placement.sayAutomaticWait(record, wait);
         // No computer runs a system it requires, which no room or reading
         // changes: the first mate hears it at once, once (INF-720).
@@ -1374,11 +1399,11 @@ export class CrewStarts {
       const named = shape.override_model_id?.trim();
       if (routed && named && !this.core.placement.servesNamed(named, target, routed)) {
         if (heldForUseOn(this.core, record, routed, ignoreAsk)) return;
-        const wait = { kind: "model", words: placementNamedModelWait(named) } as const;
-        this.core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait.words);
+        const wait = placementNamedModelWait(named);
+        this.core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait);
         // This attempt cleared Automatic's saved wait; the earlier record says if it was said.
         if (record.shape?.placement_wait?.words === wait.words)
-          this.core.options.tasks.placement.setPlacementWait(taskId, record.shape.placement_wait);
+          this.core.options.tasks.placement.setPlacementWait(taskId, wait);
         else this.core.placement.sayAutomaticWait(record, wait);
         this.core
           .hooks()
@@ -1541,19 +1566,19 @@ export class CrewStarts {
       if (!this.spent.failed(taskId, caught))
         this.core.routeCrewEvent(
           taskId,
-          {
-            facts: {
-              kind: "queued-start-failed",
+          this.settle.failedWake(
+            {
               task: { id: taskId, title: record?.title ?? originalTitle },
               error: capWithOverflow(
                 options.requested?.behind ? startFailureReason(caught) : message,
                 "queue-start-failure",
               ),
-              ...(options.requested?.by === "captain" ? { by: "captain" as const } : {}),
-              ...(options.requested?.behind ? { asked: true as const } : {}),
-              ...(asked && current?.status === "open" ? { open: true as const } : {}),
+              ...(options.requested?.by === "captain" ? { by: "captain" } : {}),
+              ...(options.requested?.behind ? { asked: true } : {}),
+              ...(asked && current?.status === "open" ? { open: true } : {}),
             },
-          },
+            caught,
+          ),
           "agent",
         );
       this.core.facts.broadcastCrewCounts();

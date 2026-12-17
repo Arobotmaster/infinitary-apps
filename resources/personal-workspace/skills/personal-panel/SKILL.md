@@ -164,7 +164,7 @@ throws. Values are read-only and typed in `infinitary-env.d.ts` (`PanelReadValue
 module has no reads.
 
 `settings.current` reads the captain's app settings a panel may show, by name: declare it in `reads`, then call `reads.subscribe("settings.current", { names: ["ambient-music", "theme"] }, listener)`.
-Each name delivers its value (`PanelSettingValues`): `ambient-music` is `{ on, paused, style, volume }`, `theme` is `{ theme }`, and `font`, `window-wash`, `window-size`, `crew-model-names`, `notifications`, `cost-limit`, `summary-point`, `personal-resources` and `panels-switch` read the same way.
+Each name delivers its value (`PanelSettingValues`): `ambient-music` is `{ on, paused, style, volume }`, `theme` is `{ theme }`, and `font`, `window-wash`, `window-size`, `crew-model-names`, `crew-labels`, `notifications`, `cost-limit`, `summary-point`, `personal-resources` and `panels-switch` read the same way.
 Any other setting is unreadable: settings that name projects, computers, accounts or sign-ins never reach a panel.
 Naming one does not throw: the host refuses the read, the panel's console logs the refusal, and the listener is never called.
 Only an undeclared read throws at the call.
@@ -480,6 +480,16 @@ files - his layout, his panels switched off - never move, hide or remove his
 other panels. Report in plain words that the panel is built but not on his
 rail, and why, with `waiting_on_captain`, so the task waits for him instead of
 closing as done.
+
+When the captain's words ask for the panel about one project or several, it
+shows only in those, and the first mate sets that with its panel action once
+you have placed it: put the panel's id, the projects as the captain's words name
+them and those words in your report's `needs_firstmate`. Your note then says the
+panel shows while the project filter at the top of the window is on those
+projects or on All projects, and that Projects on its row in Settings →
+Panels changes it. Take the projects only from the captain's words, never from
+what the panel shows; when they name none, the panel shows in every project and
+your note says nothing about projects.
 
 ## What is refused
 

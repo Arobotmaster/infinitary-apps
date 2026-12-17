@@ -757,10 +757,12 @@ function cardFrameSpec(
     ...(props.onAsking ? { onAsking: (asking) => props.onAsking?.(asking === true) } : {}),
     // The body's own Enter or Shift+Enter on a question moved its focus: the
     // card brings that question into view, or past the last one goes on
-    // to the card's buttons.
+    // to the card's buttons. The body's script can post the same message,
+    // so going on to the buttons, where the next Enter presses the default,
+    // counts only from a frame that holds focus.
     onQuestioned: (where) => {
       if (!admitted()) return;
-      if (landed(frameRef.current, where) === "end") props.onQuestionEnd?.();
+      if (landed(frameRef.current, where) === "end") fromCaptain(() => props.onQuestionEnd?.());
     },
     ...(props.links
       ? {

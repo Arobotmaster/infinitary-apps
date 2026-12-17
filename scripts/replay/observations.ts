@@ -26,6 +26,7 @@ import {
   overrideHoldsFrom,
   parseClearLabels,
   parseEffectLabels,
+  parseStakesLabels,
   parsePrLinkLabels,
   parseSectionLabels,
   parseTaskWordLabels,
@@ -40,6 +41,7 @@ export class CardObserver {
   private clearLabelMap: Map<string, boolean> | null = null;
   private prLinkLabelMap: Map<string, boolean> | null = null;
   private effectLabelMap: Map<string, boolean> | null = null;
+  private stakesLabelMap: Map<string, boolean> | null = null;
   private sectionLabelMap: Map<string, boolean> | null = null;
   private taskWordLabelMap: Map<string, boolean> | null = null;
 
@@ -51,6 +53,7 @@ export class CardObserver {
     this.clearLabelMap = text === null ? new Map() : parseClearLabels(text);
     this.prLinkLabelMap = text === null ? new Map() : parsePrLinkLabels(text);
     this.effectLabelMap = text === null ? new Map() : parseEffectLabels(text);
+    this.stakesLabelMap = text === null ? new Map() : parseStakesLabels(text);
     this.sectionLabelMap = text === null ? new Map() : parseSectionLabels(text);
     this.taskWordLabelMap = text === null ? new Map() : parseTaskWordLabels(text);
   }
@@ -71,6 +74,12 @@ export class CardObserver {
   private effectLabels(): Map<string, boolean> {
     this.readLabels();
     return this.effectLabelMap ?? new Map();
+  }
+
+  /** The change-stakes labels (INF-13270). */
+  private stakesLabels(): Map<string, boolean> {
+    this.readLabels();
+    return this.stakesLabelMap ?? new Map();
   }
 
   /** The section-question and task-verb labels (INF-2715). */
@@ -125,6 +134,8 @@ export class CardObserver {
       prLinks: this.prLinkLabels().get(cardLabelKey({ title, body })) ?? null,
       // The hand-scored change-effect label, filed in the same row.
       affects: this.effectLabels().get(cardLabelKey({ title, body })) ?? null,
+      // The hand-scored change-stakes label, filed in the same row.
+      stakes: this.stakesLabels().get(cardLabelKey({ title, body })) ?? null,
       // The hand-scored section-question and task-verb labels, filed in the same row.
       sections: this.decisionLabels().sections.get(cardLabelKey({ title, body })) ?? null,
       taskWords: this.decisionLabels().taskWords.get(cardLabelKey({ title, body })) ?? null,

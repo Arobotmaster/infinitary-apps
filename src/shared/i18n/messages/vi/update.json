@@ -9,6 +9,7 @@
   "updateDownloadUnreachable": "Infinitary không thể liên lạc với bản tải xuống. Hãy kiểm tra kết nối của bạn rồi thử lại.",
   "updateInstallerNoStart": "Trình cài đặt không thể khởi chạy, nên chưa có gì được cài đặt.",
   "updateLinuxInstallerNeeds": "Trình cài đặt của hệ thống đã dừng nên không có gì thay đổi. Nó không cài được những gì phiên bản này cần: {needs}.",
+  "updateMacNotStaged": "Bản cập nhật đã tải xuống nhưng không thể chuẩn bị để thay thế bản sao này, nên không có gì thay đổi. Hãy thử lại, hoặc tải ảnh đĩa từ trang phát hành.",
   "updateNotFollowed": "Ứng dụng này không còn theo phiên bản đó nữa, nên không có gì được cài đặt.",
   "updateNotInstalled": "Không cài được bản cập nhật, nên không có gì thay đổi.",
   "updatePasswordFreeAsk": "Từ nay, cài đặt bản cập nhật không cần mật khẩu",

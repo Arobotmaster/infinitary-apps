@@ -13,7 +13,8 @@ import {
   integrationApprovalTitle,
   placeWords,
 } from "@shared/integrations";
-import type { IntegrationAsk, IntegrationScope } from "@shared/writeAsk";
+import { placeOf } from "@shared/placeFacts";
+import type { IntegrationAsk, SavedScope } from "@shared/writeAsk";
 import { WHOLE_ACTION } from "../integrations/scopes";
 import { escapeCardText } from "./cardText";
 import { HOST_CARD_PRIORITY } from "./hostCards";
@@ -68,14 +69,14 @@ export function integrationApprovalCard(
     : panel
       ? "the panel's manifest"
       : "your first mate's words";
-  const forge = scope?.forge;
+  const place = placeOf(scope);
   return {
     id: options.id ?? `integration-ask-${ask.id}`,
     ...(task ? { taskId: task.id } : {}),
     author: "host",
     priority: HOST_CARD_PRIORITY,
-    title: forge
-      ? forge.removes
+    title: place
+      ? place.removes
         ? INTEGRATION_ASK_WORDS.removalTitle(ask.place)
         : INTEGRATION_ASK_WORDS.changeTitle(ask.place)
       : integrationApprovalTitle(ask.label ?? ask.action, ask.place),
@@ -144,34 +145,34 @@ export function moreWaitingFold(more: number | undefined): string {
  * task's yes leaves asking. No method or path text shows until the fold
  * opens, except the path inside the plain words.
  */
-function scopedAskBody(ask: IntegrationAsk, scope: IntegrationScope): string {
+function scopedAskBody(ask: IntegrationAsk, scope: SavedScope): string {
   const text = escapeCardText;
   const words = INTEGRATION_ASK_WORDS;
-  const forge = scope.forge;
-  const request = !forge
+  const place = placeOf(scope);
+  const request = !place
     ? text(ask.label ?? ask.action)
-    : forge.size === "project"
-      ? text(forge.removes ? words.removeProject : words.changeProject)
-      : withMono(forge.removes ? words.remove : words.addOrChange, forge.path);
-  const reach = !forge
+    : place.size === "container"
+      ? text(place.removes ? words.removeProject : words.changeProject)
+      : withMono(place.removes ? words.remove : words.addOrChange, place.path);
+  const reach = !place
     ? // New files in My Drive share the whole action's empty key, not its words.
       scope.key === WHOLE_ACTION.key && scope.words === WHOLE_ACTION.words
       ? text(words.taskWhole)
       : text(words.taskFor(scope.words))
     : text(
-        forge.size === "changes"
+        place.size === "changes"
           ? words.taskChanges
-          : forge.size === "removals"
+          : place.size === "removals"
             ? words.taskRemovals
-            : forge.size === "project"
+            : place.size === "container"
               ? words.taskProject
               : words.taskExact,
       );
   const still = stillAsks([scope]);
   return [
     '<dl class="inf-grants" data-inf-ask-facts>',
-    forge?.project
-      ? `<dt>${text(words.project)}</dt><dd><span class="inf-mono">${text(forge.project)}</span></dd>`
+    place?.container
+      ? `<dt>${text(words.project)}</dt><dd><span class="inf-mono">${text(place.container)}</span></dd>`
       : "",
     `<dt>${text(words.request)}</dt><dd>${request}`,
     `<details class="inf-grants-more" data-inf-ask-whole><summary>${text(words.whole)}</summary>`,
@@ -195,14 +196,15 @@ function scopedAskBody(ask: IntegrationAsk, scope: IntegrationScope): string {
 
 /**
  * What the task's yes on these scopes leaves asking: removals when every one
- * is an add or change in a project, adds and changes when every one is a
- * removal there, and anything else otherwise. A forge's card also says a
+ * is an add or change in a container, adds and changes when every one is a
+ * removal there, and anything else otherwise. A card whose asks declare a
+ * place also says a
  * decision model may run an add or change elsewhere that belongs to the job
  * while Screen approval requests is on (`screenedWords`).
  */
-function stillAsks(scopes: readonly (IntegrationScope | undefined)[]): string {
+function stillAsks(scopes: readonly (SavedScope | undefined)[]): string {
   const words = INTEGRATION_ASK_WORDS;
-  const sizes = new Set(scopes.map((scope) => scope?.forge?.size));
+  const sizes = new Set(scopes.map((scope) => placeOf(scope)?.size));
   const still =
     sizes.size === 1 && sizes.has("changes")
       ? words.stillRemovals
@@ -213,17 +215,14 @@ function stillAsks(scopes: readonly (IntegrationScope | undefined)[]): string {
 }
 
 /**
- * A promise that what the yes leaves still asks, qualified on a forge's asks,
- * the only ones a decision model screens (docs/integrations.md, "Inside a job
- * you allowed"). The qualification names the switch it depends on, so a card
+ * A promise that what the yes leaves still asks, qualified on asks that
+ * declare a place, the only ones whose yes a decision model screens against
+ * (docs/integrations.md, "Inside a job you allowed"). The qualification names the switch it depends on, so a card
  * that waits while the captain turns Screen approval requests on or off stays
  * true either way.
  */
-export function screenedWords(
-  still: string,
-  scopes: readonly (IntegrationScope | undefined)[],
-): string {
-  return scopes.some((scope) => scope?.forge)
+export function screenedWords(still: string, scopes: readonly (SavedScope | undefined)[]): string {
+  return scopes.some((scope) => placeOf(scope))
     ? `${still} ${INTEGRATION_ASK_WORDS.stillScreened}`
     : still;
 }

@@ -26,6 +26,7 @@ import type { SignInStore } from "./savedSignInGrants";
  * (`src/core/axi/browserCommands.ts`, through the task's channel).
  */
 export type CrewmateBrowser = {
+  strict?: () => boolean;
   navigate: (input: BrowserNavigateInput) => Promise<BrowserAnswer>;
   inspect: (input: BrowserInspectInput) => Promise<BrowserAnswer>;
   act: (input: BrowserActInput) => Promise<BrowserAnswer>;
@@ -48,6 +49,14 @@ export type TaskBrowsersOptions = {
    * as on.
    */
   installedOnly?: (taskId: string) => boolean | Promise<boolean>;
+  /**
+   * The organization's rules for the crew's browser on this computer
+   * (docs/task-browser.md, "An organization's rules"): its own effective
+   * policy, and on a computer that runs work the strictest of that and its
+   * home's, read as each page, request, header and download is decided, so a
+   * change applies at once. None when absent.
+   */
+  rules?: () => import("@shared/browserRules").BrowserRules;
   /** Where a task's pictures go: its evidence folder, outside the working copy. */
   evidenceDir: (taskId: string) => string;
   /**

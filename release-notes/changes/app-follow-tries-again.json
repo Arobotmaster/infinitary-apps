@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "app-follow-tries-again",
+      "kind": "fix",
+      "area": "devices",
+      "title": "The app on your other computers tries its update again by itself",
+      "body": "When the Infinitary app on another computer gets your first mate's version by itself and the try does not go through, such as when the network drops during the download, it now tries again by itself after 30 seconds, 2 minutes and 10 minutes. A card asks you to update it there only when the last try fails too. On a Mac, a try after a failed install downloads the version again instead of installing the same copy.",
+      "noPicture": "No view changes: the computer's row keeps saying the app updates by itself while it tries again, and the card it raised at once no longer appears.",
+      "noDocsSite": "The docs site already says the app open on another computer updates by itself and that a card asks only when it cannot; this fix makes it hold after a try that did not go through.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

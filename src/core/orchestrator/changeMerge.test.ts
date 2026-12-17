@@ -1368,17 +1368,22 @@ describe("a merge request on GitLab", () => {
     });
   });
 
-  it("refuses to merge or answer an open merge request whose title is not conventional", async () => {
+  it("keeps a project's GitLab title and still refuses a failed project check", async () => {
     const forge = new GitLabFake();
     forge.change = { ...(forge.change as ForgeChange), title: "Ship it" };
     const { tasks, repos, service } = setup({ forge });
     await insertDirectPrTask(tasks, repos);
     expect(
       await service.publication.open("ab12cd34", { title: "fix: ship it", body: "Why" }),
-    ).toContain('"Ship it"');
+    ).toContain('Its title stays "Ship it"');
+    expect(forge.change).toMatchObject({ title: "Ship it", body: "Why" });
+    const putIn = vi.spyOn(forge, "putIn");
+    forge.states = ["failure"];
+    expect((await service.merges.merge("ab12cd34")).ok).toBe(false);
+    expect(putIn).not.toHaveBeenCalled();
+    forge.states = ["success"];
     const merged = await service.merges.merge("ab12cd34");
-    expect(merged.ok).toBe(false);
-    expect(merged.text).toContain('"Ship it"');
-    expect(forge.calls.some((call) => call.startsWith("putIn"))).toBe(false);
+    expect(merged.ok, merged.text).toBe(true);
+    expect(putIn.mock.calls[0]?.[0].title).toBe("Ship it");
   });
 });

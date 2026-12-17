@@ -1,4 +1,7 @@
 {
+  "feedAddRefusedNowhere": "Could not add \"{title}\": your organization's policy allows adding runbooks and panels from nowhere.",
+  "feedAddRefusedSources": "Could not add \"{title}\": your organization's policy allows adding runbooks and panels only from {entries}.",
+  "feedAddRefusedUnreadable": "Could not add \"{title}\": a source of your organization's policy could not be read, so no runbook or panel can be added from anywhere.",
   "feedAmbientMusicOff": "{who}ambient music off, volume {volume}%, style {style}",
   "feedAmbientMusicOffThere": "{who}ambient music off, volume {volume}%, style {style} on {computer}",
   "feedAmbientMusicOn": "{who}ambient music on, volume {volume}%, style {style}",
@@ -39,6 +42,7 @@
   "feedBatchQueuedHost": "{project}: the project's host took {label} into the main branch's merge queue. It merges there once the queue's checks pass.",
   "feedBatchRetried": "{project}: {label} was combined again and its checks run again.",
   "feedBatchSentBack": "{project}: \"{title}\" was sent back from its batch: {reason}",
+  "feedBatchStoryTooLong": "{project}: {label} is open without the story of {titles}: it is longer than one description or comment holds where the project lives, so the batch cannot carry it.",
   "feedBatchTrial": "{project}: {label} runs its checks with its declared fix before the fix is approved. Once the fix is approved at this version and these checks pass, the batch merges as it is.",
   "feedBatchTrialFailed": "{project}: {label} stays held because {checks} failed with its declared fix. The fix's crewmate repairs it in a new version.",
   "feedBatchTrialFailedUnnamed": "{project}: {label} stays held because its checks failed with its declared fix. The fix's crewmate repairs it in a new version.",
@@ -155,6 +159,8 @@
   "feedRunsOnFromHere": "{name} runs {where} now. Its next task starts there; the one running {here} finishes {here}.",
   "feedRunsOnHere": "{name} runs on {computer} now. Its next task starts {here}.",
   "feedRunsOnThere": "{name} runs {where} now. Its next task starts there; one already running finishes where it started.",
+  "feedServerReason": "{line} · The server said: {reason}",
+  "feedSignedOff": "Its crewmate signed the answer off under your reply",
   "feedStarted": "Started",
   "feedStopped": "Stopped",
   "feedTagCheckFinished": {

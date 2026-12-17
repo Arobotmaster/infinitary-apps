@@ -13,6 +13,7 @@ import {
 } from "@shared/plainProblem";
 import { isPlanCritique } from "@shared/planCritique";
 import type { HandoverFile } from "@shared/work";
+import { seatTool } from "../axi/appToolWords";
 import { computerBehind } from "../connection/contractChanges";
 import { OrderTooLongError } from "../connection/orderFrame";
 import { capWithOverflow } from "../overflow";
@@ -93,7 +94,7 @@ function handedFilesLine(
   files: readonly HandoverFile[],
 ): string {
   const named = files.map((file) => `${file.file} (${fileSizeWords(file.size)})`).join(", ");
-  return `Files handed on, kept for steer_crewmate files_from ${task.key || task.id}: ${named}.`;
+  return `Files handed on, kept for ${seatTool("steer_crewmate")} files_from ${task.key || task.id}: ${named}.`;
 }
 
 /**
@@ -383,6 +384,11 @@ export class CrewTurns {
       // turn: its words go back unspent, as for a turn an update stopped first.
       if (caught instanceof NotOpenThere && !task.turn.pause && !task.turn.closing)
         task.turn.hold({ unstarted: true, notOpen: true });
+      // Its computer holds for an update no pause of this Mac's follows: its words go back
+      // unspent, and go again once that save is let go (docs/helper.md, "Saving its work before
+      // an update"), never a failure that closes the task and removes its working copy.
+      if (caught instanceof StoppedBeforeStartError && !task.turn.pause && !task.turn.closing)
+        this.core.updates.letGoHeld(task);
       // Use on leaves its project out, as read here or there: no model took its words.
       if (caught instanceof UseOnRefusal && !task.turn.pause && !task.turn.closing)
         endTurnLeftOut(this.core, task);
@@ -461,6 +467,7 @@ export class CrewTurns {
     task.lastTurnContextOverflow = undefined;
     task.lastTurnTooLong = undefined;
     task.lastTurnRefused = undefined;
+    task.lastTurnServerReason = undefined;
     task.heardRows = undefined;
     task.lastEventAt = this.core.now();
     task.clientLetGo = undefined;
@@ -849,15 +856,17 @@ export class CrewTurns {
     // time, else a request refused as malformed, read from its words.
     const modelRefused = providerError !== undefined ? task.lastTurnRefused : undefined;
     const bypassWithheld = providerError !== undefined ? task.lastTurnBypassWithheld : undefined;
+    const serverReason = providerError !== undefined ? task.lastTurnServerReason : undefined;
     const refusal =
       providerError === undefined
         ? undefined
-        : turnRefusalWords(providerError, { refused: modelRefused, bypassWithheld });
+        : turnRefusalWords(providerError, { refused: modelRefused, bypassWithheld, serverReason });
     task.lastTurnError = undefined;
     task.lastTurnCutOff = undefined;
     task.lastTurnContextOverflow = undefined;
     task.lastTurnTooLong = undefined;
     task.lastTurnRefused = undefined;
+    task.lastTurnServerReason = undefined;
     task.lastTurnBypassWithheld = undefined;
     const recoverContext = overflowed && !task.contextRecovered;
     if (!providerError && !paused && !cut) task.contextRecovered = undefined;
@@ -1059,7 +1068,7 @@ export class CrewTurns {
       !cutOff &&
       !overflowed &&
       isProviderRefusal(providerError)
-        ? this.accountRefusals.tell(account, refusalWords(providerError), task.id)
+        ? this.accountRefusals.tell(account, refusalWords(providerError, serverReason), task.id)
         : undefined;
     const sameAccount =
       account && accountRefusal?.first
@@ -1097,7 +1106,13 @@ export class CrewTurns {
       // the feed line names the refusal the stuck count read.
       if (modelRefused) typed = { ...typed, refused: modelRefused };
       if (bypassWithheld) typed = { ...typed, bypassWithheld };
-      this.core.options.tasks.turns.recordTurnFailure(task.id, turnError, typed, retry);
+      this.core.options.tasks.turns.recordTurnFailure(
+        task.id,
+        turnError,
+        typed,
+        retry,
+        providerError !== undefined ? serverReason : undefined,
+      );
     } else if (report) {
       reportEventId = this.core.options.tasks.turns.recordReport(task.id, {
         text: report,
@@ -1204,13 +1219,14 @@ export class CrewTurns {
           deviceId: this.core.options.tasks.get(task.id)?.deviceId ?? null,
         });
       const failedOp: TypedWake = retrying
-        ? outageFailedWake(task, error, keptReport, sameAccount)
+        ? outageFailedWake(task, error, keptReport, sameAccount, serverReason)
         : {
             facts: {
               kind: "turn-failed",
               task: { id: task.id, title: task.title },
               crewmate: task.crewmate,
               error,
+              ...(serverReason ? { serverReason } : {}),
               ...(keptReport ? { keptReport } : {}),
               ...(sameAccount ? { sameAccount } : {}),
               ...(task.contextSpent
@@ -1242,6 +1258,7 @@ export class CrewTurns {
           error,
           retry?.since ?? this.core.now(),
           released?.refusals ?? 0,
+          serverReason,
         );
       } else if (firstFailure && !accountTells && !toldForAccount) {
         this.core.routeCrewEvent(task.id, failedOp, "agent");

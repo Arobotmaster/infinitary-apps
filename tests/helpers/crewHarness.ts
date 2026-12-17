@@ -338,6 +338,12 @@ export type SetupExtras = {
   step?: CrewSupervisorOptions["step"];
   mergePullRequest?: CrewSupervisorOptions["mergePullRequest"];
   mergeReview?: CrewSupervisorOptions["mergeReview"];
+  /** The merge question at a merge offer (docs/decision-models.md, `merge`), its ledger on the harness's own database. */
+  mergeDecision?: (
+    db: ReturnType<typeof openInMemoryDatabase>,
+  ) => CrewSupervisorOptions["mergeDecision"];
+  /** Each computer's copies of task work, as the merge question reads committed file counts there. */
+  copiesOf?: CrewSupervisorOptions["copiesOf"];
   reviewGate?: CrewSupervisorOptions["reviewGate"];
   readPull?: CrewSupervisorOptions["readPull"];
   mergedStory?: CrewSupervisorOptions["mergedStory"];
@@ -740,6 +746,8 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
     ...(extras.step ? { step: extras.step } : {}),
     ...(extras.mergePullRequest ? { mergePullRequest: extras.mergePullRequest } : {}),
     ...(extras.mergeReview ? { mergeReview: extras.mergeReview } : {}),
+    ...(extras.mergeDecision ? { mergeDecision: extras.mergeDecision(db) } : {}),
+    ...(extras.copiesOf ? { copiesOf: extras.copiesOf } : {}),
     ...(extras.reviewGate ? { reviewGate: extras.reviewGate } : {}),
     ...(extras.closePullRequest ? { closePullRequest: extras.closePullRequest } : {}),
     ...(extras.readPull ? { readPull: extras.readPull } : {}),
@@ -798,6 +806,7 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
     prefillCard: (cardId, lifecycle, answers) => {
       cardDrafts.prefill(cardId, lifecycle, answers);
     },
+    emptyCardField: (cardId) => cardDrafts.replied(cardId),
   });
   const hooks: FirstmateHooks = {
     notifyOp: (wake, origin, ref) => {

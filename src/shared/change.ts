@@ -81,6 +81,14 @@ export type ChangeOverride = z.infer<typeof changeOverrideSchema>;
  * override given for that version alone.
  */
 export const changeConsentSchema = z.object({
+  direction: z
+    .object({
+      id: z.string(),
+      revision: z.number().int(),
+      row: z.number().int(),
+      status: z.enum(["standing", "consumed", "revoked", "invalidated", "superseded"]),
+    })
+    .optional(),
   click: z
     .object({
       authorization: z.string(),

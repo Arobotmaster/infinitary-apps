@@ -18,6 +18,11 @@ import type { ApprovalDevice } from "./authority";
 export interface FreshAuthentication {
   /** Whether this computer can confirm the person at all. Not a confirmation. */
   available(): Promise<boolean>;
+  /**
+   * Whether it cannot because this person's account has no password to ask
+   * for, which names the way out. Only Windows answers it.
+   */
+  lacksPassword?(): Promise<boolean>;
   confirm(reason: string): Promise<boolean>;
 }
 

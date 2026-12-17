@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "merge-wake-names-step-cards",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Your first mate hears about each step card a merge puts up",
+      "body": "When a merge puts up a card asking you to do a step yourself, your first mate now hears about that card at the merge, even when the merge started no follow-up work. If another task already does that step's work, your first mate takes the card down and names that task, so you no longer need to press Decline.",
+      "noPicture": "This changes what your first mate is told after a merge; no view or control changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

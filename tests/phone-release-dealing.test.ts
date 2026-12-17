@@ -17,9 +17,11 @@ import {
   PHONE_PART_TIMES,
   PHONE_PARTS,
   type PhoneJob,
+  type PhonePartWork,
   type PhonePassEnd,
   type PhonePassTimes,
   partDevices,
+  partOnMac,
   phonePasses,
   phonePassMs,
   phonePassName,
@@ -116,8 +118,9 @@ describe("the phone release's dealt call", () => {
   // INF-7175: dealt, no job's gate writes the record of every part's time on every device that the release's one job
   // wrote, so the part-times job joins the times each job kept. Each job's gate keeps them where its upload reads them,
   // the join's download lays out the jobs' artifacts as download-artifact does, and the join step runs as GitHub runs
-  // it. The minutes are the recorded part times the chooser deals by.
-  it("joins the times its dealt jobs kept into one part-times.json of every part on every device", () => {
+  // it. The minutes are the recorded part times the chooser deals by. INF-7181: nor its part-work.json, which the same
+  // job joins from the work each job kept; each pass's work is its part's recorded amount, a part on the Mac reading none.
+  it("joins the times and work its dealt jobs kept into one part-times.json and part-work.json of every part on every device", () => {
     const dir = mkdtempSync(join(tmpdir(), "phone-release-"));
     try {
       const jobs = JSON.parse(releaseSelect(dir)[0]!.slice("jobs=".length)) as Dealt[];
@@ -144,7 +147,9 @@ describe("the phone release's dealt call", () => {
         inputs.source_commit,
       );
 
-      const upload = native.steps.find((step) => step.with?.name?.startsWith("phone-pass-times-"))!;
+      const upload = native.steps.find((step) =>
+        step.with?.name?.startsWith("phone-pass-records-"),
+      )!;
       const fetch = joinJob.steps.find((step) =>
         step.uses?.startsWith("actions/download-artifact@"),
       )!;
@@ -152,15 +157,19 @@ describe("the phone release's dealt call", () => {
         step.run?.includes("scripts/join-phone-part-times.ts"),
       )!;
       const keep = joinJob.steps.find((step) => step.with?.name === "phone-part-times")!;
+      const keepWork = joinJob.steps.find((step) => step.with?.name === "phone-part-work")!;
       const runner = { temp: join(dir, "join") };
       const fetched = workflowString(fetch.with!.path!, { runner });
       const recorded = JSON.parse(
         readFileSync(join(root, PHONE_PART_TIMES), "utf8"),
       ) as PhonePassTimes;
-      const end = (pass: PhoneJob): PhonePassEnd => ({
-        outcome: "passed",
-        ms: phonePassMs(pass, recorded),
-      });
+      const recordedWork = JSON.parse(
+        readFileSync(join(root, "scripts/phone-work.json"), "utf8"),
+      ) as PhonePartWork;
+      const end = (pass: PhoneJob): PhonePassEnd => {
+        const work = recordedWork[pass.part]?.[pass.device];
+        return { outcome: "passed", ms: phonePassMs(pass, recorded), ...(work ? { work } : {}) };
+      };
       const uploads = jobs.map((matrix) => {
         expect(Boolean(workflowValue(upload.if!, { matrix }))).toBe(true);
         // The gate step's evidence folder is the runner's phone folder.
@@ -170,15 +179,19 @@ describe("the phone release's dealt call", () => {
         endPhoneGate(matrix.passes, matrix.passes.map(end), evidence);
         const name = workflowString(upload.with!.name!, { matrix });
         expect(matchesGlob(name, fetch.with!.pattern!)).toBe(true);
-        return { name, file: workflowString(upload.with!.path!, { runner: job }) };
+        const files = workflowString(upload.with!.path!, { runner: job })
+          .split("\n")
+          .filter(Boolean);
+        for (const file of files) expect(existsSync(file), file).toBe(true);
+        return { name, files };
       });
       // The artifacts that arrived, laid out as the join's download lays them out on a fresh runner.
       const download = (arrived: typeof uploads) => {
         rmSync(fetched, { recursive: true, force: true });
-        for (const { name, file } of arrived) {
+        for (const { name, files } of arrived) {
           const folder = downloadArtifactFolder(fetch, fetched, name, arrived.length);
           mkdirSync(folder, { recursive: true });
-          copyFileSync(file, join(folder, basename(file)));
+          for (const file of files) copyFileSync(file, join(folder, basename(file)));
         }
       };
       download(uploads);
@@ -206,29 +219,54 @@ describe("the phone release's dealt call", () => {
         expect(times[pass.part]![pass.device], phonePassName(pass)).toBe(end(pass).ms);
       for (const [part, devices] of Object.entries(times))
         expect(Object.keys(devices).toSorted(), part).toEqual(partDevices(part).toSorted());
+      // Every part's recorded work on each device it runs on, and none for a part on the Mac, which reads none.
+      const keptWork = workflowString(keepWork.with!.path!, { runner });
+      const work = JSON.parse(readFileSync(keptWork, "utf8")) as PhonePartWork;
+      expect(work).toEqual(
+        Object.fromEntries(
+          PHONE_PARTS.filter(({ name }) => !partOnMac(name)).map(({ name }) => [
+            name,
+            recordedWork[name],
+          ]),
+        ),
+      );
 
-      // A job whose times never arrived, such as one stopped at its limit, leaves the record out and names its passes.
+      // A job whose records never arrived, such as one stopped at its limit, leaves both out and names its passes.
       rmSync(kept);
+      rmSync(keptWork);
       const lost = jobs.at(-1)!;
       download(uploads.slice(0, -1));
       const warning = joinTimes();
       expect(existsSync(kept)).toBe(false);
-      for (const pass of lost.passes) expect(warning).toContain(phonePassName(pass));
+      expect(existsSync(keptWork)).toBe(false);
+      const warned = (record: string) =>
+        warning
+          .split("\n")
+          .find((line) => line.startsWith(`::warning title=Phone part ${record}::`)) ?? "";
+      for (const pass of lost.passes) {
+        expect(warned("times")).toContain(phonePassName(pass));
+        expect(warned("work")).toContain(phonePassName(pass));
+      }
 
       // When only one job's times arrived, download-artifact unpacks that lone artifact straight into the folder,
       // and the join still reads them: it names exactly the other jobs' passes.
       download(uploads.slice(0, 1));
+      const lone = joinTimes();
       const named = /kept no time for (.*), so this check keeps no part-times\.json/.exec(
-        joinTimes(),
+        lone,
+      )?.[1];
+      const namedWork = /kept no work for (.*), so this check keeps no part-work\.json/.exec(
+        lone,
       )?.[1];
       expect(existsSync(kept)).toBe(false);
-      expect(named?.split(", ").toSorted()).toEqual(
-        jobs
-          .slice(1)
-          .flatMap((job) => job.passes)
-          .map(phonePassName)
-          .toSorted(),
-      );
+      expect(existsSync(keptWork)).toBe(false);
+      const others = jobs
+        .slice(1)
+        .flatMap((job) => job.passes)
+        .map(phonePassName)
+        .toSorted();
+      expect(named?.split(", ").toSorted()).toEqual(others);
+      expect(namedWork?.split(", ").toSorted()).toEqual(others);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

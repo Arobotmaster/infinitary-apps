@@ -2,7 +2,7 @@ import type { CheckChangeInput } from "@shared/checkRepair";
 import { checkSnapshotSummary } from "@shared/checkSnapshot";
 import { CONTRIBUTION_MERGE_REFUSAL } from "@shared/contributions";
 import { contributorDisclosureLine } from "@shared/contributorDisclosure";
-import { changeNumberLabel, forgeOf, hasChangeRequests } from "@shared/forge";
+import { changeNumberLabel, forgeOf } from "@shared/forge";
 import { changePageUrl } from "@shared/forgeKinds";
 import { fixedHoldWords, overridePasses } from "@shared/holds";
 import type { AbsentChecksDeclaration, MergeReview } from "@shared/mergeReview";
@@ -21,9 +21,9 @@ import {
   isForkReview,
   isSignInForgeFailure,
   isTransientForgeFailure,
+  whichIs,
 } from "../forge";
 import { wayToSend } from "../forge/mergeWays";
-import { requireNamed } from "../workspace/naming";
 import type { ChangeChecks } from "./changeChecks";
 import {
   type ChangeContext,
@@ -56,6 +56,7 @@ import {
 } from "./changeMerge";
 import { MERGE_CHECKS_HOLD_REASON, standingAuthorization } from "./mergeAuthorization";
 import { approvalOwner } from "./mergeIssuerWords";
+import { mergedPastRulesLine } from "./settleWords";
 import { mergesInOwnBatch, taskContributesUpstream } from "./workShape";
 
 /**
@@ -205,7 +206,8 @@ export class MergeReviews {
    * squash only, at the version the crewmate read. It is stored only when
    * something holds the pull request - a rule, or a failed check - and
    * GitHub says this sign-in may skip every rule set holding the default
-   * branch. The review names each rule and failed check; nothing is merged.
+   * branch. The review names each rule it skips, each rule set the sign-in
+   * is exempt from, and each failed check; nothing is merged.
    */
   async prepareSkipReview(
     taskId: string,
@@ -243,7 +245,7 @@ export class MergeReviews {
     const { pull, branch } = opened;
     const read = await this.merges.skipState(taskId, forge, pull, projectOf(located));
     if (!read.ok) return `Merge review refused: ${read.text}`;
-    const { rules, failedChecks } = read;
+    const { rules, failedChecks, exempt } = read;
     if (pull.readiness === "clean" && failedChecks.length === 0) {
       return `Merge review refused: nothing holds pull request ${number}: GitHub reports no rule or terminal failure to skip. Prepare an ordinary review with pull alone.`;
     }
@@ -252,20 +254,34 @@ export class MergeReviews {
       { host: origin.host, owner: origin.owner, name: origin.name },
       { ...pull, branch },
       this.context.now(),
-      { skips: { rules, failedChecks } },
+      { skips: { rules, failedChecks, ...(exempt.length ? { exempt } : {}) } },
     );
     this.context.select(record, review, pull.url ?? null);
     const checks = await this.checks.run(taskId, "crewmate");
     const where = forge.place ?? "GitHub";
+    // With no rule to skip, skipState has refused a pull request held
+    // otherwise, so its failed checks are all that hold it.
     return [
       checks.text,
-      `Merge review ${review.id} for #${number} at ${pull.headSha} into ${pull.base} on ${where}, skipping the branch rules.`,
+      rules.length
+        ? `Merge review ${review.id} for #${number} at ${pull.headSha} into ${pull.base} on ${where}, skipping the branch rules.`
+        : // i18n-exempt: served to the crewmate as check_change's answer
+          `Merge review ${review.id} for #${number} at ${pull.headSha} into ${pull.base} on ${where}, past its failed checks.`,
       "Your merge card merges it, its review naming this review.",
+      ...(exempt.length
+        ? [
+            // i18n-exempt: served to the crewmate as check_change's answer
+            `${where} says your sign-in is exempt from ${exempt.map((name) => `the rule set ${name}`).join(", ")}: ${where} applies none of ${exempt.length === 1 ? "its" : "their"} rules to it, so this merge skips none of them and ${where} records no bypass of ${exempt.length === 1 ? "that rule set" : "those rule sets"}. Your card says so, not that it skips them.`,
+          ]
+        : []),
       rules.length
         ? `It may skip these rules, each of which ${where} says your sign-in may skip: ${rules.map((rule) => `${rule.rule} (${rule.ruleset})`).join("; ")}.`
         : "No branch rule holds it.",
       failedChecks.length
-        ? `It merges with these checks failed: ${failedChecks.join(", ")}.`
+        ? rules.length
+          ? `It merges with these checks failed: ${failedChecks.join(", ")}.`
+          : // i18n-exempt: served to the crewmate as check_change's answer
+            `Only these failed checks hold it, which an ordinary merge waits on: ${failedChecks.join(", ")}.`
         : "No terminal check failures were reported.",
       "The merge card names this review; the app names each rule and failed check on the card. Only the captain's click on that card sends it, once, at this version; the who-merges setting and every other path never do. A new version needs a new review.",
     ].join("\n");
@@ -594,7 +610,6 @@ export class MergeReviews {
       body: "",
     };
     try {
-      requireNamed(change.title ?? "", "pull request title", this.options.namingRule?.() ?? null);
       const storied = await this.merges.withPublishedStory(taskId, forge, change);
       if ("held" in storied) return { ok: false, stop: "guidance", text: storied.held };
       change = storied.change;
@@ -604,9 +619,11 @@ export class MergeReviews {
     }
     // Marked before the send: whatever happens next, it is never sent twice.
     this.markSkipSent(taskId, review.id, {});
+    const merged = mergedPastRulesLine(label, place, Boolean(review.skips?.rules.length));
     const confirmed = (sha?: string): PrOutcome => ({
       ok: true,
-      text: `Merged ${label} on ${place}, skipping the branch rules.`,
+      text: `${merged.line}.`,
+      ...merged,
       receipt: this.storeReviewReceipt(taskId, review.id, review.headSha, sha, "captain"),
     });
     const unknown = async (why: string): Promise<PrOutcome> => {
@@ -939,12 +956,10 @@ export class MergeReviews {
     };
     let dispatched = false;
     try {
-      if (!isForkReview(review) && hasChangeRequests(forge.kind))
-        requireNamed(change.title ?? "", "pull request title", this.options.namingRule?.() ?? null);
       // The task's own pull request merges with its description, as the
       // finishing merge sends it.
       if (!isForkReview(review) && change.branch === this.options.tasks.get(taskId)?.branch) {
-        const own = await forge.changeFor(change.branch);
+        const own = await forge.changeFor(change.branch, whichIs(change));
         if (own && own.number === change.number) change = { ...change, body: own.body ?? "" };
       }
       const hasStory = this.options.tasks.delivery.changePresentation(
@@ -963,7 +978,6 @@ export class MergeReviews {
       const storied = await this.merges.withPublishedStory(taskId, storyForge, change, guard);
       if ("held" in storied) return { ok: false, stop: "guidance", text: storied.held };
       change = storied.change;
-      // The story publisher applies the active naming runbook; a fork adds no wording rule.
       const held = guard?.held?.();
       if (held) return { ok: false, stop: "guidance", text: held };
       if (isForkReview(review)) {

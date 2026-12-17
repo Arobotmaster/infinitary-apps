@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-stylus-and-keyboard-commands",
+      "reason": "Gives the Android app the iPad's stylus message box at the top with its own switch, handwriting in its text fields, and the keyboard commands it lacked, listed in Android's own shortcut list; no Android build reaches anyone until the Play setup's first upload, so nobody sees it yet, and the docs site has no Android page to name."
+    }
+  ]
+}

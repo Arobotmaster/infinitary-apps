@@ -7,13 +7,15 @@ name: android
 # Like phone.yml, it runs on request and from releases, never on a pull request (INF-2139, the captain: "let's pull
 # journeys and phone checks off PRs now"). A request runs the Gradle build, the JVM tests of android/kit and
 # android/app (Robolectric) and the screen pictures in one job, and the emulator journeys its chooser deals into jobs
-# of about 20 recorded minutes (scripts/affected-android.ts). A call, the swept batch's or a release's, names its
-# version and whether journeys run; the batch's runs none (batch-checks.yml).
+# of about 10 recorded minutes (scripts/affected-android.ts). A call, the swept batch's or a release's, names its
+# version and whether journeys run; the batch's runs none (batch-checks.yml). A journeys job's start and its dealt
+# parts fit its timeout-minutes on a slow runner (tests/affected-android.test.ts).
 #
-# Gradle's cache and Robolectric's framework are saved only by android-cache.yml's fill on main, which calls the checks
-# job with fill set, so a branch, a batch or a release reads main's and never fills its own. Without them every job
-# downloads its plugins and libraries from public repositories, any of which can answer a burst with 429 Too Many
-# Requests.
+# Gradle's cache, Robolectric's framework and the Tailscale library are saved only by android-cache.yml's fill on main,
+# which calls the checks job with fill set, so a branch, a batch or a release reads main's and never fills its own.
+# Without them every job downloads its plugins and libraries from public repositories, any of which can answer a burst
+# with 429 Too Many Requests, and even with them Gradle asks again for a file it recorded missing once a day has passed,
+# so every job's builds give a refused download minutes to recover.
 run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.affected && inputs.parts == '' && 'android · affected request' || 'android' }}
 on:
   workflow_dispatch:
@@ -23,7 +25,7 @@ on:
         type: boolean
         default: false
       parts:
-        description: Journey parts to run, separated by spaces; empty runs every part, or the reached ones with affected
+        description: Journey parts to run; empty runs the default selection; play-listing captures only store pictures
         type: string
         default: ''
       journeys:
@@ -49,20 +51,50 @@ on:
         type: boolean
         default: false
       fill:
-        description: Save Gradle's cache and Robolectric's framework from the checks job on main; android-cache.yml alone sets it
+        description: Save Gradle's cache, Robolectric's framework and the Tailscale library from the checks job on main; android-cache.yml alone sets it
         type: boolean
         default: false
 
 permissions:
   contents: read
 
-# A request on a branch cancels the same branch's older request of the same selection; a call runs in its own group.
-concurrency:
-  group: ${{ github.workflow == 'android' && format('android-{0}-{1}-{2}-{3}', github.ref, inputs.affected, inputs.parts, inputs.journeys) || format('android-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.workflow == 'android' && github.ref != 'refs/heads/main' }}
+# A first-attempt request on a task branch replaces the branch's older request of the same selection, every input
+# the same, as phone.yml's does; main, a rerun and a call are never replaced. The run carries no concurrency group: a
+# group named for the selection grew with its parts and failed a request at creation, with no job, once the name
+# reached 400 characters (docs/testing.md, "What a task branch requests").
 
 jobs:
+  replace-older-request:
+    name: Manual request · Replace an older request of the same Android check
+    if: github.workflow == 'android' && github.ref != 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Replacing is housekeeping: it never decides whether the requested parts passed.
+    continue-on-error: true
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/replace-older-request
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/replace-older-request
+        with:
+          check: android
+          selection: ${{ toJSON(inputs) }}
+
+  play-pictures:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.parts == 'play-listing' }}
+    name: Manual request · Play listing pictures
+    uses: ./.github/workflows/android-play-pictures.yml
+    with:
+      ref: ${{ github.sha }}
+      trigger: Manual request
+
   checks:
+    if: ${{ inputs.parts != 'play-listing' }}
     name: ${{ format('{0} · Android build, JVM tests and pictures (Linux)', inputs.trigger || 'Manual request') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -80,6 +112,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
         with:
           cache-read-only: ${{ !inputs.fill || github.ref != 'refs/heads/main' }}
+      # Gradle asks again for a file a repository refused with 429 Too Many Requests twice, within three seconds, then
+      # stops reading that repository for the rest of the build; Maven Central's refusals outlast that. A job that
+      # restores main's cache asks too: once a day has passed, Gradle checks again for each file it recorded missing,
+      # such as the jar every plugin marker lacks, however whole the cache is. So every Gradle build here asks seven
+      # times over about five minutes (5 s, doubling). Both are Gradle's own system properties
+      # (ErrorHandlingModuleComponentRepository), which every build of the job reads from the Gradle home's
+      # gradle.properties; setup-gradle's cache leaves that file out. The step is written here, not in an action, since
+      # an action is read from the checked-out version, which can predate it.
+      - &retries
+        name: Give a refused download minutes to recover
+        env:
+          MAX_TENTATIVES: 7
+          INITIAL_BACKOFF_MS: 5000
+        run: |
+          home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$home"
+          printf 'systemProp.org.gradle.internal.repository.%s\n' \
+            "max.tentatives=$MAX_TENTATIVES" "initial.backoff=$INITIAL_BACKOFF_MS" >> "$home/gradle.properties"
       # Robolectric fetches the Android framework the JVM tests run on (android-all-instrumented, about 210 MB) from
       # Maven Central itself, outside Gradle, into ~/.m2, which Gradle's cache leaves out. Only the fill saves it, as
       # with Gradle's cache; a changed Robolectric or target level restores main's newest and fetches the new one. It
@@ -92,6 +142,11 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/app/build.gradle.kts') }}
           restore-keys: robolectric-${{ runner.os }}-
+      # The app links the Tailscale library (android/tailscale), which this restores from main or builds with Go and
+      # the NDK; only the fill on main saves a build.
+      - uses: ./.github/actions/android-tailscale
+        with:
+          save: ${{ inputs.fill && github.ref == 'refs/heads/main' }}
       # The hosted image carries the Android SDK and its licenses; the build adds the platform it compiles against.
       - id: build
         name: Build, JVM tests and pictures
@@ -101,6 +156,12 @@ jobs:
         run: |
           if [ "$RERUN_TESTS" = true ]; then set -- --rerun; fi
           ./gradlew --stacktrace :kit:build :app:assembleDebug :app:testDebugUnitTest "$@"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      # Play requires 16 KB pages of an app targeting Android 15 or later; this reads every native library in the APK.
+      - name: Check every native library loads on 16 KB pages
+        run: node scripts/android-alignment.ts android/app/build/outputs/apk/debug/app-debug.apk
       # The emulator jobs never write a cache and restore main's, written by this job, so the fill also builds and
       # downloads what connectedDebugAndroidTest reads beyond the build: the instrumented test APK's libraries and AGP's
       # test platform. Without them each emulator job fetches those from Maven Central, which can answer 429. A fill
@@ -140,7 +201,7 @@ jobs:
           if-no-files-found: ignore
 
   request:
-    if: ${{ inputs.journeys }}
+    if: ${{ inputs.journeys && inputs.parts != 'play-listing' }}
     name: ${{ format('{0} · Choose the Android journeys (Linux)', inputs.trigger || 'Manual request') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -148,11 +209,78 @@ jobs:
       jobs: ${{ steps.choose.outputs.jobs }}
       count: ${{ steps.choose.outputs.count }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: ${{ inputs.ref || github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
+      - name: Check out the source with main, the batches and the comparison base
+        working-directory: ${{ runner.temp }}
+        env:
+          TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ inputs.ref || github.sha }}
+          BASE_REF: ${{ inputs.base || 'origin/main' }}
+          CHECKOUT_PATH: "."
+        run: |
+          # A self-hosted runner or an earlier attempt may leave a checkout here.
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p -- "$CHECKOUT_PATH"
+          cd "$CHECKOUT_PATH"
+          shopt -s dotglob
+          rm -rf -- ./*
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          # Keep the token out of the checkout and mask its encoded form in job logs.
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          fetch() { git -c protocol.version=2 fetch --no-tags --no-recurse-submodules origin "$@"; }
+          # Reject refspec syntax in an input that names a single source version.
+          git check-ref-format --allow-onelevel "$SOURCE_REF" || exit 1
+          source_spec() {
+            if [[ "$SOURCE_REF" == refs/* || "$SOURCE_REF" =~ ^[0-9a-fA-F]{40}$ ]]; then
+              printf '%s\n' "$SOURCE_REF"
+            else
+              # Git's short refspec can prefer a tag to a branch of the same name.
+              # The requested-version guard and actions/checkout prefer the branch.
+              local branch="refs/heads/$SOURCE_REF" found
+              found=$(git ls-remote --refs origin "$branch") || return
+              if awk -v ref="$branch" '$2 == ref { found=1 } END { exit !found }' <<< "$found"; then printf '%s\n' "$branch"; else printf 'refs/tags/%s\n' "$SOURCE_REF"; fi
+            fi
+          }
+          for try in 1 2 3; do
+            if source=$(source_spec) && fetch "$source:refs/infinitary/checkout" \
+              '+refs/heads/main:refs/remotes/origin/main' \
+              '+refs/heads/infinitary-batch/*:refs/remotes/origin/infinitary-batch/*' \
+              '+refs/tags/v*:refs/tags/v*'; then
+              break
+            fi
+            [ "$try" = 3 ] && exit 1
+            sleep $((try * 10))
+          done
+          # Leave an unreadable base for the caller's own refusal or fallback,
+          # as the phone request does. Usually the first fetch already holds it.
+          if [ -n "$BASE_REF" ] && ! git rev-parse --verify --quiet --end-of-options "$BASE_REF^{commit}" >/dev/null; then
+            case "$BASE_REF" in
+              refs/tags/*|refs/infinitary/practice/*)
+                if git check-ref-format "$BASE_REF"; then fetch "+$BASE_REF:$BASE_REF" || true; fi
+                ;;
+              *)
+                name=${BASE_REF#refs/heads/}
+                name=${name#origin/}
+                if [[ "$name" =~ ^[0-9a-fA-F]{40}$ ]] && [ "$name" = "$BASE_REF" ]; then
+                  fetch "$name" || true
+                elif git check-ref-format "refs/heads/$name"; then
+                  remote_ref="refs/remotes/origin/$name"
+                  git show-ref --verify --quiet "$remote_ref" || fetch "+refs/heads/$name:$remote_ref" || true
+                  if [ "$BASE_REF" = "$name" ] || [ "$BASE_REF" = "refs/heads/$name" ]; then
+                    # Some selectors use the supplied base directly, without an origin/ fallback.
+                    if git show-ref --verify --quiet "$remote_ref"; then
+                      git update-ref "refs/heads/$name" "$(git rev-parse "$remote_ref")"
+                    fi
+                  fi
+                fi
+                ;;
+            esac
+          fi
+          unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+          git checkout -q --force --detach refs/infinitary/checkout
+          git update-ref -d refs/infinitary/checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -179,53 +307,121 @@ jobs:
       # The fallback is read only where the chooser's outputs are absent, as before it ran; the job's condition
       # keeps it from running then.
       matrix:
-        include: ${{ fromJSON(needs.request.outputs.jobs || '[{"number":0,"parts":"","classes":""}]') }}
+        include: ${{ fromJSON(needs.request.outputs.jobs || '[{"number":0,"device":"compact","parts":"","classes":""}]') }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - id: source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      # The workflow can check an older release commit. Its checkout, not the caller's SHA, scopes the passes.
+      - id: earlier-passes
+        name: Restore the journey passes of this run's earlier attempts
+        if: ${{ github.run_attempt != '1' }}
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/android-journey-passes/passes.json
+          key: ${{ format('android-journey-passes-{0}-{1}-{2}-{3}-{4}', github.run_id, steps.source.outputs.commit, matrix.device, matrix.number, github.run_attempt) }}
+          restore-keys: ${{ format('android-journey-passes-{0}-{1}-{2}-{3}-', github.run_id, steps.source.outputs.commit, matrix.device, matrix.number) }}
+      - id: remaining
+        name: Select the journeys without a pass
+        env:
+          CLASSES: ${{ matrix.classes }}
+          ANDROID_JOURNEY_PASSES: ${{ runner.temp }}/android-journey-passes/passes.json
+        run: |
+          if [[ -f scripts/android-journey-passes.ts ]]; then
+            node scripts/android-journey-passes.ts "$CLASSES" "$ANDROID_JOURNEY_PASSES"
+          else
+            echo "classes=$CLASSES" >> "$GITHUB_OUTPUT"
+          fi
+      - if: ${{ steps.remaining.outputs.classes != '' }}
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - if: ${{ steps.remaining.outputs.classes != '' }}
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
         with:
           cache-read-only: true
+      - *retries
       # The emulator runs at hardware speed only through the kernel's KVM, which the hosted image leaves to root.
       - name: Let the emulator use KVM
+        if: ${{ steps.remaining.outputs.classes != '' }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       # Every journey joins a disposable test home, which runs the desktop's real core (scripts/phone-test-home.ts).
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 24
-      - uses: ./.github/actions/pnpm
-      - uses: ./.github/actions/electron-download
+      - if: ${{ steps.remaining.outputs.classes != '' }}
+        uses: ./.github/actions/pnpm
+      - if: ${{ steps.remaining.outputs.classes != '' }}
+        uses: ./.github/actions/electron-download
+      - if: ${{ steps.remaining.outputs.classes != '' }}
+        uses: ./.github/actions/android-tailscale
       - name: Install the test home's packages
+        if: ${{ steps.remaining.outputs.classes != '' }}
         run: |
           home="$RUNNER_TEMP/android-install-home"
           mkdir -p "$home"
           HOME="$home" pnpm install --frozen-lockfile --store-dir "$(pnpm store path --silent)"
       # The address part signs in to the test home's own OpenSSH server (tests/helpers/sshServer.ts).
       - name: Install the SSH server the address part signs in to
-        if: ${{ contains(matrix.classes, 'AddressJourney') }}
+        if: ${{ contains(steps.remaining.outputs.classes, 'AddressJourney') }}
         run: |
           [ -x /usr/sbin/sshd ] || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends openssh-server; }
-      - name: Run the dealt parts on an emulator
+      # The emulator action installs its SDK packages with no second try, so a download that arrives corrupt would fail
+      # the job before the emulator boots. This installs the same packages first, trying each failed install again, and
+      # the action's own install then downloads nothing.
+      - name: Install the emulator's SDK packages
+        if: ${{ steps.remaining.outputs.classes != '' }}
+        run: node scripts/android-sdk-install.ts
+      # The base shape's emulator is the action's own default one. A tier's AVD is made here with its memory, screen and
+      # refresh rate (scripts/android-devices.ts), and the action keeps an AVD that exists.
+      - name: Make the emulator shape's AVD
+        if: ${{ steps.remaining.outputs.classes != '' && matrix.device != 'compact' }}
+        env:
+          SHAPE: ${{ matrix.device }}
+        # The action looks for its AVD in ~/.android/avd; avdmanager would otherwise write to another folder and the action
+        # would make a default AVD beside it. Pinning ANDROID_AVD_HOME for this step and the next makes them one folder.
+        run: |
+          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/.android/avd"
+          ANDROID_AVD_HOME="$HOME/.android/avd" node scripts/android-emulator.ts "$SHAPE"
+      - id: emulator
+        name: Run the journeys without a pass on an emulator
+        if: ${{ steps.remaining.outputs.classes != '' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         env:
-          CLASSES: ${{ matrix.classes }}
+          CLASSES: ${{ steps.remaining.outputs.classes }}
+          ANDROID_SHAPE: ${{ matrix.device }}
+          ANDROID_JOURNEY_PASSES: ${{ runner.temp }}/android-journey-passes/passes.json
         with:
           api-level: 36
           target: google_apis
           arch: x86_64
+          avd-name: ${{ matrix.device == 'compact' && 'test' || format('infinitary-{0}', matrix.device) }}
+          force-avd-creation: ${{ matrix.device == 'compact' }}
           disable-animations: true
-          script: node scripts/android-journeys.ts "$CLASSES"
+          # The action's own stop waits for the emulator with no limit, so the emulator is stopped first with one
+          # (scripts/android-emulator-stop.ts), whatever the journeys ended with, and the step keeps their result.
+          script: node scripts/android-journeys.ts "$CLASSES"; journeys=$?; node scripts/android-emulator-stop.ts; exit $journeys
+      - id: keep-passes
+        name: Keep completed journey passes for a rerun
+        if: ${{ always() && (steps.emulator.outcome == 'success' || steps.emulator.outcome == 'failure' || steps.emulator.outcome == 'cancelled') }}
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/android-journey-passes/passes.json
+          key: ${{ format('android-journey-passes-{0}-{1}-{2}-{3}-{4}', github.run_id, steps.source.outputs.commit, matrix.device, matrix.number, github.run_attempt) }}
+      # The emulator step writes the reports, so a job that failed before it has none to keep. An upload takes seconds,
+      # and one that stalls would otherwise run until the job's own limit.
       - name: Keep the failed journeys' reports
-        if: ${{ failure() }}
+        if: ${{ failure() && steps.emulator.outcome == 'failure' }}
+        timeout-minutes: 5
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ format('android-journeys-job-{0}', matrix.number) }}

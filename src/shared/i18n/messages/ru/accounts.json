@@ -48,7 +48,9 @@
   "accountsArrivalAway": "Компьютер {computer} вне досягаемости. Вход начнётся, когда он вернётся.",
   "accountsArrivalReconnecting": "Компьютер {computer} переподключается. Вход начнётся, когда он вернётся.",
   "accountsClaudeAlreadyConnected": "Этот аккаунт Claude уже подключён. Чтобы добавить ещё один, войдите в другой аккаунт Claude.",
+  "accountsClaudeChecking": "Проверка Claude Code...",
   "accountsClaudeInstallFirst": "сначала установите Claude Code",
+  "accountsClaudeLoginSilent": "Claude Code не открыл страницу входа за полминуты, поэтому вход остановлен. Обновите Claude Code, затем попробуйте снова.",
   "accountsClaudeLoginUnfinished": "Не удалось войти в Claude. Проверьте подключение к интернету на {here}, затем попробуйте снова.",
   "accountsClaudeLoginUnreadable": "Infinitary не смог прочитать вход в Claude, который хранит {here}, поэтому не стал начинать поверх него новый вход. Попробуйте снова — если это повторяется, завершите работу Infinitary и откройте его из Dock.",
   "accountsClaudeLoginUnreadableReopen": "Infinitary не смог прочитать вход в Claude, который хранит {here}, поэтому не стал начинать поверх него новый вход. Попробуйте снова — если это повторяется, завершите работу Infinitary и откройте его снова.",
@@ -439,5 +441,6 @@
   },
   "accountsSavedResetUsedAutoChecking": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Сейчас он снова проверяет лимит.",
   "accountsSavedResetUsedChecking": "Использован сохранённый сброс аккаунта {account}. Infinitary снова проверяет его лимит.",
+  "accountsSignInNoAnswer": "{name} не ответил за минуту, поэтому вход так и не начался. Попробуйте снова.",
   "accountsUseSavedResetsSignInFirst": "Codex ещё не вошёл в аккаунт {account}, поэтому «Использовать сохранённые сбросы автоматически» остаётся выключенным. Включите эту настройку в строке аккаунта в Настройках, чтобы войти в Codex."
 }

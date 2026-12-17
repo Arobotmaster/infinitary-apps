@@ -130,12 +130,16 @@ export function systemRunsWork(system: DeviceSystem | undefined): boolean {
 
 /**
  * Whether a computer that runs work gets a newer Infinitary only by an
- * install there (docs/devices.md, "Updating"): a Windows PC, which no home
- * sends a build and which has no updater of its own yet. Its home says to
- * install the newer Infinitary on that PC rather than offer Update.
+ * install there (docs/devices.md, "Updating"): a Windows PC whose work keeps
+ * no copy of its own its home updates, as one on a version from before
+ * `windows-work-copy` does not (`downloads` on its other version). Its home
+ * says to install the newer Infinitary on that PC rather than offer Update.
  */
-export function installedThere(device: { system?: DeviceSystem | undefined }): boolean {
-  return device.system === "windows";
+export function installedThere(
+  device: { system?: DeviceSystem | undefined },
+  other: { downloads?: true | undefined } | undefined,
+): boolean {
+  return device.system === "windows" && other?.downloads !== true;
 }
 
 /** What a home says of a computer it cannot update, on another version. */
@@ -700,8 +704,19 @@ export const deviceViewSchema = z.strictObject({
    * a device that joined before the home recorded it.
    */
   onThisMac: z.boolean().optional(),
-  /** This paired work service runs beside its own home, which represents it in the map. */
+  /**
+   * Retired: an older home's mark on its own computer's work service, which
+   * a home that lists `work-joins-home` takes over at its start instead
+   * (docs/devices.md, "Work a move left beside the first mate") and never sends.
+   */
   homeWork: z.literal(true).optional(),
+  /**
+   * This computer's own work service, whose work could not join the first
+   * mate at its start and was put back: it runs as before, and the first
+   * mate tries again after its next update. A view that does not list
+   * `work-joins-home` is sent the list without it.
+   */
+  joinFailed: z.literal(true).optional(),
   /**
    * The address its person added it at over Remote Login, such as
    * `sam@mini.local` (docs/devices.md, "Adding a computer by its address"): the

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-session-card-attention-split",
+      "reason": "The Android phone session's new-card notice and read sightings move to their own file, so nothing anyone sees changes."
+    }
+  ]
+}

@@ -112,7 +112,7 @@ export async function readChangeReading(
  * commit: the default branch only moves forward, so only then can it hold
  * newer commits the commit also holds.
  */
-async function changeReadingBase(
+export async function changeReadingBase(
   repoDir: string,
   headSha: string,
   from: ChangeReadingBase,

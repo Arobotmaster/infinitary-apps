@@ -123,6 +123,12 @@ function workComputer(
   options: {
     /** Lists no `secret-task-yes-elsewhere`, as a computer on an older build. */
     older?: boolean;
+    /** Lists no `secret-run-files`, as a computer on an older build. */
+    withoutRunFiles?: boolean;
+    /** False where the home lists no `secret-run-files`, so it refuses a count. */
+    homeReadsRunFiles?: boolean;
+    /** Each result this computer reports, as it crosses the work route. */
+    asked?: unknown[];
     /** Each answer as it crosses the work route, before that computer parses it. */
     answers?: unknown[];
     /** Runs between the home's in-place answer and that computer reading it. */
@@ -133,7 +139,9 @@ function workComputer(
   let calls = 0;
   const older = options.older ?? OLDER.has(computer.id);
   const listed = CONTRACT_CHANGES.names.filter(
-    (name) => !older || name !== "secret-task-yes-elsewhere",
+    (name) =>
+      (!older || name !== "secret-task-yes-elsewhere") &&
+      (!options.withoutRunFiles || name !== "secret-run-files"),
   );
   const uses = usesForComputer(
     { use: (placed, input) => h.settings.elsewhere({ task, computer: placed }, input) },
@@ -144,6 +152,7 @@ function workComputer(
     home: {
       list: async () => [],
       use: async (input) => {
+        options.asked?.push(structuredClone(input));
         const answer = await uses.use(computer, structuredClone(input));
         options.answers?.push(structuredClone(answer));
         if (answer && typeof answer === "object" && "inPlace" in answer)
@@ -157,6 +166,7 @@ function workComputer(
     },
     runsDir: scratchDir("secrets-task-yes-runs-"),
     environment: () => ({ PATH: "/usr/bin:/bin" }),
+    ...(options.homeReadsRunFiles === false ? {} : { takesFilesRemoved: () => true }),
   });
 }
 
@@ -434,4 +444,56 @@ describe("Allow for this task on a computer that runs work", () => {
       expect(await f.ran()).toEqual(["upload --beta"]);
     },
   );
+
+  // Intent: INF-13729's finding 3, which the captain chose to build: the
+  // answers say where a run's files go and the receipt counts the removed
+  // ones, for a task on a computer that runs work too; and neither side sends
+  // the other a field its build refuses (`secret-run-files.md`), over every
+  // pair of builds.
+  for (const computerReads of [true, false])
+    for (const homeReads of [true, false])
+      it(
+        `${computerReads && homeReads ? "counts the files a run there left" : "sends no count"} with ${computerReads ? "a current" : "an older"} computer and ${homeReads ? "a current" : "an older"} home`,
+        BUDGET,
+        async () => {
+          const h = home();
+          await h.settings.put(secret("deploy-key", "Deploy key"));
+          const asked: unknown[] = [];
+          const answers: unknown[] = [];
+          const there = workComputer(h, BUILD_MAC, TASK, {
+            withoutRunFiles: !computerReads,
+            homeReadsRunFiles: homeReads,
+            asked,
+            answers,
+          });
+          const f = await folder();
+          await writeFile(join(f.cwd, "stills.sh"), 'echo one > "$(dirname "$0")/still.png"\n');
+          const run = f.use("stills", ["/bin/sh", "stills.sh"]);
+          const { cwd, argv, env } = run;
+          expect(await there.check({ cwd, argv, env })).toMatchObject({
+            decision: "ask",
+            privateCopy: true,
+          });
+          const first = await there.inject(run);
+          expect(first).toMatchObject({ state: "waiting", privateCopy: true });
+          await h.click(SECRETS_WORDS.task);
+          await h.settled(first.request);
+          const counted = computerReads && homeReads;
+          const receipt = await there.status(first.request);
+          expect(receipt).toEqual({
+            request: first.request,
+            state: "completed",
+            exitCode: 0,
+            ...(counted ? { filesRemoved: 1 } : {}),
+          });
+          expect(JSON.stringify(asked).includes("filesRemoved")).toBe(homeReads);
+          expect(JSON.stringify(answers).includes("filesRemoved")).toBe(counted);
+
+          // The allowance now covers the run, which starts in place.
+          const covered = await there.check({ cwd, argv, env });
+          expect(covered).toMatchObject({ decision: "allow" });
+          expect("privateCopy" in covered).toBe(!computerReads);
+          expect(await there.inject({ ...run, id: "in-place" })).not.toHaveProperty("privateCopy");
+        },
+      );
 });

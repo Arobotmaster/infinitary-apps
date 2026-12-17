@@ -180,6 +180,41 @@ export function claudePolicyClient(policy: Settings): string {
 }
 
 /**
+ * The SDK's own client as a Claude organization's sign-in runs it: one that
+ * applies the organization's server-managed policy from its own copy,
+ * `remote-settings.json` in its configuration folder, at start.
+ * `_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL` has it take the local stub for
+ * Anthropic's own address, which such a sign-in needs, and every outside
+ * address goes to a closed local port, so its own fetch of the policy fails
+ * and it keeps its copy (INF-12340's reproduction of #877). It also keeps a
+ * copy of the limits its organization puts on the client's features
+ * (`policy-limits.json`), none, as such a sign-in does after its first
+ * start; without one the client waits up to 5 s for them at every start
+ * (read from the SDK's 2.1.234 client). With `saves`, it
+ * saves that policy as its copy as it starts, after the app's read, as its
+ * first fetch does.
+ */
+export function claudeOrganizationClient(saves?: Settings): string {
+  const path = join(scratchDir("infinitary-claude-organization-client-"), "claude");
+  writeFileSync(
+    path,
+    [
+      "#!/bin/sh",
+      "export _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL=1",
+      "export HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 NO_PROXY=127.0.0.1,localhost",
+      `printf '%s' '{"restrictions":{}}' > "$CLAUDE_CONFIG_DIR/policy-limits.json"`,
+      ...(saves
+        ? [`printf '%s' '${JSON.stringify(saves)}' > "$CLAUDE_CONFIG_DIR/remote-settings.json"`]
+        : []),
+      `exec '${sdkBundledClaudeClient()}' "$@"`,
+      "",
+    ].join("\n"),
+  );
+  chmodSync(path, 0o755);
+  return path;
+}
+
+/**
  * One throwaway HOME with the boxed client in it, and a seat factory over
  * it. The HOME doubles as the app's userData: the seat's record lands in
  * `appPathsFor(home).firstmateClaudeDir`. The boxed client is the SDK's own

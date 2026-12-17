@@ -34,16 +34,19 @@ test("Appearance groups the existing saved choices without changing General or r
     const light = page.getByRole("radio", { name: "Light", exact: true });
     const dark = page.getByRole("radio", { name: "Dark", exact: true });
     const wash = page.getByRole("slider", { name: "Window wash" });
-    const names = page.getByRole("switch", { name: "Crew model names" });
+    // Crew labels: a saved switch turned off reads Off, and Model turns them back on.
+    const labels = page.locator('[data-setting="crew-labels"]');
+    const labelsOff = labels.getByRole("radio", { name: "Off", exact: true });
+    const labelsModel = labels.getByRole("radio", { name: "Model", exact: true });
     await expect(light).toBeChecked();
     if (washOffered) await expect(wash).toHaveValue("42");
-    await expect(names).not.toBeChecked();
+    await expect(labelsOff).toBeChecked();
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.screenshot({ path: test.info().outputPath("appearance-light.png") });
     await dark.check();
     await expect.poll(() => page.evaluate(() => document.body.dataset.theme)).toBe("dark");
     if (washOffered) await wash.fill("35");
-    await names.click();
+    await labels.getByText("Model", { exact: true }).click();
     await expect
       .poll(() => page.evaluate(() => window.infinitary.settings.getPreferences()))
       .toMatchObject({
@@ -58,7 +61,7 @@ test("Appearance groups the existing saved choices without changing General or r
     // Appearance scrolls at the smallest window, so each control is reached
     // there rather than expected on its first screen, where a row added above
     // it would push it out (docs/testing.md, "The e2e assertion contract").
-    for (const control of [dark, light, ...(washOffered ? [wash] : []), names]) {
+    for (const control of [dark, light, ...(washOffered ? [wash] : []), labels]) {
       await control.scrollIntoViewIfNeeded();
       await expect(control).toBeInViewport();
     }
@@ -75,7 +78,7 @@ test("Appearance groups the existing saved choices without changing General or r
     await page.getByRole("tab", { name: "Appearance", exact: true }).click();
     await expect(dark).toBeChecked();
     if (washOffered) await expect(wash).toHaveValue("35");
-    await expect(names).toBeChecked();
+    await expect(labelsModel).toBeChecked();
     await light.check();
     // Native radios also expose the other choice through the keyboard.
     await pressKey(light, "ArrowLeft");

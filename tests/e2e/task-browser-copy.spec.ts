@@ -22,16 +22,30 @@ import { closeSite, onPage, stopTaskBrowsers, browserView as view } from "./task
  * The promised result: a drag on the view's picture selects the page's
  * words; a right click on them opens the window's own Copy, Paste and Select
  * all, whose pick reaches the page; and a site may write the clipboard once
- * the captain's press reaches it, until Return control takes that back. The
- * window's menu is answered in the main process, which picks Select all, so
- * no person's clipboard is read or written. The data is one page this Mac
- * serves on a loopback port; it needs no Mac.
+ * the captain's press reaches it, until Return control takes that back. A
+ * site's copy command, refused on the crewmate's click, runs on the
+ * captain's press, in a page the captain reloaded too: INF-7386 found a
+ * crewmate's click on a copy button wrote the clipboard. The window's menu
+ * is answered in the main process, which picks Select all, and the copy
+ * command copies with nothing selected, so no person's clipboard is read or
+ * written. The data is one page this Mac serves on a loopback port; it needs
+ * no Mac.
  */
 
 const PAGE = `<!doctype html><html><head><title>Notes</title>
 <style>body{margin:0;padding:60px 40px;background:white;font:32px sans-serif}#words{display:inline-block;margin:0;white-space:nowrap}#more{margin-top:80px}</style></head><body>
 <p id="words">alpha bravo charlie delta echo</p>
 <p id="more">Copy link</p>
+<button id="nothing" style="font:inherit">Copy nothing</button>
+<p id="answer">no answer</p>
+<script>
+document.getElementById("nothing").addEventListener("click", () => {
+  getSelection().removeAllRanges();
+  // A copy with nothing selected runs only when the page cancels this event, and then puts nothing.
+  addEventListener("beforecopy", (event) => event.preventDefault(), { once: true });
+  document.getElementById("answer").textContent = "copy answered " + document.execCommand("copy");
+});
+</script>
 </body></html>`;
 
 /** Where an element of the task's page sits on the view's picture, at a fraction of its own box across, mid-height. */
@@ -59,6 +73,18 @@ async function onPicture(
 
 const selection = (app: ElectronApplication, url: string) =>
   onPage(app, url, "String(getSelection())");
+
+const answer = (app: ElectronApplication, url: string) =>
+  onPage(app, url, "document.getElementById('answer')?.textContent ?? null");
+
+/** The site's Copy nothing button pressed by a script with a click behind it, as the crewmate's click is. */
+const pressWithoutCaptain = (app: ElectronApplication, url: string) =>
+  app.evaluate(async ({ webContents }, siteUrl) => {
+    const contents = webContents
+      .getAllWebContents()
+      .find((candidate) => candidate.getURL().startsWith(siteUrl));
+    await contents?.executeJavaScript("document.getElementById('nothing').click()", true);
+  }, url);
 
 const writePermission = (app: ElectronApplication, url: string) =>
   onPage(app, url, "navigator.permissions.query({ name: 'clipboard-write' }).then((p) => p.state)");
@@ -108,6 +134,10 @@ test("a drag selects the page's words, a right click opens the window's menu, an
         .poll(async () => (await detail().catch(() => null))?.browser, { timeout: 60_000 })
         .toMatchObject({ state: "open" });
       const opened = await detail();
+      await expect.poll(() => answer(app, url), { timeout: 30_000 }).toBe("no answer");
+      // The crewmate drives: the site's copy command is refused.
+      await pressWithoutCaptain(app, url);
+      await expect.poll(() => answer(app, url)).toBe("copy answered false");
       await expandDock(page, "now");
       await pressRow(page, opened.key);
       await expectRecordBody(page);
@@ -144,13 +174,23 @@ test("a drag selects the page's words, a right click opens the window's menu, an
       await expect.poll(() => selection(app, url)).toContain("Copy link");
     });
 
-    await test.step("Return control takes the site's clipboard writes back", async () => {
+    await test.step("the captain's press runs a site's copy command, in a page reloaded while the captain holds it", async () => {
+      await onPage(app, url, "setTimeout(() => location.reload(), 0)");
+      await expect.poll(() => answer(app, url)).toBe("no answer");
+      const at = await onPicture(app, page, task.id, url, "nothing", 0.5);
+      await page.mouse.click(at.x, at.y);
+      await expect.poll(() => answer(app, url)).toBe("copy answered true");
+    });
+
+    await test.step("Return control takes the site's clipboard writes and copy command back", async () => {
       await view(page, task.id)
         .locator("[data-browser-chrome]")
         .getByRole("button", { name: RETURN_CONTROL_LABEL })
         .click();
       await expect(view(page, task.id)).not.toHaveAttribute("data-browser-state", "captain");
       await expect.poll(() => writePermission(app, url)).not.toBe("granted");
+      await pressWithoutCaptain(app, url);
+      await expect.poll(() => answer(app, url)).toBe("copy answered false");
     });
   } finally {
     await stopTaskBrowsers(page);

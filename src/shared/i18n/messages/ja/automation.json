@@ -1,4 +1,14 @@
 {
+  "automationDaysEveryDay": "毎日",
+  "automationDaysFridays": "毎週金曜日",
+  "automationDaysMondays": "毎週月曜日",
+  "automationDaysSaturdays": "毎週土曜日",
+  "automationDaysSundays": "毎週日曜日",
+  "automationDaysThursdays": "毎週木曜日",
+  "automationDaysTuesdays": "毎週火曜日",
+  "automationDaysWednesdays": "毎週水曜日",
+  "automationDaysWeekdays": "平日",
+  "automationDaysWeekends": "週末",
   "automationEventsSkipped": "スキップしたイベント",
   "automationKeptOffer": "自動化はこれから、「{offer}」にカードなしで「{choice}」と答えます - {rule}",
   "automationLooksFailing": "{since} から新しいイベントの確認がすべて失敗しているため、一等航海士には何も届いていません。確認が成功すると自動的に再開します。",
@@ -20,6 +30,7 @@
     "plural": "count",
     "other": "{count}件が一時停止中"
   },
+  "automationPanelUnreadable": "自動化を今は読み込めません。",
   "automationPanelUnreadableSummary": "読み取れません",
   "automationRunAlsoSkipped": "{count}件スキップ",
   "automationRunFound": "見つかったこと: {words}",
@@ -29,8 +40,25 @@
   },
   "automationRunSkippedState": "スキップ",
   "automationScreenedNote": "一等航海士には送っていません。判断モデルが、これらのイベントはこの自動化の条件に明らかに当てはまらないと判断しました。",
+  "automationStateCompleted": "完了",
+  "automationStateDraft": "下書き",
+  "automationStateEnabled": "実行中",
   "automationStateFailing": "失敗中",
+  "automationStatePaused": "一時停止中",
   "automationWaitsFor": "条件",
   "automationWaitsForNote": "一等航海士はこの条件に当てはまるイベントにだけ対応します。設定でイベントの選別がオンのあいだ、この条件に明らかに当てはまらないイベントは一等航海士に届かず、この自動化の履歴には残ります。",
-  "automationWaitsForPlaceholder": "すべてのイベント"
+  "automationWaitsForPlaceholder": "すべてのイベント",
+  "automationWhenDaily": "毎日 {times}",
+  "automationWhenEventUnknown": "現在接続されていない連携で何かが起きたとき",
+  "automationWhenEveryHour": "1時間ごと",
+  "automationWhenEveryHours": {
+    "plural": "count",
+    "other": "{count}時間ごと"
+  },
+  "automationWhenEveryMinutes": {
+    "plural": "count",
+    "other": "{count}分ごと"
+  },
+  "automationWhenOnce": "1回、{date}",
+  "automationWhenWeekly": "{days} {times}"
 }

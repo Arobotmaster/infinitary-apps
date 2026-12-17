@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "moved-project-keeps-default-branch",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A project folder you move with your first mate keeps its default branch",
+      "body": "When you move your first mate to another computer, each project folder there now still knows which branch is its default, so Infinitary brings the folder up to date when it starts and after a merge. Before, a moved folder lost that, so it was skipped at start and a merge asked a crewmate to repair it.",
+      "noPicture": "No screen changes: the moved folder is brought up to date as before the move.",
+      "noDocsSite": "No docs site page describes what a moved project folder keeps; docs/devices.md does, and this change updates it.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

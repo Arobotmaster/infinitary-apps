@@ -4,8 +4,6 @@ import { branchComparePage, forgePlace } from "@shared/forge";
 import type { ForgeProject } from "@shared/forges";
 import type { PresentationDestination } from "@shared/presentationDestination";
 import type { PullReviewer } from "@shared/pullReview";
-import type { NamingRule } from "@shared/runbooks";
-import { requireNamed } from "../../../workspace/naming";
 import type { ForgeApi } from "../../api";
 import {
   checkTimes,
@@ -23,6 +21,8 @@ import {
   ForgeWriteError,
   isFullCommitId,
   type MergeAnswer,
+  type WhichChange,
+  whichOf,
 } from "../../forge";
 import {
   DATA_CENTER_DEFAULT_PAGE_LENGTH,
@@ -75,10 +75,7 @@ import {
  * merge, which is the maintainers'. Data Center runs no checks of its own,
  * so it offers no run logs, runs or release files (`workflows` is absent).
  */
-export type DataCenterForgeOptions = DataCenterOptions & {
-  /** The active naming runbook's rule, read at each merge; null when none is on. */
-  namingRule?: () => NamingRule | null;
-};
+export type DataCenterForgeOptions = DataCenterOptions;
 
 type RefJson = {
   id?: string;
@@ -422,21 +419,27 @@ export class DataCenterForge implements Forge {
    * contribution's is listed in the person's fork, as the requests going
    * out of it.
    */
-  async changeFor(branch: string): Promise<ForgeChange | null> {
+  async changeFor(branch: string, which?: WhichChange): Promise<ForgeChange | null> {
     const listed = await this.read<{ values?: PullRequestJson[] } | null>(
       `${this.sourcePath()}/pull-requests?state=OPEN&direction=OUTGOING&at=${encodeURIComponent(`refs/heads/${branch}`)}&limit=50`,
     );
     if (!Array.isArray(listed?.values)) throw unreadableError(this.place, "its pull requests");
     const source = this.sourceRepository();
     // Another repository's pull request from a branch of the same name is not this branch's.
-    const open = listed.values.find(
+    const ours = listed.values.filter(
       (request) =>
         request.fromRef?.id === `refs/heads/${branch}` &&
         (source
           ? this.isRepository(request.fromRef, source.key, source.slug) &&
             this.isRepository(request.toRef, this.projectKey(), this.slug(), false)
-          : this.isRepository(request.fromRef, this.projectKey(), this.slug())),
+          : this.isRepository(request.fromRef, this.projectKey(), this.slug()) &&
+            this.isRepository(request.toRef, this.projectKey(), this.slug())),
     );
+    // This host's list takes no base, so the pair is found in what it answered.
+    const open = whichOf(ours, which, (request) => ({
+      number: request.id,
+      base: request.toRef?.id?.replace(/^refs\/heads\//, ""),
+    }));
     return open ? this.changeOf(open) : null;
   }
 
@@ -519,14 +522,9 @@ export class DataCenterForge implements Forge {
         `No merge strategy was read for #${id} on ${this.place}, so nothing was sent.`,
         true,
       );
-    const title = requireNamed(
-      change.title ?? "",
-      // i18n-exempt: names the request in an error served to the crewmate
-      "pull request title",
-      this.options.namingRule?.() ?? null,
-    );
-    // A saved story squashes under its plain summary, never its rendered evidence (INF-228 F2).
-    const body = (change.squashMessage ?? change.body)?.trim() ?? "";
+    const title = change.squashSubject ?? change.title ?? "";
+    // An explicitly empty squash body must not fall back to the public description.
+    const body = change.squashMessage ?? change.body?.trim() ?? "";
     let request: PullRequestJson;
     try {
       request = await this.pullRequest(id);

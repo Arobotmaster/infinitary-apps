@@ -5,6 +5,7 @@ import { runTaskIds } from "./runTasks";
 import { prepared } from "./statements";
 import { COMPACTION_CANDIDATE } from "./taskEventCompaction";
 import { taskReadTable } from "./taskRecordFields";
+import { STOP_LINE } from "./taskStopLine";
 
 /**
  * The per-task timeline (task-system design section 4.4): every state
@@ -184,14 +185,6 @@ export function timelineEventIdentity(
 export const ORIGIN_EVENT = `(kind = 'ask' OR (kind = 'note'
   AND CASE WHEN json_valid(data_json) THEN json_type(data_json, '$.origin') END = 'object') OR (kind = 'note'
   AND CASE WHEN json_valid(data_json) THEN json_type(data_json, '$.startedFromCard') END = 'object'))`;
-
-// i18n-exempt: SQL, never shown to a person
-export const STOP_LINE = `kind IN ('note', 'status') AND CASE WHEN json_valid(data_json) THEN
-  json_type(data_json, '$.backlog') IS NOT NULL
-  OR json_type(data_json, '$.startPolicy') IS NOT NULL
-  OR json_type(data_json, '$.changes.startPolicy') IS NOT NULL
-  OR json_type(data_json, '$.captainStop') IS NOT NULL
-END`;
 
 export class TaskEventStore {
   private identities: boolean | undefined;

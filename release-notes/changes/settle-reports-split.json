@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "settle-reports-split",
+      "reason": "Internal: a settle's Activity lines, refusal rows and wake move into their own file so settleService.ts drops under the size warning; nothing a person sees changes."
+    }
+  ]
+}

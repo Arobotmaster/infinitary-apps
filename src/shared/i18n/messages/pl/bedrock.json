@@ -1,0 +1,22 @@
+{
+  "bedrockAddressInvalid": "Tego adresu nie można użyć: wpisz go w całości, zaczynając od https://, bez danych logowania, zapytania i znaku #.",
+  "bedrockAddressMoved": "Adres {host} wskazuje teraz inne miejsce niż w chwili, gdy został przez ciebie zatwierdzony. Zaloguj się ponownie do Amazon Bedrock, aby go zatwierdzić.",
+  "bedrockAddressNotFound": "Nie znaleziono adresu {host}.",
+  "bedrockAddressPlainHttp": "Zwykły http jest tylko dla adresu na tym komputerze: użyj adresu https swojej organizacji.",
+  "bedrockAddressRefused": "Adres {host} wskazuje miejsce, z którym Infinitary się nie łączy.",
+  "bedrockSecureConnectionFailed": "Nie udało się zabezpieczyć połączenia z adresem {host}. Sprawdź, czy ten komputer ufa jego certyfikatowi.",
+  "bedrockSignInAddress": "Wpisz adres Amazon Bedrock swojej organizacji.",
+  "bedrockSignInApproveLocal": "Żądania będą trafiać pod adres {host}, na tym komputerze.",
+  "bedrockSignInApprovePrivate": "Żądania będą trafiać pod adres {host}, w sieci twojej organizacji.",
+  "bedrockSignInApprovePublic": "Żądania będą trafiać pod adres {host}, w publicznym internecie.",
+  "bedrockSignInChooseWhere": "Wybierz, dokąd mają trafiać żądania do Amazon Bedrock.",
+  "bedrockSignInFromClaudeSettings": "Wypełniono na podstawie twoich ustawień Claude Code.",
+  "bedrockSignInFromOrganization": "Wypełniono na podstawie ustawień Claude Code twojej organizacji.",
+  "bedrockSignInNoKey": "Bez klucza: żądania podpisuje adres mojej organizacji",
+  "bedrockSignInOrganization": "Adres mojej organizacji",
+  "bedrockSignInSend": "Wysyłaj tam żądania",
+  "bedrockSignInSettingsNoKey": "Te ustawienia Claude Code wysyłają żądania do Amazon Bedrock bez klucza.",
+  "bedrockSignInStraightToAws": "Prosto do AWS",
+  "bedrockSignInWhere": "Dokąd mają trafiać żądania do Amazon Bedrock?",
+  "bedrockUnreachable": "Adres {host} jest poza zasięgiem. Sprawdź swoją sieć i adres."
+}

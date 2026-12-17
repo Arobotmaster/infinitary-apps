@@ -1,6 +1,7 @@
 import type { FmEvent } from "@shared/events";
 import { cutText } from "@shared/textCut";
 import { type JobExit, jobExitWake } from "./jobs/jobManager";
+import type { CostLimits } from "./orchestrator/costLimits";
 import type { CrewSupervisor } from "./orchestrator/crewSupervisor";
 import type { CrewTurns } from "./orchestrator/crewTurns";
 import type { CrewWatch } from "./orchestrator/crewWatch";
@@ -71,6 +72,7 @@ export function recoverAtBoot(options: {
   enteredSafeMode: boolean;
   jobs: Pick<JobEnds, "recover">;
   supervisor: Pick<CrewSupervisor, "reconcileCutOffs"> & {
+    costLimits: Pick<CostLimits, "clearClosed">;
     watch: Pick<CrewWatch, "announceCarryOn" | "sweepInbox" | "reconcileIdle">;
     turns: Pick<CrewTurns, "tellCrashHolds">;
   };
@@ -87,6 +89,9 @@ export function recoverAtBoot(options: {
   // Before the sweeps, so a crewmate's job end the last run left is on its
   // lane when they deliver.
   options.jobs.recover();
+  // A cost card the last version left up on a closed task comes down
+  // before the stack is read: none of its choices can be taken (#526).
+  supervisor.costLimits.clearClosed();
   // A cut-off that ended while the app was closed is heard first (its
   // `provider-back` makes the held lanes' rows due at once), so the boot
   // sweep delivers each lane's kept guidance as one turn.

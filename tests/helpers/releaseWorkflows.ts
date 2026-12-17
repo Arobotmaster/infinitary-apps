@@ -320,9 +320,8 @@ export type CiJob = {
 export function ciJobs(
   eventName: string,
   sweep = eventName === "workflow_dispatch",
-  // What the paths step of a pull request or a pushed branch decided
-  // (scripts/pr-paths.ts); a request runs no paths step.
-  paths: { build: boolean; browser: boolean } = { build: true, browser: true },
+  // What the branch path checks selected; a plain request selects no build or browser paths.
+  paths: { build: boolean; browser: boolean; tailscale?: boolean } = { build: true, browser: true },
   // The batch version the base step of a pushed branch built on one names,
   // as a held batch's repair is; empty for every other branch.
   batch = "",
@@ -342,26 +341,29 @@ export function ciJobs(
     event: { pull_request: { head: { repo: { full_name: repository } } } },
   };
   const change = eventName !== "workflow_dispatch" || branchCheck;
-  const steps = change
-    ? batch
-      ? {
-          base: { outputs: { batch } },
+  const steps = {
+    "tailscale-paths": { outputs: { run: !batch && paths.tailscale ? "true" : "" } },
+    ...(change
+      ? batch
+        ? {
+            base: { outputs: { batch } },
+            paths: { outputs: {} },
+            "critical-path": { outcome: "skipped" },
+            "window-methods": { outcome: "skipped" },
+          }
+        : {
+            base: { outputs: {} },
+            paths: { outputs: { build: String(paths.build), browser: String(paths.browser) } },
+            "critical-path": { outcome: paths.build ? "success" : "skipped" },
+            "window-methods": { outcome: paths.build ? "success" : "skipped" },
+          }
+      : {
+          base: { outputs: {} },
           paths: { outputs: {} },
           "critical-path": { outcome: "skipped" },
           "window-methods": { outcome: "skipped" },
-        }
-      : {
-          base: { outputs: {} },
-          paths: { outputs: { build: String(paths.build), browser: String(paths.browser) } },
-          "critical-path": { outcome: paths.build ? "success" : "skipped" },
-          "window-methods": { outcome: paths.build ? "success" : "skipped" },
-        }
-    : {
-        base: { outputs: {} },
-        paths: { outputs: {} },
-        "critical-path": { outcome: "skipped" },
-        "window-methods": { outcome: "skipped" },
-      };
+        }),
+  };
   // A request asks for the sweep through ci.yml's `sweep` input; a push and
   // a pull request carry no inputs.
   const inputs = eventName === "workflow_dispatch" ? { sweep, branch_check: branchCheck } : {};
@@ -439,6 +441,13 @@ export function ciJobs(
   });
 }
 
+export function isCheckout(step: { uses?: string; run?: string }): boolean {
+  return (
+    Boolean(step.uses?.startsWith("actions/checkout@")) ||
+    /\bgit init (-q|--quiet) \.\n/.test(step.run ?? "")
+  );
+}
+
 /**
  * A job's steps when GitHub takes its token at every checkout: a checkout's
  * wait and its second try run only once it failed, so they are left out
@@ -446,11 +455,11 @@ export function ciJobs(
  * tests/workflow-hygiene.test.ts holds every checkout of main's check and a
  * release to them).
  */
-export function firstTry<S extends { id?: string; if?: string; uses?: string }>(steps: S[]): S[] {
+export function firstTry<S extends { id?: string; if?: string; uses?: string; run?: string }>(
+  steps: S[],
+): S[] {
   const checkouts = new Set(
-    steps.flatMap((step) =>
-      step.uses?.startsWith("actions/checkout@") && step.id ? [step.id] : [],
-    ),
+    steps.flatMap((step) => (step.id && isCheckout(step) ? [step.id] : [])),
   );
   return steps.filter((step) => {
     const after = /^\$\{\{ !cancelled\(\) && steps\.([\w-]+)\.outcome == 'failure' \}\}$/.exec(
@@ -535,6 +544,39 @@ export type WorkflowStep = {
   with?: Record<string, string | number>;
   "continue-on-error"?: boolean;
 };
+
+/** The choose-journeys action, whose steps journeys.yml's chooser and ci.yml's journeys-list both run. */
+export const CHOOSER_ACTION = ".github/actions/choose-journeys/action.yml";
+
+/** The choose-journeys action's own steps, in order. */
+export function chooserSteps(): WorkflowStep[] {
+  return (loadYamlFile(CHOOSER_ACTION) as { runs: { steps: WorkflowStep[] } }).runs.steps;
+}
+
+/**
+ * The inputs a job's choose-journeys step hands the action, as GitHub hands
+ * them: each interpolated to a string, the action's defaults filling the rest.
+ */
+export function chooserInputs(
+  job: { steps?: WorkflowStep[] } | undefined,
+  contexts: Record<string, unknown>,
+): Record<string, string> {
+  const step = job?.steps?.find((each) => each.uses?.endsWith("/.github/actions/choose-journeys"));
+  if (!step) throw new Error("The job runs no choose-journeys step");
+  const declared = (
+    loadYamlFile(CHOOSER_ACTION) as { inputs: Record<string, { default?: string }> }
+  ).inputs;
+  const given = Object.entries(step.with ?? {}).map(([name, value]) => [
+    name,
+    workflowString(String(value), { vars: {}, ...contexts }),
+  ]);
+  return {
+    ...Object.fromEntries(
+      Object.entries(declared).map(([name, input]) => [name, input.default ?? ""]),
+    ),
+    ...Object.fromEntries(given),
+  };
+}
 
 export type ChannelStep = {
   id?: string;

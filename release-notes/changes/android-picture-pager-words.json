@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-picture-pager-words",
+      "reason": "On Android, the picture viewer's Previous and Next keep every word whole on a narrow phone, in every language and at the largest text, the picture's place moving above them where the three do not fit one line; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

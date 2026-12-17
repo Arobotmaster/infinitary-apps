@@ -21,8 +21,10 @@ import {
   type PreparedRecipient,
   prepareRecipient,
   type RecipientFacts,
+  runsFromPrivateCopy,
 } from "../secrets/recipient";
 import {
+  type InjectAnswer,
   type Injection,
   inputDigest,
   oneOperation,
@@ -52,6 +54,8 @@ export type SecretUsesThereOptions = {
   /** The environment a recipient keeps its few variables from (`hostEnv`). */
   environment: () => NodeJS.ProcessEnv;
   log?: (line: string) => void;
+  /** Whether the home reads an end's count of removed files (`secret-run-files`); an older one refuses the field. */
+  takesFilesRemoved?: () => boolean;
   /**
    * Where this task's receipts are kept on this computer's disk, never a
    * value (`PlacedTasks.secretReceipts`), so they outlive a restart here.
@@ -76,7 +80,7 @@ type Ended = Extract<PlacedSecretUseInput, { op: "ended" }>["result"];
 export class SecretUsesThere implements SecretsCommand {
   private readonly receiptsSeen = new Map<string, UseReceipt>();
   /** Each intent's input digest and its first answer, so asking again answers the same use. */
-  private readonly intents = new Map<string, { digest: string; receipt: Promise<UseReceipt> }>();
+  private readonly intents = new Map<string, { digest: string; receipt: Promise<InjectAnswer> }>();
   /** The recipient each use bound here, until the use ends. */
   private readonly running = new Map<string, PreparedRecipient>();
 
@@ -210,6 +214,11 @@ export class SecretUsesThere implements SecretsCommand {
         ...(facts.interpreter ? { interpreter: facts.interpreter.path } : {}),
         files: facts.inputs.map((file) => file.path),
         folder: facts.cwd,
+        // A home without `secret-run-files` never says a run is covered in place;
+        // an output folder keeps that run's files too, so it hears the same words.
+        ...(!answer.check.inPlace && runsFromPrivateCopy(facts)
+          ? { privateCopy: true as const }
+          : {}),
       };
     } catch {
       // An answer's text may name what it could not reach; none crosses here.
@@ -219,7 +228,7 @@ export class SecretUsesThere implements SecretsCommand {
     }
   }
 
-  async inject(input: Injection): Promise<UseReceipt> {
+  async inject(input: Injection): Promise<InjectAnswer> {
     // Copy before awaiting: the requesting program cannot change what is asked.
     const copied: Injection = structuredClone(input);
     if (!validInjection(copied)) throw new Error("Invalid injection request.");
@@ -227,8 +236,12 @@ export class SecretUsesThere implements SecretsCommand {
     const known = this.intents.get(copied.id);
     if (known) {
       oneOperation(known.digest === digest);
-      const receipt = await known.receipt;
-      return this.receiptsSeen.get(receipt.request) ?? receipt;
+      const first = await known.receipt;
+      const receipt = this.receiptsSeen.get(first.request);
+      if (!receipt) return first;
+      return first.privateCopy && !this.ended(receipt)
+        ? { ...receipt, privateCopy: true }
+        : { ...receipt };
     }
     const asked = this.askHome(copied);
     this.intents.set(copied.id, { digest, receipt: asked });
@@ -256,7 +269,11 @@ export class SecretUsesThere implements SecretsCommand {
     return this.seen("receipt" in answer ? answer.receipt : null);
   }
 
-  private async askHome(input: Injection): Promise<UseReceipt> {
+  private ended(receipt: UseReceipt): boolean {
+    return receipt.state !== "waiting" && receipt.state !== "executing";
+  }
+
+  private async askHome(input: Injection): Promise<InjectAnswer> {
     if (!input.cwd) return { request: input.id, state: "unavailable" };
     const runDir = join(this.options.runsDir, randomUUID());
     const recipient = await this.bind(input, runDir).catch(() => undefined);
@@ -280,21 +297,21 @@ export class SecretUsesThere implements SecretsCommand {
       request: input.id,
       state: "unavailable" as const,
     };
-    if (
-      (receipt.state !== "waiting" && receipt.state !== "executing") ||
-      this.running.has(receipt.request)
-    ) {
+    if (this.ended(receipt) || this.running.has(receipt.request)) {
       await recipient.dispose().catch(() => undefined);
       return receipt;
     }
     let bound = recipient;
-    if ("inPlace" in answer && answer.inPlace) {
+    const inPlace = "inPlace" in answer && answer.inPlace === true;
+    if (inPlace) {
       bound = await this.bindInPlace(input, recipient.facts);
       await recipient.dispose().catch(() => undefined);
     }
     this.running.set(receipt.request, bound);
     void this.follow(receipt.request, bound);
-    return receipt;
+    return !inPlace && runsFromPrivateCopy(recipient.facts)
+      ? { ...receipt, privateCopy: true }
+      : receipt;
   }
 
   /**
@@ -355,6 +372,10 @@ export class SecretUsesThere implements SecretsCommand {
           () => true,
         );
         ended = result === "changed" || result === "undeliverable" ? { outcome: result } : result;
+        if ("filesRemoved" in ended && !this.options.takesFilesRemoved?.()) {
+          const { filesRemoved: _filesRemoved, ...older } = ended;
+          ended = older;
+        }
       } catch {
         ended = { outcome: "failed" };
       } finally {

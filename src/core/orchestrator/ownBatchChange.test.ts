@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { BATCH_STATUS_WORDS } from "@shared/batches";
 import type { ChangePresentation } from "@shared/changePresentation";
 import { softHoldWords } from "@shared/holds";
+import { servedNumber } from "@shared/i18n/format";
 import type { HostedPresentationDestination } from "@shared/presentationDestination";
 import type { CheckedOut as CheckedOutReading } from "@shared/workCopies";
 import { describe, expect, it, type MockInstance, vi } from "vitest";
@@ -13,7 +14,6 @@ import {
   METER_DESTINATION,
 } from "../../../tests/helpers/batchHost";
 import { gitRepo } from "../../../tests/helpers/crewHarnessGit";
-import { BUNDLED_NAMING } from "../../../tests/helpers/namingRunbook";
 import {
   BRANCH,
   HEAD,
@@ -28,10 +28,16 @@ import { standingApproval } from "../../../tests/helpers/settleHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { BATCH_WORDS } from "../batches/batches";
 import { LEFT_OUT_WORDS } from "../batches/combine";
-import { BATCH_CHECK, BATCH_WAITING_WORDS, presentationCommitMessage } from "../forge";
+import {
+  BATCH_CHECK,
+  BATCH_WAITING_WORDS,
+  presentationCommitMessage,
+  presentationMarkdown,
+} from "../forge";
 import { InboxStore } from "../storage/inboxStore";
 import type { MergeAuthorization } from "../storage/taskRecords";
 import { BATCH_MERGE_WORDS } from "./changeMerge";
+import { GITHUB_STORY_BODY_LIMIT } from "./changePresentations";
 import { BATCH_OPEN_WORDS } from "./changePublication";
 import { PROJECT_ABSENCE_WORDS } from "./checkChangeTool";
 import { CheckWatcher } from "./checkWatch";
@@ -177,6 +183,49 @@ describe("a change of a project that gets batches of the person's own", () => {
     expect(said).toContain("The code changed after this story was prepared.");
     expect(said).not.toBe(BATCH_OPEN_WORDS.confirmed(BRANCH));
   });
+
+  // Intent: a bug being fixed, in the words of its task: "A change whose story alone passes the
+  // host's description limit can never leave its batch stuck". Its batch of one carries the story
+  // whole as its description, so confirming it counts the story, the words around it included,
+  // against the host's limit, as a pull request of the change's own is counted before publishing.
+  it.each([0, 1])(
+    "confirms a story at GitHub's description limit plus %s characters only when the limit holds it",
+    async (extra) => {
+      const at = home();
+      // A story with a long verification list whose Markdown grows as it is escaped, and words
+      // around it that bring it to the limit.
+      const long: ChangePresentation = {
+        ...STORY,
+        verification: Array.from(
+          { length: 10 },
+          (_, index) =>
+            `${index + 1}. ${"Compare <before> & <after> in [the view]. ".repeat(92).trimEnd()}`,
+        ),
+      };
+      const region = Array.from(presentationMarkdown(long, new Map(), "pending")).length;
+      const projectText = "Release notes: ".padEnd(
+        GITHUB_STORY_BODY_LIMIT - region - "\n\n".length + extra,
+        ".",
+      );
+      at.prepare({ ...long, projectText });
+      const said = await at.service.publication.open(TASK, {
+        title: STORY.title,
+        presentation: 1,
+      });
+      if (extra) {
+        expect(said).toContain(
+          `The story is ${servedNumber(GITHUB_STORY_BODY_LIMIT + 1)} characters as its batch's pull request would carry it, over GitHub's ${servedNumber(GITHUB_STORY_BODY_LIMIT)}-character limit on a description`,
+        );
+        expect(at.tasks.delivery.changePresentation(TASK)?.completion).toBeUndefined();
+      } else {
+        expect(said).toBe(BATCH_OPEN_WORDS.confirmed(BRANCH));
+        expect(at.tasks.delivery.changePresentation(TASK)?.completion).toMatchObject({
+          revision: 1,
+          head: HEAD,
+        });
+      }
+    },
+  );
 
   it("reads the checks the project runs on its pushed branch, by that branch's commit", async () => {
     const at = home();
@@ -651,7 +700,7 @@ describe("the merge of a change that joins a batch", () => {
         branch: BRANCH,
         head: HEAD,
         title: STORY.title,
-        body: presentationCommitMessage(STORY, BUNDLED_NAMING),
+        body: presentationCommitMessage(STORY),
       },
     ]);
     expect(at.forge.calls.filter((call) => call.startsWith("putIn"))).toEqual([]);
@@ -1146,7 +1195,7 @@ describe("the merge of a change that joins a batch", () => {
     );
     await at.pass();
     expect(at.open()?.members).toMatchObject([
-      { taskId: TASK, head: HEAD, body: presentationCommitMessage(revised, BUNDLED_NAMING) },
+      { taskId: TASK, head: HEAD, body: presentationCommitMessage(revised) },
     ]);
     expect(at.forge.calls.filter((call) => call.startsWith("openChange"))).toHaveLength(1);
     expect(at.forge.calls.filter((call) => call.startsWith("close"))).toEqual([]);
@@ -1222,7 +1271,7 @@ describe("the merge of a change that joins a batch", () => {
           taskId: TASK,
           head: REPAIRED,
           title: STORY.title,
-          body: presentationCommitMessage(STORY, BUNDLED_NAMING),
+          body: presentationCommitMessage(STORY),
         },
       ]);
       const ledger = at.tasks.delivery.changePresentation(TASK, BRANCH);

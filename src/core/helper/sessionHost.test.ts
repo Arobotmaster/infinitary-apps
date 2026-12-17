@@ -82,6 +82,14 @@ describe("a conversation held on a computer that runs work", () => {
     });
   });
 
+  // INF-13003's finding 2, approved: a crewmate's client keeps its own scratch in its task's
+  // temporary folder, which the task's close removes, on the computer that runs it too.
+  it("opens a conversation whose client scratch is its task's temporary folder there", async () => {
+    const at = await placed();
+    await at.open();
+    expect(at.opened[0]?.scratch).toBe(join(at.dataDir, "tasks", TASK, "temp"));
+  });
+
   it("INF-2214 preserves response correlation through the home", async () => {
     const at = await placed();
     await at.open();
