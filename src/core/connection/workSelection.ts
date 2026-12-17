@@ -25,6 +25,7 @@ export function workSelection(options: {
         try {
           listener(deviceId);
         } catch (error) {
+          // i18n-exempt: a problem line for the log, never shown.
           options.onProblem(`a work listener failed: ${(error as Error).message}`);
         }
       }
