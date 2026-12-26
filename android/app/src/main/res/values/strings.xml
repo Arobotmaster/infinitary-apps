@@ -7968,6 +7968,8 @@
     <string name="settingsForgeThisMacRole">this computer · opens, checks and merges pull requests</string>
     <string name="settingsForgeTryAgain">Try again</string>
     <string name="settingsForgeUnreachable">Could not reach %1$s - try again.</string>
+    <string name="settingsGeneralAntigravityIdle">Antigravity idle timeout</string>
+    <string name="settingsGeneralAntigravityIdleDescription">Stop the idle program to free memory. It restarts when the task gets another message.</string>
     <string name="settingsGeneralCustomApi">Custom API</string>
     <string name="settingsGeneralDictation">Dictation</string>
     <string name="settingsGeneralDictationDescription">Press or hold the key to talk. Your words are transcribed on %1$s.</string>
@@ -8049,6 +8051,9 @@
         <item quantity="one">%1$s task purged.</item>
         <item quantity="other">%1$s tasks purged.</item>
     </plurals>
+    <string name="settingsGeneralWorktreeCacheAge">Keep cached working copies</string>
+    <string name="settingsGeneralWorktreeCacheDay">A day</string>
+    <string name="settingsGeneralWorktreeCacheDescription">Only reusable copies are cleared. Infinitary keeps work that has not merged.</string>
     <string name="settingsGeneralYourPanels">Your panels</string>
     <string name="settingsGeneralYourPanelsOn">Panels your first mate built or you added.</string>
     <string name="settingsGeneralYourPanelsSafeMode">Turned off after the app closed twice just after starting. Turn them back on when you are ready.</string>

@@ -350,6 +350,10 @@ export class WorkingCopies {
     return rm(join(this.branchesDir, `${checked(task)}.json`), { force: true });
   }
 
+  setPoolRetention(maxAgeMs: number): Promise<void> {
+    return this.workspace.setPoolRetention(maxAgeMs);
+  }
+
   /** How this computer frees a resting task's files (`RestingTaskFiles`): the same owners as the home's. */
   restingFiles(): Pick<
     RestingTaskFilesOptions,

@@ -1163,6 +1163,8 @@
   "settingsForgeThisMacRole": "このコンピューター · プルリクエストの作成、チェック、マージ",
   "settingsForgeTryAgain": "再試行",
   "settingsForgeUnreachable": "{host} に接続できませんでした - もう一度お試しください。",
+  "settingsGeneralAntigravityIdle": "Antigravity のアイドル時間",
+  "settingsGeneralAntigravityIdleDescription": "使っていないプログラムを終了してメモリを解放します。タスクに次のメッセージが届くと再起動します。",
   "settingsGeneralCustomApi": "カスタム API",
   "settingsGeneralDictation": "音声入力",
   "settingsGeneralDictationDescription": "キーを押すか押し続けると話せます。文字起こしは {place} で行われます。",
@@ -1244,6 +1246,9 @@
     "plural": "count",
     "other": "{count}件のタスクを消去しました。"
   },
+  "settingsGeneralWorktreeCacheAge": "作業コピーのキャッシュ保持期間",
+  "settingsGeneralWorktreeCacheDay": "1 日",
+  "settingsGeneralWorktreeCacheDescription": "再作成できるコピーだけを削除します。未マージの作業は Infinitary が保持します。",
   "settingsGeneralYourPanels": "あなたのパネル",
   "settingsGeneralYourPanelsOn": "一等航海士が作ったパネルと、あなたが追加したパネルです。",
   "settingsGeneralYourPanelsSafeMode": "起動直後にアプリが2回閉じたため、オフにしました。準備ができたらオンに戻してください。",

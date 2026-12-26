@@ -8494,6 +8494,8 @@
     <string name="settingsForgeThisMacRole">tento počítač · otevírá, kontroluje a slučuje pull requesty</string>
     <string name="settingsForgeTryAgain">Zkusit znovu</string>
     <string name="settingsForgeUnreachable">Nelze se spojit se serverem %1$s – zkuste to znovu.</string>
+    <string name="settingsGeneralAntigravityIdle">Časový limit nečinnosti Antigravity</string>
+    <string name="settingsGeneralAntigravityIdleDescription">Ukončí nečinný program a uvolní paměť. Program se spustí znovu, až úloha dostane další zprávu.</string>
     <string name="settingsGeneralCustomApi">Vlastní API</string>
     <string name="settingsGeneralDictation">Diktování</string>
     <string name="settingsGeneralDictationDescription">Stiskněte nebo podržte klávesu a mluvte. Přepis zajišťuje %1$s.</string>
@@ -8587,6 +8589,9 @@
         <item quantity="many">%1$s úkolu trvale smazáno.</item>
         <item quantity="other">%1$s úkolů trvale smazáno.</item>
     </plurals>
+    <string name="settingsGeneralWorktreeCacheAge">Uchovávat pracovní kopie v mezipaměti</string>
+    <string name="settingsGeneralWorktreeCacheDay">Jeden den</string>
+    <string name="settingsGeneralWorktreeCacheDescription">Mažou se jen kopie, které lze znovu vytvořit. Infinitary uchovává nesloučenou práci.</string>
     <string name="settingsGeneralYourPanels">Vaše panely</string>
     <string name="settingsGeneralYourPanelsOn">Panely, které postavil váš první důstojník nebo jste je přidali vy.</string>
     <string name="settingsGeneralYourPanelsSafeMode">Vypnuto, protože se aplikace dvakrát zavřela hned po spuštění. Znovu je zapněte, až budete chtít.</string>

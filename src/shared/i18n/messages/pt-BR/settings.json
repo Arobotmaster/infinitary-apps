@@ -1207,6 +1207,8 @@
   "settingsForgeThisMacRole": "este computador · abre, verifica e mescla solicitações de pull",
   "settingsForgeTryAgain": "Tentar de novo",
   "settingsForgeUnreachable": "Não foi possível alcançar o {host} - tente de novo.",
+  "settingsGeneralAntigravityIdle": "Tempo limite de inatividade do Antigravity",
+  "settingsGeneralAntigravityIdleDescription": "Encerra o programa inativo para liberar memória. Ele reinicia quando a tarefa recebe outra mensagem.",
   "settingsGeneralCustomApi": "API personalizada",
   "settingsGeneralDictation": "Ditado",
   "settingsGeneralDictationDescription": "Pressione ou segure a tecla para falar. Suas palavras são transcritas em {place}.",
@@ -1300,6 +1302,9 @@
     "many": "{count} tarefas excluídas.",
     "other": "{count} tarefas excluídas."
   },
+  "settingsGeneralWorktreeCacheAge": "Manter cópias de trabalho em cache",
+  "settingsGeneralWorktreeCacheDay": "Um dia",
+  "settingsGeneralWorktreeCacheDescription": "Somente cópias que podem ser recriadas são removidas. O Infinitary guarda o trabalho que ainda não foi mesclado.",
   "settingsGeneralYourPanels": "Seus painéis",
   "settingsGeneralYourPanelsOn": "Painéis que seu imediato criou ou que você adicionou.",
   "settingsGeneralYourPanelsSafeMode": "Desligados porque o app fechou duas vezes logo depois de abrir. Ligue-os de novo quando quiser.",

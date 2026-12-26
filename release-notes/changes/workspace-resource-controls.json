@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "workspace-resource-controls",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Set when idle Antigravity programs and cached working copies go away",
+      "body": "In General, you can let Antigravity crewmates stop their programs when idle. The next message resumes the same conversation. You can also keep reusable Git working copies for less time to free disk space, without deleting active copies or saved work.",
+      "picture": {
+        "dark": "workspace-resource-controls-dark.webp",
+        "light": "workspace-resource-controls-light.webp",
+        "alt": "Two rows in General settings show Antigravity idle timeout set to Off and Keep cached working copies set to A week."
+      },
+      "docsSite": ["settings"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

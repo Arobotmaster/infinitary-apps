@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { WORKTREE_CACHE_MS } from "@shared/resourceControls";
 import { OUTSIDE_FILES_STAY_CHANGE } from "@shared/savedOutsideData";
 import {
   isWorkOrderChannel,
@@ -355,6 +356,11 @@ export class SessionHost {
     channel: C,
     request: WorkOrderRequest<C>,
   ): Promise<WorkOrderResponse<C>> {
+    if (channel === "inf:working-copy:cache-age") {
+      const [age] = request as WorkOrderRequest<"inf:working-copy:cache-age">;
+      await this.options.copies?.setPoolRetention(WORKTREE_CACHE_MS[age]);
+      return { ok: true } as WorkOrderResponse<C>;
+    }
     if (channel === "inf:session:roster") return this.roster() as WorkOrderResponse<C>;
     if (channel === WORK_SAVE_ORDER) {
       if (!this.homeTakesAntigravity()) checkAntigravitySave(this.held.values());
@@ -504,6 +510,10 @@ export class SessionHost {
         // the idle form also keeps one whose client runs background work.
         if (keepsClient(this.facts(held), detach.idle === true)) {
           answer = { ok: true, letGo: false };
+          break;
+        }
+        if (detach.idle && held.session.letGoIdle) {
+          answer = { ok: true, letGo: await held.session.letGoIdle() };
           break;
         }
         await held.session.detach();

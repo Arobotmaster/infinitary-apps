@@ -6,14 +6,22 @@
  */
 import type { WorkOrderChannel } from "@shared/work";
 import { describe, expect, it } from "vitest";
+import { ANTIGRAVITY_CONTROL_PROFILE } from "../antigravity/antigravitySession";
 import { CLAUDE_CONTROL_PROFILE } from "../claude/claudeQueryCore";
+import { listsChange } from "../connection/contractChanges";
+import { canRequestIdleDetach } from "./placedOpens";
 import { PlacedSession, type PlacedSessionLink } from "./placedSession";
 
-function session(takesIdleLetGo: boolean, letGo = true) {
+function session(
+  takesIdleLetGo: boolean,
+  letGo = true,
+  backend: "claude" | "antigravity" = "claude",
+) {
+  const profile = backend === "claude" ? CLAUDE_CONTROL_PROFILE : ANTIGRAVITY_CONTROL_PROFILE;
   const orders: { channel: WorkOrderChannel; args: unknown }[] = [];
   const link: PlacedSessionLink = {
     task: "t-1",
-    backend: "claude",
+    backend,
     recordDir: "/tmp/t-1",
     callbacks: undefined,
     order: async (channel, args) => {
@@ -29,10 +37,10 @@ function session(takesIdleLetGo: boolean, letGo = true) {
     unheard: () => "",
     released: () => {},
   };
-  const placed = new PlacedSession(link, CLAUDE_CONTROL_PROFILE, {
+  const placed = new PlacedSession(link, profile, {
     sessionId: "0f3a2c1e-5b6d-4e7f-8a9b-0c1d2e3f4a5b",
-    backend: "claude",
-    controlProfile: CLAUDE_CONTROL_PROFILE,
+    backend,
+    controlProfile: profile,
     streaming: false,
   });
   return { placed, orders };
@@ -49,6 +57,29 @@ describe("a waiting client held on a computer that runs work", () => {
       },
     ]);
     expect(await session(true, true).placed.letGoIdle()).toBe(true);
+  });
+
+  // Upstream #1312: Claude's available idle order does not imply a safe Antigravity detach.
+  it("sends no Antigravity idle detach to a helper without the process guard", async () => {
+    const olderChanges = ["idle-let-go", "antigravity-on-computers"];
+    const allowed = (changes: string[]) =>
+      canRequestIdleDetach("antigravity", (change) => listsChange(changes, change));
+    const older = session(allowed(olderChanges), true, "antigravity");
+    expect(await older.placed.letGoIdle()).toBe(false);
+    expect(older.orders).toEqual([]);
+
+    const updated = session(
+      allowed([...olderChanges, "workspace-resource-controls"]),
+      true,
+      "antigravity",
+    );
+    expect(await updated.placed.letGoIdle()).toBe(true);
+    expect(updated.orders).toEqual([
+      {
+        channel: "inf:session:detach",
+        args: [{ orderId: expect.any(String), task: "t-1", idle: true }],
+      },
+    ]);
   });
 
   it("is never asked on a computer without the idle form", async () => {

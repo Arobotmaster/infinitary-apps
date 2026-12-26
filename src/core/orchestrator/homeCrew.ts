@@ -4,6 +4,7 @@ import type { FmEvent } from "@shared/events";
 import { saidLine } from "@shared/i18n/said";
 import { catalogEntry } from "@shared/providers";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
+import { ANTIGRAVITY_IDLE_MS } from "@shared/resourceControls";
 import { isFolderRepair } from "@shared/routingPolicy";
 import { claudeRunOutTarget } from "../accounts/claudeAccountCardsHost";
 import type { CredentialHealthService } from "../accounts/credentialHealthService";
@@ -303,6 +304,7 @@ export function startHomeCrew({
   });
   const purgedFolders = new PurgedFolderHolds(settings);
   const supervisor: CrewSupervisor = new CrewSupervisor({
+    antigravityIdleMs: () => ANTIGRAVITY_IDLE_MS[settings.getResourceControls().antigravityIdle],
     captainPlaces,
     captainTimeZone: (at) => timeZoneFact(at),
     fileRules: (repoId) => later.fileRules(repoId),

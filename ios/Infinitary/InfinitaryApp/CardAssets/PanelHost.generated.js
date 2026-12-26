@@ -229227,6 +229227,76 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Could not reach ${host} - try again.`;
   }
+  function settingsGeneralAntigravityIdle() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مهلة خمول Antigravity`;
+      case "cs":
+        return `Časový limit nečinnosti Antigravity`;
+      case "de":
+        return `Leerlaufzeit für Antigravity`;
+      case "es":
+        return `Tiempo de inactividad de Antigravity`;
+      case "fr":
+        return `Délai d’inactivité d’Antigravity`;
+      case "ja":
+        return `Antigravity のアイドル時間`;
+      case "ko":
+        return `Antigravity 유휴 시간 제한`;
+      case "pl":
+        return `Limit bezczynności Antigravity`;
+      case "pt-BR":
+        return `Tempo limite de inatividade do Antigravity`;
+      case "ru":
+        return `Время простоя Antigravity`;
+      case "vi":
+        return `Thời gian chờ khi Antigravity không hoạt động`;
+      case "zh-Hans":
+        return `Antigravity 空闲超时`;
+      case "zh-Hant":
+        return `Antigravity 閒置逾時`;
+      case "en-XA":
+        return `[Åñţîĝŕáṽîţý îðļé ţîɱéöûţ ~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Antigravity idle timeout‬`;
+    }
+    return `Antigravity idle timeout`;
+  }
+  function settingsGeneralAntigravityIdleDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يوقف البرنامج الخامل لتحرير الذاكرة. ويعيد تشغيله عند وصول رسالة أخرى إلى المهمة.`;
+      case "cs":
+        return `Ukončí nečinný program a uvolní paměť. Program se spustí znovu, až úloha dostane další zprávu.`;
+      case "de":
+        return `Beendet das inaktive Programm, um Speicher freizugeben. Mit der nächsten Nachricht für die Aufgabe startet es erneut.`;
+      case "es":
+        return `Cierra el programa inactivo para liberar memoria. Se reinicia cuando la tarea recibe otro mensaje.`;
+      case "fr":
+        return `Arrête le programme inactif pour libérer de la mémoire. Il redémarre au prochain message de la tâche.`;
+      case "ja":
+        return `使っていないプログラムを終了してメモリを解放します。タスクに次のメッセージが届くと再起動します。`;
+      case "ko":
+        return `유휴 프로그램을 종료해 메모리를 확보합니다. 작업에 다음 메시지가 오면 다시 시작합니다.`;
+      case "pl":
+        return `Zamyka bezczynny program, aby zwolnić pamięć. Program uruchomi się ponownie, gdy zadanie otrzyma następną wiadomość.`;
+      case "pt-BR":
+        return `Encerra o programa inativo para liberar memória. Ele reinicia quando a tarefa recebe outra mensagem.`;
+      case "ru":
+        return `Закрывает бездействующую программу, чтобы освободить память. При следующем сообщении для задачи программа запускается снова.`;
+      case "vi":
+        return `Tắt chương trình không hoạt động để giải phóng bộ nhớ. Chương trình khởi động lại khi tác vụ nhận tin nhắn tiếp theo.`;
+      case "zh-Hans":
+        return `关闭空闲程序以释放内存。任务收到下一条消息时，程序会重新启动。`;
+      case "zh-Hant":
+        return `關閉閒置程式以釋放記憶體。工作收到下一則訊息時，程式會重新啟動。`;
+      case "en-XA":
+        return `[Šţöþ ţĥé îðļé þŕöĝŕáɱ ţö ƒŕéé ɱéɱöŕý. Îţ ŕéšţáŕţš ŵĥéñ ţĥé ţášķ ĝéţš áñöţĥéŕ ɱéššáĝé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Stop the idle program to free memory. It restarts when the task gets another message.‬`;
+    }
+    return `Stop the idle program to free memory. It restarts when the task gets another message.`;
+  }
   function settingsGeneralCustomApi() {
     switch (currentLanguage()) {
       case "ar":
@@ -232028,6 +232098,111 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       default:
         return `${count} tasks purged.`;
     }
+  }
+  function settingsGeneralWorktreeCacheAge() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الاحتفاظ بنسخ العمل في ذاكرة التخزين المؤقت`;
+      case "cs":
+        return `Uchovávat pracovní kopie v mezipaměti`;
+      case "de":
+        return `Zwischengespeicherte Arbeitskopien behalten`;
+      case "es":
+        return `Conservar las copias de trabajo en caché`;
+      case "fr":
+        return `Conserver les copies de travail en cache`;
+      case "ja":
+        return `作業コピーのキャッシュ保持期間`;
+      case "ko":
+        return `캐시된 작업 복사본 유지`;
+      case "pl":
+        return `Zachowaj kopie robocze w pamięci podręcznej`;
+      case "pt-BR":
+        return `Manter cópias de trabalho em cache`;
+      case "ru":
+        return `Хранение рабочих копий в кеше`;
+      case "vi":
+        return `Giữ bản sao làm việc trong bộ nhớ đệm`;
+      case "zh-Hans":
+        return `保留缓存的工作副本`;
+      case "zh-Hant":
+        return `保留快取的工作副本`;
+      case "en-XA":
+        return `[Ķééþ çáçĥéð ŵöŕķîñĝ çöþîéš ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Keep cached working copies‬`;
+    }
+    return `Keep cached working copies`;
+  }
+  function settingsGeneralWorktreeCacheDay() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يوم واحد`;
+      case "cs":
+        return `Jeden den`;
+      case "de":
+        return `Ein Tag`;
+      case "es":
+        return `Un día`;
+      case "fr":
+        return `Un jour`;
+      case "ja":
+        return `1 日`;
+      case "ko":
+        return `하루`;
+      case "pl":
+        return `Jeden dzień`;
+      case "pt-BR":
+        return `Um dia`;
+      case "ru":
+        return `День`;
+      case "vi":
+        return `Một ngày`;
+      case "zh-Hans":
+        return `一天`;
+      case "zh-Hant":
+        return `一天`;
+      case "en-XA":
+        return `[Å ðáý ~~]`;
+      case "ar-XB":
+        return `‮A day‬`;
+    }
+    return `A day`;
+  }
+  function settingsGeneralWorktreeCacheDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا تُحذف إلا النسخ التي يمكن إعادة إنشائها. يحتفظ Infinitary بالعمل الذي لم يُدمج.`;
+      case "cs":
+        return `Mažou se jen kopie, které lze znovu vytvořit. Infinitary uchovává nesloučenou práci.`;
+      case "de":
+        return `Nur wiederherstellbare Kopien werden gelöscht. Infinitary behält nicht zusammengeführte Arbeit.`;
+      case "es":
+        return `Solo se borran las copias que se pueden volver a crear. Infinitary conserva el trabajo sin fusionar.`;
+      case "fr":
+        return `Seules les copies qui peuvent être recréées sont supprimées. Infinitary conserve le travail non fusionné.`;
+      case "ja":
+        return `再作成できるコピーだけを削除します。未マージの作業は Infinitary が保持します。`;
+      case "ko":
+        return `다시 만들 수 있는 복사본만 지웁니다. 병합되지 않은 작업은 Infinitary가 보관합니다.`;
+      case "pl":
+        return `Usuwane są tylko kopie, które można odtworzyć. Infinitary zachowuje niepołączone zmiany.`;
+      case "pt-BR":
+        return `Somente cópias que podem ser recriadas são removidas. O Infinitary guarda o trabalho que ainda não foi mesclado.`;
+      case "ru":
+        return `Удаляются только копии, которые можно создать заново. Infinitary сохраняет несвязанные с основной веткой изменения.`;
+      case "vi":
+        return `Chỉ xóa các bản sao có thể tạo lại. Infinitary giữ lại công việc chưa hợp nhất.`;
+      case "zh-Hans":
+        return `只清理可重建的副本。Infinitary 会保留未合入的成果。`;
+      case "zh-Hant":
+        return `只清理可重建的副本。Infinitary 會保留尚未合併的成果。`;
+      case "en-XA":
+        return `[Öñļý ŕéûšáƀļé çöþîéš áŕé çļéáŕéð. Îñƒîñîţáŕý ķééþš ŵöŕķ ţĥáţ ĥáš ñöţ ɱéŕĝéð. ~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Only reusable copies are cleared. Infinitary keeps work that has not merged.‬`;
+    }
+    return `Only reusable copies are cleared. Infinitary keeps work that has not merged.`;
   }
   function settingsGeneralYourPanels() {
     switch (currentLanguage()) {
@@ -349563,6 +349738,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsForgeThisMacRole,
     settingsForgeTryAgain,
     settingsForgeUnreachable,
+    settingsGeneralAntigravityIdle,
+    settingsGeneralAntigravityIdleDescription,
     settingsGeneralCustomApi,
     settingsGeneralDictation,
     settingsGeneralDictationDescription,
@@ -349626,6 +349803,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsGeneralShowInDock,
     settingsGeneralStartAtLogin,
     settingsGeneralTasksPurged,
+    settingsGeneralWorktreeCacheAge,
+    settingsGeneralWorktreeCacheDay,
+    settingsGeneralWorktreeCacheDescription,
     settingsGeneralYourPanels,
     settingsGeneralYourPanelsOn,
     settingsGeneralYourPanelsSafeMode,
@@ -358309,6 +358489,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsForgeThisMacRole": [],
     "settingsForgeTryAgain": [],
     "settingsForgeUnreachable": ["host"],
+    "settingsGeneralAntigravityIdle": [],
+    "settingsGeneralAntigravityIdleDescription": [],
     "settingsGeneralCustomApi": [],
     "settingsGeneralDictation": [],
     "settingsGeneralDictationDescription": ["place"],
@@ -358372,6 +358554,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsGeneralShowInDock": [],
     "settingsGeneralStartAtLogin": [],
     "settingsGeneralTasksPurged": ["count"],
+    "settingsGeneralWorktreeCacheAge": [],
+    "settingsGeneralWorktreeCacheDay": [],
+    "settingsGeneralWorktreeCacheDescription": [],
     "settingsGeneralYourPanels": [],
     "settingsGeneralYourPanelsOn": [],
     "settingsGeneralYourPanelsSafeMode": [],

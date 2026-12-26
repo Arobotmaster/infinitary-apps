@@ -6,7 +6,9 @@ import {
   type KeptFilesLength,
   type KeptFilesView,
 } from "@shared/keptFiles";
+import { WORKTREE_CACHE_MS } from "@shared/resourceControls";
 import type { WorkOrderResponse } from "@shared/work";
+import { contractChange, listsChange } from "../connection/contractChanges";
 import type { OutsideReads } from "../integrations/outsideReads";
 import type { Ticker } from "../orchestrator/ticker";
 import type { AppPaths } from "../paths";
@@ -28,8 +30,11 @@ import {
   type TempRemoval,
 } from "./taskTemp";
 
+const WORKTREE_CACHE_AGE = contractChange("workspace-resource-controls");
+
 /** Settings → General's Keep a closed task's working files, over its passes. */
 export type KeptFilesControl = {
+  applyWorktreeCacheAge(): Promise<void>;
   view(): KeptFilesView;
   /** Saves the length, then runs every pass, so a shorter time deletes what it ends at once. */
   setLength(length: KeptFilesLength): Promise<KeptFilesView>;
@@ -106,11 +111,12 @@ export function startHomeTaskFiles(
       TaskTempFilesOptions["tasks"] &
       Pick<TaskService, "listLive" | "archive">;
     placed: Pick<PlacedSessions, "removeClosedTaskFiles" | "removeClosedTaskTemp">;
-    workspace: Pick<WorkspaceService, "deleteInBackground" | "cleanCheckout">;
+    workspace: Pick<WorkspaceService, "deleteInBackground" | "cleanCheckout" | "setPoolRetention">;
     leftoverPrograms: Pick<LeftoverPrograms, "settled">;
     ticker: Pick<Ticker, "now" | "register">;
     settings: Pick<
       SettingsStore,
+      | "getResourceControls"
       | "getKeptFilesLength"
       | "setKeptFilesLength"
       | "getKeptFilesRemovedAt"
@@ -121,6 +127,40 @@ export function startHomeTaskFiles(
     outsideReads: Pick<OutsideReads, "filesOf" | "removed">;
   },
 ): KeptFilesControl {
+  let cachePass = Promise.resolve();
+  const applyWorktreeCacheAge = (): Promise<void> => {
+    const run = cachePass.then(async () => {
+      const { worktreeCacheAge } = settings.getResourceControls();
+      const local = workspace.setPoolRetention(WORKTREE_CACHE_MS[worktreeCacheAge]);
+      const others = devices.readable() ? devices.list() : [];
+      await Promise.all([
+        local,
+        ...others
+          .filter(
+            (device) =>
+              deviceRunsWork(device.kind) &&
+              workDevices.inReach(device.id) &&
+              listsChange(workDevices.version(device.id)?.changes, WORKTREE_CACHE_AGE),
+          )
+          .map((device) =>
+            workDevices
+              .ask(device.id, "inf:working-copy:cache-age", [worktreeCacheAge])
+              .catch((error: unknown) => {
+                console.warn("[workspace] could not set the working copy cache age:", error);
+              }),
+          ),
+      ]);
+    });
+    cachePass = run.catch((error: unknown) => {
+      console.warn("[workspace] could not apply the working copy cache age:", error);
+    });
+    return cachePass;
+  };
+  void applyWorktreeCacheAge();
+  workDevices.onWorkDevice((contact) => {
+    if (contact.contact === "in-reach") void applyWorktreeCacheAge();
+  });
+  ticker.register("worktree-cache-age", 60 * 60_000, applyWorktreeCacheAge);
   const removals = {
     last: () => settings.getKeptFilesRemovedAt(),
     record: (at: number) => settings.setKeptFilesRemovedAt(at),
@@ -235,6 +275,7 @@ export function startHomeTaskFiles(
     return { ...here, goes };
   };
   return {
+    applyWorktreeCacheAge,
     view,
     setLength: async (length) => {
       settings.setKeptFilesLength(length);

@@ -1229,6 +1229,8 @@
   "settingsForgeThisMacRole": "этот компьютер · открывает, проверяет и сливает пул-реквесты",
   "settingsForgeTryAgain": "Повторить",
   "settingsForgeUnreachable": "Не удалось связаться с {host} — попробуйте снова.",
+  "settingsGeneralAntigravityIdle": "Время простоя Antigravity",
+  "settingsGeneralAntigravityIdleDescription": "Закрывает бездействующую программу, чтобы освободить память. При следующем сообщении для задачи программа запускается снова.",
   "settingsGeneralCustomApi": "Свой API",
   "settingsGeneralDictation": "Диктовка",
   "settingsGeneralDictationDescription": "Нажмите или удерживайте клавишу, чтобы говорить. Речь распознаёт {place}.",
@@ -1328,6 +1330,9 @@
     "many": "{count} задач удалено безвозвратно.",
     "other": "{count} задачи удалены безвозвратно."
   },
+  "settingsGeneralWorktreeCacheAge": "Хранение рабочих копий в кеше",
+  "settingsGeneralWorktreeCacheDay": "День",
+  "settingsGeneralWorktreeCacheDescription": "Удаляются только копии, которые можно создать заново. Infinitary сохраняет несвязанные с основной веткой изменения.",
   "settingsGeneralYourPanels": "Ваши панели",
   "settingsGeneralYourPanelsOn": "Панели, которые сделал ваш старпом или добавили вы.",
   "settingsGeneralYourPanelsSafeMode": "Выключены, потому что приложение дважды закрылось сразу после запуска. Включите их снова, когда будете готовы.",

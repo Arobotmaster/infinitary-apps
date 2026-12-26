@@ -28,7 +28,8 @@
  *   node tests/helpers/agyStandIn.ts <scenario.json> <log.jsonl> [--gemini-dir <dir>]
  */
 
-import { execFile } from "node:child_process";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { once } from "node:events";
 import { appendFileSync, existsSync, lstatSync, readFileSync, readlinkSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -52,6 +53,7 @@ export type AgyStep =
    * logged and reported.
    */
   | { run: string }
+  | { background: "start" | "finish" }
   /** A permission question; with a tool, the one the program names, as its default agent's shell. */
   | {
       permission:
@@ -215,6 +217,7 @@ function send(message: Record<string, unknown>): void {
   process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
 }
 
+let background: ChildProcess | undefined;
 let nextId = 1;
 const waiting = new Map<number, (result: unknown) => void>();
 function ask(method: string, params: unknown): Promise<unknown> {
@@ -457,6 +460,20 @@ async function runTurn(id: number | string, sessionId: string, steps: AgyStep[])
         status: ran.exitCode === 0 ? "completed" : "failed",
         rawOutput: ran.output,
       });
+    } else if ("background" in step) {
+      if (step.background === "start") {
+        // EOF lets the child exit even if the protocol process dies before the finish step.
+        background = spawn(process.execPath, ["-e", "process.stdin.resume()"], {
+          stdio: ["pipe", "ignore", "ignore"],
+        });
+        await once(background, "spawn");
+        log({ backgroundPid: background.pid });
+      } else if (background) {
+        const exited = once(background, "exit");
+        background.stdin?.end();
+        await exited;
+        background = undefined;
+      }
     } else if ("permission" in step) {
       const answer = await ask("session/request_permission", {
         sessionId,

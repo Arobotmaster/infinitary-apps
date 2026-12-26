@@ -6913,6 +6913,8 @@
 "settingsForgeThisMacRole" = "esta computadora · abre, comprueba y fusiona solicitudes de incorporación de cambios";
 "settingsForgeTryAgain" = "Volver a intentar";
 "settingsForgeUnreachable" = "No se pudo conectar con %1$@: vuelve a intentarlo.";
+"settingsGeneralAntigravityIdle" = "Tiempo de inactividad de Antigravity";
+"settingsGeneralAntigravityIdleDescription" = "Cierra el programa inactivo para liberar memoria. Se reinicia cuando la tarea recibe otro mensaje.";
 "settingsGeneralCustomApi" = "API personalizada";
 "settingsGeneralDictation" = "Dictado";
 "settingsGeneralDictationDescription" = "Presiona o mantén la tecla para hablar. Tus palabras se transcriben en %1$@.";
@@ -6970,6 +6972,9 @@
 "settingsGeneralResetting" = "Restableciendo…";
 "settingsGeneralShowInDock" = "Mostrar en el Dock";
 "settingsGeneralStartAtLogin" = "Abrir al iniciar sesión";
+"settingsGeneralWorktreeCacheAge" = "Conservar las copias de trabajo en caché";
+"settingsGeneralWorktreeCacheDay" = "Un día";
+"settingsGeneralWorktreeCacheDescription" = "Solo se borran las copias que se pueden volver a crear. Infinitary conserva el trabajo sin fusionar.";
 "settingsGeneralYourPanels" = "Tus paneles";
 "settingsGeneralYourPanelsOn" = "Paneles que tu primer oficial creó o que tú agregaste.";
 "settingsGeneralYourPanelsSafeMode" = "Se desactivaron porque la app se cerró dos veces justo después de iniciarse. Vuelve a activarlos cuando quieras.";

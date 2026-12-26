@@ -7705,6 +7705,8 @@
     <string name="settingsForgeThisMacRole">这台电脑 · 创建、检查和合并拉取请求</string>
     <string name="settingsForgeTryAgain">重试</string>
     <string name="settingsForgeUnreachable">无法连接 %1$s——请重试。</string>
+    <string name="settingsGeneralAntigravityIdle">Antigravity 空闲超时</string>
+    <string name="settingsGeneralAntigravityIdleDescription">关闭空闲程序以释放内存。任务收到下一条消息时，程序会重新启动。</string>
     <string name="settingsGeneralCustomApi">自定义 API</string>
     <string name="settingsGeneralDictation">听写</string>
     <string name="settingsGeneralDictationDescription">按下或按住这个键即可说话。你的话会在 %1$s 上转写。</string>
@@ -7780,6 +7782,9 @@
     <plurals name="settingsGeneralTasksPurged">
         <item quantity="other">已清除 %1$s 个任务。</item>
     </plurals>
+    <string name="settingsGeneralWorktreeCacheAge">保留缓存的工作副本</string>
+    <string name="settingsGeneralWorktreeCacheDay">一天</string>
+    <string name="settingsGeneralWorktreeCacheDescription">只清理可重建的副本。Infinitary 会保留未合入的成果。</string>
     <string name="settingsGeneralYourPanels">你的面板</string>
     <string name="settingsGeneralYourPanelsOn">你的大副制作的或你添加的面板。</string>
     <string name="settingsGeneralYourPanelsSafeMode">应用两次在启动后不久就关闭，因此已将它们关闭。准备好后再重新打开。</string>

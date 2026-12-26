@@ -1419,9 +1419,9 @@ export class CrewSessions {
 
   /**
    * The idle tick (docs/claude-client.md, "A waiting client lets go"): a
-   * Claude crewmate that has waited `IDLE_CLIENT_MS` with nothing of its
-   * task running lets its client process go, and the crewmate stays - its
-   * runtime, its conversation and what it was told - so its next message
+   * Claude or opted-in Antigravity crewmate that has reached its idle limit
+   * with nothing of its task running lets its client process go. It keeps
+   * its runtime, conversation and instructions, so its next message
    * reattaches the same conversation. Kept while a turn, an opening, a
    * move or a settle runs, while its client runs background work, while a
    * job of the task's runs in the app's runner and while a message waits
@@ -1452,11 +1452,16 @@ export class CrewSessions {
 
   private idleClient(runtime: TaskRuntime, now: number): boolean {
     const session = runtime.session;
-    if (!session || runtime.clientLetGo || runtime.backend !== "claude") return false;
-    if (now - Math.max(runtime.lastEventAt, runtime.turnEndedAt ?? 0) < IDLE_CLIENT_MS)
-      return false;
-    if (this.core.moves.isMoving(runtime.id)) return false;
+    if (!session || runtime.clientLetGo) return false;
     const options = this.core.options;
+    const idleMs =
+      runtime.backend === "claude"
+        ? IDLE_CLIENT_MS
+        : runtime.backend === "antigravity" && session.letGoIdle
+          ? (options.antigravityIdleMs?.() ?? Infinity)
+          : Infinity;
+    if (now - Math.max(runtime.lastEventAt, runtime.turnEndedAt ?? 0) < idleMs) return false;
+    if (this.core.moves.isMoving(runtime.id)) return false;
     return !keepsClient(
       {
         ...this.facts(runtime),

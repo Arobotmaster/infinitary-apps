@@ -199,6 +199,7 @@ import type {
   RepoView,
 } from "./repos";
 import type { ResetAnswer, ResetScope } from "./reset";
+import type { ResourceControlEdit, ResourceControls } from "./resourceControls";
 import type { ComputerResourcesView } from "./resources";
 import type { ReviewModels } from "./reviewModels";
 import type { RunbookView } from "./runbooks";
@@ -1366,6 +1367,8 @@ export type FirstmateApi = {
     scope: () => Promise<{ knowledge: boolean; kept?: KeptOutsideData[] }>;
     /** Replace the words from outside every saved conversation holds with a note (INF-952): one kind's by its label, or every kind's. */
     deleteOutside: (label?: string) => Promise<OutsideDataDeleted>;
+    resourceControls: () => Promise<ResourceControls>;
+    setResourceControls: (edit: ResourceControlEdit) => Promise<ResourceControls>;
     /** Keep a closed task's working files: its length and what is kept (docs/task-retention.md). */
     keptFiles: () => Promise<KeptFilesView>;
     setKeptFiles: (length: KeptFilesLength) => Promise<KeptFilesView>;

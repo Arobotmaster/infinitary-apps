@@ -6913,6 +6913,8 @@
 "settingsForgeThisMacRole" = "máy tính này · mở, kiểm tra và gộp pull request";
 "settingsForgeTryAgain" = "Thử lại";
 "settingsForgeUnreachable" = "Không thể liên lạc với %1$@ — hãy thử lại.";
+"settingsGeneralAntigravityIdle" = "Thời gian chờ khi Antigravity không hoạt động";
+"settingsGeneralAntigravityIdleDescription" = "Tắt chương trình không hoạt động để giải phóng bộ nhớ. Chương trình khởi động lại khi tác vụ nhận tin nhắn tiếp theo.";
 "settingsGeneralCustomApi" = "API tùy chỉnh";
 "settingsGeneralDictation" = "Đọc chính tả";
 "settingsGeneralDictationDescription" = "Nhấn hoặc giữ phím để nói. Lời bạn được chuyển thành chữ trên %1$@.";
@@ -6970,6 +6972,9 @@
 "settingsGeneralResetting" = "Đang đặt lại…";
 "settingsGeneralShowInDock" = "Hiện trên Dock";
 "settingsGeneralStartAtLogin" = "Khởi chạy khi đăng nhập";
+"settingsGeneralWorktreeCacheAge" = "Giữ bản sao làm việc trong bộ nhớ đệm";
+"settingsGeneralWorktreeCacheDay" = "Một ngày";
+"settingsGeneralWorktreeCacheDescription" = "Chỉ xóa các bản sao có thể tạo lại. Infinitary giữ lại công việc chưa hợp nhất.";
 "settingsGeneralYourPanels" = "Bảng của bạn";
 "settingsGeneralYourPanelsOn" = "Các bảng thuyền phó đã xây dựng hoặc bạn đã thêm.";
 "settingsGeneralYourPanelsSafeMode" = "Đã tự tắt sau khi ứng dụng đóng hai lần ngay sau khi khởi chạy. Hãy bật lại khi bạn sẵn sàng.";

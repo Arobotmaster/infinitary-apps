@@ -93257,6 +93257,115 @@
         ]
       }
     },
+    "inf:retention:resource-controls:get": {
+      "effect": "read",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "items": false,
+        "maxItems": 0
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "antigravityIdle": {
+            "type": "string",
+            "enum": [
+              "never",
+              "5-minutes",
+              "15-minutes"
+            ]
+          },
+          "worktreeCacheAge": {
+            "type": "string",
+            "enum": [
+              "none",
+              "day",
+              "week"
+            ]
+          }
+        },
+        "required": [
+          "antigravityIdle",
+          "worktreeCacheAge"
+        ]
+      }
+    },
+    "inf:retention:resource-controls:set": {
+      "effect": "change",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "antigravityIdle": {
+                    "type": "string",
+                    "enum": [
+                      "never",
+                      "5-minutes",
+                      "15-minutes"
+                    ]
+                  }
+                },
+                "required": [
+                  "antigravityIdle"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "worktreeCacheAge": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "day",
+                      "week"
+                    ]
+                  }
+                },
+                "required": [
+                  "worktreeCacheAge"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        ],
+        "items": false,
+        "minItems": 1,
+        "maxItems": 1
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "antigravityIdle": {
+            "type": "string",
+            "enum": [
+              "never",
+              "5-minutes",
+              "15-minutes"
+            ]
+          },
+          "worktreeCacheAge": {
+            "type": "string",
+            "enum": [
+              "none",
+              "day",
+              "week"
+            ]
+          }
+        },
+        "required": [
+          "antigravityIdle",
+          "worktreeCacheAge"
+        ]
+      }
+    },
     "inf:retention:kept-files:get": {
       "effect": "read",
       "reach": "views",
@@ -222258,6 +222367,37 @@
           "required": [
             "files",
             "more"
+          ]
+        }
+      },
+      "inf:working-copy:cache-age": {
+        "effect": "change",
+        "request": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "string",
+              "enum": [
+                "none",
+                "day",
+                "week"
+              ]
+            }
+          ],
+          "items": false,
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "response": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "ok"
           ]
         }
       },

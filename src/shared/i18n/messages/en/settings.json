@@ -1185,6 +1185,8 @@
   "settingsForgeThisMacRole": "this computer · opens, checks and merges pull requests",
   "settingsForgeTryAgain": "Try again",
   "settingsForgeUnreachable": "Could not reach {host} - try again.",
+  "settingsGeneralAntigravityIdle": "Antigravity idle timeout",
+  "settingsGeneralAntigravityIdleDescription": "Stop the idle program to free memory. It restarts when the task gets another message.",
   "settingsGeneralCustomApi": "Custom API",
   "settingsGeneralDictation": "Dictation",
   "settingsGeneralDictationDescription": "Press or hold the key to talk. Your words are transcribed on {place}.",
@@ -1272,6 +1274,9 @@
     "one": "{count} task purged.",
     "other": "{count} tasks purged."
   },
+  "settingsGeneralWorktreeCacheAge": "Keep cached working copies",
+  "settingsGeneralWorktreeCacheDay": "A day",
+  "settingsGeneralWorktreeCacheDescription": "Only reusable copies are cleared. Infinitary keeps work that has not merged.",
   "settingsGeneralYourPanels": "Your panels",
   "settingsGeneralYourPanelsOn": "Panels your first mate built or you added.",
   "settingsGeneralYourPanelsSafeMode": "Turned off after the app closed twice just after starting. Turn them back on when you are ready.",

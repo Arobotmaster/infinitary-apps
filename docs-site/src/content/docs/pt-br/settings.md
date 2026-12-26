@@ -96,6 +96,9 @@ Nada ali pode ser alterado no app; veja [Gerenciar o Infinitary na sua organiza�
 Você pode remover um painel seu ou adicionado pela lista sem reativar os painéis, mesmo no modo de segurança.
 Com **Seus painéis** desativado, a lista aparece abaixo do interruptor em **Ajustes → Geral**. Escolha **Remover** ao lado do painel e confirme.
 
+- **Tempo limite de inatividade do Antigravity** — Encerra o programa inativo para liberar memória. Ele reinicia quando a tarefa recebe outra mensagem.
+- **Manter cópias de trabalho em cache** — Somente cópias que podem ser recriadas são removidas. O Infinitary guarda o trabalho que ainda não foi mesclado.
+
 ## Aparência {#appearance}
 
 - **Tamanho** deixa o texto e tudo em volta maiores ou menores, em 80, 90, 100, 110, 125 ou 150%.

@@ -96,6 +96,9 @@ Nada ahí se puede cambiar en la app; consulta [Administrar Infinitary en tu org
 Puedes quitar un panel propio o añadido desde la lista sin volver a activar los paneles, incluso en modo seguro.
 Con **Tus paneles** desactivado, la lista aparece debajo del interruptor en **Ajustes → General**. Elige **Quitar** junto al panel y confirma.
 
+- **Tiempo de inactividad de Antigravity** — Cierra el programa inactivo para liberar memoria. Se reinicia cuando la tarea recibe otro mensaje.
+- **Conservar las copias de trabajo en caché** — Solo se borran las copias que se pueden volver a crear. Infinitary conserva el trabajo sin fusionar.
+
 ## Apariencia {#appearance}
 
 - **Tamaño** agranda o reduce el texto y todo lo que lo rodea, al 80, 90, 100, 110, 125 o 150 %.

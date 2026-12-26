@@ -7705,6 +7705,8 @@
     <string name="settingsForgeThisMacRole">이 컴퓨터 · 끌어오기 요청을 열고, 검사하고, 병합해요</string>
     <string name="settingsForgeTryAgain">다시 시도</string>
     <string name="settingsForgeUnreachable">%1$s에 연결할 수 없어요. 다시 시도하세요.</string>
+    <string name="settingsGeneralAntigravityIdle">Antigravity 유휴 시간 제한</string>
+    <string name="settingsGeneralAntigravityIdleDescription">유휴 프로그램을 종료해 메모리를 확보합니다. 작업에 다음 메시지가 오면 다시 시작합니다.</string>
     <string name="settingsGeneralCustomApi">사용자 지정 API</string>
     <string name="settingsGeneralDictation">받아쓰기</string>
     <string name="settingsGeneralDictationDescription">말하려면 키를 누르거나 누르고 있으세요. 받아쓰기는 %1$s에서 처리돼요.</string>
@@ -7780,6 +7782,9 @@
     <plurals name="settingsGeneralTasksPurged">
         <item quantity="other">작업 %1$s개를 완전히 삭제했어요.</item>
     </plurals>
+    <string name="settingsGeneralWorktreeCacheAge">캐시된 작업 복사본 유지</string>
+    <string name="settingsGeneralWorktreeCacheDay">하루</string>
+    <string name="settingsGeneralWorktreeCacheDescription">다시 만들 수 있는 복사본만 지웁니다. 병합되지 않은 작업은 Infinitary가 보관합니다.</string>
     <string name="settingsGeneralYourPanels">내 패널</string>
     <string name="settingsGeneralYourPanelsOn">일등항해사가 만들었거나 직접 추가한 패널이에요.</string>
     <string name="settingsGeneralYourPanelsSafeMode">앱이 시작 직후 두 번 닫혀서 꺼졌어요. 준비되면 다시 켜세요.</string>

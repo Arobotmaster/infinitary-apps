@@ -6913,6 +6913,8 @@
 "settingsForgeThisMacRole" = "هذا الحاسوب · يفتح طلبات السحب ويفحصها ويدمجها";
 "settingsForgeTryAgain" = "المحاولة مجددًا";
 "settingsForgeUnreachable" = "تعذّر الوصول إلى %1$@ - حاول مجددًا.";
+"settingsGeneralAntigravityIdle" = "مهلة خمول Antigravity";
+"settingsGeneralAntigravityIdleDescription" = "يوقف البرنامج الخامل لتحرير الذاكرة. ويعيد تشغيله عند وصول رسالة أخرى إلى المهمة.";
 "settingsGeneralCustomApi" = "واجهة API مخصصة";
 "settingsGeneralDictation" = "الإملاء";
 "settingsGeneralDictationDescription" = "اضغط المفتاح أو اضغط عليه مطولًا لتتحدث. يُحوَّل كلامك إلى نص على %1$@.";
@@ -6970,6 +6972,9 @@
 "settingsGeneralResetting" = "جارٍ إعادة التعيين…";
 "settingsGeneralShowInDock" = "الإظهار في Dock";
 "settingsGeneralStartAtLogin" = "البدء عند تسجيل الدخول";
+"settingsGeneralWorktreeCacheAge" = "الاحتفاظ بنسخ العمل في ذاكرة التخزين المؤقت";
+"settingsGeneralWorktreeCacheDay" = "يوم واحد";
+"settingsGeneralWorktreeCacheDescription" = "لا تُحذف إلا النسخ التي يمكن إعادة إنشائها. يحتفظ Infinitary بالعمل الذي لم يُدمج.";
 "settingsGeneralYourPanels" = "لوحاتك";
 "settingsGeneralYourPanelsOn" = "لوحات صنعها نائب القبطان أو أضفتها بنفسك.";
 "settingsGeneralYourPanelsSafeMode" = "أُوقفت بعد أن أُغلق التطبيق مرتين بُعيد بدئه. أعد تشغيلها عندما تكون مستعدًا.";

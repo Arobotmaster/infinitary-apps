@@ -8231,6 +8231,8 @@
     <string name="settingsForgeThisMacRole">esta computadora · abre, comprueba y fusiona solicitudes de incorporación de cambios</string>
     <string name="settingsForgeTryAgain">Volver a intentar</string>
     <string name="settingsForgeUnreachable">No se pudo conectar con %1$s: vuelve a intentarlo.</string>
+    <string name="settingsGeneralAntigravityIdle">Tiempo de inactividad de Antigravity</string>
+    <string name="settingsGeneralAntigravityIdleDescription">Cierra el programa inactivo para liberar memoria. Se reinicia cuando la tarea recibe otro mensaje.</string>
     <string name="settingsGeneralCustomApi">API personalizada</string>
     <string name="settingsGeneralDictation">Dictado</string>
     <string name="settingsGeneralDictationDescription">Presiona o mantén la tecla para hablar. Tus palabras se transcriben en %1$s.</string>
@@ -8318,6 +8320,9 @@
         <item quantity="many">%1$s de tareas eliminadas.</item>
         <item quantity="other">%1$s tareas eliminadas.</item>
     </plurals>
+    <string name="settingsGeneralWorktreeCacheAge">Conservar las copias de trabajo en caché</string>
+    <string name="settingsGeneralWorktreeCacheDay">Un día</string>
+    <string name="settingsGeneralWorktreeCacheDescription">Solo se borran las copias que se pueden volver a crear. Infinitary conserva el trabajo sin fusionar.</string>
     <string name="settingsGeneralYourPanels">Tus paneles</string>
     <string name="settingsGeneralYourPanelsOn">Paneles que tu primer oficial creó o que tú agregaste.</string>
     <string name="settingsGeneralYourPanelsSafeMode">Se desactivaron porque la app se cerró dos veces justo después de iniciarse. Vuelve a activarlos cuando quieras.</string>

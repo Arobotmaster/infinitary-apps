@@ -7705,6 +7705,8 @@
     <string name="settingsForgeThisMacRole">máy tính này · mở, kiểm tra và gộp pull request</string>
     <string name="settingsForgeTryAgain">Thử lại</string>
     <string name="settingsForgeUnreachable">Không thể liên lạc với %1$s — hãy thử lại.</string>
+    <string name="settingsGeneralAntigravityIdle">Thời gian chờ khi Antigravity không hoạt động</string>
+    <string name="settingsGeneralAntigravityIdleDescription">Tắt chương trình không hoạt động để giải phóng bộ nhớ. Chương trình khởi động lại khi tác vụ nhận tin nhắn tiếp theo.</string>
     <string name="settingsGeneralCustomApi">API tùy chỉnh</string>
     <string name="settingsGeneralDictation">Đọc chính tả</string>
     <string name="settingsGeneralDictationDescription">Nhấn hoặc giữ phím để nói. Lời bạn được chuyển thành chữ trên %1$s.</string>
@@ -7780,6 +7782,9 @@
     <plurals name="settingsGeneralTasksPurged">
         <item quantity="other">Đã xóa %1$s tác vụ.</item>
     </plurals>
+    <string name="settingsGeneralWorktreeCacheAge">Giữ bản sao làm việc trong bộ nhớ đệm</string>
+    <string name="settingsGeneralWorktreeCacheDay">Một ngày</string>
+    <string name="settingsGeneralWorktreeCacheDescription">Chỉ xóa các bản sao có thể tạo lại. Infinitary giữ lại công việc chưa hợp nhất.</string>
     <string name="settingsGeneralYourPanels">Bảng của bạn</string>
     <string name="settingsGeneralYourPanelsOn">Các bảng thuyền phó đã xây dựng hoặc bạn đã thêm.</string>
     <string name="settingsGeneralYourPanelsSafeMode">Đã tự tắt sau khi ứng dụng đóng hai lần ngay sau khi khởi chạy. Hãy bật lại khi bạn sẵn sàng.</string>

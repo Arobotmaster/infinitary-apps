@@ -71,6 +71,7 @@ const BROWSER_POLICY = contractChange("task-browser-policy");
 const JOINED_CREW_PROMPT = contractChange("joined-crew-prompt");
 /** The idle form of the detach order (`idle-let-go.md`). */
 const IDLE_LET_GO = contractChange("idle-let-go");
+const ANTIGRAVITY_IDLE = contractChange("workspace-resource-controls");
 /** The steer order's `first` (`steer-first.md`). */
 const STEER_FIRST = contractChange("steer-first");
 const BACKGROUND_COMMANDS = contractChange("background-commands");
@@ -94,6 +95,14 @@ export type OpensReach = {
   /** The tasks' working copies there, whose project a prompt follows first. */
   readonly copies: PlacedCopies;
 };
+
+// Helpers that know Claude's idle detach may still lack Antigravity's process guard.
+export function canRequestIdleDetach(
+  backend: SessionBackend,
+  hasChange: (change: ContractChangeName) => boolean,
+): boolean {
+  return hasChange(IDLE_LET_GO) && (backend !== "antigravity" || hasChange(ANTIGRAVITY_IDLE));
+}
 
 export class PlacedOpens {
   constructor(
@@ -281,7 +290,10 @@ export class PlacedOpens {
         hooks: () =>
           this.reach.listsChange(deviceId, PERSONAL_HOOKS) ? hooksNow(spec) : undefined,
         inReach: () => this.options.devices.inReach(deviceId),
-        takesIdleLetGo: () => this.reach.listsChange(deviceId, IDLE_LET_GO),
+        takesIdleLetGo: () =>
+          this.reach.listsChange(deviceId, IDLE_LET_GO) &&
+          (spec.binding.backend !== "antigravity" ||
+            this.reach.listsChange(deviceId, ANTIGRAVITY_IDLE)),
         takesFirstSteer: () => this.reach.listsChange(deviceId, STEER_FIRST),
         takesBackgroundCommands: () => this.reach.listsChange(deviceId, BACKGROUND_COMMANDS),
         copy: () => placed.record.copy(),

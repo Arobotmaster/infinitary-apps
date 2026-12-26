@@ -1486,7 +1486,12 @@
     {
       "from": "tasks",
       "to": "placed",
-      "why": "finds programs holding a task's folders and ends its paused writers"
+      "why": "finds programs holding a task's folders, ends its paused writers, and sends the cache age to work computers"
+    },
+    {
+      "from": "tasks",
+      "to": "workspace",
+      "why": "applies the selected age to the home's reusable working copies"
     },
     {
       "from": "tasks",
@@ -2581,7 +2586,7 @@
     {
       "from": "antigravity",
       "to": "placed",
-      "why": "ends what an allowance read left running on Windows through its job, and names its crewmate's program as the task's"
+      "why": "ends what an allowance read left running on Windows through its job, names its crewmate program, and checks for live children before idle detach"
     },
     {
       "from": "antigravity",
@@ -2931,7 +2936,7 @@
     {
       "from": "dispatcher",
       "to": "tasks",
-      "why": "serves the feed, task row moves and project key refusals"
+      "why": "serves the feed, task row moves and project key refusals, and applies changes to the working copy cache age"
     },
     {
       "from": "dispatcher",

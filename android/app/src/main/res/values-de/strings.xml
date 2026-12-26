@@ -7968,6 +7968,8 @@
     <string name="settingsForgeThisMacRole">dieser Computer · öffnet, prüft und führt Pull Requests zusammen</string>
     <string name="settingsForgeTryAgain">Erneut versuchen</string>
     <string name="settingsForgeUnreachable">%1$s war nicht erreichbar – versuch es erneut.</string>
+    <string name="settingsGeneralAntigravityIdle">Leerlaufzeit für Antigravity</string>
+    <string name="settingsGeneralAntigravityIdleDescription">Beendet das inaktive Programm, um Speicher freizugeben. Mit der nächsten Nachricht für die Aufgabe startet es erneut.</string>
     <string name="settingsGeneralCustomApi">Eigene API</string>
     <string name="settingsGeneralDictation">Diktat</string>
     <string name="settingsGeneralDictationDescription">Drück oder halte die Taste, um zu sprechen. Deine Worte werden auf %1$s transkribiert.</string>
@@ -8049,6 +8051,9 @@
         <item quantity="one">%1$s Aufgabe endgültig gelöscht.</item>
         <item quantity="other">%1$s Aufgaben endgültig gelöscht.</item>
     </plurals>
+    <string name="settingsGeneralWorktreeCacheAge">Zwischengespeicherte Arbeitskopien behalten</string>
+    <string name="settingsGeneralWorktreeCacheDay">Ein Tag</string>
+    <string name="settingsGeneralWorktreeCacheDescription">Nur wiederherstellbare Kopien werden gelöscht. Infinitary behält nicht zusammengeführte Arbeit.</string>
     <string name="settingsGeneralYourPanels">Deine Panels</string>
     <string name="settingsGeneralYourPanelsOn">Panels, die dein erster Offizier gebaut hat oder die du hinzugefügt hast.</string>
     <string name="settingsGeneralYourPanelsSafeMode">Ausgeschaltet, weil die App zweimal direkt nach dem Start geschlossen wurde. Schalte sie wieder ein, wenn du so weit bist.</string>

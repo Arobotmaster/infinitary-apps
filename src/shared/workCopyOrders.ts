@@ -6,6 +6,7 @@ import {
   projectFileChangeSchema,
   projectSettingChangeSchema,
 } from "./projectFiles";
+import { worktreeCacheAgeSchema } from "./resourceControls";
 import {
   bundledRefSchema,
   bundleSchema,
@@ -65,6 +66,11 @@ export const LANDING_REFUSED_THERE = ["path", "branch", "repository", "space", "
  * into `workOrders` (`work.ts`).
  */
 export const workingCopyOrders = {
+  "inf:working-copy:cache-age": {
+    effect: "change",
+    request: z.tuple([worktreeCacheAgeSchema]),
+    response: z.object({ ok: z.literal(true) }),
+  },
   /**
    * Makes the task's working copy there: the project cloned there once,
    * then a working copy on the task's branch from where the project lives,

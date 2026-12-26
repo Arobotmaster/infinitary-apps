@@ -7181,6 +7181,8 @@ public enum PhoneMessages {
     public static func `settingsForgeThisMacRole`() -> String { PhoneWords.format("settingsForgeThisMacRole", []) }
     public static func `settingsForgeTryAgain`() -> String { PhoneWords.format("settingsForgeTryAgain", []) }
     public static func `settingsForgeUnreachable`(`host`: String) -> String { PhoneWords.format("settingsForgeUnreachable", [`host`]) }
+    public static func `settingsGeneralAntigravityIdle`() -> String { PhoneWords.format("settingsGeneralAntigravityIdle", []) }
+    public static func `settingsGeneralAntigravityIdleDescription`() -> String { PhoneWords.format("settingsGeneralAntigravityIdleDescription", []) }
     public static func `settingsGeneralCustomApi`() -> String { PhoneWords.format("settingsGeneralCustomApi", []) }
     public static func `settingsGeneralDictation`() -> String { PhoneWords.format("settingsGeneralDictation", []) }
     public static func `settingsGeneralDictationDescription`(`place`: String) -> String { PhoneWords.format("settingsGeneralDictationDescription", [`place`]) }
@@ -7244,6 +7246,9 @@ public enum PhoneMessages {
     public static func `settingsGeneralShowInDock`() -> String { PhoneWords.format("settingsGeneralShowInDock", []) }
     public static func `settingsGeneralStartAtLogin`() -> String { PhoneWords.format("settingsGeneralStartAtLogin", []) }
     public static func `settingsGeneralTasksPurged`(`count`: Int) -> String { PhoneWords.format("settingsGeneralTasksPurged", [`count`]) }
+    public static func `settingsGeneralWorktreeCacheAge`() -> String { PhoneWords.format("settingsGeneralWorktreeCacheAge", []) }
+    public static func `settingsGeneralWorktreeCacheDay`() -> String { PhoneWords.format("settingsGeneralWorktreeCacheDay", []) }
+    public static func `settingsGeneralWorktreeCacheDescription`() -> String { PhoneWords.format("settingsGeneralWorktreeCacheDescription", []) }
     public static func `settingsGeneralYourPanels`() -> String { PhoneWords.format("settingsGeneralYourPanels", []) }
     public static func `settingsGeneralYourPanelsOn`() -> String { PhoneWords.format("settingsGeneralYourPanelsOn", []) }
     public static func `settingsGeneralYourPanelsSafeMode`() -> String { PhoneWords.format("settingsGeneralYourPanelsSafeMode", []) }
@@ -17343,6 +17348,8 @@ extension PhoneWords {
         "settingsForgeThisMacRole": [],
         "settingsForgeTryAgain": [],
         "settingsForgeUnreachable": ["host"],
+        "settingsGeneralAntigravityIdle": [],
+        "settingsGeneralAntigravityIdleDescription": [],
         "settingsGeneralCustomApi": [],
         "settingsGeneralDictation": [],
         "settingsGeneralDictationDescription": ["place"],
@@ -17406,6 +17413,9 @@ extension PhoneWords {
         "settingsGeneralShowInDock": [],
         "settingsGeneralStartAtLogin": [],
         "settingsGeneralTasksPurged": ["count"],
+        "settingsGeneralWorktreeCacheAge": [],
+        "settingsGeneralWorktreeCacheDay": [],
+        "settingsGeneralWorktreeCacheDescription": [],
         "settingsGeneralYourPanels": [],
         "settingsGeneralYourPanelsOn": [],
         "settingsGeneralYourPanelsSafeMode": [],

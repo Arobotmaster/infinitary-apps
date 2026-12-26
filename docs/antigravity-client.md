@@ -4,6 +4,14 @@ Infinitary runs crewmates, never the first mate, on a person's Google AI plan th
 The captain granted this exception to the rule that every supported subscription runs through Pi, for crewmates on the program as Google ships it (`docs/principles.md`); Claude and Cursor are the other exceptions, Claude on its own client (`docs/claude-client.md`) and Cursor through Grok Build, crew only.
 Every Antigravity touchpoint stays behind `src/core/antigravity/`.
 
+## Idle crewmate processes
+
+**Antigravity idle timeout** in Settings → General is off by default.
+A five- or fifteen-minute limit lets a waiting crewmate stop its ACP subprocess if the conversation has no active work and the computer sees no live child of the process.
+If the process table cannot verify that check, the subprocess stays running.
+The next message starts the program again and resumes the same Antigravity session.
+This option does not change Claude's timeout, affect the first mate, or send idle-detach orders to older work computers.
+
 ## Crewmates only
 
 Antigravity's catalog roles are crewmates only (`roles: ["crewmate"]`, `src/shared/providers.ts`), and its backend has no first mate seat (`SEAT_BINDINGS`, `flagship.ts`): its chip sits under crew only, and routing never offers its models to the first mate.

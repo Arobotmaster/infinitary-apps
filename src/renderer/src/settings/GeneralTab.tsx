@@ -22,6 +22,7 @@ import { LocalSeatSection } from "./LocalSeatSection";
 import { OffPanelList } from "./OffPanelList";
 import { OrganizationSection } from "./OrganizationSection";
 import { ResetRow } from "./ResetRow";
+import { ResourceControlsRows } from "./ResourceControlsRows";
 import { SharingSection } from "./SharingSection";
 import { ROW_GAP, SECTION_GAP, SettingRow } from "./settingRows";
 import { HomeChannelRow, UpdateChannelRow } from "./UpdateChannelRow";
@@ -744,6 +745,7 @@ export function GeneralTab() {
           <HooksRow />
           {(!remote || thisMac.homeSettings) && <YourPanelsRow />}
           <KeptFilesRow remote={remote} purges={purges} />
+          <ResourceControlsRows />
         </SettingGroup>
         <SettingRow
           id="purge-task-data"

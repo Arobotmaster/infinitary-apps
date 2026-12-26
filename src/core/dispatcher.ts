@@ -1038,8 +1038,15 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     // "Words from outside").
     "inf:retention:delete-outside": (label) => services.savedOutsideData.deleteNow(label),
 
-    // Keep a closed task's working files (docs/task-retention.md, "Keeping
-    // working files longer"): the row's view, its length and Remove.
+    "inf:retention:resource-controls:get": () => services.settings.getResourceControls(),
+    "inf:retention:resource-controls:set": async (controls) => {
+      const before = services.settings.getResourceControls();
+      const next = services.settings.setResourceControls(controls);
+      if (next.worktreeCacheAge !== before.worktreeCacheAge)
+        await services.keptFiles.applyWorktreeCacheAge();
+      return next;
+    },
+    // The task-files retention choice is separate from the working-copy cache.
     "inf:retention:kept-files:get": () => services.keptFiles.view(),
     "inf:retention:kept-files:set": (length) => services.keptFiles.setLength(length),
     "inf:retention:kept-files:remove": () => services.keptFiles.removeAll(),

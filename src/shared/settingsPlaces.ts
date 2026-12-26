@@ -135,6 +135,8 @@ export const SETTINGS_PLACES: readonly SettingsPlace[] = [
     drawnOn: "home-settings",
   },
   { section: "general", item: "kept-working-files", title: m.settingsGeneralKeptFiles },
+  { section: "general", item: "antigravity-idle", title: m.settingsGeneralAntigravityIdle },
+  { section: "general", item: "worktree-cache-age", title: m.settingsGeneralWorktreeCacheAge },
   {
     section: "general",
     item: "purge-task-data",

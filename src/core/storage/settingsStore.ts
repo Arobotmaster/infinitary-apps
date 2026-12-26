@@ -98,6 +98,12 @@ import {
   releaseTrackingSchema,
   UNKNOWN_RELEASE_TRACKING,
 } from "@shared/releaseTracking";
+import {
+  DEFAULT_RESOURCE_CONTROLS,
+  type ResourceControlEdit,
+  type ResourceControls,
+  resourceControlsSchema,
+} from "@shared/resourceControls";
 import { DEFAULT_SHARING, type Sharing, sharingSchema } from "@shared/sharing";
 import { DEFAULT_SUMMARY_POINT, type SummaryPoint, summaryPointSchema } from "@shared/summaryPoint";
 import { tagCheckReachSchema } from "@shared/tagCheck";
@@ -1303,6 +1309,17 @@ export class SettingsStore {
       "web-search-services",
       savedServicesSchema.parse({ ...(parsed.success ? parsed.data : {}), services }),
     );
+  }
+
+  getResourceControls(): ResourceControls {
+    const saved = resourceControlsSchema.safeParse(this.get("resource-controls"));
+    return saved.success ? saved.data : DEFAULT_RESOURCE_CONTROLS;
+  }
+
+  setResourceControls(edit: ResourceControlEdit): ResourceControls {
+    const next = resourceControlsSchema.parse({ ...this.getResourceControls(), ...edit });
+    this.set("resource-controls", next);
+    return next;
   }
 
   /**

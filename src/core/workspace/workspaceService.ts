@@ -1593,6 +1593,10 @@ export class WorkspaceService {
     if (this.seeds) void this.seeds.sweep().catch(() => {});
   }
 
+  async setPoolRetention(maxAgeMs: number): Promise<void> {
+    await this.pool?.setRetention(maxAgeMs);
+  }
+
   /** The clean checkout kept for a working copy's repository, if there is one (`WorktreeSeeds.seedFor`). */
   async cleanCheckout(work: string): Promise<string | null> {
     return (await this.seeds?.seedFor(work)) ?? null;

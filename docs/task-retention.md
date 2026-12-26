@@ -289,6 +289,15 @@ A computer without the change gets no `keep` and keeps no files apart.
 For its tasks the home sends no `inf:session:clean-files` before the close plus the chosen length, so evidence and leftovers wait in place there, and a shorter choice frees the order at the next pass; its `inf:session:clean-temp` still goes at the close, because that folder may hold long tool answers and files the ledger names, which go at the close whatever the setting.
 Once that computer lists the change, the next pass sends the orders it held with a `keep`.
 
+## Reusable working copies
+
+**Keep cached working copies** in Settings → General applies only to Git worktrees cleaned and parked for reuse after a task closes.
+It starts at a week and also offers a day or Off.
+Off stops parking and clears the existing reusable copies; a shorter age clears eligible copies that are already too old.
+The pool also checks expiry periodically, at startup, and when copies enter or leave.
+It keeps any idle copy Git cannot prove is safe to rebuild and does not touch live tasks or recovery refs.
+The separate setting for a closed task's working files does not change.
+
 ## The session footprint (measured, not pruned)
 
 Session JSONL is the one unbounded store, by choice.

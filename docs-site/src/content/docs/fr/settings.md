@@ -96,6 +96,9 @@ Rien n’y peut être modifié dans l’app ; voir [Gérer Infinitary dans votre
 Vous pouvez retirer un panneau personnel ou ajouté depuis la liste sans réactiver les panneaux, même en mode sans échec.
 Quand **Vos panneaux** est désactivé, la liste apparaît sous l’interrupteur dans **Réglages → Général**. Choisissez **Retirer** en regard du panneau, puis confirmez.
 
+- **Délai d’inactivité d’Antigravity** — Arrête le programme inactif pour libérer de la mémoire. Il redémarre au prochain message de la tâche.
+- **Conserver les copies de travail en cache** — Seules les copies qui peuvent être recréées sont supprimées. Infinitary conserve le travail non fusionné.
+
 ## Apparence {#appearance}
 
 - **Taille** agrandit ou réduit le texte et tout ce qui l’entoure, à 80, 90, 100, 110, 125 ou 150 %.

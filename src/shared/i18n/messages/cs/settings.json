@@ -1229,6 +1229,8 @@
   "settingsForgeThisMacRole": "tento počítač · otevírá, kontroluje a slučuje pull requesty",
   "settingsForgeTryAgain": "Zkusit znovu",
   "settingsForgeUnreachable": "Nelze se spojit se serverem {host} – zkuste to znovu.",
+  "settingsGeneralAntigravityIdle": "Časový limit nečinnosti Antigravity",
+  "settingsGeneralAntigravityIdleDescription": "Ukončí nečinný program a uvolní paměť. Program se spustí znovu, až úloha dostane další zprávu.",
   "settingsGeneralCustomApi": "Vlastní API",
   "settingsGeneralDictation": "Diktování",
   "settingsGeneralDictationDescription": "Stiskněte nebo podržte klávesu a mluvte. Přepis zajišťuje {place}.",
@@ -1328,6 +1330,9 @@
     "many": "{count} úkolu trvale smazáno.",
     "other": "{count} úkolů trvale smazáno."
   },
+  "settingsGeneralWorktreeCacheAge": "Uchovávat pracovní kopie v mezipaměti",
+  "settingsGeneralWorktreeCacheDay": "Jeden den",
+  "settingsGeneralWorktreeCacheDescription": "Mažou se jen kopie, které lze znovu vytvořit. Infinitary uchovává nesloučenou práci.",
   "settingsGeneralYourPanels": "Vaše panely",
   "settingsGeneralYourPanelsOn": "Panely, které postavil váš první důstojník nebo jste je přidali vy.",
   "settingsGeneralYourPanelsSafeMode": "Vypnuto, protože se aplikace dvakrát zavřela hned po spuštění. Znovu je zapněte, až budete chtít.",

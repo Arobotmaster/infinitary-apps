@@ -18,6 +18,7 @@ import {
   type ReadResult,
   readCatalog,
 } from "@shared/reads";
+import type { ResourceControlEdit } from "@shared/resourceControls";
 import { RESOURCE_TASK_USE_DEMAND } from "@shared/resources";
 import type { FirstmateApi } from "@shared/windowApi";
 import type { z } from "zod";
@@ -878,6 +879,11 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
           label === undefined
             ? invoke("inf:retention:delete-outside")
             : invoke("inf:retention:delete-outside", label),
+        ),
+      resourceControls: () => invoke("inf:retention:resource-controls:get"),
+      setResourceControls: (edit: ResourceControlEdit) =>
+        readableRequest("inf:retention:resource-controls:set", () =>
+          invoke("inf:retention:resource-controls:set", edit),
         ),
       keptFiles: () => invoke("inf:retention:kept-files:get"),
       keptFilesComputers: () => invoke("inf:retention:kept-files:computers"),

@@ -94,6 +94,9 @@ See [Your other computers](/your-other-computers/).
 On a computer your organization manages, General also shows **Set by your organization**: what its policy turns off, and where each setting comes from.
 Nothing there can be changed in the app; see [Manage Infinitary in your organization](/manage-in-your-organization/).
 
+- **Antigravity idle timeout** is off at first. Set it to 5 or 15 minutes to free memory when an Antigravity crewmate has no work running. The next message starts the program and resumes the same conversation.
+- **Keep cached working copies** keeps reusable Git copies for a week, a day, or not at all. Shorter retention frees disk space but can make the next task start from a fresh copy. Active copies and saved work are not affected.
+
 ## Appearance
 
 - **Size** makes text and everything around it larger or smaller, at 80, 90, 100, 110, 125 or 150%.

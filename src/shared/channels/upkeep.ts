@@ -12,6 +12,7 @@ import { homeUpdateSchema } from "../homeUpdate";
 import { keptFilesComputersSchema, keptFilesLengthSchema, keptFilesViewSchema } from "../keptFiles";
 import { releaseNotesViewSchema, shownReleaseNoteSchema, starViewSchema } from "../releaseTracking";
 import { resetScopeSchema } from "../reset";
+import { resourceControlEditSchema, resourceControlsSchema } from "../resourceControls";
 import { keptOutsideDataSchema, outsideDataDeletedSchema } from "../savedOutsideData";
 import {
   presenceSettingsSchema,
@@ -351,6 +352,20 @@ export const upkeepChannels = {
     reach: "views",
     request: z.tuple([keptOutsideDataSchema.shape.label.optional()]),
     response: outsideDataDeletedSchema,
+  },
+  "inf:retention:resource-controls:get": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: resourceControlsSchema,
+  },
+  "inf:retention:resource-controls:set": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([resourceControlEditSchema]),
+    response: resourceControlsSchema,
   },
   /**
    * Keep a closed task's working files (docs/task-retention.md, "Keeping

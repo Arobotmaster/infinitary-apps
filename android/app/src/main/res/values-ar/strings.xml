@@ -9020,6 +9020,8 @@
     <string name="settingsForgeThisMacRole">هذا الحاسوب · يفتح طلبات السحب ويفحصها ويدمجها</string>
     <string name="settingsForgeTryAgain">المحاولة مجددًا</string>
     <string name="settingsForgeUnreachable">تعذّر الوصول إلى %1$s - حاول مجددًا.</string>
+    <string name="settingsGeneralAntigravityIdle">مهلة خمول Antigravity</string>
+    <string name="settingsGeneralAntigravityIdleDescription">يوقف البرنامج الخامل لتحرير الذاكرة. ويعيد تشغيله عند وصول رسالة أخرى إلى المهمة.</string>
     <string name="settingsGeneralCustomApi">واجهة API مخصصة</string>
     <string name="settingsGeneralDictation">الإملاء</string>
     <string name="settingsGeneralDictationDescription">اضغط المفتاح أو اضغط عليه مطولًا لتتحدث. يُحوَّل كلامك إلى نص على %1$s.</string>
@@ -9125,6 +9127,9 @@
         <item quantity="many">مُحيت %1$s مهمةً.</item>
         <item quantity="other">مُحيت %1$s مهمة.</item>
     </plurals>
+    <string name="settingsGeneralWorktreeCacheAge">الاحتفاظ بنسخ العمل في ذاكرة التخزين المؤقت</string>
+    <string name="settingsGeneralWorktreeCacheDay">يوم واحد</string>
+    <string name="settingsGeneralWorktreeCacheDescription">لا تُحذف إلا النسخ التي يمكن إعادة إنشائها. يحتفظ Infinitary بالعمل الذي لم يُدمج.</string>
     <string name="settingsGeneralYourPanels">لوحاتك</string>
     <string name="settingsGeneralYourPanelsOn">لوحات صنعها نائب القبطان أو أضفتها بنفسك.</string>
     <string name="settingsGeneralYourPanelsSafeMode">أُوقفت بعد أن أُغلق التطبيق مرتين بُعيد بدئه. أعد تشغيلها عندما تكون مستعدًا.</string>

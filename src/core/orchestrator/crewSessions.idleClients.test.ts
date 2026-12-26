@@ -75,6 +75,33 @@ describe("a waiting Claude crewmate's client", () => {
     expect(crewmate.disposed).toBe(false);
   });
 
+  // Upstream #1312: Antigravity releases only when the person enables an idle timeout.
+  it("uses the configured Antigravity limit on the next look and keeps jobs running", async () => {
+    const crewmate = fakeCrewmate({
+      resume: { backend: "antigravity", sessionId: "print-layout" },
+    });
+    const release = vi.fn(() => crewmate.detach().then(() => true));
+    Object.assign(crewmate, { letGoIdle: release });
+    let timeout = Infinity;
+    let job = true;
+    const { tickAt } = await waiting(crewmate, {
+      alsoServes: ["antigravity"],
+      bind: async () => ({ backend: "antigravity", accountId: "acct" }),
+      antigravityIdleMs: () => timeout,
+      hasRunningJobs: () => job,
+    });
+    await tickAt(minutes(5));
+    expect(crewmate.detaches).toBe(0);
+    timeout = minutes(5);
+    await tickAt(minutes(5));
+    expect(crewmate.detaches).toBe(0);
+    job = false;
+    await tickAt(minutes(5) - 1);
+    expect(crewmate.detaches).toBe(0);
+    await tickAt(minutes(5));
+    expect(crewmate.detaches).toBe(1);
+  });
+
   it("is let go by the watchdog's own job, which asks every 15 seconds", async () => {
     const { supervisor, crewmate } = await waiting();
     const ticker = new Ticker({ now: () => clock.now });

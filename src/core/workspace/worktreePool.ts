@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { access, mkdir } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { DEFAULT_RESOURCE_CONTROLS, WORKTREE_CACHE_MS } from "@shared/resourceControls";
 import { git } from "./git";
 import { OPERATION_UNDER_WAY } from "./operationUnderWay";
 
@@ -16,8 +17,8 @@ import { OPERATION_UNDER_WAY } from "./operationUnderWay";
  *
  * Treehouse's safety rules, not its binary:
  * - fail closed: a slot is handed out only when git proves it is a
- *   detached, pristine checkout of THIS repository; anything else is
- *   retired, never reused;
+ *   detached, pristine checkout of this repository. Idle slots with no
+ *   shared ref holding their commit are not expired or budgeted away;
  * - anything on disk the pool cannot explain is retired, not trusted;
  * - stale git bookkeeping is pruned whenever a slot leaves.
  *
@@ -45,7 +46,7 @@ export type WorktreePoolOptions = {
 /** A slot costs ~370 MB of real disk on the app's own repository (scout measurement). */
 const IDLE_PER_REPO = 3;
 const IDLE_TOTAL = 8;
-const MAX_IDLE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_IDLE_AGE_MS = WORKTREE_CACHE_MS[DEFAULT_RESOURCE_CONTROLS.worktreeCacheAge];
 
 const RETURNING_PREFIX = "returning-";
 
@@ -70,6 +71,7 @@ type IdleSlot = { dir: string; key: string; parkedAt: number };
 export class WorktreePool {
   /** Every pool change runs one at a time, in order. */
   private queue: Promise<unknown> = Promise.resolve();
+  private retainedForMs: number | undefined;
   /** Resets running in the background after a park. */
   private readonly returns = new Set<Promise<void>>();
 
@@ -94,14 +96,10 @@ export class WorktreePool {
       const key = repoKey(common);
       const now = Date.now();
       for (const slot of this.idleSlots(key)) {
-        if (now - slot.parkedAt > this.maxIdleAgeMs) {
-          await this.retire(slot.dir);
-          continue;
-        }
-        if (!(await isPristineSlot(slot.dir, common))) {
-          await this.retire(slot.dir);
-          continue;
-        }
+        if (await this.retireExpired(slot, now)) continue;
+        // A handoff pins the slot's commit before the move. Expiring a slot
+        // removes its own refs, so that path requires a shared ref instead.
+        if (!(await isPristineSlot(slot.dir, common))) continue;
         try {
           await mkdir(dirname(target), { recursive: true });
           // Before the move: a quit between the two leaves a marked slot here,
@@ -111,7 +109,6 @@ export class WorktreePool {
           return true;
         } catch (caught) {
           console.warn(`[worktree-pool] could not take ${slot.dir}:`, caught);
-          if (existsSync(slot.dir)) await this.retire(slot.dir);
         }
       }
       return false;
@@ -128,6 +125,7 @@ export class WorktreePool {
    */
   park(cwd: string, repoDir: string): Promise<boolean> {
     return this.serial(async () => {
+      if (this.retainedForMs === 0) return false;
       try {
         const common = await commonDir(repoDir);
         await assertCheckoutOf(cwd, common);
@@ -173,6 +171,26 @@ export class WorktreePool {
       }
     }
     await this.serial(() => this.enforceBudget());
+  }
+
+  setRetention(maxAgeMs: number): Promise<void> {
+    return this.serial(async () => {
+      this.retainedForMs = maxAgeMs;
+      const now = Date.now();
+      for (const slot of this.allIdleSlots()) await this.retireExpired(slot, now);
+    });
+  }
+
+  private async retireExpired(slot: IdleSlot, now: number): Promise<boolean> {
+    if (this.maxIdleAgeMs !== 0 && now - slot.parkedAt < this.maxIdleAgeMs) return false;
+    await this.retireIfRebuildable(slot.dir);
+    return true;
+  }
+
+  private async retireIfRebuildable(dir: string): Promise<void> {
+    // The path and age do not prove that the files and HEAD can be rebuilt.
+    const common = await commonDir(dir).catch(() => undefined);
+    if (common && (await copyToTakeBack(dir, repoOf(common)))) await this.retire(dir);
   }
 
   /** Resolves once every background return started so far has finished. */
@@ -224,12 +242,12 @@ export class WorktreePool {
     let total = 0;
     for (const slot of this.allIdleSlots()) {
       const count = perRepo.get(slot.key) ?? 0;
+      if (await this.retireExpired(slot, now)) continue;
       const over =
-        now - slot.parkedAt > this.maxIdleAgeMs ||
         count >= (this.options.idlePerRepo ?? IDLE_PER_REPO) ||
         total >= (this.options.idleTotal ?? IDLE_TOTAL);
       if (over) {
-        await this.retire(slot.dir);
+        await this.retireIfRebuildable(slot.dir);
         continue;
       }
       perRepo.set(slot.key, count + 1);
@@ -273,7 +291,7 @@ export class WorktreePool {
   }
 
   private get maxIdleAgeMs(): number {
-    return this.options.maxIdleAgeMs ?? MAX_IDLE_AGE_MS;
+    return this.retainedForMs ?? this.options.maxIdleAgeMs ?? MAX_IDLE_AGE_MS;
   }
 
   private serial<T>(step: () => Promise<T>): Promise<T> {

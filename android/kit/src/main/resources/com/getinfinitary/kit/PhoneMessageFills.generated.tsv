@@ -7175,6 +7175,8 @@ settingsForgeStarting
 settingsForgeThisMacRole		
 settingsForgeTryAgain		
 settingsForgeUnreachable	host	
+settingsGeneralAntigravityIdle		
+settingsGeneralAntigravityIdleDescription		
 settingsGeneralCustomApi		
 settingsGeneralDictation		
 settingsGeneralDictationDescription	place	
@@ -7238,6 +7240,9 @@ settingsGeneralResetting
 settingsGeneralShowInDock		
 settingsGeneralStartAtLogin		
 settingsGeneralTasksPurged	count	count
+settingsGeneralWorktreeCacheAge		
+settingsGeneralWorktreeCacheDay		
+settingsGeneralWorktreeCacheDescription		
 settingsGeneralYourPanels		
 settingsGeneralYourPanelsOn		
 settingsGeneralYourPanelsSafeMode		

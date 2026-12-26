@@ -23,6 +23,7 @@ import { codingSpec } from "../../../tests/helpers/codingSession";
 import { crewmateToolDelegate } from "../../../tests/helpers/crewmateToolDelegate";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
+import { readProcesses } from "../placed/processResources";
 import { processRoots } from "../placed/processRoots";
 import { actionKey } from "../policy/actionOrder";
 import type { ActionGateAsk } from "../policy/gateCall";
@@ -1017,6 +1018,47 @@ describe("an Antigravity crewmate", () => {
       taskId: "task-1",
       error: "Stopped: the task was cancelled.",
     });
+  });
+
+  // Upstream #1312: freeing an idle client must preserve its conversation.
+  it("stops the idle ACP process and resumes its conversation on the next prompt", async () => {
+    const run = setUp({
+      resume: true,
+      turns: [
+        [{ background: "start" }, { say: "The proof is printing." }],
+        [{ background: "finish" }, { say: "The proof is ready." }],
+        [{ say: "Back again." }],
+      ],
+    });
+    const before = new Set(processRoots.read().keys());
+    const session = await run.start();
+    const pid = [...processRoots.read().keys()].find((one) => !before.has(one));
+    if (pid === undefined) throw new Error("The client did not start");
+    const resume = session.resume();
+    if (resume?.backend !== "antigravity") throw new Error("The client opened no conversation");
+
+    const turn = session.prompt("Print the proof.");
+    expect(await session.letGoIdle?.()).toBe(false);
+    await turn;
+    const childPid = run.log().find((entry) => "backgroundPid" in entry)?.backgroundPid;
+    expect(await readProcesses()).toContainEqual(
+      expect.objectContaining({ pid: childPid, parent: pid }),
+    );
+    expect(await session.letGoIdle?.()).toBe(false);
+
+    await session.prompt("Finish printing the proof.");
+    expect(await readProcesses()).toContainEqual(expect.objectContaining({ pid }));
+    expect(await session.letGoIdle?.()).toBe(true);
+    const processes = await readProcesses();
+    if (!processes) throw new Error("The process table could not be read");
+    expect(processes).not.toContainEqual(expect.objectContaining({ pid }));
+
+    await session.prompt("Continue with the same brief.");
+    expect(run.log()).toContainEqual({
+      method: "session/resume",
+      params: expect.objectContaining({ sessionId: resume.sessionId }),
+    });
+    expect(run.events.at(-1)).toEqual({ type: "turn_closed", text: "Back again." });
   });
 
   it("ends a turn whose program exits, then reopens the same conversation on the next prompt", async () => {

@@ -8494,6 +8494,8 @@
     <string name="settingsForgeThisMacRole">этот компьютер · открывает, проверяет и сливает пул-реквесты</string>
     <string name="settingsForgeTryAgain">Повторить</string>
     <string name="settingsForgeUnreachable">Не удалось связаться с %1$s — попробуйте снова.</string>
+    <string name="settingsGeneralAntigravityIdle">Время простоя Antigravity</string>
+    <string name="settingsGeneralAntigravityIdleDescription">Закрывает бездействующую программу, чтобы освободить память. При следующем сообщении для задачи программа запускается снова.</string>
     <string name="settingsGeneralCustomApi">Свой API</string>
     <string name="settingsGeneralDictation">Диктовка</string>
     <string name="settingsGeneralDictationDescription">Нажмите или удерживайте клавишу, чтобы говорить. Речь распознаёт %1$s.</string>
@@ -8587,6 +8589,9 @@
         <item quantity="many">%1$s задач удалено безвозвратно.</item>
         <item quantity="other">%1$s задачи удалены безвозвратно.</item>
     </plurals>
+    <string name="settingsGeneralWorktreeCacheAge">Хранение рабочих копий в кеше</string>
+    <string name="settingsGeneralWorktreeCacheDay">День</string>
+    <string name="settingsGeneralWorktreeCacheDescription">Удаляются только копии, которые можно создать заново. Infinitary сохраняет несвязанные с основной веткой изменения.</string>
     <string name="settingsGeneralYourPanels">Ваши панели</string>
     <string name="settingsGeneralYourPanelsOn">Панели, которые сделал ваш старпом или добавили вы.</string>
     <string name="settingsGeneralYourPanelsSafeMode">Выключены, потому что приложение дважды закрылось сразу после запуска. Включите их снова, когда будете готовы.</string>

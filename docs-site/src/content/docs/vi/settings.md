@@ -94,6 +94,9 @@ Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
 Trên máy tính do tổ chức của bạn quản lý, Chung cũng hiển thị **Do tổ chức của bạn đặt**: những gì chính sách của tổ chức tắt, và mỗi cài đặt đến từ đâu.
 Không có gì ở đó có thể thay đổi trong ứng dụng; xem [Quản lý Infinitary trong tổ chức của bạn](/vi/manage-in-your-organization/).
 
+- **Thời gian chờ khi Antigravity không hoạt động** — Tắt chương trình không hoạt động để giải phóng bộ nhớ. Chương trình khởi động lại khi tác vụ nhận tin nhắn tiếp theo.
+- **Giữ bản sao làm việc trong bộ nhớ đệm** — Chỉ xóa các bản sao có thể tạo lại. Infinitary giữ lại công việc chưa hợp nhất.
+
 ## Giao diện {#appearance}
 
 - **Kích thước** làm chữ và mọi thứ xung quanh lớn hơn hoặc nhỏ hơn, ở mức 80, 90, 100, 110, 125 hoặc 150%.

@@ -11,6 +11,7 @@ import { keepsOneAccount } from "@shared/providers";
 import type { Reasoning } from "@shared/reasoning";
 import { hostEnv, withTaskShell } from "../hostEnv";
 import type { ServedInstructions, ServedState } from "../orchestrator/seat";
+import { readProcesses } from "../placed/processResources";
 import { processRoots } from "../placed/processRoots";
 import { hostPlatform } from "../platform";
 import { stageRunbookSkills } from "../runbooks/runbooks";
@@ -281,6 +282,7 @@ export class AntigravitySession implements ModelSession {
   }
   private id: string | undefined;
   private live: Live | undefined;
+  private detaching: Promise<void> | undefined;
   private attaching: Promise<Live> | undefined;
   private turn: Turn = { kind: "idle" };
   private life: "open" | "disposed" = "open";
@@ -497,8 +499,34 @@ export class AntigravitySession implements ModelSession {
   async detach(): Promise<void> {
     if (this.isStreaming()) await new Promise<void>((done) => this.afterSettle.push(done));
     const live = this.live;
+    if (!live) return this.detaching;
     this.live = undefined;
-    await live?.acp.close();
+    this.detaching = live.acp.close().finally(() => {
+      this.detaching = undefined;
+    });
+    return this.detaching;
+  }
+
+  async letGoIdle(): Promise<boolean> {
+    const live = this.live;
+    if (this.isStreaming() || this.attaching) return false;
+    if (!live) {
+      await this.detaching;
+      return true;
+    }
+    const pid = live.acp.pid;
+    // ACP does not report background commands after a prompt. A live child
+    // or an unreadable process table cannot prove that the client is idle.
+    const processes = pid === undefined ? null : await readProcesses().catch(() => null);
+    if (
+      !processes?.some((one) => one.pid === pid && !one.exited) ||
+      processes.some((one) => one.parent === pid && !one.exited) ||
+      this.live !== live ||
+      this.isStreaming()
+    )
+      return false;
+    await this.detach();
+    return true;
   }
 
   dispose(): void {
@@ -512,7 +540,12 @@ export class AntigravitySession implements ModelSession {
     this.shells.close();
     void (async () => {
       await this.attaching?.catch(() => undefined);
-      await Promise.all([live?.acp.close(), this.live?.acp.close(), this.toolServer.stop()]);
+      await Promise.all([
+        live?.acp.close(),
+        this.live?.acp.close(),
+        this.detaching,
+        this.toolServer.stop(),
+      ]);
       this.retirement.resolve();
     })();
   }
@@ -525,7 +558,11 @@ export class AntigravitySession implements ModelSession {
 
   private attach(): Promise<Live> {
     if (this.live) return Promise.resolve(this.live);
-    this.attaching ??= this.connect().finally(() => {
+    this.attaching ??= (async () => {
+      await this.detaching;
+      if (this.life !== "open") throw new Error(ANTIGRAVITY_WORDS.ended);
+      return this.connect();
+    })().finally(() => {
       this.attaching = undefined;
     });
     return this.attaching;

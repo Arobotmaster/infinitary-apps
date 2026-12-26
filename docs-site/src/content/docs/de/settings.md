@@ -96,6 +96,9 @@ Dort lässt sich in der App nichts ändern; siehe [Infinitary in deiner Organisa
 Du kannst ein eigenes oder hinzugefügtes Panel direkt aus der Liste entfernen, ohne die Panels wieder einzuschalten, auch im abgesicherten Modus.
 Wenn **Deine Panels** ausgeschaltet ist, steht die Liste unter dem Schalter in **Einstellungen → Allgemein**. Wähle neben dem Panel **Entfernen** und bestätige das Entfernen.
 
+- **Leerlaufzeit für Antigravity** — Beendet das inaktive Programm, um Speicher freizugeben. Mit der nächsten Nachricht für die Aufgabe startet es erneut.
+- **Zwischengespeicherte Arbeitskopien behalten** — Nur wiederherstellbare Kopien werden gelöscht. Infinitary behält nicht zusammengeführte Arbeit.
+
 ## Erscheinungsbild {#appearance}
 
 - **Größe** macht Text und alles um ihn herum größer oder kleiner, bei 80, 90, 100, 110, 125 oder 150 %.

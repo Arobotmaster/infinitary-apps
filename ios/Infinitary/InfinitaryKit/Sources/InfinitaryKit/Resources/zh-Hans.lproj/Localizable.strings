@@ -6913,6 +6913,8 @@
 "settingsForgeThisMacRole" = "这台电脑 · 创建、检查和合并拉取请求";
 "settingsForgeTryAgain" = "重试";
 "settingsForgeUnreachable" = "无法连接 %1$@——请重试。";
+"settingsGeneralAntigravityIdle" = "Antigravity 空闲超时";
+"settingsGeneralAntigravityIdleDescription" = "关闭空闲程序以释放内存。任务收到下一条消息时，程序会重新启动。";
 "settingsGeneralCustomApi" = "自定义 API";
 "settingsGeneralDictation" = "听写";
 "settingsGeneralDictationDescription" = "按下或按住这个键即可说话。你的话会在 %1$@ 上转写。";
@@ -6970,6 +6972,9 @@
 "settingsGeneralResetting" = "正在重置…";
 "settingsGeneralShowInDock" = "在程序坞中显示";
 "settingsGeneralStartAtLogin" = "登录时启动";
+"settingsGeneralWorktreeCacheAge" = "保留缓存的工作副本";
+"settingsGeneralWorktreeCacheDay" = "一天";
+"settingsGeneralWorktreeCacheDescription" = "只清理可重建的副本。Infinitary 会保留未合入的成果。";
 "settingsGeneralYourPanels" = "你的面板";
 "settingsGeneralYourPanelsOn" = "你的大副制作的或你添加的面板。";
 "settingsGeneralYourPanelsSafeMode" = "应用两次在启动后不久就关闭，因此已将它们关闭。准备好后再重新打开。";
