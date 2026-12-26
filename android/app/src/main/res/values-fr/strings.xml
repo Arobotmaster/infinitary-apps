@@ -7494,7 +7494,7 @@
     <string name="settingsCustomGroupLevel">Niveau propre à cet ordinateur</string>
     <string name="settingsCustomGroupName">Nom du groupe</string>
     <string name="settingsCustomGroupNewLevels">Les niveaux partagés sont initialement vides. Une connexion retrouve ses niveaux précédents en quittant le groupe.</string>
-    <string name="settingsCustomGroupOffline">Certaines connexions sont indisponibles. Elles restent dans le groupe.</string>
+    <string name="settingsCustomGroupOffline">Connexion indisponible</string>
     <string name="settingsCustomGroupReasoningAt">Raisonnement pour le niveau</string>
     <string name="settingsCustomGroupRemove">Dissocier</string>
     <string name="settingsCustomGroupRemoveNote">Les niveaux partagés et les réglages par ordinateur sont supprimés. Chaque connexion retrouve ses niveaux précédents.</string>

@@ -457,7 +457,7 @@
   "settingsCustomGroupLevel": "Niveau propre à cet ordinateur",
   "settingsCustomGroupName": "Nom du groupe",
   "settingsCustomGroupNewLevels": "Les niveaux partagés sont initialement vides. Une connexion retrouve ses niveaux précédents en quittant le groupe.",
-  "settingsCustomGroupOffline": "Certaines connexions sont indisponibles. Elles restent dans le groupe.",
+  "settingsCustomGroupOffline": "Connexion indisponible",
   "settingsCustomGroupReasoningAt": "Raisonnement pour le niveau",
   "settingsCustomGroupRemove": "Dissocier",
   "settingsCustomGroupRemoveNote": "Les niveaux partagés et les réglages par ordinateur sont supprimés. Chaque connexion retrouve ses niveaux précédents.",

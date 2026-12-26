@@ -865,7 +865,7 @@ async function buildServices(
     // A task on a computer that runs work searches with a model its sign-ins serve.
     poolThere: async (deviceId, taskId) => {
       const pool = await placed.served(deviceId, false, taskId);
-      return { available: slots.routable(pool.available).models, catalog: pool.catalog };
+      return { available: slots.routable(pool.available, deviceId).models, catalog: pool.catalog };
     },
     recordUsage,
   });

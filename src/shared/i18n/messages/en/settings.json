@@ -448,7 +448,7 @@
   "settingsCustomGroupLevel": "Level override",
   "settingsCustomGroupName": "Group name",
   "settingsCustomGroupNewLevels": "Shared levels start empty. Previous levels return when you ungroup a connection.",
-  "settingsCustomGroupOffline": "Some connections are unavailable. They stay in the group.",
+  "settingsCustomGroupOffline": "Unavailable connection",
   "settingsCustomGroupReasoningAt": "Reasoning level applies to",
   "settingsCustomGroupRemove": "Ungroup",
   "settingsCustomGroupRemoveNote": "This removes shared levels and computer overrides. Each connection returns to its previous levels.",

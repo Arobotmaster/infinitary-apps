@@ -6241,7 +6241,7 @@
 "settingsCustomGroupLevel" = "Nivel alternativo";
 "settingsCustomGroupName" = "Nombre del grupo";
 "settingsCustomGroupNewLevels" = "Los niveles compartidos empiezan vacíos. Al sacar una conexión del grupo, recupera sus niveles anteriores.";
-"settingsCustomGroupOffline" = "Algunas conexiones no están disponibles. Permanecen en el grupo.";
+"settingsCustomGroupOffline" = "Conexión no disponible";
 "settingsCustomGroupReasoningAt" = "Razonamiento para el nivel";
 "settingsCustomGroupRemove" = "Desagrupar";
 "settingsCustomGroupRemoveNote" = "Se eliminan los niveles compartidos y los ajustes por equipo. Cada conexión recupera sus niveles anteriores.";

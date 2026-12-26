@@ -448,7 +448,7 @@
   "settingsCustomGroupLevel": "Abweichende Stufe",
   "settingsCustomGroupName": "Gruppenname",
   "settingsCustomGroupNewLevels": "Gemeinsame Stufen sind anfangs leer. Außerhalb der Gruppe gelten wieder die vorherigen Stufen der Verbindung.",
-  "settingsCustomGroupOffline": "Einige Verbindungen sind nicht verfügbar. Sie bleiben in der Gruppe.",
+  "settingsCustomGroupOffline": "Verbindung nicht verfügbar",
   "settingsCustomGroupReasoningAt": "Denkaufwand für die Stufe",
   "settingsCustomGroupRemove": "Gruppierung aufheben",
   "settingsCustomGroupRemoveNote": "Gemeinsame Stufen und Einstellungen pro Computer werden entfernt. Für jede Verbindung gelten wieder ihre vorherigen Stufen.",

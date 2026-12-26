@@ -8244,7 +8244,7 @@
     <string name="settingsCustomGroupLevel">تجاوز المستوى</string>
     <string name="settingsCustomGroupName">اسم المجموعة</string>
     <string name="settingsCustomGroupNewLevels">تبدأ المستويات المشتركة فارغة. تعود المستويات السابقة عند إخراج اتصال من المجموعة.</string>
-    <string name="settingsCustomGroupOffline">بعض الاتصالات غير متاحة. وستبقى في المجموعة.</string>
+    <string name="settingsCustomGroupOffline">اتصال غير متاح</string>
     <string name="settingsCustomGroupReasoningAt">ينطبق الاستدلال على المستوى</string>
     <string name="settingsCustomGroupRemove">إلغاء التجميع</string>
     <string name="settingsCustomGroupRemoveNote">يؤدي هذا إلى إزالة المستويات المشتركة والتجاوزات الخاصة بالكمبيوتر. ويعود كل اتصال إلى مستوياته السابقة.</string>

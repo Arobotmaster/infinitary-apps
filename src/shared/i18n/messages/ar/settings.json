@@ -484,7 +484,7 @@
   "settingsCustomGroupLevel": "تجاوز المستوى",
   "settingsCustomGroupName": "اسم المجموعة",
   "settingsCustomGroupNewLevels": "تبدأ المستويات المشتركة فارغة. تعود المستويات السابقة عند إخراج اتصال من المجموعة.",
-  "settingsCustomGroupOffline": "بعض الاتصالات غير متاحة. وستبقى في المجموعة.",
+  "settingsCustomGroupOffline": "اتصال غير متاح",
   "settingsCustomGroupReasoningAt": "ينطبق الاستدلال على المستوى",
   "settingsCustomGroupRemove": "إلغاء التجميع",
   "settingsCustomGroupRemoveNote": "يؤدي هذا إلى إزالة المستويات المشتركة والتجاوزات الخاصة بالكمبيوتر. ويعود كل اتصال إلى مستوياته السابقة.",

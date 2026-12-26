@@ -6994,7 +6994,7 @@
     <string name="settingsCustomGroupLevel">覆寫分級</string>
     <string name="settingsCustomGroupName">群組名稱</string>
     <string name="settingsCustomGroupNewLevels">共用分級起初為空。連線退出群組後會恢復原本的分級。</string>
-    <string name="settingsCustomGroupOffline">部分連線目前無法使用，仍保留在群組中。</string>
+    <string name="settingsCustomGroupOffline">連線無法使用</string>
     <string name="settingsCustomGroupReasoningAt">套用推理設定的分級</string>
     <string name="settingsCustomGroupRemove">解散群組</string>
     <string name="settingsCustomGroupRemoveNote">這會移除共用分級和各電腦的覆寫設定。每個連線會恢復原本的分級。</string>

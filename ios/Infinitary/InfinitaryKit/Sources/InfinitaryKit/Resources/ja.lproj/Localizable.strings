@@ -6241,7 +6241,7 @@
 "settingsCustomGroupLevel" = "レベルの上書き";
 "settingsCustomGroupName" = "グループ名";
 "settingsCustomGroupNewLevels" = "共有レベルは最初は未設定です。接続をグループから外すと以前のレベルに戻ります。";
-"settingsCustomGroupOffline" = "一部の接続は利用できません。グループには残ります。";
+"settingsCustomGroupOffline" = "利用できない接続";
 "settingsCustomGroupReasoningAt" = "推論を設定するレベル";
 "settingsCustomGroupRemove" = "グループを解除";
 "settingsCustomGroupRemoveNote" = "共有レベルとコンピュータ別の設定が削除されます。各接続は以前のレベルに戻ります。";

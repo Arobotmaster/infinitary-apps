@@ -602,8 +602,15 @@ export function ModelLevels({
     );
   };
 
-  const pinControl = (model: Pick<SlotModelView, "provider" | "id" | "label">) => (
-    <div className="fm-models-panel-row">
+  const pinControl = (
+    model: Pick<SlotModelView, "provider" | "id" | "label">,
+    computer = false,
+  ) => (
+    <div
+      className={
+        computer ? "fm-models-panel-row fm-models-computer-control" : "fm-models-panel-row"
+      }
+    >
       <div>
         <span>
           {m.settingsLevelsAlwaysUse()} <span className="fm-models-star">✱</span>
@@ -686,7 +693,9 @@ export function ModelLevels({
             onEdit={onEditCustomGroup}
             pin={(deviceId) => {
               const provider = groupProvider?.(shared.id, deviceId);
-              return provider ? pinControl({ provider, id: model.id, label: model.label }) : null;
+              return provider
+                ? pinControl({ provider, id: model.id, label: model.label }, true)
+                : null;
             }}
           />
         )}

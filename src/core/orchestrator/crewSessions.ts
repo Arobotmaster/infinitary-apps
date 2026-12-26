@@ -1110,7 +1110,12 @@ export class CrewSessions {
         // on its lane instead. Only a reattach to what is held there opens.
         creation
           ? (model) => {
-              const wait = premiumWaitAt(this.core.options, record.id, model);
+              const wait = premiumWaitAt(
+                this.core.options,
+                record.id,
+                model,
+                machine === LOCAL_MACHINE_ID ? null : machine,
+              );
               if (wait) throw new ModelWaitError(wait.words, wait.said);
             }
           : undefined,

@@ -466,7 +466,7 @@
   "settingsCustomGroupLevel": "Vlastní úroveň",
   "settingsCustomGroupName": "Název skupiny",
   "settingsCustomGroupNewLevels": "Sdílené úrovně jsou zpočátku prázdné. Po odebrání připojení ze skupiny se obnoví jeho původní úrovně.",
-  "settingsCustomGroupOffline": "Některá připojení nejsou dostupná. Zůstanou ve skupině.",
+  "settingsCustomGroupOffline": "Nedostupné připojení",
   "settingsCustomGroupReasoningAt": "Uvažování pro úroveň",
   "settingsCustomGroupRemove": "Zrušit seskupení",
   "settingsCustomGroupRemoveNote": "Tím odeberete sdílené úrovně a výjimky pro počítače. Každé připojení se vrátí ke svým původním úrovním.",

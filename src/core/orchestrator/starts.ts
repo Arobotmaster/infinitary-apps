@@ -754,7 +754,7 @@ export class CrewStarts {
         undefined,
         // The captain may have placed the part's model at premium while its
         // working copy, account and session were prepared: read last, at the open.
-        (model) => stopUnaskedPremium(this.core, taskId, model),
+        (model) => stopUnaskedPremium(this.core, taskId, model, placed ? machine : null),
       );
       task.session = session;
       // An effort named after the start read it waits for this first turn's end.

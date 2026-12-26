@@ -439,7 +439,7 @@
   "settingsCustomGroupLevel": "Cấp độ riêng",
   "settingsCustomGroupName": "Tên nhóm",
   "settingsCustomGroupNewLevels": "Ban đầu nhóm chưa có cấp độ chung. Kết nối dùng lại cấp độ cũ khi rời nhóm.",
-  "settingsCustomGroupOffline": "Một số kết nối không khả dụng. Các kết nối này vẫn ở trong nhóm.",
+  "settingsCustomGroupOffline": "Kết nối không khả dụng",
   "settingsCustomGroupReasoningAt": "Áp dụng suy luận cho cấp độ",
   "settingsCustomGroupRemove": "Bỏ nhóm",
   "settingsCustomGroupRemoveNote": "Thao tác này xóa cấp độ chung và tùy chỉnh theo máy tính. Mỗi kết nối dùng lại cấp độ cũ.",

@@ -7494,7 +7494,7 @@
     <string name="settingsCustomGroupLevel">Nível alternativo</string>
     <string name="settingsCustomGroupName">Nome do grupo</string>
     <string name="settingsCustomGroupNewLevels">Os níveis compartilhados começam vazios. Ao sair do grupo, a conexão recupera os níveis anteriores.</string>
-    <string name="settingsCustomGroupOffline">Algumas conexões estão indisponíveis. Elas permanecem no grupo.</string>
+    <string name="settingsCustomGroupOffline">Conexão indisponível</string>
     <string name="settingsCustomGroupReasoningAt">Raciocínio para o nível</string>
     <string name="settingsCustomGroupRemove">Desagrupar</string>
     <string name="settingsCustomGroupRemoveNote">Isso remove os níveis compartilhados e os ajustes por computador. Cada conexão recupera os níveis anteriores.</string>

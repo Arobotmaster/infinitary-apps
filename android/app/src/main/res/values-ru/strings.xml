@@ -7744,7 +7744,7 @@
     <string name="settingsCustomGroupLevel">Уровень для компьютера</string>
     <string name="settingsCustomGroupName">Название группы</string>
     <string name="settingsCustomGroupNewLevels">Сначала общие уровни не заданы. При выходе из группы подключение вернётся к прежним уровням.</string>
-    <string name="settingsCustomGroupOffline">Некоторые подключения недоступны. Они останутся в группе.</string>
+    <string name="settingsCustomGroupOffline">Подключение недоступно</string>
     <string name="settingsCustomGroupReasoningAt">Рассуждение для уровня</string>
     <string name="settingsCustomGroupRemove">Разгруппировать</string>
     <string name="settingsCustomGroupRemoveNote">Общие уровни и настройки отдельных компьютеров будут удалены. Каждое подключение вернётся к прежним уровням.</string>

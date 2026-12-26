@@ -268,7 +268,7 @@ export function startHomeFirstmate({
     ...(localSeat ? { localOrchestrator: localSeat } : {}),
     availableModels: routing.availableModels,
     listedModels: () => slots.listedOf(routing.availableModels()),
-    slotsOf: (ref) => slots.slotsOf(ref),
+    slotsOf: (ref) => slots.slotsOf(ref, null),
     offeredModels: () => slots.view(),
     routingRung: () => slots.routable(routing.availableModels()).rung,
     automaticReadsHours: () => readsHours(decisions),

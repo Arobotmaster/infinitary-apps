@@ -1,5 +1,7 @@
 import { offeringKey } from "@shared/modelSlots";
 import { describe, expect, it } from "vitest";
+import { switchLevelOf } from "../orchestrator/switchOptions";
+import { namedPremiumUnasked } from "../program/programScript";
 import { QuotaService } from "../quota/quotaService";
 import { openInMemoryDatabase } from "../storage/db";
 import { DecisionStore } from "../storage/decisionStore";
@@ -58,6 +60,30 @@ function setup() {
     });
   const slots = openSlots();
   return { accounts, db, openSlots, settings, slots };
+}
+
+function routerFor({ accounts, db, openSlots, settings }: Omit<ReturnType<typeof setup>, "slots">) {
+  return new Router({
+    decisions: new DecisionStore(db),
+    settings,
+    quota: new QuotaService({
+      db,
+      broadcast: () => {},
+      refresh: async () => ({
+        snapshot: {
+          generatedAt: "2026-12-01T10:00:00Z",
+          fetchedAt: Date.parse("2026-12-01T10:00:00Z"),
+          providers: [],
+        },
+        catalog: { generatedAt: "2026-12-01T10:00:00Z", models: [] },
+      }),
+    }),
+    availableModels: () =>
+      accounts
+        .filter((account) => account.deviceId === undefined)
+        .flatMap((account) => account.models),
+    slots: openSlots(),
+  });
 }
 
 function group(slots: ModelSlots) {
@@ -136,27 +162,7 @@ describe("Shared custom API models (upstream #2305)", () => {
       change: { kind: "reasoning", slot: "medium", value: "low" },
     });
 
-    const router = new Router({
-      decisions: new DecisionStore(db),
-      settings,
-      quota: new QuotaService({
-        db,
-        broadcast: () => {},
-        refresh: async () => ({
-          snapshot: {
-            generatedAt: "2026-12-01T10:00:00Z",
-            fetchedAt: Date.parse("2026-12-01T10:00:00Z"),
-            providers: [],
-          },
-          catalog: { generatedAt: "2026-12-01T10:00:00Z", models: [] },
-        }),
-      }),
-      availableModels: () =>
-        accounts
-          .filter((account) => account.deviceId === undefined)
-          .flatMap((account) => account.models),
-      slots: openSlots(),
-    });
+    const router = routerFor({ accounts, db, openSlots, settings });
     const route = (provider: string, deviceId?: string) => {
       const ref = { provider, id: MODEL };
       return router.preview(
@@ -211,5 +217,76 @@ describe("Shared custom API models (upstream #2305)", () => {
     expect(router.reasoningChoice({ provider: REVIEW, id: MODEL }, "high", "Reviewer")).toBe(
       "high",
     );
+  });
+
+  it("requires consent to open a named premium model on a work computer", () => {
+    const fixture = setup();
+    const { slots } = fixture;
+    const { id, key } = group(slots);
+    slots.setSlotMembership(key, "high", true);
+    slots.editCustomGroup({
+      kind: "computer",
+      id,
+      deviceId: "Reviewer",
+      model: MODEL,
+      change: { kind: "slot", value: "premium" },
+    });
+    const router = routerFor(fixture);
+    const reviewer = { provider: REVIEW, id: MODEL };
+    const name = offeringKey(reviewer);
+    const part = { model: name, override_model_id: name };
+    expect(namedPremiumUnasked(router, part, undefined)).toBe(name);
+    expect(namedPremiumUnasked(router, part, undefined, undefined, reviewer, "Reviewer")).toBe(
+      name,
+    );
+    expect(switchLevelOf(router, name, "Reviewer")).toBe("premium");
+    expect(switchLevelOf(router, name)).toBe("premium");
+    expect(switchLevelOf(router, offeringKey({ provider: HOME, id: MODEL }))).toBe("high");
+  });
+
+  it("retires a permanently removed home connection without clearing the other members' settings", () => {
+    const { accounts, slots, openSlots } = setup();
+    const { id, key } = group(slots);
+    slots.setSlotMembership(key, "high", true);
+    slots.editCustomGroup({
+      kind: "computer",
+      id,
+      deviceId: "Reviewer",
+      model: MODEL,
+      change: { kind: "slot", value: "medium" },
+    });
+    accounts.shift();
+    slots.forgetProvider(HOME);
+    expect(
+      openSlots()
+        .view()
+        .customGroups?.groups[0]?.members.map(({ provider }) => provider),
+    ).toEqual([BUILD, REVIEW, WORKSHOP]);
+    expect(openSlots().slotsOf({ provider: BUILD, id: MODEL }, "Builder")).toEqual(["high"]);
+    expect(openSlots().slotsOf({ provider: REVIEW, id: MODEL }, "Reviewer")).toEqual(["medium"]);
+  });
+
+  it("dissolves a group left with one connection and restores that connection's own settings", () => {
+    const { accounts, slots, openSlots } = setup();
+    const builder = { provider: BUILD, id: MODEL };
+    slots.setSlotMembership(offeringKey(builder), "low", true);
+    slots.editCustomGroup({
+      kind: "save",
+      name: "Studio gateway",
+      members: [
+        { provider: HOME, deviceId: null },
+        { provider: BUILD, deviceId: "Builder" },
+      ],
+    });
+    const groupModel = slots.view().customGroups?.models.find(({ id }) => id === MODEL);
+    if (!groupModel) throw new Error("The grouped model is missing from Settings.");
+    const key = offeringKey(groupModel);
+    slots.setSlotMembership(key, "high", true);
+    slots.setReasoning(key, "high", "medium");
+    accounts.shift();
+    slots.forgetProvider(HOME);
+    expect(openSlots().view().customGroups?.groups ?? []).toEqual([]);
+    expect(openSlots().view().customGroups?.models ?? []).toEqual([]);
+    expect(openSlots().slotsOf(builder, "Builder")).toEqual(["low"]);
   });
 });

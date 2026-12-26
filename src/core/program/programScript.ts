@@ -87,14 +87,18 @@ export function namedPremiumUnasked(
   program: Pick<TaskRecord, "shape"> | undefined,
   captainModel?: string,
   opens?: PiModelRef,
+  deviceId?: string | null,
 ): string | undefined {
   const { model } = part;
   if (!model || !router || part.override_model_id !== model || program?.shape?.premium_ask)
     return undefined;
   const consented = new Set(captainModel ? router.namedOfferings(captainModel) : []);
+  if (opens)
+    return !consented.has(offeringKey(opens)) && router.slotsOf(opens, deviceId).includes("premium")
+      ? model
+      : undefined;
   const unasked = (key: string) =>
     !consented.has(key) && router.slotsOf(parseOfferingKey(key)).includes("premium");
-  if (opens) return unasked(offeringKey(opens)) ? model : undefined;
   const reached = router.namedOfferings(model);
   return reached.length && reached.every(unasked) ? model : undefined;
 }

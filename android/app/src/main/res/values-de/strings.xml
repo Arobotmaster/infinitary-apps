@@ -7244,7 +7244,7 @@
     <string name="settingsCustomGroupLevel">Abweichende Stufe</string>
     <string name="settingsCustomGroupName">Gruppenname</string>
     <string name="settingsCustomGroupNewLevels">Gemeinsame Stufen sind anfangs leer. Außerhalb der Gruppe gelten wieder die vorherigen Stufen der Verbindung.</string>
-    <string name="settingsCustomGroupOffline">Einige Verbindungen sind nicht verfügbar. Sie bleiben in der Gruppe.</string>
+    <string name="settingsCustomGroupOffline">Verbindung nicht verfügbar</string>
     <string name="settingsCustomGroupReasoningAt">Denkaufwand für die Stufe</string>
     <string name="settingsCustomGroupRemove">Gruppierung aufheben</string>
     <string name="settingsCustomGroupRemoveNote">Gemeinsame Stufen und Einstellungen pro Computer werden entfernt. Für jede Verbindung gelten wieder ihre vorherigen Stufen.</string>

@@ -16,6 +16,7 @@ export function premiumUnasked(
   options: PremiumReach,
   taskId: string,
   opens?: PiModelRef,
+  deviceId?: string | null,
 ): string | undefined {
   const record = options.tasks.get(taskId);
   const shape = record?.shape;
@@ -26,6 +27,7 @@ export function premiumUnasked(
     program,
     programCaptainModel(options.tasks, program),
     opens,
+    deviceId,
   );
 }
 
@@ -39,8 +41,9 @@ export function premiumWaitAt(
   options: PremiumReach,
   taskId: string,
   model: PiModelRef | undefined,
+  deviceId?: string | null,
 ): PlacementWait | undefined {
-  const premium = premiumUnasked(options, taskId, model);
+  const premium = premiumUnasked(options, taskId, model, deviceId);
   return premium ? placementPremiumModelWait(premium) : undefined;
 }
 
@@ -54,7 +57,12 @@ export function premiumWaitServed(
   options: PremiumReach,
   taskId: string,
 ): PlacementWait | undefined {
-  return premiumWaitAt(options, taskId, options.router?.servedChoice(taskId)?.model);
+  return premiumWaitAt(
+    options,
+    taskId,
+    options.router?.servedChoice(taskId)?.model,
+    options.tasks.get(taskId)?.deviceId,
+  );
 }
 
 /** A start stopped just before its session opened, for a premium ask its program lacks. */
@@ -69,8 +77,9 @@ export function stopUnaskedPremium(
   core: CrewCore,
   taskId: string,
   model: PiModelRef | undefined,
+  deviceId: string | null,
 ): void {
-  const wait = premiumWaitAt(core.options, taskId, model);
+  const wait = premiumWaitAt(core.options, taskId, model, deviceId);
   if (wait) throw new PremiumUnasked(wait);
 }
 

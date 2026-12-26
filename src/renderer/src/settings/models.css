@@ -340,6 +340,12 @@
   border-top: 1px solid var(--line-1);
 }
 
+.fm-models-computer-control {
+  justify-content: space-between;
+  border-top: 0;
+  padding-top: 0;
+}
+
 .fm-models-panel-row > div {
   display: flex;
   flex-direction: column;

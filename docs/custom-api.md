@@ -33,6 +33,8 @@ Matching model IDs collapse only within an explicit group.
 Grouping does not copy or change credentials, endpoints, checks, or usage attribution.
 Group levels start empty.
 An ungrouped connection uses its original levels and reasoning again.
+Uncheck an unavailable connection in the group editor to remove it from the group.
+Permanently removing a connection on the home also removes its membership and dissolves a group left with only one member.
 
 ## P1: guarded transport
 

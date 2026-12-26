@@ -7244,7 +7244,7 @@
     <string name="settingsCustomGroupLevel">Level override</string>
     <string name="settingsCustomGroupName">Group name</string>
     <string name="settingsCustomGroupNewLevels">Shared levels start empty. Previous levels return when you ungroup a connection.</string>
-    <string name="settingsCustomGroupOffline">Some connections are unavailable. They stay in the group.</string>
+    <string name="settingsCustomGroupOffline">Unavailable connection</string>
     <string name="settingsCustomGroupReasoningAt">Reasoning level applies to</string>
     <string name="settingsCustomGroupRemove">Ungroup</string>
     <string name="settingsCustomGroupRemoveNote">This removes shared levels and computer overrides. Each connection returns to its previous levels.</string>

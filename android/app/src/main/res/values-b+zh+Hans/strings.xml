@@ -6994,7 +6994,7 @@
     <string name="settingsCustomGroupLevel">覆盖分档</string>
     <string name="settingsCustomGroupName">分组名称</string>
     <string name="settingsCustomGroupNewLevels">共享分档起初为空。连接退出分组后恢复原分档。</string>
-    <string name="settingsCustomGroupOffline">部分连接暂不可用，仍保留在分组中。</string>
+    <string name="settingsCustomGroupOffline">连接不可用</string>
     <string name="settingsCustomGroupReasoningAt">推理设置适用的分档</string>
     <string name="settingsCustomGroupRemove">解散分组</string>
     <string name="settingsCustomGroupRemoveNote">这会移除共享分档和按电脑设置的覆盖项。每个连接恢复原分档。</string>

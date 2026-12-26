@@ -6241,7 +6241,7 @@
 "settingsCustomGroupLevel" = "Уровень для компьютера";
 "settingsCustomGroupName" = "Название группы";
 "settingsCustomGroupNewLevels" = "Сначала общие уровни не заданы. При выходе из группы подключение вернётся к прежним уровням.";
-"settingsCustomGroupOffline" = "Некоторые подключения недоступны. Они останутся в группе.";
+"settingsCustomGroupOffline" = "Подключение недоступно";
 "settingsCustomGroupReasoningAt" = "Рассуждение для уровня";
 "settingsCustomGroupRemove" = "Разгруппировать";
 "settingsCustomGroupRemoveNote" = "Общие уровни и настройки отдельных компьютеров будут удалены. Каждое подключение вернётся к прежним уровням.";

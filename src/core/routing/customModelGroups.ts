@@ -3,6 +3,7 @@ import { isCustomApiProvider } from "@shared/customApi";
 import * as m from "@shared/i18n/messages.generated";
 import {
   type CustomGroupConnection,
+  type CustomGroupMember,
   type CustomGroupPolicy,
   type CustomModelGroup,
   type CustomModelGroupEdit,
@@ -47,10 +48,16 @@ export class CustomModelGroups {
     );
   }
 
-  hasProvider(provider: string): boolean {
-    return (this.state.customGroups ?? []).some((group) =>
-      group.members.some((member) => member.provider === provider),
+  devicesOf(provider: string): (string | null)[] {
+    return (this.state.customGroups ?? []).flatMap((group) =>
+      group.members
+        .filter((member) => member.provider === provider)
+        .map((member) => member.deviceId),
     );
+  }
+
+  hasProvider(provider: string): boolean {
+    return this.devicesOf(provider).length > 0;
   }
 
   on(model: GroupModel, deviceId: string | null) {
@@ -139,6 +146,32 @@ function mergeCapabilities(
   };
 }
 
+function removeGroup(state: ModelSlotsState, id: string): void {
+  state.customGroups = (state.customGroups ?? []).filter((group) => group.id !== id);
+  const prefix = `${customGroupProvider(id)}/`;
+  state.seen = state.seen.filter((key) => !key.startsWith(prefix));
+  for (const entries of [state.assignments, state.reasoning, state.persistent]) {
+    if (!entries) continue;
+    for (const key of Object.keys(entries)) if (key.startsWith(prefix)) delete entries[key];
+  }
+}
+
+export function forgetCustomGroupMember(state: ModelSlotsState, removed: CustomGroupMember): void {
+  for (const group of state.customGroups ?? []) {
+    const members = group.members.filter(
+      (member) => member.provider !== removed.provider || member.deviceId !== removed.deviceId,
+    );
+    if (members.length === group.members.length) continue;
+    if (members.length < 2) removeGroup(state, group.id);
+    else {
+      group.members = members;
+      group.policies = group.policies.filter((policy) =>
+        members.some((member) => member.deviceId === policy.deviceId),
+      );
+    }
+  }
+}
+
 export function applyCustomModelGroupEdit(
   state: ModelSlotsState,
   accounts: readonly AccountModels[],
@@ -182,16 +215,9 @@ export function applyCustomModelGroupEdit(
         groups.push({ id: randomUUID(), name: edit.name, members: edit.members, policies: [] });
       return;
     }
-    case "remove": {
-      state.customGroups = groups.filter((entry) => entry.id !== edit.id);
-      const prefix = `${customGroupProvider(edit.id)}/`;
-      state.seen = state.seen.filter((key) => !key.startsWith(prefix));
-      for (const entries of [state.assignments, state.reasoning, state.persistent]) {
-        if (!entries) continue;
-        for (const key of Object.keys(entries)) if (key.startsWith(prefix)) delete entries[key];
-      }
+    case "remove":
+      removeGroup(state, edit.id);
       return;
-    }
     case "computer": {
       if (!group) throw new Error(m.settingsCustomGroupSaveFailed());
       const member = group.members.find((entry) => entry.deviceId === edit.deviceId);

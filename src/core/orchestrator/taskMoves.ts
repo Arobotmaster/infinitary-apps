@@ -841,7 +841,8 @@ export class TaskMoves {
     const waiting = record.shape?.model_switch;
     if (!waiting || record.status !== "active") return switchable;
     const level =
-      waiting.level ?? (waiting.to ? switchLevelOf(this.options.router, waiting.to) : undefined);
+      waiting.level ??
+      (waiting.to ? switchLevelOf(this.options.router, waiting.to, record.deviceId) : undefined);
     return {
       ...switchable,
       modelSwitch: {
@@ -899,7 +900,9 @@ export class TaskMoves {
     const record = this.options.tasks.get(taskId);
     const waiting = record?.shape?.model_switch;
     const named = waiting?.to ?? ask.model;
-    const level = ask.level ?? (named ? switchLevelOf(this.options.router, named) : undefined);
+    const level =
+      ask.level ??
+      (named ? switchLevelOf(this.options.router, named, record?.deviceId) : undefined);
     const view: ModelSwitchView = {
       ...(named ? { to: this.offeringName(named) } : {}),
       ...(level ? { level } : {}),

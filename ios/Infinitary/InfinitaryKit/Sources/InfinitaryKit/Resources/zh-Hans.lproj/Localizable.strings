@@ -6241,7 +6241,7 @@
 "settingsCustomGroupLevel" = "覆盖分档";
 "settingsCustomGroupName" = "分组名称";
 "settingsCustomGroupNewLevels" = "共享分档起初为空。连接退出分组后恢复原分档。";
-"settingsCustomGroupOffline" = "部分连接暂不可用，仍保留在分组中。";
+"settingsCustomGroupOffline" = "连接不可用";
 "settingsCustomGroupReasoningAt" = "推理设置适用的分档";
 "settingsCustomGroupRemove" = "解散分组";
 "settingsCustomGroupRemoveNote" = "这会移除共享分档和按电脑设置的覆盖项。每个连接恢复原分档。";

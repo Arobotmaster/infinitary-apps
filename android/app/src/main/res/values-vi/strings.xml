@@ -6994,7 +6994,7 @@
     <string name="settingsCustomGroupLevel">Cấp độ riêng</string>
     <string name="settingsCustomGroupName">Tên nhóm</string>
     <string name="settingsCustomGroupNewLevels">Ban đầu nhóm chưa có cấp độ chung. Kết nối dùng lại cấp độ cũ khi rời nhóm.</string>
-    <string name="settingsCustomGroupOffline">Một số kết nối không khả dụng. Các kết nối này vẫn ở trong nhóm.</string>
+    <string name="settingsCustomGroupOffline">Kết nối không khả dụng</string>
     <string name="settingsCustomGroupReasoningAt">Áp dụng suy luận cho cấp độ</string>
     <string name="settingsCustomGroupRemove">Bỏ nhóm</string>
     <string name="settingsCustomGroupRemoveNote">Thao tác này xóa cấp độ chung và tùy chỉnh theo máy tính. Mỗi kết nối dùng lại cấp độ cũ.</string>

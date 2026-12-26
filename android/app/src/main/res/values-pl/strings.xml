@@ -7744,7 +7744,7 @@
     <string name="settingsCustomGroupLevel">Poziom dla tego komputera</string>
     <string name="settingsCustomGroupName">Nazwa grupy</string>
     <string name="settingsCustomGroupNewLevels">Wspólne poziomy są początkowo puste. Po usunięciu połączenia z grupy wrócą jego poprzednie poziomy.</string>
-    <string name="settingsCustomGroupOffline">Niektóre połączenia są niedostępne. Pozostaną w grupie.</string>
+    <string name="settingsCustomGroupOffline">Połączenie niedostępne</string>
     <string name="settingsCustomGroupReasoningAt">Rozumowanie dla poziomu</string>
     <string name="settingsCustomGroupRemove">Rozgrupuj</string>
     <string name="settingsCustomGroupRemoveNote">Usuwa wspólne poziomy i ustawienia poszczególnych komputerów. Każde połączenie wraca do poprzednich poziomów.</string>

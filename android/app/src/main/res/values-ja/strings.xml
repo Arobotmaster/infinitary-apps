@@ -6994,7 +6994,7 @@
     <string name="settingsCustomGroupLevel">レベルの上書き</string>
     <string name="settingsCustomGroupName">グループ名</string>
     <string name="settingsCustomGroupNewLevels">共有レベルは最初は未設定です。接続をグループから外すと以前のレベルに戻ります。</string>
-    <string name="settingsCustomGroupOffline">一部の接続は利用できません。グループには残ります。</string>
+    <string name="settingsCustomGroupOffline">利用できない接続</string>
     <string name="settingsCustomGroupReasoningAt">推論を設定するレベル</string>
     <string name="settingsCustomGroupRemove">グループを解除</string>
     <string name="settingsCustomGroupRemoveNote">共有レベルとコンピュータ別の設定が削除されます。各接続は以前のレベルに戻ります。</string>

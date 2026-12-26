@@ -908,8 +908,8 @@ export class Router {
   }
 
   /** The slots one resolved offering sits in; empty with no slot record or when it is off. */
-  slotsOf(ref: PiModelRef): Slot[] {
-    return this.options.slots?.slotsOf(ref) ?? [];
+  slotsOf(ref: PiModelRef, deviceId?: string | null): Slot[] {
+    return this.options.slots?.slotsOf(ref, deviceId) ?? [];
   }
 
   /**

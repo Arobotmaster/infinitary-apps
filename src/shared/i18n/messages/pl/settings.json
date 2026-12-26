@@ -466,7 +466,7 @@
   "settingsCustomGroupLevel": "Poziom dla tego komputera",
   "settingsCustomGroupName": "Nazwa grupy",
   "settingsCustomGroupNewLevels": "Wspólne poziomy są początkowo puste. Po usunięciu połączenia z grupy wrócą jego poprzednie poziomy.",
-  "settingsCustomGroupOffline": "Niektóre połączenia są niedostępne. Pozostaną w grupie.",
+  "settingsCustomGroupOffline": "Połączenie niedostępne",
   "settingsCustomGroupReasoningAt": "Rozumowanie dla poziomu",
   "settingsCustomGroupRemove": "Rozgrupuj",
   "settingsCustomGroupRemoveNote": "Usuwa wspólne poziomy i ustawienia poszczególnych komputerów. Każde połączenie wraca do poprzednich poziomów.",

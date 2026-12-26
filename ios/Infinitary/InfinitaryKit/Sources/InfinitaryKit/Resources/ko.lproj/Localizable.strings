@@ -6241,7 +6241,7 @@
 "settingsCustomGroupLevel" = "수준 재정의";
 "settingsCustomGroupName" = "그룹 이름";
 "settingsCustomGroupNewLevels" = "공유 수준은 처음에 비어 있습니다. 연결을 그룹에서 빼면 이전 수준으로 돌아갑니다.";
-"settingsCustomGroupOffline" = "일부 연결을 사용할 수 없습니다. 해당 연결은 그룹에 남습니다.";
+"settingsCustomGroupOffline" = "사용할 수 없는 연결";
 "settingsCustomGroupReasoningAt" = "추론을 적용할 수준";
 "settingsCustomGroupRemove" = "그룹 해제";
 "settingsCustomGroupRemoveNote" = "공유 수준과 컴퓨터별 재정의가 삭제됩니다. 각 연결은 이전 수준으로 돌아갑니다.";

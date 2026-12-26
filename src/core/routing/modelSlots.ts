@@ -30,7 +30,11 @@ import { levelDefaultReasoning } from "@shared/routingPolicy";
 import { isOfferedAntigravityModel } from "../antigravity/acpReading";
 import { openingReasoning } from "../session/session";
 import type { SettingsStore } from "../storage/settingsStore";
-import { applyCustomModelGroupEdit, CustomModelGroups } from "./customModelGroups";
+import {
+  applyCustomModelGroupEdit,
+  CustomModelGroups,
+  forgetCustomGroupMember,
+} from "./customModelGroups";
 import type { PiModelRef, SlottedRef } from "./routingEngine";
 
 /**
@@ -391,9 +395,14 @@ export class ModelSlots {
     return [...placements.values()];
   }
 
-  /** The slots one offering sits in, empty when it is off. */
-  slotsOf(ref: PiModelRef, deviceId: string | null = null): Slot[] {
-    return new CustomModelGroups(this.read()).slotsOf(ref, deviceId);
+  /** A null device means the home; an omitted device reads the concrete offering without a known location. */
+  slotsOf(ref: PiModelRef, deviceId?: string | null): Slot[] {
+    const groups = new CustomModelGroups(this.read());
+    if (deviceId !== undefined) return groups.slotsOf(ref, deviceId);
+    const devices = groups.devicesOf(ref.provider);
+    if (devices.length <= 1) return groups.slotsOf(ref, devices[0] ?? null);
+    const key = offeringKey(ref);
+    return this.placements().find(({ ref: placed }) => offeringKey(placed) === key)?.slots ?? [];
   }
 
   availableOn<T extends PiModelRef>(available: T[], deviceId: string | null): T[] {
@@ -611,6 +620,7 @@ export class ModelSlots {
       if (key.startsWith(prefix)) delete state.reasoning?.[key];
     for (const key of Object.keys(state.persistent ?? {}))
       if (key.startsWith(prefix)) delete state.persistent?.[key];
+    forgetCustomGroupMember(state, { provider: providerId, deviceId: null });
     this.write(state);
   }
 

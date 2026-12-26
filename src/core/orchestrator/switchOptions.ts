@@ -51,7 +51,8 @@ export function switchOptionsOf(input: {
     ...(record.model ? { running: record.model } : {}),
     chosen: chosenOf(record.shape?.model_switch, record.shape ?? undefined, {
       listed,
-      levelOf: (name) => switchLevelOf(router, name),
+      levelOf: (name) =>
+        switchLevelOf(router, name, input.prepared.pool?.deviceId ?? record.deviceId),
     }),
     levels,
   };
@@ -127,8 +128,12 @@ function chosenOf(
  * strongest it is placed at, which routing records as a named model's tier
  * (rule R0).
  */
-export function switchLevelOf(router: Router | undefined, name: string): Slot | undefined {
-  const slots = router?.slotsOf(parseOfferingKey(name)) ?? [];
+export function switchLevelOf(
+  router: Router | undefined,
+  name: string,
+  deviceId?: string | null,
+): Slot | undefined {
+  const slots = router?.slotsOf(parseOfferingKey(name), deviceId) ?? [];
   return SLOTS.find((slot) => slots.includes(slot));
 }
 

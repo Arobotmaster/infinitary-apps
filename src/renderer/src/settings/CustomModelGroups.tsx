@@ -12,7 +12,7 @@ import {
   slotSchema,
 } from "@shared/modelSlots";
 import { reasoningWord } from "@shared/reasoning";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { Button, Input, Switch } from "../design";
 
 type GroupView = NonNullable<ModelSlotsView["customGroups"]>;
@@ -86,6 +86,7 @@ function GroupForm({
   const [name, setName] = useState(group?.name ?? "");
   const [members, setMembers] = useState(group?.members ?? []);
   const [removing, setRemoving] = useState(false);
+  const [computerNames, setComputerNames] = useState(new Map<string, string>());
   const occupied = new Set(
     view.groups
       .filter((other) => other.id !== group?.id)
@@ -95,7 +96,23 @@ function GroupForm({
     (connection) => !occupied.has(customGroupMemberKey(connection)),
   );
   const shown = new Set(connections.map(customGroupMemberKey));
-  const retainOffline = members.filter((member) => !shown.has(customGroupMemberKey(member)));
+  const offline = group?.members.filter((member) => !shown.has(customGroupMemberKey(member))) ?? [];
+  const needsComputerNames = offline.some((member) => member.deviceId !== null);
+  useEffect(() => {
+    if (!needsComputerNames) return;
+    let current = true;
+    void window.infinitary.devices.list().then(
+      (devices) => {
+        if (current) setComputerNames(new Map(devices.map(({ id, name }) => [id, name])));
+      },
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [needsComputerNames]);
+  const checked = (member: CustomGroupMember) =>
+    members.some((entry) => customGroupMemberKey(entry) === customGroupMemberKey(member));
   const change = (member: CustomGroupMember, checked: boolean) => {
     setMembers((current) => {
       const others = current.filter((entry) => entry.deviceId !== member.deviceId);
@@ -130,14 +147,11 @@ function GroupForm({
         <legend>{m.settingsCustomGroupConnections()}</legend>
         {connections.map(({ label, place, deviceId, provider }) => {
           const member = { deviceId, provider };
-          const checked = members.some(
-            (entry) => entry.deviceId === deviceId && entry.provider === provider,
-          );
           return (
             <label key={customGroupMemberKey(member)} className="fm-models-group-line">
               <input
                 type="checkbox"
-                checked={checked}
+                checked={checked(member)}
                 onChange={(event) => change(member, event.target.checked)}
               />
               <span>
@@ -146,10 +160,26 @@ function GroupForm({
             </label>
           );
         })}
+        {offline.map((member, index) => {
+          const computer =
+            member.deviceId === null
+              ? customGroupComputerName({})
+              : computerNames.get(member.deviceId);
+          return (
+            <label key={customGroupMemberKey(member)} className="fm-models-group-line">
+              <input
+                type="checkbox"
+                checked={checked(member)}
+                onChange={(event) => change(member, event.target.checked)}
+              />
+              <span>
+                {computer ?? (index + 1).toLocaleString()}{" "}
+                <span className="fm-models-hint">{m.settingsCustomGroupOffline()}</span>
+              </span>
+            </label>
+          );
+        })}
       </fieldset>
-      {retainOffline.length > 0 && (
-        <p className="fm-models-hint">{m.settingsCustomGroupOffline()}</p>
-      )}
       {!group && <p className="fm-models-hint">{m.settingsCustomGroupNewLevels()}</p>}
       <div className="fm-models-group-line">
         <Button type="submit" size="sm" disabled={!name.trim() || members.length < 2}>
@@ -227,11 +257,15 @@ export function CustomGroupComputer({
           ))}
         </select>
       </label>
-      <Switch
-        label={m.settingsCustomGroupEnabled()}
-        checked={selectedComputer.enabled !== false}
-        onChange={(value) => void save({ kind: "enabled", value })}
-      />
+      <div className="fm-models-panel-row fm-models-computer-control">
+        <span>{m.settingsCustomGroupEnabled()}</span>
+        <Switch
+          aria-label={m.settingsCustomGroupEnabled()}
+          checked={selectedComputer.enabled !== false}
+          onChange={(value) => void save({ kind: "enabled", value })}
+        />
+      </div>
+      {pin(selectedComputer.deviceId)}
       <label className="fm-models-group-stack">
         <span>{m.settingsCustomGroupLevel()}</span>
         <select
@@ -288,7 +322,6 @@ export function CustomGroupComputer({
           </label>
         </>
       )}
-      {pin(selectedComputer.deviceId)}
     </div>
   );
 }

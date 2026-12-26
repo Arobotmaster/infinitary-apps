@@ -5585,7 +5585,7 @@
   {"said":{"m":"settingsCustomGroupLevel"},"words":"Level override"},
   {"said":{"m":"settingsCustomGroupName"},"words":"Group name"},
   {"said":{"m":"settingsCustomGroupNewLevels"},"words":"Shared levels start empty. Previous levels return when you ungroup a connection."},
-  {"said":{"m":"settingsCustomGroupOffline"},"words":"Some connections are unavailable. They stay in the group."},
+  {"said":{"m":"settingsCustomGroupOffline"},"words":"Unavailable connection"},
   {"said":{"m":"settingsCustomGroupReasoningAt"},"words":"Reasoning level applies to"},
   {"said":{"m":"settingsCustomGroupRemove"},"words":"Ungroup"},
   {"said":{"m":"settingsCustomGroupRemoveNote"},"words":"This removes shared levels and computer overrides. Each connection returns to its previous levels."},
