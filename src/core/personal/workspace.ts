@@ -37,6 +37,20 @@ export const MANAGED_FILES: readonly ManagedFile[] = [
 ];
 
 /**
+ * Keeps git's automatic maintenance in the foreground for commits in
+ * `userData/fleet/personal/` so a detached maintenance process cannot outlive
+ * `PersonalExtensions`'s write queue or `core.dispose()` and race with later
+ * commits or teardown (e.g. `git update-server-info` creating `.git/info/refs`
+ * during `rmSync` on Git 2.54+'s default `geometric` strategy).
+ */
+export const PERSONAL_COMMIT_CONFIG = [
+  "-c",
+  "gc.autoDetach=false",
+  "-c",
+  "maintenance.autoDetach=false",
+] as const;
+
+/**
  * Managed files the app no longer ships, removed at the next seed:
  * `firstmate-env.d.ts` is `infinitary-env.d.ts` since the Infinitary rename,
  * and the two side by side would declare every type twice.
@@ -148,6 +162,7 @@ async function commitHeal(
     if (await stagedMatchesHead(dir, written)) return;
     await git(dir, [
       ...APP_GIT_IDENTITY,
+      ...PERSONAL_COMMIT_CONFIG,
       "commit",
       "-m",
       heal.created

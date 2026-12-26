@@ -84,7 +84,7 @@ import { type LiveTurnCommit, PanelLiveBuilds } from "./panelLiveBuilds";
 import { PanelReadCounting } from "./panelReadCounting";
 import type { PersonalExtensionsOptions } from "./personalExtensionsOptions";
 import { retiredViewsLine } from "./retiredViews";
-import { seedPersonalWorkspace } from "./workspace";
+import { PERSONAL_COMMIT_CONFIG, seedPersonalWorkspace } from "./workspace";
 
 /**
  * The personal extension host, core side (talk-to-personalize Step 2,
@@ -837,6 +837,7 @@ export class PersonalExtensions {
       await rm(dir, { recursive: true, force: true });
       await git(this.options.workspaceDir, [
         ...APP_GIT_IDENTITY,
+        ...PERSONAL_COMMIT_CONFIG,
         "commit",
         "-q",
         "-m",

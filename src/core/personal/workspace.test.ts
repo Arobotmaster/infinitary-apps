@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -122,5 +122,37 @@ describe("seedPersonalWorkspace", () => {
       "refresh managed files\nseed the personal workspace",
     );
     expect(await git(dir, ["status", "--porcelain"])).toBe("?? keep.txt");
+  });
+
+  // Regression: on Git 2.54+ (default geometric maintenance strategy), seeding
+  // the workspace's skills tree creates enough loose objects to trigger auto
+  // maintenance; detaching it lets git write `.git/info/refs` and
+  // `.git/objects/info/packs` after the commit returns and fail immediate
+  // teardown with ENOTEMPTY.
+  it("runs automatic git maintenance in the foreground so immediate teardown never races a detached process", async () => {
+    const dir = join(scratchDir("infinitary-personal-ws-"), "personal");
+    const trace = join(scratchDir("infinitary-personal-trace-"), "trace.json");
+    mkdirSync(dir, { recursive: true });
+    await git(dir, ["init", "-b", "main"]);
+    await git(dir, ["config", "maintenance.strategy", "geometric"]);
+    vi.stubEnv("GIT_TRACE2_EVENT", trace);
+    try {
+      await seedPersonalWorkspace({ dir, skillsSourceDir: process.cwd() });
+      rmSync(dir, { recursive: true, force: true });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(existsSync(dir)).toBe(false);
+    const detachedMaintenance = readFileSync(trace, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { event?: string; argv?: string[] })
+      .filter(
+        (entry) =>
+          entry.event === "child_start" &&
+          entry.argv?.includes("maintenance") &&
+          entry.argv?.includes("--detach"),
+      );
+    expect(detachedMaintenance).toEqual([]);
   });
 });

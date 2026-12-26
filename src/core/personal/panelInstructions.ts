@@ -3,6 +3,7 @@ import { readFile, rm, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { KnowledgeService } from "../knowledge/knowledgeService";
 import { APP_GIT_IDENTITY, git, isGitRepo } from "../workspace/git";
+import { PERSONAL_COMMIT_CONFIG } from "./workspace";
 import { WORKSPACE_SKILLS_DIR } from "./workspaceSkills";
 
 /**
@@ -112,6 +113,7 @@ async function removeOldFile(workspaceDir: string, path: string, name: string): 
       await rm(path, { force: true });
       await git(workspaceDir, [
         ...APP_GIT_IDENTITY,
+        ...PERSONAL_COMMIT_CONFIG,
         "commit",
         "-q",
         "-m",
