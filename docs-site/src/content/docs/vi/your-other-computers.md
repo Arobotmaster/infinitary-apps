@@ -278,6 +278,8 @@ Bạn có thể chuyển thuyền phó, giữ một bản sao hoặc chọn mộ
 Nếu máy tính bạn đang dùng chạy công việc, bạn có thể chuyển thuyền phó sang đó. Cửa sổ sẽ theo thuyền phó sau khi chuyển.
 Bật **Chạy thuyền phó của bạn** trên hàng của một máy tính chạy công việc để chuyển thuyền phó của bạn sang đó.
 Trước tiên, một danh sách hiển thị bất cứ điều gì cản trở, và chỉ **Chuyển ngay** mới bắt đầu việc chuyển.
+Nếu máy tính đích không dùng được mô hình của một tác vụ, hãy chọn **Chuyển sang** kèm tên máy tính khác trong danh sách.
+Bạn có thể chuyển thuyền phó sau khi tác vụ đã chuyển xong và không còn trở ngại nào khác.
 Danh sách cũng kiểm tra rằng các thiết bị khác của bạn có thể kết nối tới thuyền phó ở đó: máy tính đó lắng nghe một lát ở từng địa chỉ nó sẽ đưa cho chúng, và máy tính nơi thuyền phó của bạn sống gọi tới đó.
 Khi Tailscale tích hợp đang bật ở đó, máy đó cũng lắng nghe trên Tailscale, và máy tính nơi thuyền phó của bạn sống thử địa chỉ đó qua Tailscale tích hợp của chính nó; khi một địa chỉ phản hồi, danh sách nêu địa chỉ đó và cho biết nếu nó phản hồi qua Tailscale.
 Khi không địa chỉ nào phản hồi, danh sách nêu từng địa chỉ và lý do, và **Chuyển ngay** vẫn tắt; nếu tường lửa của máy tính đó có thể chặn thiết bị của bạn, danh sách hiển thị lệnh cho phép chúng vào.

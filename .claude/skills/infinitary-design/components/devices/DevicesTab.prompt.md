@@ -366,6 +366,8 @@ Every supported controlling window offers the same Ready list, Move now, progres
 The aside holds the question "Move your first mate to Mac mini?" over one `--fg-2` sentence saying what happens ("Your first mate keeps working while its record crosses, pauses for the last copy, then runs on Mac mini, and your other devices follow on their own."), then what the switches will be ("Once your first mate runs there, Mac mini can control and run it." and what this computer keeps).
 While that computer is checked the aside says "Checking Mac mini…".
 Then one line per gap, a plain list at `--text-sm`: a gap that keeps the move from starting in `--warn`, a note about what differs after it in `--fg-2`; with none, "Nothing stands in the way.".
+A task blocked because its model is unavailable on the destination carries a small secondary Move to button under its words for each eligible work computer.
+A press asks the task to move at its safe pause and keeps Move now off until the task moves and the list checks again.
 A line saying a computer lacks the disk space the move needs carries, while the Computer cleanup runbook is on, a small secondary "Look for space to free" under its words, a Tab stop pressed with Enter or Space.
 Its press asks the first mate for a read-only look on that computer; a `role="status"` line under it then reads "Your first mate is starting a look on Mac mini.
 Its card will list what can go.", and the button stays a Tab stop but off (`aria-disabled`) for the rest of that list.

@@ -7880,6 +7880,7 @@
     <string name="settingsDevicesMoveStartOn">Le lancer sur %1$s</string>
     <string name="settingsDevicesMoveStartedSecretsStay">Déplacement de votre second vers %1$s. Vos Secrets n’ont pas pu être scellés pour %1$s, ils restent donc sur cet ordinateur.</string>
     <string name="settingsDevicesMoveSwitchesOn">Dès que votre second tourne là-bas, %1$s peut le contrôler et le faire tourner.</string>
+    <string name="settingsDevicesMoveTaskFailed">Impossible de demander le déplacement de cette tâche. Réessayez.</string>
     <string name="settingsDevicesMoveTo">Déplacer vers %1$s</string>
     <string name="settingsDevicesMoveWhereAsk">Votre second tourne ici. Vers quel ordinateur le déplacer d’abord ?</string>
     <string name="settingsDevicesNoNewWork">pas de nouveau travail</string>

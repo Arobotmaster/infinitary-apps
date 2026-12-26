@@ -23333,6 +23333,43 @@
                   "type": "string",
                   "const": "cleanup-look"
                 },
+                "taskMove": {
+                  "type": "object",
+                  "properties": {
+                    "taskId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 600
+                    },
+                    "destinations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "taskId",
+                    "reason",
+                    "destinations"
+                  ]
+                },
                 "tried": {
                   "maxItems": 9,
                   "type": "array",
@@ -24079,6 +24116,43 @@
                 "offer": {
                   "type": "string",
                   "const": "cleanup-look"
+                },
+                "taskMove": {
+                  "type": "object",
+                  "properties": {
+                    "taskId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 600
+                    },
+                    "destinations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "taskId",
+                    "reason",
+                    "destinations"
+                  ]
                 },
                 "tried": {
                   "maxItems": 9,

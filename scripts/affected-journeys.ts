@@ -226,6 +226,7 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
       "devices-work-setup.spec.ts",
       // The move of the first mate to a computer that runs work.
       "home-move.spec.ts",
+      "home-move-task-alternatives.spec.ts",
       "home-move-command.spec.ts",
       "home-move-secrets.spec.ts",
       // Your other devices' check of the computer the first mate moves to.
@@ -244,9 +245,10 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
   },
   {
     // The move journey drives the move's two ends, even when no word it reads changes.
-    paths: ["src/core/homeMove/"],
+    paths: ["src/core/homeMove/", "src/renderer/src/settings/HomeMove.tsx"],
     specs: [
       "home-move.spec.ts",
+      "home-move-task-alternatives.spec.ts",
       "home-move-command.spec.ts",
       "home-move-secrets.spec.ts",
       "home-move-devices.spec.ts",

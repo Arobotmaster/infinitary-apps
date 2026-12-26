@@ -33,7 +33,11 @@ import type { LandingRefusal } from "../workspace/landingRehearsal";
 import { defaultTaskBranch } from "../workspace/taskBranches";
 import { type MovedFolders, packHomeCopy, packWork, unpackWork } from "../workspace/workMove";
 import type { DependencyInstall } from "../workspace/workspaceService";
-import { ANSWER_BOUND, ComputerMoveEligibility } from "./computerMoveEligibility";
+import {
+  ANSWER_BOUND,
+  ComputerMoveEligibility,
+  type DestinationRefusal,
+} from "./computerMoveEligibility";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { type MovePath, outcomeKind } from "./moveCrossing";
 import { ModelWaitError } from "./moveErrors";
@@ -47,8 +51,10 @@ function warnMove(caught: unknown): void {
   console.warn("[crew] a move to another computer could not go on yet:", caught);
 }
 
-/** A destination as `readMoveOptions` reads it: `unanswered` when its refusal is that it did not answer. */
-export type ReadDestination = MoveDestination & { unanswered?: true };
+export type ReadDestination = MoveDestination & {
+  refusalKind?: DestinationRefusal["kind"];
+  unanswered?: true;
+};
 
 export type ReadMoveOptions =
   | Extract<MoveOptions, { ok: false }>
@@ -149,14 +155,15 @@ export class ComputerMoves {
     if (!read.ok) return read;
     return {
       ...read,
-      destinations: read.destinations.map(({ unanswered: _unanswered, ...shown }) => shown),
+      destinations: read.destinations.map(
+        ({ refusalKind: _refusalKind, unanswered: _unanswered, ...shown }) => shown,
+      ),
     };
   }
 
   /**
-   * `moveOptions`, each destination marked when its refusal is that it did
-   * not answer, for the home move's Ready list, which names that computer
-   * once instead of each task (docs/devices.md, "The Ready list").
+   * The Ready list distinguishes a computer that stopped answering from
+   * an account that cannot serve this task without reading refusal text.
    */
   async readMoveOptions(taskId: string, only?: ReadonlySet<string>): Promise<ReadMoveOptions> {
     const record = this.options.tasks.get(taskId);
@@ -175,7 +182,7 @@ export class ComputerMoves {
       destinations.push({
         id,
         name: this.computerName(id),
-        ...(refused ? { unavailable: refused.text } : {}),
+        ...(refused ? { unavailable: refused.text, refusalKind: refused.kind } : {}),
         ...(refused?.said ? { unavailableSaid: refused.said } : {}),
         ...(refused?.unanswered ? { unanswered: true } : {}),
       });

@@ -8135,6 +8135,7 @@
     <string name="settingsDevicesMoveStartOn">Запустить на %1$s</string>
     <string name="settingsDevicesMoveStartedSecretsStay">Старпом переезжает на компьютер %1$s. Ваши Секреты не удалось запечатать для компьютера %1$s, поэтому они остаются на этом компьютере.</string>
     <string name="settingsDevicesMoveSwitchesOn">Когда ваш старпом заработает там, компьютер %1$s сможет управлять им и запускать его.</string>
+    <string name="settingsDevicesMoveTaskFailed">Не удалось запросить перенос этой задачи. Попробуйте ещё раз.</string>
     <string name="settingsDevicesMoveTo">Перенести на %1$s</string>
     <string name="settingsDevicesMoveWhereAsk">Ваш старпом работает здесь. На какой компьютер сначала его перенести?</string>
     <string name="settingsDevicesNoNewWork">новую работу не берёт</string>

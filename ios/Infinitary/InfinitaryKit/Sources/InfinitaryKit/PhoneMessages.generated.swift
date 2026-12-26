@@ -6862,6 +6862,7 @@ public enum PhoneMessages {
     public static func `settingsDevicesMoveStartOn`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveStartOn", [`device`]) }
     public static func `settingsDevicesMoveStartedSecretsStay`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveStartedSecretsStay", [`device`]) }
     public static func `settingsDevicesMoveSwitchesOn`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveSwitchesOn", [`device`]) }
+    public static func `settingsDevicesMoveTaskFailed`() -> String { PhoneWords.format("settingsDevicesMoveTaskFailed", []) }
     public static func `settingsDevicesMoveTo`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveTo", [`device`]) }
     public static func `settingsDevicesMoveWhereAsk`() -> String { PhoneWords.format("settingsDevicesMoveWhereAsk", []) }
     public static func `settingsDevicesNoNewWork`() -> String { PhoneWords.format("settingsDevicesNoNewWork", []) }
@@ -17024,6 +17025,7 @@ extension PhoneWords {
         "settingsDevicesMoveStartOn": ["device"],
         "settingsDevicesMoveStartedSecretsStay": ["device"],
         "settingsDevicesMoveSwitchesOn": ["device"],
+        "settingsDevicesMoveTaskFailed": [],
         "settingsDevicesMoveTo": ["device"],
         "settingsDevicesMoveWhereAsk": [],
         "settingsDevicesNoNewWork": [],

@@ -7625,6 +7625,7 @@
     <string name="settingsDevicesMoveStartOn">Start it on %1$s</string>
     <string name="settingsDevicesMoveStartedSecretsStay">Moving your first mate to %1$s. Your Secrets could not be sealed for %1$s, so they stay on this computer.</string>
     <string name="settingsDevicesMoveSwitchesOn">Once your first mate runs there, %1$s can control and run it.</string>
+    <string name="settingsDevicesMoveTaskFailed">Could not ask to move this task. Try again.</string>
     <string name="settingsDevicesMoveTo">Move to %1$s</string>
     <string name="settingsDevicesMoveWhereAsk">Your first mate runs here. Move it to which computer first?</string>
     <string name="settingsDevicesNoNewWork">no new work</string>

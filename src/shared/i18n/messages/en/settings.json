@@ -834,6 +834,7 @@
   "settingsDevicesMoveStartOn": "Start it on {device}",
   "settingsDevicesMoveStartedSecretsStay": "Moving your first mate to {device}. Your Secrets could not be sealed for {device}, so they stay on this computer.",
   "settingsDevicesMoveSwitchesOn": "Once your first mate runs there, {device} can control and run it.",
+  "settingsDevicesMoveTaskFailed": "Could not ask to move this task. Try again.",
   "settingsDevicesMoveTo": "Move to {device}",
   "settingsDevicesMoveWhereAsk": "Your first mate runs here. Move it to which computer first?",
   "settingsDevicesNoNewWork": "no new work",

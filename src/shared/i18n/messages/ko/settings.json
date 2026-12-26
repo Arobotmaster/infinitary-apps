@@ -820,6 +820,7 @@
   "settingsDevicesMoveStartOn": "{device}에서 시작",
   "settingsDevicesMoveStartedSecretsStay": "일등항해사를 {device}(으)로 옮기는 중이에요. 비밀 정보를 {device}용으로 봉인하지 못해서 이 컴퓨터에 남아요.",
   "settingsDevicesMoveSwitchesOn": "일등항해사가 그곳에서 실행되면 {device} 컴퓨터가 일등항해사를 조작하고 실행할 수 있어요.",
+  "settingsDevicesMoveTaskFailed": "이 작업을 옮겨 달라고 요청하지 못했어요. 다시 시도하세요.",
   "settingsDevicesMoveTo": "{device}(으)로 옮기기",
   "settingsDevicesMoveWhereAsk": "일등항해사가 여기에서 실행돼요. 먼저 어느 컴퓨터로 옮길까요?",
   "settingsDevicesNoNewWork": "새 작업 없음",

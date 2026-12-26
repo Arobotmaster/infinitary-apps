@@ -8135,6 +8135,7 @@
     <string name="settingsDevicesMoveStartOn">Uruchom na komputerze %1$s</string>
     <string name="settingsDevicesMoveStartedSecretsStay">Trwa przenoszenie twojego pierwszego oficera na komputer %1$s. Twoich Sekretów nie udało się zapieczętować dla komputera %1$s, więc zostają na tym komputerze.</string>
     <string name="settingsDevicesMoveSwitchesOn">Gdy twój pierwszy oficer zacznie tam działać, komputer %1$s będzie mógł nim sterować i go uruchamiać.</string>
+    <string name="settingsDevicesMoveTaskFailed">Nie udało się zlecić przeniesienia tego zadania. Spróbuj ponownie.</string>
     <string name="settingsDevicesMoveTo">Przenieś na komputer %1$s</string>
     <string name="settingsDevicesMoveWhereAsk">Twój pierwszy oficer działa tutaj. Na który komputer najpierw go przenieść?</string>
     <string name="settingsDevicesNoNewWork">bez nowej pracy</string>

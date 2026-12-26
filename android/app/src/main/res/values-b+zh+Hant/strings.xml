@@ -7370,6 +7370,7 @@
     <string name="settingsDevicesMoveStartOn">在 %1$s 上啟動</string>
     <string name="settingsDevicesMoveStartedSecretsStay">正在把你的大副搬到 %1$s。你的機密無法為 %1$s 密封，所以會留在這台電腦上。</string>
     <string name="settingsDevicesMoveSwitchesOn">你的大副在那裡執行後，%1$s 可以控制並執行它。</string>
+    <string name="settingsDevicesMoveTaskFailed">無法要求搬移這項任務。請重試。</string>
     <string name="settingsDevicesMoveTo">搬到 %1$s</string>
     <string name="settingsDevicesMoveWhereAsk">你的大副在這裡執行。要先把它搬到哪台電腦？</string>
     <string name="settingsDevicesNoNewWork">不接新工作</string>

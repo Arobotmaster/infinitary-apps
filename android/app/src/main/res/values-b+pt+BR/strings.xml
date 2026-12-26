@@ -7880,6 +7880,7 @@
     <string name="settingsDevicesMoveStartOn">Iniciar em %1$s</string>
     <string name="settingsDevicesMoveStartedSecretsStay">Mudando seu imediato para %1$s. Não foi possível selar seus Segredos para %1$s, então eles ficam neste computador.</string>
     <string name="settingsDevicesMoveSwitchesOn">Assim que seu imediato rodar lá, %1$s pode controlá-lo e executá-lo.</string>
+    <string name="settingsDevicesMoveTaskFailed">Não foi possível pedir a mudança desta tarefa. Tente novamente.</string>
     <string name="settingsDevicesMoveTo">Mudar para %1$s</string>
     <string name="settingsDevicesMoveWhereAsk">Seu imediato roda aqui. Para qual computador mudá-lo primeiro?</string>
     <string name="settingsDevicesNoNewWork">sem trabalho novo</string>

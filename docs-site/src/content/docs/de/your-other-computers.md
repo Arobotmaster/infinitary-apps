@@ -278,6 +278,8 @@ Du kannst deinen ersten Offizier umziehen, eine Kopie behalten oder zwischen zwe
 Auch der Computer, den du gerade benutzt, kommt als Ziel infrage, wenn er Arbeit ausführt. Dein Fenster folgt deinem ersten Offizier nach dem Umzug.
 Schalte in der Zeile eines Computers, der Arbeit ausführt, **Führt deinen ersten Offizier aus** ein, um deinen ersten Offizier dorthin umzuziehen.
 Eine Liste zeigt zuerst, was im Weg steht, und erst **Jetzt umziehen** startet den Umzug.
+Falls der Zielcomputer das Modell einer Aufgabe nicht nutzen kann, wähle **Auf … umziehen** mit dem Namen eines anderen Computers in der Liste.
+Dein erster Offizier kann umziehen, sobald die Aufgabe umgezogen ist und nichts anderes im Weg steht.
 Die Liste prüft auch, ob deine anderen Geräte deinen ersten Offizier dort erreichen würden: Dieser Computer lauscht kurz unter jeder Adresse, die er ihnen geben würde, und der Computer, auf dem dein erster Offizier lebt, wählt sie an.
 Ist dort das integrierte Tailscale an, horcht er auch über Tailscale, und der Computer, auf dem dein erster Offizier lebt, versucht diese Adresse über sein eigenes integriertes Tailscale; sobald eine Adresse antwortet, nennt die Liste sie und sagt, wenn sie über Tailscale antwortete.
 Antwortet keine, nennt die Liste jede Adresse mit dem Grund, und **Jetzt umziehen** bleibt aus; hält die Firewall dieses Computers deine Geräte womöglich fern, zeigt die Liste den Befehl, der sie hereinlässt.

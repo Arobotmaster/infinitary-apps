@@ -278,6 +278,8 @@ Você pode mudar seu imediato, manter uma cópia ou escolher entre dois imediato
 Se o computador que você usa roda trabalho, você pode mudar seu imediato para ele. A janela acompanha seu imediato após a mudança.
 Ative **Executa seu imediato** na linha de um computador que roda trabalho para levar seu imediato para lá.
 Uma lista mostra antes qualquer coisa que esteja no caminho, e só **Mudar agora** começa a mudança.
+Se o destino não puder usar o modelo de uma tarefa, escolha **Mudar para** seguido do nome de outro computador da lista.
+Seu imediato pode mudar quando a tarefa for transferida e não houver outro impedimento.
 A lista também verifica se seus outros dispositivos alcançariam seu imediato lá: aquele computador escuta por um momento em cada endereço que daria a eles, e o computador onde seu imediato mora o chama lá.
 Com o Tailscale integrado ligado lá, ele também escuta pelo Tailscale, e o computador onde seu imediato mora tenta esse endereço pelo próprio Tailscale integrado; quando um endereço responde, a lista o nomeia e diz se respondeu pelo Tailscale.
 Quando nenhum responde, a lista nomeia cada endereço e o motivo, e **Mudar agora** fica desligado; se o firewall daquele computador pode bloquear seus dispositivos, a lista mostra o comando que os deixa entrar.

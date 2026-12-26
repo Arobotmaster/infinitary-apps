@@ -8135,6 +8135,7 @@
     <string name="settingsDevicesMoveStartOn">Spustit na počítači %1$s</string>
     <string name="settingsDevicesMoveStartedSecretsStay">Váš první důstojník se přesouvá na počítač %1$s. Tajné údaje se pro počítač %1$s nepodařilo zapečetit, takže zůstávají na tomto počítači.</string>
     <string name="settingsDevicesMoveSwitchesOn">Jakmile tam váš první důstojník poběží, počítač %1$s ho bude moci ovládat i spouštět.</string>
+    <string name="settingsDevicesMoveTaskFailed">Přesun této úlohy se nepodařilo vyžádat. Zkuste to znovu.</string>
     <string name="settingsDevicesMoveTo">Přesunout na počítač %1$s</string>
     <string name="settingsDevicesMoveWhereAsk">Váš první důstojník běží tady. Na který počítač ho nejdřív přesunout?</string>
     <string name="settingsDevicesNoNewWork">nepřijímá novou práci</string>

@@ -5966,6 +5966,7 @@
   {"said":{"m":"settingsDevicesMoveStartOn","a":{"device":"‹device›"}},"words":"Start it on ‹device›"},
   {"said":{"m":"settingsDevicesMoveStartedSecretsStay","a":{"device":"‹device›"}},"words":"Moving your first mate to ‹device›. Your Secrets could not be sealed for ‹device›, so they stay on this computer."},
   {"said":{"m":"settingsDevicesMoveSwitchesOn","a":{"device":"‹device›"}},"words":"Once your first mate runs there, ‹device› can control and run it."},
+  {"said":{"m":"settingsDevicesMoveTaskFailed"},"words":"Could not ask to move this task. Try again."},
   {"said":{"m":"settingsDevicesMoveTo","a":{"device":"‹device›"}},"words":"Move to ‹device›"},
   {"said":{"m":"settingsDevicesMoveWhereAsk"},"words":"Your first mate runs here. Move it to which computer first?"},
   {"said":{"m":"settingsDevicesNoNewWork"},"words":"no new work"},

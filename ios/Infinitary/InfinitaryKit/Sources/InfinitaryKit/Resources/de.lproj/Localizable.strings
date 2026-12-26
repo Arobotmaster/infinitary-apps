@@ -6602,6 +6602,7 @@
 "settingsDevicesMoveStartOn" = "Auf %1$@ starten";
 "settingsDevicesMoveStartedSecretsStay" = "Dein erster Offizier zieht auf %1$@ um. Deine Geheimnisse ließen sich nicht für %1$@ versiegeln und bleiben auf diesem Computer.";
 "settingsDevicesMoveSwitchesOn" = "Sobald dein erster Offizier dort läuft, kann %1$@ ihn steuern und ausführen.";
+"settingsDevicesMoveTaskFailed" = "Der Umzug dieser Aufgabe konnte nicht angefragt werden. Versuche es erneut.";
 "settingsDevicesMoveTo" = "Auf %1$@ umziehen";
 "settingsDevicesMoveWhereAsk" = "Dein erster Offizier läuft hier. Auf welchen Computer soll er zuerst umziehen?";
 "settingsDevicesNoNewWork" = "keine neue Arbeit";

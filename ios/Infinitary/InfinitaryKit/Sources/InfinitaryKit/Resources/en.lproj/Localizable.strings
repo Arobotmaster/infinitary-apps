@@ -6602,6 +6602,7 @@
 "settingsDevicesMoveStartOn" = "Start it on %1$@";
 "settingsDevicesMoveStartedSecretsStay" = "Moving your first mate to %1$@. Your Secrets could not be sealed for %1$@, so they stay on this computer.";
 "settingsDevicesMoveSwitchesOn" = "Once your first mate runs there, %1$@ can control and run it.";
+"settingsDevicesMoveTaskFailed" = "Could not ask to move this task. Try again.";
 "settingsDevicesMoveTo" = "Move to %1$@";
 "settingsDevicesMoveWhereAsk" = "Your first mate runs here. Move it to which computer first?";
 "settingsDevicesNoNewWork" = "no new work";

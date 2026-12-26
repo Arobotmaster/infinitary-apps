@@ -6602,6 +6602,7 @@
 "settingsDevicesMoveStartOn" = "Iniciar em %1$@";
 "settingsDevicesMoveStartedSecretsStay" = "Mudando seu imediato para %1$@. Não foi possível selar seus Segredos para %1$@, então eles ficam neste computador.";
 "settingsDevicesMoveSwitchesOn" = "Assim que seu imediato rodar lá, %1$@ pode controlá-lo e executá-lo.";
+"settingsDevicesMoveTaskFailed" = "Não foi possível pedir a mudança desta tarefa. Tente novamente.";
 "settingsDevicesMoveTo" = "Mudar para %1$@";
 "settingsDevicesMoveWhereAsk" = "Seu imediato roda aqui. Para qual computador mudá-lo primeiro?";
 "settingsDevicesNoNewWork" = "sem trabalho novo";

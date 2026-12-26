@@ -284,7 +284,7 @@ export function outgoingHomeMove(
       leaveBehind(userData, services.devices, deviceId, leave, (line) =>
         console.warn(`[home-move] ${line}`),
       ),
-    localTasks: async (to, signal) => {
+    localTasks: async (to, signal, includeAlternatives) => {
       const found: LocalTask[] = [];
       for (const record of services.tasks.listActive()) {
         if (services.supervisor.moves.computerOf(record) !== RUNS_ON_THIS_MAC) continue;
@@ -306,9 +306,19 @@ export function outgoingHomeMove(
           ? (destination?.unavailable ??
             (destination ? undefined : "that computer cannot take it."))
           : undefined;
+        let alternatives: LocalTask["alternatives"];
+        if (includeAlternatives && destination?.refusalKind === "account") {
+          signal?.throwIfAborted();
+          const others = await services.supervisor.moves.readMoveOptions(record.id);
+          if (others.ok)
+            alternatives = others.destinations
+              .filter((each) => each.id !== to && !each.unavailable)
+              .map(({ id, name }) => ({ id, name }));
+        }
         found.push({
           id: record.id,
           handle,
+          ...(alternatives?.length ? { alternatives } : {}),
           ...(moving ? { moving } : {}),
           ...(options.ok && !unavailable
             ? { movable: true }

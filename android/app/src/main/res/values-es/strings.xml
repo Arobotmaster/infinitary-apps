@@ -7880,6 +7880,7 @@
     <string name="settingsDevicesMoveStartOn">Iniciarlo en %1$s</string>
     <string name="settingsDevicesMoveStartedSecretsStay">Mudando tu primer oficial a %1$s. Tus Secretos no se pudieron sellar para %1$s, así que se quedan en esta computadora.</string>
     <string name="settingsDevicesMoveSwitchesOn">Una vez que tu primer oficial se ejecute allí, %1$s puede controlarlo y ejecutarlo.</string>
+    <string name="settingsDevicesMoveTaskFailed">No se pudo pedir el traslado de esta tarea. Inténtalo de nuevo.</string>
     <string name="settingsDevicesMoveTo">Mudar a %1$s</string>
     <string name="settingsDevicesMoveWhereAsk">Tu primer oficial se ejecuta aquí. ¿A qué computadora mudarlo primero?</string>
     <string name="settingsDevicesNoNewWork">sin trabajo nuevo</string>

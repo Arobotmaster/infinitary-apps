@@ -6856,6 +6856,7 @@ settingsDevicesMoveStartHereSure	device
 settingsDevicesMoveStartOn	device	
 settingsDevicesMoveStartedSecretsStay	device	
 settingsDevicesMoveSwitchesOn	device	
+settingsDevicesMoveTaskFailed		
 settingsDevicesMoveTo	device	
 settingsDevicesMoveWhereAsk		
 settingsDevicesNoNewWork		

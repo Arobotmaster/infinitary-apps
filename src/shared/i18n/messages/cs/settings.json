@@ -862,6 +862,7 @@
   "settingsDevicesMoveStartOn": "Spustit na počítači {device}",
   "settingsDevicesMoveStartedSecretsStay": "Váš první důstojník se přesouvá na počítač {device}. Tajné údaje se pro počítač {device} nepodařilo zapečetit, takže zůstávají na tomto počítači.",
   "settingsDevicesMoveSwitchesOn": "Jakmile tam váš první důstojník poběží, počítač {device} ho bude moci ovládat i spouštět.",
+  "settingsDevicesMoveTaskFailed": "Přesun této úlohy se nepodařilo vyžádat. Zkuste to znovu.",
   "settingsDevicesMoveTo": "Přesunout na počítač {device}",
   "settingsDevicesMoveWhereAsk": "Váš první důstojník běží tady. Na který počítač ho nejdřív přesunout?",
   "settingsDevicesNoNewWork": "nepřijímá novou práci",

@@ -278,6 +278,8 @@ Puedes mudar a tu primer oficial, guardar una copia o elegir entre dos primeros 
 Puedes mudarlo a la computadora que usas si hace trabajo. Tu ventana sigue a tu primer oficial después de la mudanza.
 Activa **Ejecuta a tu primer oficial** en la fila de una computadora que hace trabajo para mudar a tu primer oficial ahí.
 Primero una lista muestra cualquier cosa que lo impida, y solo **Mudar ahora** empieza la mudanza.
+Si el destino no puede usar el modelo de una tarea, selecciona **Mudar a** seguido del nombre de otra computadora de la lista.
+Tu primer oficial puede mudarse cuando la tarea se haya trasladado y no quede ningún otro impedimento.
 La lista también comprueba que tus otros dispositivos podrían llegar a tu primer oficial allí: esa computadora escucha un momento en cada dirección que les daría, y la computadora donde vive tu primer oficial la llama ahí.
 Con Tailscale integrado activado allí, también escucha en Tailscale, y la computadora donde vive tu primer oficial prueba esa dirección a través de su propio Tailscale integrado; cuando una dirección responde, la lista la nombra y dice si respondió por Tailscale.
 Cuando ninguna responde, la lista nombra cada dirección y el motivo, y **Mudar ahora** queda desactivado; si el firewall de esa computadora puede impedir la entrada de tus dispositivos, la lista muestra el comando que los deja entrar.

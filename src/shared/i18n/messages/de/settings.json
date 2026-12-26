@@ -834,6 +834,7 @@
   "settingsDevicesMoveStartOn": "Auf {device} starten",
   "settingsDevicesMoveStartedSecretsStay": "Dein erster Offizier zieht auf {device} um. Deine Geheimnisse ließen sich nicht für {device} versiegeln und bleiben auf diesem Computer.",
   "settingsDevicesMoveSwitchesOn": "Sobald dein erster Offizier dort läuft, kann {device} ihn steuern und ausführen.",
+  "settingsDevicesMoveTaskFailed": "Der Umzug dieser Aufgabe konnte nicht angefragt werden. Versuche es erneut.",
   "settingsDevicesMoveTo": "Auf {device} umziehen",
   "settingsDevicesMoveWhereAsk": "Dein erster Offizier läuft hier. Auf welchen Computer soll er zuerst umziehen?",
   "settingsDevicesNoNewWork": "keine neue Arbeit",

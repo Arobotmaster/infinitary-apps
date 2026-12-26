@@ -278,6 +278,8 @@ Vous pouvez déplacer votre second, garder une copie ou choisir entre deux secon
 Vous pouvez le déplacer sur l’ordinateur que vous utilisez si celui-ci exécute le travail. Votre fenêtre suit votre second après le déplacement.
 Activez **Fait tourner votre second** sur la ligne d’un ordinateur qui exécute le travail pour y déplacer votre second.
 Une liste montre d’abord tout ce qui fait obstacle, et seul **Déplacer maintenant** lance le déplacement.
+Si l’ordinateur de destination ne peut pas utiliser le modèle d’une tâche, choisissez **Déplacer vers** suivi du nom d’un autre ordinateur de la liste.
+Votre second peut être déplacé une fois la tâche déplacée, si plus rien ne s’y oppose.
 La liste vérifie aussi que vos autres appareils pourraient joindre votre second là-bas : cet ordinateur écoute un instant à chaque adresse qu’il leur donnerait, et l’ordinateur où vit votre second l’y appelle.
 Si Tailscale intégré y est activé, il écoute aussi sur Tailscale, et l’ordinateur où vit votre second essaie cette adresse par son propre Tailscale intégré ; dès qu’une adresse répond, la liste la nomme et dit si elle a répondu par Tailscale.
 Quand aucune ne répond, la liste nomme chaque adresse et la raison, et **Déplacer maintenant** reste désactivé ; si le pare-feu de cet ordinateur peut bloquer vos appareils, la liste montre la commande qui les laisse entrer.

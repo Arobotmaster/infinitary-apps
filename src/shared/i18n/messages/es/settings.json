@@ -848,6 +848,7 @@
   "settingsDevicesMoveStartOn": "Iniciarlo en {device}",
   "settingsDevicesMoveStartedSecretsStay": "Mudando tu primer oficial a {device}. Tus Secretos no se pudieron sellar para {device}, así que se quedan en esta computadora.",
   "settingsDevicesMoveSwitchesOn": "Una vez que tu primer oficial se ejecute allí, {device} puede controlarlo y ejecutarlo.",
+  "settingsDevicesMoveTaskFailed": "No se pudo pedir el traslado de esta tarea. Inténtalo de nuevo.",
   "settingsDevicesMoveTo": "Mudar a {device}",
   "settingsDevicesMoveWhereAsk": "Tu primer oficial se ejecuta aquí. ¿A qué computadora mudarlo primero?",
   "settingsDevicesNoNewWork": "sin trabajo nuevo",

@@ -8645,6 +8645,7 @@
     <string name="settingsDevicesMoveStartOn">شغّله على %1$s</string>
     <string name="settingsDevicesMoveStartedSecretsStay">جارٍ نقل نائب القبطان إلى %1$s. تعذّر ختم أسرارك من أجل %1$s، لذا تبقى على هذا الحاسوب.</string>
     <string name="settingsDevicesMoveSwitchesOn">بمجرد أن يعمل نائب القبطان هناك، يمكن لـ %1$s التحكم فيه وتشغيله.</string>
+    <string name="settingsDevicesMoveTaskFailed">تعذّر طلب نقل هذه المهمة. حاول مرة أخرى.</string>
     <string name="settingsDevicesMoveTo">النقل إلى %1$s</string>
     <string name="settingsDevicesMoveWhereAsk">يعمل نائب القبطان هنا. إلى أي حاسوب تنقله أولًا؟</string>
     <string name="settingsDevicesNoNewWork">لا عمل جديد</string>

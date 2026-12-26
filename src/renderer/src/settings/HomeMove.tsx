@@ -3,7 +3,10 @@ import { wordedDeviceLabel } from "@shared/devices";
 import { KEEP_BOTH, type MoveLeave } from "@shared/firstMateRoles";
 import type { HomeMoveGap, HomeMoveProgress, HomeMoveReady } from "@shared/homeMove";
 import * as m from "@shared/i18n/messages.generated";
+import { computerMoveLine } from "@shared/recordBar";
+import type { ComputerMoveView } from "@shared/tasks";
 import { useEffect, useRef, useState } from "react";
+import { useBoardRows } from "../character/crew/useCrewBoard";
 import { Button } from "../design";
 import { useFirstMateName, useHereAs } from "../devices/useFirstMatePlace";
 import { MovePanel } from "./MovePanel";
@@ -145,6 +148,62 @@ export function LookForSpace({
   );
 }
 
+function TaskMoveChoices({
+  offer,
+  move,
+}: {
+  offer: NonNullable<HomeMoveGap["taskMove"]>;
+  move: ComputerMoveView | undefined;
+}) {
+  const here = useHereAs();
+  const [pending, setPending] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<{ ok: boolean; text: string } | null>(null);
+  const accepted = answer?.ok === true;
+  useEffect(() => {
+    if (move && accepted) setAnswer(null);
+  }, [move, accepted]);
+  const ask = (deviceId: string) => {
+    setPending(deviceId);
+    setAnswer(null);
+    void window.infinitary.task
+      .move(offer.taskId, deviceId)
+      .then(setAnswer)
+      .catch(() => setAnswer({ ok: false, text: m.settingsDevicesMoveTaskFailed() }))
+      .finally(() => setPending(null));
+  };
+  const problem = move?.problem || (answer?.ok === false ? answer.text : undefined);
+  const status = move ? computerMoveLine(move) : (answer?.text ?? (pending && m.uiButtonPending()));
+  return (
+    <>
+      {offer.destinations.length > 0 && (
+        <div className="fm-devices-aside-actions">
+          {offer.destinations.map(({ id, name }) => (
+            <Button
+              key={id}
+              variant="secondary"
+              size="sm"
+              off={accepted || Boolean(move) || pending !== null}
+              aria-busy={pending === id || undefined}
+              onClick={() => ask(id)}
+            >
+              {m.settingsDevicesMoveTo({ device: here(name) })}
+            </Button>
+          ))}
+        </div>
+      )}
+      {(problem || status) && (
+        <div
+          className="fm-devices-aside-say"
+          role={problem ? "alert" : "status"}
+          data-tone={problem ? "warn" : undefined}
+        >
+          {here(problem || status || "")}
+        </div>
+      )}
+    </>
+  );
+}
+
 /**
  * Under the line saying the computer answered at none of its addresses, in
  * the move's Ready list and in the Ready to take over list beside it (design
@@ -198,21 +257,22 @@ export function HomeMoveQuestion({
   const [startAtLogin, setStartAtLogin] = useState(true);
   const [sureShown, setSure] = useState(false);
   const [checkedAddress, setCheckedAddress] = useState<string | null>(null);
-  const [readyRead, setReadyRead] = useState(0);
+  const [readyRead, setReadyRead] = useState<{ address?: string }>({});
   const notNow = useRef<HTMLButtonElement>(null);
+  const readyList = useRef<HTMLUListElement>(null);
+  const tasks = useBoardRows();
   useEffect(() => {
     if (checkedAddress) notNow.current?.focus();
   }, [checkedAddress]);
   const ours = progress?.deviceId === device.id ? progress : null;
   const running = ours !== null && !ENDED.includes(ours.stage);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: A refused start invalidates the current Ready list.
   useEffect(() => {
     if (running) return;
     let current = true;
     setReady(null);
-    setCheckedAddress(null);
+    setCheckedAddress(readyRead.address ?? null);
     window.infinitary.devices.homeMove
-      .ready(device.id, leave)
+      .ready(device.id, leave, readyRead.address)
       .then((answer) => {
         if (current) setReady(answer);
       })
@@ -225,6 +285,17 @@ export function HomeMoveQuestion({
     };
   }, [device.id, label, leave, readyRead, running]);
   const blocks = ready?.gaps.filter((gap) => gap.level === "blocks") ?? [];
+  const taskMoved = blocks.some(
+    (gap) =>
+      gap.taskMove &&
+      tasks?.some((task) => task.id === gap.taskMove?.taskId && task.executionDeviceId),
+  );
+  useEffect(() => {
+    if (!taskMoved || running) return;
+    if (readyList.current?.contains(document.activeElement)) notNow.current?.focus();
+    setReady(null);
+    setReadyRead(checkedAddress ? { address: checkedAddress } : {});
+  }, [checkedAddress, running, taskMoved]);
   const move = () => {
     setStarting(true);
     setProblem(null);
@@ -233,7 +304,7 @@ export function HomeMoveQuestion({
       if (checkedAddress) {
         setCheckedAddress(null);
         setReady(null);
-        setReadyRead((read) => read + 1);
+        setReadyRead({});
       }
     };
     void window.infinitary.devices.homeMove
@@ -422,10 +493,16 @@ export function HomeMoveQuestion({
       ) : ready && ready.gaps.length === 0 ? (
         <div className="fm-devices-aside-say">{m.settingsDevicesMoveNothing()}</div>
       ) : ready ? (
-        <ul className="fm-devices-move-gaps" data-home-move-gaps="">
+        <ul ref={readyList} className="fm-devices-move-gaps" data-home-move-gaps="">
           {ready.gaps.map((gap) => (
             <li key={gap.id} data-level={gap.level} data-tone={gap.tone} data-gap={gap.id}>
-              {here(gap.text)}
+              {here(gap.taskMove?.reason ?? gap.text)}
+              {gap.taskMove && (
+                <TaskMoveChoices
+                  offer={gap.taskMove}
+                  move={tasks?.find((task) => task.id === gap.taskMove?.taskId)?.computerMove}
+                />
+              )}
               <ReachTried gap={gap} />
               {gap.id === "reach" && ready.canGiveAddress && (
                 <ReadyAddress

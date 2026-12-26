@@ -278,6 +278,8 @@ You can move your first mate, keep a copy or choose between two first mates with
 You can move it to the computer you’re using if it runs work. Your window follows your first mate after the move.
 Turn on **Runs your first mate** on the row of a computer that runs work to move your first mate there.
 A list first shows anything that stands in the way, and only **Move now** starts the move.
+If the destination cannot use a task’s model, choose **Move to** followed by the name of another computer in the list.
+Your first mate can move once the task has moved and nothing else stands in the way.
 The list also checks that your other devices could reach your first mate there: that computer listens a moment at each address it would give them, and the computer where your first mate lives dials there.
 With built-in Tailscale on there, it listens on Tailscale too, and the computer where your first mate lives tries that address through its own built-in Tailscale; once an address answers, the list names it and says when it answered over Tailscale.
 When none answers, the list names each address and why, and **Move now** stays off; if that computer's firewall may keep your devices out, the list shows the command that lets them in.

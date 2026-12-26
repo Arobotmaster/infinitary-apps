@@ -7625,6 +7625,7 @@
     <string name="settingsDevicesMoveStartOn">Auf %1$s starten</string>
     <string name="settingsDevicesMoveStartedSecretsStay">Dein erster Offizier zieht auf %1$s um. Deine Geheimnisse ließen sich nicht für %1$s versiegeln und bleiben auf diesem Computer.</string>
     <string name="settingsDevicesMoveSwitchesOn">Sobald dein erster Offizier dort läuft, kann %1$s ihn steuern und ausführen.</string>
+    <string name="settingsDevicesMoveTaskFailed">Der Umzug dieser Aufgabe konnte nicht angefragt werden. Versuche es erneut.</string>
     <string name="settingsDevicesMoveTo">Auf %1$s umziehen</string>
     <string name="settingsDevicesMoveWhereAsk">Dein erster Offizier läuft hier. Auf welchen Computer soll er zuerst umziehen?</string>
     <string name="settingsDevicesNoNewWork">keine neue Arbeit</string>

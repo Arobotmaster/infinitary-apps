@@ -820,6 +820,7 @@
   "settingsDevicesMoveStartOn": "{device} で起動",
   "settingsDevicesMoveStartedSecretsStay": "一等航海士を {device} へ移しています。シークレットを {device} 用に封をできなかったため、このコンピューターに残ります。",
   "settingsDevicesMoveSwitchesOn": "一等航海士がそちらで動き始めたら、{device} はそれを操作し、実行できます。",
+  "settingsDevicesMoveTaskFailed": "このタスクの移動を依頼できませんでした。もう一度お試しください。",
   "settingsDevicesMoveTo": "{device} へ移す",
   "settingsDevicesMoveWhereAsk": "一等航海士はここで動いています。まずどのコンピューターへ移しますか？",
   "settingsDevicesNoNewWork": "新しい作業なし",

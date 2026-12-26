@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "home-move-task-alternatives",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Move a task to another computer before moving your first mate",
+      "body": "If the destination cannot use a task's model, choose another eligible computer directly in the list. The task keeps its work, and your first mate waits until it has moved.",
+      "picture": {
+        "dark": "home-move-task-alternatives-dark.webp",
+        "light": "home-move-task-alternatives-light.webp",
+        "alt": "The first mate move shows a Move to button for a task whose model the destination cannot use."
+      },
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

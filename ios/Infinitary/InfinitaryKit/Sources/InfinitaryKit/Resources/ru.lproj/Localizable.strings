@@ -6602,6 +6602,7 @@
 "settingsDevicesMoveStartOn" = "Запустить на %1$@";
 "settingsDevicesMoveStartedSecretsStay" = "Старпом переезжает на компьютер %1$@. Ваши Секреты не удалось запечатать для компьютера %1$@, поэтому они остаются на этом компьютере.";
 "settingsDevicesMoveSwitchesOn" = "Когда ваш старпом заработает там, компьютер %1$@ сможет управлять им и запускать его.";
+"settingsDevicesMoveTaskFailed" = "Не удалось запросить перенос этой задачи. Попробуйте ещё раз.";
 "settingsDevicesMoveTo" = "Перенести на %1$@";
 "settingsDevicesMoveWhereAsk" = "Ваш старпом работает здесь. На какой компьютер сначала его перенести?";
 "settingsDevicesNoNewWork" = "новую работу не берёт";

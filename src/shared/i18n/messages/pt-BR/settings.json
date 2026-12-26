@@ -848,6 +848,7 @@
   "settingsDevicesMoveStartOn": "Iniciar em {device}",
   "settingsDevicesMoveStartedSecretsStay": "Mudando seu imediato para {device}. Não foi possível selar seus Segredos para {device}, então eles ficam neste computador.",
   "settingsDevicesMoveSwitchesOn": "Assim que seu imediato rodar lá, {device} pode controlá-lo e executá-lo.",
+  "settingsDevicesMoveTaskFailed": "Não foi possível pedir a mudança desta tarefa. Tente novamente.",
   "settingsDevicesMoveTo": "Mudar para {device}",
   "settingsDevicesMoveWhereAsk": "Seu imediato roda aqui. Para qual computador mudá-lo primeiro?",
   "settingsDevicesNoNewWork": "sem trabalho novo",

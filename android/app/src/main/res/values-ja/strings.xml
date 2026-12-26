@@ -7370,6 +7370,7 @@
     <string name="settingsDevicesMoveStartOn">%1$s で起動</string>
     <string name="settingsDevicesMoveStartedSecretsStay">一等航海士を %1$s へ移しています。シークレットを %1$s 用に封をできなかったため、このコンピューターに残ります。</string>
     <string name="settingsDevicesMoveSwitchesOn">一等航海士がそちらで動き始めたら、%1$s はそれを操作し、実行できます。</string>
+    <string name="settingsDevicesMoveTaskFailed">このタスクの移動を依頼できませんでした。もう一度お試しください。</string>
     <string name="settingsDevicesMoveTo">%1$s へ移す</string>
     <string name="settingsDevicesMoveWhereAsk">一等航海士はここで動いています。まずどのコンピューターへ移しますか？</string>
     <string name="settingsDevicesNoNewWork">新しい作業なし</string>

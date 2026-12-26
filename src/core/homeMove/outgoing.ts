@@ -59,6 +59,7 @@ export type LocalTask = {
   /** Whether it moves to the move's destination now; otherwise `refusal` says why, naming it. */
   movable: boolean;
   refusal?: string;
+  alternatives?: NonNullable<HomeMoveGap["taskMove"]>["destinations"];
   /**
    * Its refusal is that the destination stopped answering while it was read,
    * which says nothing of the task: the Ready list names the computer once.
@@ -182,7 +183,11 @@ export type OutgoingHost = {
    */
   sealSignIns?: () => Promise<void>;
   /** The started tasks on this computer, each read against moving to `to`. */
-  localTasks: (to: string, signal?: AbortSignal) => Promise<LocalTask[]>;
+  localTasks: (
+    to: string,
+    signal?: AbortSignal,
+    includeAlternatives?: boolean,
+  ) => Promise<LocalTask[]>;
   moveTask: (taskId: string, to: string) => Promise<{ ok: boolean; text: string }>;
   cancelTask: (taskId: string) => void;
   /** The project folders the first mate keeps, but the personal workspace, which is in the record. */
@@ -460,17 +465,24 @@ export class OutgoingHomeMove {
         ...offer(free, needsHere),
       });
     signal?.throwIfAborted();
-    const tasks = await this.host.localTasks(deviceId, signal);
+    const tasks = await this.host.localTasks(deviceId, signal, options.devices);
     // A computer that stopped answering is its own line, once, never a reason a task cannot move.
     if (tasks.some((task) => !task.movable && task.unanswered))
       gaps.push({ id: "stopped-answering", level: "blocks", text: words.stoppedAnswering(shown) });
-    for (const task of tasks)
-      if (!task.movable && !task.unanswered)
-        gaps.push({
-          id: `task-${task.id}`.slice(0, 64),
-          level: "blocks",
-          text: words.taskStays(task.refusal ?? task.id),
-        });
+    for (const task of tasks) {
+      if (task.movable || task.unanswered) continue;
+      const refusal = task.refusal ?? task.id;
+      const destinations = task.alternatives ?? [];
+      const watchMove = options.devices && task.moving && task.moving.to !== deviceId;
+      gaps.push({
+        id: `task-${task.id}`.slice(0, 64),
+        level: "blocks",
+        text: words.taskStays(refusal),
+        ...(destinations.length || watchMove
+          ? { taskMove: { taskId: task.id, reason: homeMoveText(refusal), destinations } }
+          : {}),
+      });
+    }
     // Where the devices go first is the first note, after every line that blocks.
     if (reached && addressCheck !== "reached")
       gaps.push({ id: "reached", level: "notes", text: words.reached(shown, reached) });

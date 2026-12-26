@@ -820,6 +820,7 @@
   "settingsDevicesMoveStartOn": "Khởi chạy trên {device}",
   "settingsDevicesMoveStartedSecretsStay": "Đang chuyển thuyền phó của bạn sang {device}. Bí mật của bạn không thể niêm phong cho {device}, nên sẽ ở lại máy tính này.",
   "settingsDevicesMoveSwitchesOn": "Khi thuyền phó của bạn chạy ở đó, {device} có thể điều khiển và chạy thuyền phó.",
+  "settingsDevicesMoveTaskFailed": "Không thể yêu cầu chuyển tác vụ này. Hãy thử lại.",
   "settingsDevicesMoveTo": "Chuyển sang {device}",
   "settingsDevicesMoveWhereAsk": "Thuyền phó của bạn chạy ở đây. Chuyển thuyền phó sang máy tính nào trước?",
   "settingsDevicesNoNewWork": "không nhận việc mới",

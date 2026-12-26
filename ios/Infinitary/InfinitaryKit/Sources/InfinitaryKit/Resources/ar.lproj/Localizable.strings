@@ -6602,6 +6602,7 @@
 "settingsDevicesMoveStartOn" = "شغّله على %1$@";
 "settingsDevicesMoveStartedSecretsStay" = "جارٍ نقل نائب القبطان إلى %1$@. تعذّر ختم أسرارك من أجل %1$@، لذا تبقى على هذا الحاسوب.";
 "settingsDevicesMoveSwitchesOn" = "بمجرد أن يعمل نائب القبطان هناك، يمكن لـ %1$@ التحكم فيه وتشغيله.";
+"settingsDevicesMoveTaskFailed" = "تعذّر طلب نقل هذه المهمة. حاول مرة أخرى.";
 "settingsDevicesMoveTo" = "النقل إلى %1$@";
 "settingsDevicesMoveWhereAsk" = "يعمل نائب القبطان هنا. إلى أي حاسوب تنقله أولًا؟";
 "settingsDevicesNoNewWork" = "لا عمل جديد";

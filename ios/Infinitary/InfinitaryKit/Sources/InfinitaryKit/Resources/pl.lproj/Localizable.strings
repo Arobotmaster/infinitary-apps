@@ -6602,6 +6602,7 @@
 "settingsDevicesMoveStartOn" = "Uruchom na komputerze %1$@";
 "settingsDevicesMoveStartedSecretsStay" = "Trwa przenoszenie twojego pierwszego oficera na komputer %1$@. Twoich Sekretów nie udało się zapieczętować dla komputera %1$@, więc zostają na tym komputerze.";
 "settingsDevicesMoveSwitchesOn" = "Gdy twój pierwszy oficer zacznie tam działać, komputer %1$@ będzie mógł nim sterować i go uruchamiać.";
+"settingsDevicesMoveTaskFailed" = "Nie udało się zlecić przeniesienia tego zadania. Spróbuj ponownie.";
 "settingsDevicesMoveTo" = "Przenieś na komputer %1$@";
 "settingsDevicesMoveWhereAsk" = "Twój pierwszy oficer działa tutaj. Na który komputer najpierw go przenieść?";
 "settingsDevicesNoNewWork" = "bez nowej pracy";

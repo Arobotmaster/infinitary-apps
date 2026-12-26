@@ -6602,6 +6602,7 @@
 "settingsDevicesMoveStartOn" = "%1$@ で起動";
 "settingsDevicesMoveStartedSecretsStay" = "一等航海士を %1$@ へ移しています。シークレットを %1$@ 用に封をできなかったため、このコンピューターに残ります。";
 "settingsDevicesMoveSwitchesOn" = "一等航海士がそちらで動き始めたら、%1$@ はそれを操作し、実行できます。";
+"settingsDevicesMoveTaskFailed" = "このタスクの移動を依頼できませんでした。もう一度お試しください。";
 "settingsDevicesMoveTo" = "%1$@ へ移す";
 "settingsDevicesMoveWhereAsk" = "一等航海士はここで動いています。まずどのコンピューターへ移しますか？";
 "settingsDevicesNoNewWork" = "新しい作業なし";

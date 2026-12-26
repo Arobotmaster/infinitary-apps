@@ -6,6 +6,7 @@ import {
   PAIRING_LINK_ALSO_MAX,
   windowsFirewallSchema,
 } from "./devices";
+import { moveDestinationSchema } from "./tasks";
 import { PLACED_COPY_CHUNK_BYTES } from "./work";
 
 /**
@@ -632,6 +633,13 @@ export const homeMoveGapSchema = z.object({
    * offers the look (`home-move-look-for-space.md`); an older home sends neither field.
    */
   offer: z.literal("cleanup-look").optional(),
+  taskMove: z
+    .object({
+      taskId: z.string().min(1),
+      reason: z.string().min(1).max(HOME_MOVE_TEXT_MAX),
+      destinations: z.array(moveDestinationSchema.pick({ id: true, name: true })),
+    })
+    .optional(),
   /**
    * A line saying the destination answered at none of its addresses
    * (`home-move-reach`): each address dialed with why it did not answer, in

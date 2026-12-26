@@ -6862,6 +6862,7 @@ object PhoneMessages {
     fun `settingsDevicesMoveStartOn`(`device`: String): String = PhoneWords.format("settingsDevicesMoveStartOn", listOf(`device`))
     fun `settingsDevicesMoveStartedSecretsStay`(`device`: String): String = PhoneWords.format("settingsDevicesMoveStartedSecretsStay", listOf(`device`))
     fun `settingsDevicesMoveSwitchesOn`(`device`: String): String = PhoneWords.format("settingsDevicesMoveSwitchesOn", listOf(`device`))
+    fun `settingsDevicesMoveTaskFailed`(): String = PhoneWords.format("settingsDevicesMoveTaskFailed", listOf())
     fun `settingsDevicesMoveTo`(`device`: String): String = PhoneWords.format("settingsDevicesMoveTo", listOf(`device`))
     fun `settingsDevicesMoveWhereAsk`(): String = PhoneWords.format("settingsDevicesMoveWhereAsk", listOf())
     fun `settingsDevicesNoNewWork`(): String = PhoneWords.format("settingsDevicesNoNewWork", listOf())

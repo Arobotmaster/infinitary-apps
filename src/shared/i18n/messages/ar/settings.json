@@ -890,6 +890,7 @@
   "settingsDevicesMoveStartOn": "شغّله على {device}",
   "settingsDevicesMoveStartedSecretsStay": "جارٍ نقل نائب القبطان إلى {device}. تعذّر ختم أسرارك من أجل {device}، لذا تبقى على هذا الحاسوب.",
   "settingsDevicesMoveSwitchesOn": "بمجرد أن يعمل نائب القبطان هناك، يمكن لـ {device} التحكم فيه وتشغيله.",
+  "settingsDevicesMoveTaskFailed": "تعذّر طلب نقل هذه المهمة. حاول مرة أخرى.",
   "settingsDevicesMoveTo": "النقل إلى {device}",
   "settingsDevicesMoveWhereAsk": "يعمل نائب القبطان هنا. إلى أي حاسوب تنقله أولًا؟",
   "settingsDevicesNoNewWork": "لا عمل جديد",

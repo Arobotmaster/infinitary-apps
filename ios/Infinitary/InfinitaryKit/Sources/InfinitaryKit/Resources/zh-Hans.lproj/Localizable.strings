@@ -6602,6 +6602,7 @@
 "settingsDevicesMoveStartOn" = "在 %1$@ 上启动";
 "settingsDevicesMoveStartedSecretsStay" = "正在把你的大副搬到 %1$@。你的机密无法为 %1$@ 密封，所以会留在这台电脑上。";
 "settingsDevicesMoveSwitchesOn" = "你的大副在那里运行后，%1$@ 可以控制并运行它。";
+"settingsDevicesMoveTaskFailed" = "无法请求搬移这项任务。请重试。";
 "settingsDevicesMoveTo" = "搬到 %1$@";
 "settingsDevicesMoveWhereAsk" = "你的大副在这里运行。要先把它搬到哪台电脑？";
 "settingsDevicesNoNewWork" = "不接新工作";

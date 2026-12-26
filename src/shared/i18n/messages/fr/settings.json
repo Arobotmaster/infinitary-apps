@@ -848,6 +848,7 @@
   "settingsDevicesMoveStartOn": "Le lancer sur {device}",
   "settingsDevicesMoveStartedSecretsStay": "Déplacement de votre second vers {device}. Vos Secrets n’ont pas pu être scellés pour {device}, ils restent donc sur cet ordinateur.",
   "settingsDevicesMoveSwitchesOn": "Dès que votre second tourne là-bas, {device} peut le contrôler et le faire tourner.",
+  "settingsDevicesMoveTaskFailed": "Impossible de demander le déplacement de cette tâche. Réessayez.",
   "settingsDevicesMoveTo": "Déplacer vers {device}",
   "settingsDevicesMoveWhereAsk": "Votre second tourne ici. Vers quel ordinateur le déplacer d’abord ?",
   "settingsDevicesNoNewWork": "pas de nouveau travail",
