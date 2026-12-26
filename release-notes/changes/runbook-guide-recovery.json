@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "runbook-guide-recovery",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Your first mate can find its runbook guides again after a summary",
+      "body": "After a conversation is summarized, your first mate gets a reminder of which runbook guides it read so it can reopen the ones that still apply.",
+      "noPicture": "The reminder goes to the first mate's model and does not change any view.",
+      "noDocsSite": "No docs site page describes the recovery context sent to the first mate.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

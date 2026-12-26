@@ -1204,6 +1204,39 @@ describe("INF-1712: a context carries what changed, and a fold's context brings 
     expect(rewritten).toHaveProperty("repos");
   });
 
+  it("reminds the first mate which runbook guides it read when it recovers from a summary (#1737)", async () => {
+    const fixture = setup({ runbooks: true });
+    const { agent, session, specs } = fixture;
+    expect((await turn(fixture, "How should we plan this change?")).recovery).toBeUndefined();
+    const appState = toolsOf(specs).get("app_state");
+    if (!appState) throw new Error("The first mate has no app_state tool.");
+    const readGuide = async (name: string) =>
+      (await appState.execute(`guide-${name}`, { read: "firstmate.guide", args: { name } }))
+        .content[0]?.text ?? "";
+    expect(await readGuide("Common workflows")).toContain('"guide":"sequences"');
+    expect(await readGuide("sequences")).toContain('"guide":"sequences"');
+    expect(await readGuide("plans")).toContain('"guide":"plans"');
+    expect(await readGuide("architecture")).toContain("No runbook guide");
+    expect((await turn(fixture, "Continue with the plan.")).recovery).toBeUndefined();
+
+    session.emit({ type: "context_compacted" });
+    const folded = await turn(fixture, "Where were we?");
+    expect(folded.recovery).toBe(
+      `${FOLD_RECOVERY} Runbook guides read before the summary: sequences. Read any that still apply.`,
+    );
+    expect((await turn(fixture, "Continue.")).recovery).toBeUndefined();
+
+    session.sessionId = "fm-session-renewed";
+    await agent.rebind("second-account");
+    expect((await turn(fixture, "Back to the plan.")).recovery).toBe(
+      "Runbook guides read before the summary: sequences. Read any that still apply.",
+    );
+    expect((await turn(fixture, "What's next?")).recovery).toBeUndefined();
+    session.sessionId = "fm-session-unrelated";
+    await agent.rebind("third-account");
+    expect((await turn(fixture, "A different question.")).recovery).toBeUndefined();
+  });
+
   it("steers the recovery into a turn a fold interrupts, and never redelivers it as the captain's words", async () => {
     const fixture = setup({
       seedTasks: [{ id: "t1", title: "Steady the meter", status: "running" }],

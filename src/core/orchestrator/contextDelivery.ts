@@ -149,12 +149,13 @@ export class ContextDelivery {
    * the view was read in, and is forgotten otherwise. Inputs sent to another
    * conversation are dropped with it, so none of their reads lands here.
    */
-  attach(conversation: string): void {
-    if (conversation === this.conversation) return;
+  attach(conversation: string): boolean {
+    if (conversation === this.conversation) return false;
     this.conversation = conversation;
     this.reset();
     this.offers.clear();
     this.expected.clear();
+    return true;
   }
 
   /**

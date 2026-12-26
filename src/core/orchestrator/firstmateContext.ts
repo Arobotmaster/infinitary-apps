@@ -299,6 +299,10 @@ export class FirstmateContext {
   /** Set by a fold until an input carrying the recovery instruction is read. */
   private foldRecovery: number | undefined;
   private folds = 0;
+  private readonly runbookGuideReads = new Set<string>();
+  // A new conversation can follow a fold even after the recovery input was read.
+  private foldedRunbookGuides: string[] = [];
+  private recoveryRunbookGuides: string[] = [];
   /** Prepared source facts for fold recovery; ordinary turns pass their own fresh reading. */
   private source: SelfSourceFacts | undefined;
   /**
@@ -342,6 +346,23 @@ export class FirstmateContext {
     });
   }
 
+  attach(conversation: string): void {
+    if (!this.delivery.attach(conversation)) return;
+    this.recoveryRunbookGuides = this.foldedRunbookGuides;
+    this.foldedRunbookGuides = [];
+    this.runbookGuideReads.clear();
+  }
+
+  noteRunbookGuideRead(id: string): void {
+    this.runbookGuideReads.add(id);
+  }
+
+  forgetRunbookGuides(): void {
+    this.runbookGuideReads.clear();
+    this.foldedRunbookGuides = [];
+    this.recoveryRunbookGuides = [];
+  }
+
   /**
    * The backend folded the conversation into a summary: the next input is
    * complete, its rows with nothing under way as lines, and carries the recovery instruction until one is read.
@@ -350,6 +371,8 @@ export class FirstmateContext {
     this.delivery.reset("compact");
     this.folds += 1;
     this.foldRecovery = this.folds;
+    this.foldedRunbookGuides = [...this.runbookGuideReads];
+    this.recoveryRunbookGuides = this.foldedRunbookGuides;
   }
 
   /** Whether the next context is the one after a fold, the only one that says rows as lines. */
@@ -387,11 +410,17 @@ export class FirstmateContext {
     );
     const rendered = this.delivery.render(parts.saved);
     const recovery = this.foldRecovery;
+    const runbookGuides = this.recoveryRunbookGuides;
+    // i18n-exempt: served to the first mate model, not shown to a person
+    const guideReminder = runbookGuides.length
+      ? `Runbook guides read before the summary: ${runbookGuides.join(", ")}. Read any that still apply.`
+      : "";
+    const recoveryWords = [recovery ? FOLD_RECOVERY : "", guideReminder].filter(Boolean).join(" ");
     const body = contextText({
       delivery: !rendered.complete
         ? DELIVERY_CHANGES
         : seatWords(this.delivery.compact ? DELIVERY_COMPACT : DELIVERY_COMPLETE),
-      ...(recovery ? { recovery: seatWords(FOLD_RECOVERY) } : {}),
+      ...(recoveryWords ? { recovery: seatWords(recoveryWords) } : {}),
       ...rendered.payload,
       ...parts.turn,
     });
@@ -400,6 +429,7 @@ export class FirstmateContext {
       this.resolutionsSeenThrough = Math.max(this.resolutionsSeenThrough, builtAt);
       this.threadsSeenThrough = Math.max(this.threadsSeenThrough, builtAt);
       if (recovery && this.foldRecovery === recovery) this.foldRecovery = undefined;
+      if (this.recoveryRunbookGuides === runbookGuides) this.recoveryRunbookGuides = [];
     });
     return body;
   }

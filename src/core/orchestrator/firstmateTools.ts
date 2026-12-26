@@ -117,6 +117,7 @@ export type FirstmateToolHost = FirstmateTaskToolsHost & {
   heldSources(): HeldSources;
   /** The app's catalog dispatch, once the window has bound it. */
   appDispatch(): CoreDispatch | undefined;
+  noteRunbookGuideRead(id: string): void;
   replyEmote(emote: HostReplyEmote): void;
   sessionFile(): string | null;
   /** Holds each tool to the time one command may keep its turn (`commandWaits.ts`). */
@@ -1050,6 +1051,7 @@ export function buildFirstmateTools(
       ...(host.options.platform ? { platform: host.options.platform } : {}),
       ...(host.options.installedKeys ? { installedKeys: host.options.installedKeys } : {}),
       ...(host.options.runbooks ? { runbooks: host.options.runbooks } : {}),
+      noteRunbookGuideRead: (id) => host.noteRunbookGuideRead(id),
       dispatch: (channel, args, actor) => {
         const appDispatch = host.appDispatch();
         if (!appDispatch) throw new Error("App actions are not connected.");
