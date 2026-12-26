@@ -176,7 +176,7 @@ function TaskMoveChoices({
   return (
     <>
       {offer.destinations.length > 0 && (
-        <div className="fm-devices-aside-actions">
+        <div className="fm-devices-aside-actions fm-devices-task-move-actions">
           {offer.destinations.map(({ id, name }) => (
             <Button
               key={id}
@@ -260,20 +260,19 @@ export function HomeMoveQuestion({
   const notNow = useRef<HTMLButtonElement>(null);
   const readyList = useRef<HTMLUListElement>(null);
   const tasks = useBoardRows();
-  useEffect(() => {
-    if (checkedAddress) notNow.current?.focus();
-  }, [checkedAddress]);
   const ours = progress?.deviceId === device.id ? progress : null;
   const running = ours !== null && !ENDED.includes(ours.stage);
   useEffect(() => {
     if (running) return;
     let current = true;
     setReady(null);
-    setCheckedAddress(readyRead.address ?? null);
+    setCheckedAddress(null);
     window.infinitary.devices.homeMove
       .ready(device.id, leave, readyRead.address)
       .then((answer) => {
-        if (current) setReady(answer);
+        if (!current) return;
+        setReady(answer);
+        if (answer.addressCheck === "reached") setCheckedAddress(readyRead.address ?? null);
       })
       .catch(() => {
         if (current)
@@ -512,6 +511,7 @@ export function HomeMoveQuestion({
                     setProblem(null);
                     setCheckedAddress(address);
                     setReady(answer);
+                    notNow.current?.focus();
                   }}
                 />
               )}

@@ -626,6 +626,10 @@ select.fm-runs-on {
   margin-top: 4px;
 }
 
+.fm-devices-move-gaps .fm-devices-task-move-actions {
+  margin-block: 6px 8px;
+}
+
 .fm-devices-move-gaps li[data-level="blocks"],
 .fm-devices-move-gaps li[data-tone="warn"] {
   color: var(--warn);
