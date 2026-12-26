@@ -1164,7 +1164,7 @@
   "settingsForgeTryAgain": "再試一次",
   "settingsForgeUnreachable": "無法連絡 {host}，請再試一次。",
   "settingsGeneralAntigravityIdle": "Antigravity 閒置逾時",
-  "settingsGeneralAntigravityIdleDescription": "關閉閒置程式以釋放記憶體。工作收到下一則訊息時，程式會重新啟動。",
+  "settingsGeneralAntigravityIdleDescription": "關閉閒置程式以釋放記憶體。任務收到下一則訊息時，程式會重新啟動。",
   "settingsGeneralCustomApi": "自訂 API",
   "settingsGeneralDictation": "聽寫",
   "settingsGeneralDictationDescription": "按下或按住這個鍵就能說話。你的話會在 {place} 上轉成文字。",

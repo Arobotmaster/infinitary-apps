@@ -6974,7 +6974,7 @@
 "settingsGeneralStartAtLogin" = "Запускать при входе в систему";
 "settingsGeneralWorktreeCacheAge" = "Хранение рабочих копий в кеше";
 "settingsGeneralWorktreeCacheDay" = "День";
-"settingsGeneralWorktreeCacheDescription" = "Удаляются только копии, которые можно создать заново. Infinitary сохраняет несвязанные с основной веткой изменения.";
+"settingsGeneralWorktreeCacheDescription" = "Удаляются только копии, которые можно создать заново. Infinitary сохраняет изменения, которые ещё не слили.";
 "settingsGeneralYourPanels" = "Ваши панели";
 "settingsGeneralYourPanelsOn" = "Панели, которые сделал ваш старпом или добавили вы.";
 "settingsGeneralYourPanelsSafeMode" = "Выключены, потому что приложение дважды закрылось сразу после запуска. Включите их снова, когда будете готовы.";

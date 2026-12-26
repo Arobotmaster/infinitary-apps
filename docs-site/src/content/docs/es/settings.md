@@ -73,6 +73,13 @@ Consulta [Tus otras computadoras](/es/your-other-computers/).
   Una computadora con una versión anterior sigue borrando la carpeta temporal de una tarea al cerrarse, y deja sus demás archivos donde están hasta que termina el tiempo.
   Algunos archivos se van por su propia regla elijas lo que elijas: los archivos de Google a los 30 días, la copia de trabajo de una tarea al cerrarse y los archivos que Infinitary crea para sí mismo.
   Otros quedan fuera del alcance de Infinitary: los archivos propios de los programas de IA, los borradores que dejan en la carpeta temporal de tu computadora, lo que guardan los proveedores de IA, los registros en el host de tu proyecto y tus copias de seguridad.
+- **Tiempo de inactividad de Antigravity** está desactivado de forma predeterminada.
+  Elige 5 o 15 minutos para liberar memoria cuando un tripulante de Antigravity no tiene trabajo en curso y su programa admite reanudar la conversación.
+  El siguiente mensaje vuelve a iniciar el programa y reanuda la misma conversación.
+- **Conservar las copias de trabajo en caché** guarda copias reutilizables de Git durante una semana de forma predeterminada.
+  Puedes guardarlas un día o desactivar la caché.
+  Conservarlas menos tiempo libera espacio en disco, pero la siguiente tarea podría empezar con una copia nueva.
+  Las copias activas y el trabajo guardado no se ven afectados.
 - **Eliminar los datos de las tareas** quita todas las tareas, con su copia de trabajo, sus notas, sus tarjetas y sus archivos de trabajo conservados, y el conocimiento que registró tu tripulación.
   Tus proyectos, inicios de sesión y configuración se conservan.
   Presiona **Eliminar** y luego **Confirmar la eliminación**.
@@ -95,9 +102,6 @@ Nada ahí se puede cambiar en la app; consulta [Administrar Infinitary en tu org
 
 Puedes quitar un panel propio o añadido desde la lista sin volver a activar los paneles, incluso en modo seguro.
 Con **Tus paneles** desactivado, la lista aparece debajo del interruptor en **Ajustes → General**. Elige **Quitar** junto al panel y confirma.
-
-- **Tiempo de inactividad de Antigravity** — Cierra el programa inactivo para liberar memoria. Se reinicia cuando la tarea recibe otro mensaje.
-- **Conservar las copias de trabajo en caché** — Solo se borran las copias que se pueden volver a crear. Infinitary conserva el trabajo sin fusionar.
 
 ## Apariencia {#appearance}
 

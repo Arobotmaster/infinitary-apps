@@ -1,0 +1,11 @@
+reviewed ar/settings.md #general read=955c2dbf2c57b6f1 lines=3d207326,6c96c794,3e36ed24,60c34c2f,3d04fc7f,0e6f5500,79862744
+reviewed de/settings.md #general read=955c2dbf2c57b6f1 lines=3d207326,6c96c794,3e36ed24,60c34c2f,3d04fc7f,0e6f5500,79862744
+reviewed es/settings.md #general read=955c2dbf2c57b6f1 lines=3d207326,6c96c794,3e36ed24,60c34c2f,3d04fc7f,0e6f5500,79862744
+reviewed fr/settings.md #general read=955c2dbf2c57b6f1 lines=3d207326,6c96c794,3e36ed24,60c34c2f,3d04fc7f,0e6f5500,79862744
+reviewed ja/settings.md #general read=955c2dbf2c57b6f1 lines=3d207326,6c96c794,3e36ed24,60c34c2f,3d04fc7f,0e6f5500,79862744
+reviewed ko/settings.md #general read=955c2dbf2c57b6f1 lines=3d207326,6c96c794,3e36ed24,60c34c2f,3d04fc7f,0e6f5500,79862744
+reviewed pt-br/settings.md #general read=955c2dbf2c57b6f1 lines=3d207326,6c96c794,3e36ed24,60c34c2f,3d04fc7f,0e6f5500,79862744
+reviewed ru/settings.md #general read=955c2dbf2c57b6f1 lines=3d207326,6c96c794,3e36ed24,60c34c2f,3d04fc7f,0e6f5500,79862744
+reviewed vi/settings.md #general read=955c2dbf2c57b6f1 lines=3d207326,6c96c794,3e36ed24,60c34c2f,3d04fc7f,0e6f5500,79862744
+reviewed zh-hans/settings.md #general read=955c2dbf2c57b6f1 lines=3d207326,6c96c794,3e36ed24,60c34c2f,3d04fc7f,0e6f5500,79862744
+reviewed zh-hant/settings.md #general read=955c2dbf2c57b6f1 lines=3d207326,6c96c794,3e36ed24,60c34c2f,3d04fc7f,0e6f5500,79862744

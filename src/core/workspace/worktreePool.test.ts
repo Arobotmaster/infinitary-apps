@@ -167,20 +167,21 @@ describe("warm worktree pool: a closed task's tree is reused, never dirty", () =
     expect(workspace.pooledTrees()).toHaveLength(1);
   });
 
-  it("makes a new copy without taking or deleting parked files Git cannot rebuild", async () => {
+  it("fails closed: a parked tree that is no longer pristine is retired and a new one is made", async () => {
     const repo = await project();
-    const { workspace } = service();
+    const { paths, workspace } = service();
     await closeTask(workspace, await workspace.createTaskWorktree("dddd1111", repo));
     const [slot] = workspace.pooledTrees();
-    if (!slot) throw new Error("No parked copy to edit");
-    const draft = join(slot, "stray.txt");
-    writeFileSync(draft, "Proof corrections\n");
+    // Something wrote into the idle tree after it was proven clean.
+    writeFileSync(join(slot as string, "stray.txt"), "who wrote this\n");
 
     const next = await workspace.createTaskWorktree("dddd2222", repo);
     expect(next.acquired?.source).toBe("new");
     expect(existsSync(join(next.cwd, "stray.txt"))).toBe(false);
-    expect(readFileSync(draft, "utf8")).toBe("Proof corrections\n");
-    expect(await git(repo, ["worktree", "list"])).toContain(slot);
+    expect(existsSync(slot as string)).toBe(false);
+    await workspace.deletionsSettled();
+    expect(readdirSync(paths.worktreeTrashDir)).toEqual([]);
+    expect(await git(repo, ["worktree", "list"])).not.toContain(slot as string);
   });
 
   it("keeps the newest trees within the budget and retires the rest", async () => {

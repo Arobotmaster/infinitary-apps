@@ -5,7 +5,7 @@
       "kind": "feature",
       "area": "settings",
       "title": "Set when idle Antigravity programs and cached working copies go away",
-      "body": "In General, you can let Antigravity crewmates stop their programs when idle. The next message resumes the same conversation. You can also keep reusable Git working copies for less time to free disk space, without deleting active copies or saved work.",
+      "body": "In General, you can let Antigravity crewmates stop idle programs that support resuming the same conversation. The next message restarts the program and resumes the conversation. You can also keep reusable Git working copies for less time to free disk space, without deleting active copies or saved work.",
       "picture": {
         "dark": "workspace-resource-controls-dark.webp",
         "light": "workspace-resource-controls-light.webp",

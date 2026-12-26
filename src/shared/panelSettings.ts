@@ -137,6 +137,7 @@ export const PANEL_SETTINGS: Record<ActionName, PanelSetting> = {
   "sharing-ask": { unreadable: "names" },
   purge: { unreadable: "act" },
   "kept-files": { unreadable: "later" },
+  "resource-controls": { unreadable: "later" },
   dictation: { unreadable: "home" },
   "ambient-own-style": { unreadable: "own" },
   "own-theme": { unreadable: "own" },

@@ -110,6 +110,7 @@ export const PANEL_CHANGES = {
   "sharing-ask": ["consent", "The sharing ask is the captain's own answer"],
   purge: ["destructive", "Erases this conversation"],
   "kept-files": ["destructive", "A shorter time deletes kept working files at once"],
+  "resource-controls": ["destructive", "A shorter time deletes cached working copies at once"],
   "panels-switch": ["consent", "The panels switch is the captain's consent to run panels at all"],
   dictation: true,
   "firstmate-model": true,

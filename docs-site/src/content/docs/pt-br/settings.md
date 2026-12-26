@@ -73,6 +73,13 @@ Veja [Seus outros computadores](/pt-br/your-other-computers/).
   Um computador com uma versão mais antiga continua apagando a pasta temporária de uma tarefa quando ela fecha, e deixa os outros arquivos onde estão até o tempo acabar.
   Alguns arquivos saem pela própria regra, seja qual for a escolha: arquivos do Google depois de 30 dias, a cópia de trabalho de uma tarefa quando ela fecha e os arquivos que o Infinitary cria para si.
   Outros estão fora do alcance do Infinitary: os arquivos dos próprios programas de IA, os rascunhos que eles deixam na pasta temporária do seu computador, o que os provedores de IA guardam, os logs no host do seu projeto e seus backups.
+- **Tempo limite de inatividade do Antigravity** vem desativado.
+  Defina 5 ou 15 minutos para liberar memória quando um tripulante do Antigravity não tiver trabalho em andamento e o programa puder retomar a conversa.
+  A próxima mensagem inicia o programa e retoma a mesma conversa.
+- **Manter cópias de trabalho em cache** guarda cópias reutilizáveis do Git por uma semana por padrão.
+  Você pode guardá-las por um dia ou desativar o cache.
+  Guardá-las por menos tempo libera espaço em disco, mas a próxima tarefa pode começar com uma cópia nova.
+  As cópias ativas e o trabalho salvo não são afetados.
 - **Excluir dados das tarefas** remove todas as tarefas, com a cópia de trabalho, as notas, os cartões e os arquivos de trabalho mantidos de cada uma, e o conhecimento que sua tripulação registrou.
   Seus projetos, logins e ajustes ficam.
   Pressione **Excluir** e depois **Confirmar exclusão**.
@@ -95,9 +102,6 @@ Nada ali pode ser alterado no app; veja [Gerenciar o Infinitary na sua organiza�
 
 Você pode remover um painel seu ou adicionado pela lista sem reativar os painéis, mesmo no modo de segurança.
 Com **Seus painéis** desativado, a lista aparece abaixo do interruptor em **Ajustes → Geral**. Escolha **Remover** ao lado do painel e confirme.
-
-- **Tempo limite de inatividade do Antigravity** — Encerra o programa inativo para liberar memória. Ele reinicia quando a tarefa recebe outra mensagem.
-- **Manter cópias de trabalho em cache** — Somente cópias que podem ser recriadas são removidas. O Infinitary guarda o trabalho que ainda não foi mesclado.
 
 ## Aparência {#appearance}
 

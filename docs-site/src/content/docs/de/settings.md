@@ -73,6 +73,13 @@ Siehe [Deine anderen Computer](/de/your-other-computers/).
   Ein Computer mit einer älteren Version löscht den temporären Ordner einer Aufgabe weiterhin beim Abschluss und lässt ihre übrigen Dateien an ihrem Platz, bis die Zeit endet.
   Manche Dateien gehen nach ihrer eigenen Regel, egal was du wählst: Dateien von Google nach 30 Tagen, die Arbeitskopie einer Aufgabe beim Abschluss und Dateien, die Infinitary für sich selbst erzeugt.
   Andere liegen außerhalb der Reichweite von Infinitary: die eigenen Dateien der KI-Programme, Entwürfe, die sie im temporären Ordner deines Computers lassen, was KI-Anbieter aufbewahren, Protokolle beim Host deines Projekts und deine Backups.
+- **Leerlaufzeit für Antigravity** ist standardmäßig ausgeschaltet.
+  Stelle 5 oder 15 Minuten ein, um Arbeitsspeicher freizugeben, wenn ein Crewmitglied mit Antigravity nichts ausführt und sein Programm die Unterhaltung fortsetzen kann.
+  Bei der nächsten Nachricht startet das Programm und setzt dieselbe Unterhaltung fort.
+- **Zwischengespeicherte Arbeitskopien behalten** hält wiederverwendbare Git-Arbeitskopien standardmäßig eine Woche lang vor.
+  Du kannst sie einen Tag lang behalten oder den Cache ausschalten.
+  Eine kürzere Aufbewahrung macht Platz auf dem Laufwerk frei, doch die nächste Aufgabe muss möglicherweise mit einer neuen Kopie starten.
+  Aktive Arbeitskopien und gespeicherte Arbeit bleiben unverändert.
 - **Aufgabendaten endgültig löschen** entfernt jede Aufgabe mit ihrer Arbeitskopie, ihren Notizen, ihren Karten und ihren behaltenen Arbeitsdateien sowie das Wissen, das deine Crew festgehalten hat.
   Deine Projekte, Anmeldungen und Einstellungen bleiben.
   Drück auf **Endgültig löschen** und dann auf **Löschen bestätigen**.
@@ -95,9 +102,6 @@ Dort lässt sich in der App nichts ändern; siehe [Infinitary in deiner Organisa
 
 Du kannst ein eigenes oder hinzugefügtes Panel direkt aus der Liste entfernen, ohne die Panels wieder einzuschalten, auch im abgesicherten Modus.
 Wenn **Deine Panels** ausgeschaltet ist, steht die Liste unter dem Schalter in **Einstellungen → Allgemein**. Wähle neben dem Panel **Entfernen** und bestätige das Entfernen.
-
-- **Leerlaufzeit für Antigravity** — Beendet das inaktive Programm, um Speicher freizugeben. Mit der nächsten Nachricht für die Aufgabe startet es erneut.
-- **Zwischengespeicherte Arbeitskopien behalten** — Nur wiederherstellbare Kopien werden gelöscht. Infinitary behält nicht zusammengeführte Arbeit.
 
 ## Erscheinungsbild {#appearance}
 

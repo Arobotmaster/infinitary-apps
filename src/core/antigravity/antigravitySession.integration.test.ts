@@ -1061,6 +1061,17 @@ describe("an Antigravity crewmate", () => {
     expect(run.events.at(-1)).toEqual({ type: "turn_closed", text: "Back again." });
   });
 
+  // Upstream #1312: a client that cannot reopen its session must stay attached.
+  it("keeps an idle ACP client attached when it cannot reopen its conversation", async () => {
+    const run = setUp({ turns: [[{ say: "The proof is ready." }], [{ say: "Sent." }]] });
+    const session = await run.start();
+    await session.prompt("Prepare the proof.");
+    expect(await session.letGoIdle?.()).toBe(false);
+    await session.prompt("Send the proof.");
+    expect(run.log().filter((entry) => entry.method === "session/new")).toHaveLength(1);
+    expect(run.events.at(-1)).toEqual({ type: "turn_closed", text: "Sent." });
+  });
+
   it("ends a turn whose program exits, then reopens the same conversation on the next prompt", async () => {
     const run = setUp({
       resume: true,

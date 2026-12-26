@@ -8591,7 +8591,7 @@
     </plurals>
     <string name="settingsGeneralWorktreeCacheAge">Хранение рабочих копий в кеше</string>
     <string name="settingsGeneralWorktreeCacheDay">День</string>
-    <string name="settingsGeneralWorktreeCacheDescription">Удаляются только копии, которые можно создать заново. Infinitary сохраняет несвязанные с основной веткой изменения.</string>
+    <string name="settingsGeneralWorktreeCacheDescription">Удаляются только копии, которые можно создать заново. Infinitary сохраняет изменения, которые ещё не слили.</string>
     <string name="settingsGeneralYourPanels">Ваши панели</string>
     <string name="settingsGeneralYourPanelsOn">Панели, которые сделал ваш старпом или добавили вы.</string>
     <string name="settingsGeneralYourPanelsSafeMode">Выключены, потому что приложение дважды закрылось сразу после запуска. Включите их снова, когда будете готовы.</string>

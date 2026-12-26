@@ -76,6 +76,7 @@ import {
   runsHereOnly,
   runsOnSaid,
 } from "./repos";
+import { resourceControlLines } from "./resourceControlActions";
 import { type RunbookView, runbooksForFirstmate } from "./runbooks";
 import { savedResetLines } from "./savedResetActions";
 import { settingsActs } from "./settingsActs";
@@ -1547,6 +1548,7 @@ const actionLines = {
   ...crewActionsLines,
   ...liveVoiceStyleLines,
   ...keptFilesLines,
+  ...resourceControlLines,
   ...settingsActs,
 } as const satisfies Record<string, ActionLine>;
 export type ActionName = keyof typeof actionLines;

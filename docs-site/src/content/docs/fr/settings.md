@@ -73,6 +73,13 @@ Voir [Vos autres ordinateurs](/fr/your-other-computers/).
   Un ordinateur qui exécute une version plus ancienne supprime toujours le dossier temporaire d’une tâche à sa clôture, et laisse ses autres fichiers en place jusqu’à la fin de la durée.
   Certains fichiers partent selon leur propre règle, quoi que vous choisissiez : les fichiers venus de Google au bout de 30 jours, la copie de travail d’une tâche à sa clôture, et les fichiers qu’Infinitary construit pour lui-même.
   D’autres sont hors de portée d’Infinitary : les fichiers propres aux programmes d’IA, les brouillons qu’ils laissent dans le dossier temporaire de votre ordinateur, ce que gardent les fournisseurs d’IA, les journaux chez l’hébergeur de votre projet et vos sauvegardes.
+- **Délai d’inactivité d’Antigravity** est désactivé par défaut.
+  Réglez-le sur 5 ou 15 minutes pour libérer de la mémoire lorsqu’un équipier Antigravity n’a aucun travail en cours et que son programme sait reprendre la conversation.
+  Le message suivant relance le programme et reprend la même conversation.
+- **Conserver les copies de travail en cache** garde les copies Git réutilisables pendant une semaine par défaut.
+  Vous pouvez les garder une journée ou désactiver le cache.
+  Une durée plus courte libère de l’espace disque, mais la tâche suivante peut devoir repartir d’une copie neuve.
+  Cela n’affecte ni les copies actives ni le travail enregistré.
 - **Effacer les données des tâches** supprime chaque tâche, avec sa copie de travail, ses notes, ses cartes et ses fichiers de travail gardés, ainsi que les connaissances enregistrées par votre équipage.
   Vos projets, connexions et réglages restent.
   Appuyez sur **Effacer**, puis sur **Confirmer l’effacement**.
@@ -95,9 +102,6 @@ Rien n’y peut être modifié dans l’app ; voir [Gérer Infinitary dans votre
 
 Vous pouvez retirer un panneau personnel ou ajouté depuis la liste sans réactiver les panneaux, même en mode sans échec.
 Quand **Vos panneaux** est désactivé, la liste apparaît sous l’interrupteur dans **Réglages → Général**. Choisissez **Retirer** en regard du panneau, puis confirmez.
-
-- **Délai d’inactivité d’Antigravity** — Arrête le programme inactif pour libérer de la mémoire. Il redémarre au prochain message de la tâche.
-- **Conserver les copies de travail en cache** — Seules les copies qui peuvent être recréées sont supprimées. Infinitary conserve le travail non fusionné.
 
 ## Apparence {#appearance}
 

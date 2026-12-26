@@ -291,9 +291,9 @@ export class PlacedOpens {
           this.reach.listsChange(deviceId, PERSONAL_HOOKS) ? hooksNow(spec) : undefined,
         inReach: () => this.options.devices.inReach(deviceId),
         takesIdleLetGo: () =>
-          this.reach.listsChange(deviceId, IDLE_LET_GO) &&
-          (spec.binding.backend !== "antigravity" ||
-            this.reach.listsChange(deviceId, ANTIGRAVITY_IDLE)),
+          canRequestIdleDetach(spec.binding.backend, (change) =>
+            this.reach.listsChange(deviceId, change),
+          ),
         takesFirstSteer: () => this.reach.listsChange(deviceId, STEER_FIRST),
         takesBackgroundCommands: () => this.reach.listsChange(deviceId, BACKGROUND_COMMANDS),
         copy: () => placed.record.copy(),

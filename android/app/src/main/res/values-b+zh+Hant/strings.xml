@@ -7706,7 +7706,7 @@
     <string name="settingsForgeTryAgain">再試一次</string>
     <string name="settingsForgeUnreachable">無法連絡 %1$s，請再試一次。</string>
     <string name="settingsGeneralAntigravityIdle">Antigravity 閒置逾時</string>
-    <string name="settingsGeneralAntigravityIdleDescription">關閉閒置程式以釋放記憶體。工作收到下一則訊息時，程式會重新啟動。</string>
+    <string name="settingsGeneralAntigravityIdleDescription">關閉閒置程式以釋放記憶體。任務收到下一則訊息時，程式會重新啟動。</string>
     <string name="settingsGeneralCustomApi">自訂 API</string>
     <string name="settingsGeneralDictation">聽寫</string>
     <string name="settingsGeneralDictationDescription">按下或按住這個鍵就能說話。你的話會在 %1$s 上轉成文字。</string>

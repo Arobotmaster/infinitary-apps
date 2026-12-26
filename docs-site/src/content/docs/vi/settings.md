@@ -74,6 +74,13 @@ Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
   Một máy tính chạy phiên bản cũ hơn vẫn xóa thư mục tạm của tác vụ khi tác vụ đóng lại, và giữ nguyên các tệp khác cho đến khi hết thời gian.
   Một số tệp tuân theo quy tắc riêng dù bạn chọn gì: tệp từ Google sau 30 ngày, bản sao làm việc của tác vụ khi tác vụ đóng lại, và các tệp Infinitary tự tạo cho chính nó.
   Một số tệp khác nằm ngoài tầm tay của Infinitary: tệp riêng của các chương trình AI, tệp nháp chúng để lại trong thư mục tạm của máy tính, những gì các nhà cung cấp AI giữ, nhật ký trên máy chủ dự án của bạn, và các bản sao lưu của bạn.
+- **Thời gian chờ khi Antigravity không hoạt động** mặc định tắt.
+  Chọn 5 hoặc 15 phút để giải phóng bộ nhớ khi thủy thủ dùng Antigravity không có công việc đang chạy và chương trình hỗ trợ tiếp tục cuộc trò chuyện.
+  Tin nhắn tiếp theo sẽ khởi động chương trình và tiếp tục chính cuộc trò chuyện đó.
+- **Giữ bản sao làm việc trong bộ nhớ đệm** mặc định giữ các bản sao Git có thể dùng lại trong một tuần.
+  Bạn có thể giữ chúng trong một ngày hoặc tắt bộ nhớ đệm.
+  Giữ trong thời gian ngắn hơn giúp giải phóng dung lượng đĩa, nhưng tác vụ tiếp theo có thể phải bắt đầu bằng một bản sao mới.
+  Các bản sao đang dùng và công việc đã lưu không bị ảnh hưởng.
 - **Xóa sạch dữ liệu tác vụ** xóa mọi tác vụ, cùng bản sao làm việc, ghi chú, thẻ và tệp làm việc đã giữ của nó, và kiến thức thủy thủ đoàn đã ghi nhận.
   Các dự án, thông tin đăng nhập và cài đặt của bạn vẫn được giữ nguyên.
   Nhấn **Xóa sạch**, rồi **Xác nhận xóa sạch**.
@@ -93,9 +100,6 @@ Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
 
 Trên máy tính do tổ chức của bạn quản lý, Chung cũng hiển thị **Do tổ chức của bạn đặt**: những gì chính sách của tổ chức tắt, và mỗi cài đặt đến từ đâu.
 Không có gì ở đó có thể thay đổi trong ứng dụng; xem [Quản lý Infinitary trong tổ chức của bạn](/vi/manage-in-your-organization/).
-
-- **Thời gian chờ khi Antigravity không hoạt động** — Tắt chương trình không hoạt động để giải phóng bộ nhớ. Chương trình khởi động lại khi tác vụ nhận tin nhắn tiếp theo.
-- **Giữ bản sao làm việc trong bộ nhớ đệm** — Chỉ xóa các bản sao có thể tạo lại. Infinitary giữ lại công việc chưa hợp nhất.
 
 ## Giao diện {#appearance}
 

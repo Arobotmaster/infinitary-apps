@@ -6974,7 +6974,7 @@
 "settingsGeneralStartAtLogin" = "登录时启动";
 "settingsGeneralWorktreeCacheAge" = "保留缓存的工作副本";
 "settingsGeneralWorktreeCacheDay" = "一天";
-"settingsGeneralWorktreeCacheDescription" = "只清理可重建的副本。Infinitary 会保留未合入的成果。";
+"settingsGeneralWorktreeCacheDescription" = "只清理可重建的副本。Infinitary 会保留未合并的成果。";
 "settingsGeneralYourPanels" = "你的面板";
 "settingsGeneralYourPanelsOn" = "你的大副制作的或你添加的面板。";
 "settingsGeneralYourPanelsSafeMode" = "应用两次在启动后不久就关闭，因此已将它们关闭。准备好后再重新打开。";

@@ -6561,6 +6561,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "sharing-ask": ["consent", "The sharing ask is the captain's own answer"],
     purge: ["destructive", "Erases this conversation"],
     "kept-files": ["destructive", "A shorter time deletes kept working files at once"],
+    "resource-controls": ["destructive", "A shorter time deletes cached working copies at once"],
     "panels-switch": ["consent", "The panels switch is the captain's consent to run panels at all"],
     dictation: true,
     "firstmate-model": true,
@@ -229277,7 +229278,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "ja":
         return `使っていないプログラムを終了してメモリを解放します。タスクに次のメッセージが届くと再起動します。`;
       case "ko":
-        return `유휴 프로그램을 종료해 메모리를 확보합니다. 작업에 다음 메시지가 오면 다시 시작합니다.`;
+        return `유휴 프로그램을 종료해 메모리를 확보해요. 작업에 다음 메시지가 오면 프로그램이 다시 시작돼요.`;
       case "pl":
         return `Zamyka bezczynny program, aby zwolnić pamięć. Program uruchomi się ponownie, gdy zadanie otrzyma następną wiadomość.`;
       case "pt-BR":
@@ -229289,7 +229290,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "zh-Hans":
         return `关闭空闲程序以释放内存。任务收到下一条消息时，程序会重新启动。`;
       case "zh-Hant":
-        return `關閉閒置程式以釋放記憶體。工作收到下一則訊息時，程式會重新啟動。`;
+        return `關閉閒置程式以釋放記憶體。任務收到下一則訊息時，程式會重新啟動。`;
       case "en-XA":
         return `[Šţöþ ţĥé îðļé þŕöĝŕáɱ ţö ƒŕéé ɱéɱöŕý. Îţ ŕéšţáŕţš ŵĥéñ ţĥé ţášķ ĝéţš áñöţĥéŕ ɱéššáĝé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
@@ -232114,7 +232115,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "ja":
         return `作業コピーのキャッシュ保持期間`;
       case "ko":
-        return `캐시된 작업 복사본 유지`;
+        return `캐시된 작업 사본 유지`;
       case "pl":
         return `Zachowaj kopie robocze w pamięci podręcznej`;
       case "pt-BR":
@@ -232184,17 +232185,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "ja":
         return `再作成できるコピーだけを削除します。未マージの作業は Infinitary が保持します。`;
       case "ko":
-        return `다시 만들 수 있는 복사본만 지웁니다. 병합되지 않은 작업은 Infinitary가 보관합니다.`;
+        return `다시 만들 수 있는 작업 사본만 지워요. Infinitary는 병합되지 않은 작업을 보관해요.`;
       case "pl":
         return `Usuwane są tylko kopie, które można odtworzyć. Infinitary zachowuje niepołączone zmiany.`;
       case "pt-BR":
         return `Somente cópias que podem ser recriadas são removidas. O Infinitary guarda o trabalho que ainda não foi mesclado.`;
       case "ru":
-        return `Удаляются только копии, которые можно создать заново. Infinitary сохраняет несвязанные с основной веткой изменения.`;
+        return `Удаляются только копии, которые можно создать заново. Infinitary сохраняет изменения, которые ещё не слили.`;
       case "vi":
         return `Chỉ xóa các bản sao có thể tạo lại. Infinitary giữ lại công việc chưa hợp nhất.`;
       case "zh-Hans":
-        return `只清理可重建的副本。Infinitary 会保留未合入的成果。`;
+        return `只清理可重建的副本。Infinitary 会保留未合并的成果。`;
       case "zh-Hant":
         return `只清理可重建的副本。Infinitary 會保留尚未合併的成果。`;
       case "en-XA":

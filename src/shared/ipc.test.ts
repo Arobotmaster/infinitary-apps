@@ -833,6 +833,8 @@ describe("ipc contract", () => {
       "inf:retention:kept-files:remove",
       "inf:retention:kept-files:set",
       "inf:retention:purge",
+      "inf:retention:resource-controls:get",
+      "inf:retention:resource-controls:set",
       "inf:retention:scope",
       "inf:runbooks:files",
       "inf:runbooks:read",

@@ -235,6 +235,7 @@ class AntigravityRefusal extends Error {
 type Live = {
   acp: AcpConnection;
   sessionId: string;
+  canReopen: boolean;
   /**
    * The program reports its context use once in each model request, so that
    * report, not a call, opens the request after a round of tool answers.
@@ -514,6 +515,7 @@ export class AntigravitySession implements ModelSession {
       await this.detaching;
       return true;
     }
+    if (!live.canReopen) return false;
     const pid = live.acp.pid;
     // ACP does not report background commands after a prompt. A live child
     // or an unreadable process table cannot prove that the client is idle.
@@ -695,25 +697,24 @@ export class AntigravitySession implements ModelSession {
     const cwd = this.spec.cwd;
     let opened: unknown;
     let sessionId: string | undefined;
+    const sessions = isRecord(capabilities.sessionCapabilities)
+      ? capabilities.sessionCapabilities
+      : {};
+    const reopenMethod = isRecord(sessions.resume)
+      ? "session/resume"
+      : capabilities.loadSession === true
+        ? "session/load"
+        : undefined;
     // The recorded conversation when the session opens, its own after the
     // program stops. A recorded one gets the instructions again on its first
     // prompt: nothing this session sent is in it yet (`instructionsHeld`).
     const reopen = this.resumeId ?? this.id;
     if (reopen) {
-      const sessions = isRecord(capabilities.sessionCapabilities)
-        ? capabilities.sessionCapabilities
-        : {};
-      const method =
-        sessions.resume !== undefined && sessions.resume !== null
-          ? "session/resume"
-          : capabilities.loadSession === true
-            ? "session/load"
-            : undefined;
-      if (method) {
-        this.loading = method === "session/load";
+      if (reopenMethod) {
+        this.loading = reopenMethod === "session/load";
         try {
           opened = await acp.request(
-            method,
+            reopenMethod,
             { sessionId: reopen, cwd, mcpServers, _meta },
             this.openWaitMs,
             (result) => this.heardModel(acp, reopen, modelChoiceOf(result).current),
@@ -752,7 +753,7 @@ export class AntigravitySession implements ModelSession {
     if (!advertised && !this.toolServer.takeListed()) {
       throw new Error(ANTIGRAVITY_WORDS.noTools);
     }
-    const live: Live = { acp, sessionId };
+    const live: Live = { acp, sessionId, canReopen: reopenMethod !== undefined };
     await this.chooseModel(live, opened);
     // No await from here to `this.live`: the model `chooseModel` confirmed is
     // the one the first prompt runs on.

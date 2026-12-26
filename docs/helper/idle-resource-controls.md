@@ -7,5 +7,5 @@ It leaves active task copies and recovery refs alone, and expires only parked co
 
 The home sends an idle detach for Antigravity only when the computer lists both `idle-let-go` and `workspace-resource-controls`.
 The work computer keeps its existing checks for an active conversation and its own background work.
-Before stopping the Antigravity program, it also checks for live children of the ACP process.
+Before stopping the Antigravity program, it checks that the program can reopen the conversation and that the ACP process has no live children.
 A computer without the new change keeps its existing session and pool rules.
