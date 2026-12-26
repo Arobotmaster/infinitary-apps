@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "personal-workspace-commit-no-detach",
+      "reason": "Internal git maintenance fix: personal workspace commits keep automatic git maintenance in the foreground so a detached maintenance process cannot race with subsequent workspace writes or test teardown; nothing a person using the app sees changes."
+    }
+  ]
+}

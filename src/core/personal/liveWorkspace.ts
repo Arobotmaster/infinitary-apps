@@ -6,6 +6,7 @@ import { cutText } from "@shared/textCut";
 import type { PanelSourceFile } from "../plugins/pluginLint";
 import { APP_GIT_IDENTITY, git } from "../workspace/git";
 import { PERSONAL_ENTRY_FILES } from "./compiler";
+import { PERSONAL_COMMIT_CONFIG } from "./workspace";
 
 /**
  * The personal workspace as a LIVE build site (talk-to-personalize Step 4,
@@ -364,6 +365,7 @@ export async function commitWorkspace(
   const { subject, body } = splitMessage(message);
   await git(workspaceDir, [
     ...APP_GIT_IDENTITY,
+    ...PERSONAL_COMMIT_CONFIG,
     "commit",
     "-m",
     subject,
