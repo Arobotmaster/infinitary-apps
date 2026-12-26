@@ -203425,37 +203425,37 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function settingsCustomGroupOffline() {
     switch (currentLanguage()) {
       case "ar":
-        return `بعض الاتصالات غير متاحة. وستبقى في المجموعة.`;
+        return `اتصال غير متاح`;
       case "cs":
-        return `Některá připojení nejsou dostupná. Zůstanou ve skupině.`;
+        return `Nedostupné připojení`;
       case "de":
-        return `Einige Verbindungen sind nicht verfügbar. Sie bleiben in der Gruppe.`;
+        return `Verbindung nicht verfügbar`;
       case "es":
-        return `Algunas conexiones no están disponibles. Permanecen en el grupo.`;
+        return `Conexión no disponible`;
       case "fr":
-        return `Certaines connexions sont indisponibles. Elles restent dans le groupe.`;
+        return `Connexion indisponible`;
       case "ja":
-        return `一部の接続は利用できません。グループには残ります。`;
+        return `利用できない接続`;
       case "ko":
-        return `일부 연결을 사용할 수 없습니다. 해당 연결은 그룹에 남습니다.`;
+        return `사용할 수 없는 연결`;
       case "pl":
-        return `Niektóre połączenia są niedostępne. Pozostaną w grupie.`;
+        return `Połączenie niedostępne`;
       case "pt-BR":
-        return `Algumas conexões estão indisponíveis. Elas permanecem no grupo.`;
+        return `Conexão indisponível`;
       case "ru":
-        return `Некоторые подключения недоступны. Они останутся в группе.`;
+        return `Подключение недоступно`;
       case "vi":
-        return `Một số kết nối không khả dụng. Các kết nối này vẫn ở trong nhóm.`;
+        return `Kết nối không khả dụng`;
       case "zh-Hans":
-        return `部分连接暂不可用，仍保留在分组中。`;
+        return `连接不可用`;
       case "zh-Hant":
-        return `部分連線目前無法使用，仍保留在群組中。`;
+        return `連線無法使用`;
       case "en-XA":
-        return `[Šöɱé çöññéçţîöñš áŕé ûñáṽáîļáƀļé. Ţĥéý šţáý îñ ţĥé ĝŕöûþ. ~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ûñáṽáîļáƀļé çöññéçţîöñ ~~~~~~~~]`;
       case "ar-XB":
-        return `‮Some connections are unavailable. They stay in the group.‬`;
+        return `‮Unavailable connection‬`;
     }
-    return `Some connections are unavailable. They stay in the group.`;
+    return `Unavailable connection`;
   }
   function settingsCustomGroupReasoningAt() {
     switch (currentLanguage()) {
