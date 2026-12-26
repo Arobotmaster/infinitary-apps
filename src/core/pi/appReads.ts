@@ -28,7 +28,7 @@ import { z } from "zod";
 import { seatWords } from "../axi/appToolWords";
 import type { CoreDispatch } from "../dispatcher";
 import { AUTOMATION_RULE_READ } from "../orchestrator/rulePointer";
-import { FIRSTMATE_GUIDES, type FirstmateGuideName, GUIDE_READ } from "../prompts/firstmateGuides";
+import { FIRSTMATE_GUIDES, firstmateGuideKey, GUIDE_READ } from "../prompts/firstmateGuides";
 import type { Runbooks } from "../runbooks/runbooks";
 import { LISTINGS_READ, listingSearchArgs, searchListings } from "./listingSearch";
 
@@ -301,9 +301,8 @@ export const APP_READS = {
     args: guideArgs,
     run: async (_dispatch, args, host) => {
       const { name } = guideArgs.parse(args);
-      const own = name.trim().toLowerCase();
-      if (Object.hasOwn(FIRSTMATE_GUIDES, own))
-        return { guide: own, text: seatWords(FIRSTMATE_GUIDES[own as FirstmateGuideName]) };
+      const own = firstmateGuideKey(name);
+      if (own) return { guide: own, text: seatWords(FIRSTMATE_GUIDES[own]) };
       if (!host.runbooks)
         throw new Error(
           `No guide "${name}". Guides: ${Object.keys(FIRSTMATE_GUIDES).join(", ")}; runbooks are not connected.`,

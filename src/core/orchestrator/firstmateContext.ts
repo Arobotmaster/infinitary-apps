@@ -394,12 +394,12 @@ export class FirstmateContext {
     );
     const rendered = this.delivery.render(parts.saved);
     const recovery = this.foldRecovery;
-    const guideRecovery = this.runbookReads.recovery(recovery ? FOLD_RECOVERY : "");
+    const guideRecovery = this.runbookReads.recovery(recovery ? seatWords(FOLD_RECOVERY) : "");
     const body = contextText({
       delivery: !rendered.complete
         ? DELIVERY_CHANGES
         : seatWords(this.delivery.compact ? DELIVERY_COMPACT : DELIVERY_COMPLETE),
-      ...(guideRecovery.words ? { recovery: seatWords(guideRecovery.words) } : {}),
+      ...(guideRecovery.words ? { recovery: guideRecovery.words } : {}),
       ...rendered.payload,
       ...parts.turn,
     });

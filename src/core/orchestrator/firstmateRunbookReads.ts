@@ -1,15 +1,18 @@
+import { firstmateGuideKey } from "../prompts/firstmateGuides";
+
 export class FirstmateRunbookReads {
-  private readonly guides = new Set<string>();
+  private readonly guides = new Map<string, string>();
   // A new conversation can follow a fold even after the recovery input was read.
   private lastFold: readonly string[] = [];
   private pending: readonly string[] = [];
 
-  read(id: string): void {
-    this.guides.add(id);
+  read(id: string, name: string): void {
+    // A built-in guide wins over a runbook id; the name that reached this read still opens it.
+    this.guides.set(id, firstmateGuideKey(id) ? JSON.stringify(name.trim()) : id);
   }
 
   folded(): void {
-    this.lastFold = [...this.guides];
+    this.lastFold = [...this.guides.values()];
     this.pending = this.lastFold;
   }
 

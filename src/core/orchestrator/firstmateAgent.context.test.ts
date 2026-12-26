@@ -32,6 +32,7 @@ import {
   SEQUENCES_SKILL_RELATIVE_PATH,
   sequencesSha,
 } from "../personal/sequencesSkill";
+import { Runbooks } from "../runbooks/runbooks";
 import { RESTART_RESUMED_WORDS } from "../tasks/recordActivity";
 import type { TaskSeed } from "../tasks/seedTask";
 import { DELIVERY_CHANGES, DELIVERY_COMPACT, DELIVERY_COMPLETE } from "./contextDelivery";
@@ -1205,7 +1206,10 @@ describe("INF-1712: a context carries what changed, and a fold's context brings 
   });
 
   it("reminds the first mate which runbook guides it read when it recovers from a summary (#1737)", async () => {
-    const fixture = setup({ runbooks: true });
+    const fixture = setup({
+      runbooks: (settings) =>
+        new Runbooks(join(__dirname, "../../../resources/runbooks"), settings),
+    });
     const { agent, session, specs } = fixture;
     expect((await turn(fixture, "How should we plan this change?")).recovery).toBeUndefined();
     const appState = toolsOf(specs).get("app_state");
@@ -1235,6 +1239,63 @@ describe("INF-1712: a context carries what changed, and a fold's context brings 
     session.sessionId = "fm-session-unrelated";
     await agent.rebind("third-account");
     expect((await turn(fixture, "A different question.")).recovery).toBeUndefined();
+  });
+
+  it("names the original runbook without rewriting command-like names after a summary (#1737)", async () => {
+    const personal = scratchDir("infinitary-import-runbooks-");
+    const checklist = "Import release checklist";
+    const contents = "Review the column mapping before approving the import.";
+    for (const [id, name, body] of [
+      ["plans", checklist, contents],
+      [
+        "personalize",
+        "Saved workspace preferences",
+        "Read the recorded layout before changing it.",
+      ],
+    ] as const) {
+      const folder = join(personal, id);
+      mkdirSync(folder);
+      writeFileSync(
+        join(folder, "runbook.json"),
+        JSON.stringify({
+          id,
+          name,
+          description: body,
+          author: "Import team",
+          version: "1.0.0",
+          firstmate: "guide.md",
+        }),
+      );
+      writeFileSync(join(folder, "guide.md"), body);
+    }
+    const fixture = setup({
+      appToolCommands: () => true,
+      runbooks: (settings) =>
+        new Runbooks(join(__dirname, "../../../resources/runbooks"), settings, () => [
+          join(personal, "plans"),
+          join(personal, "personalize"),
+        ]),
+    });
+    await turn(fixture, "What do I need to check before the import?");
+    const appCommand = fixture.specs[0]?.tools.find((tool) => tool.name === "app_command");
+    if (!appCommand) throw new Error("The first mate has no app_command tool.");
+    const readGuide = async (name: string) =>
+      (
+        await appCommand.run({
+          command: `infinitary-app-axi state --read firstmate.guide --args '${JSON.stringify({ name })}'`,
+        })
+      ).text;
+    expect(await readGuide(checklist)).toContain(contents);
+    expect(await readGuide("personalize")).toContain("Read the recorded layout");
+    fixture.session.emit({ type: "context_compacted" });
+
+    const { recovery } = await turn(fixture, "Which checks still apply?");
+    expect(recovery).toBe(
+      `${FOLD_RECOVERY} Runbook guides read before the summary: "Import release checklist", personalize. Read any that still apply.`,
+    );
+    const alias = typeof recovery === "string" ? recovery.match(/"([^"]+)"/)?.[1] : undefined;
+    if (!alias) throw new Error("The reminder has no name to reread.");
+    expect(await readGuide(alias)).toContain(contents);
   });
 
   it("steers the recovery into a turn a fold interrupts, and never redelivers it as the captain's words", async () => {

@@ -1298,7 +1298,7 @@ export class FirstmateAgent {
       decisions: this.decisions.unless(() => this.commandWaits.lateTurn() !== undefined),
       delivery: this.delivery,
       appDispatch: () => this.appDispatch,
-      noteRunbookGuideRead: (id) => this.context.runbookReads.read(id),
+      noteRunbookGuideRead: (id, name) => this.context.runbookReads.read(id, name),
       noteDelivery: (entry, under, answers, scope) =>
         this.noteDelivery(entry, under, answers, scope),
       holdsWords: (askId) => this.holdsWords(askId),

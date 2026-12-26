@@ -28,7 +28,7 @@ import { piToolsOf } from "../../src/core/pi/toolSpec";
 import type { ModelRuntime } from "../../src/core/pi/types";
 import type { CrewMachines } from "../../src/core/placed/crewMachines";
 import { ShellPreferencesService } from "../../src/core/preferences/shellPreferences";
-import { Runbooks } from "../../src/core/runbooks/runbooks";
+import type { Runbooks } from "../../src/core/runbooks/runbooks";
 import type {
   ModelSession,
   SessionBackend,
@@ -364,7 +364,7 @@ export function setup(
     piSeat?: (spec: SessionSpec) => Promise<ModelSession>;
     /** Which backends serve commands in place of tools; absent, none does. */
     appToolCommands?: ConstructorParameters<typeof FirstmateAgent>[0]["appToolCommands"];
-    runbooks?: boolean;
+    runbooks?: (settings: SettingsStore) => Runbooks;
     /** The home's captain-turn level, as its settings file names it; absent = medium. */
     captainThinking?: ConstructorParameters<typeof FirstmateAgent>[0]["captainThinking"];
     /** Where the seat records a typed cut-off on its account. */
@@ -487,9 +487,7 @@ export function setup(
       ...(options.computerVersions ? { computerVersions: options.computerVersions } : {}),
       inbox: new InboxStore(db),
       settings,
-      ...(options.runbooks
-        ? { runbooks: new Runbooks(join(__dirname, "../../resources/runbooks"), settings) }
-        : {}),
+      ...(options.runbooks ? { runbooks: options.runbooks(settings) } : {}),
       ...(options.appToolCommands ? { appToolCommands: options.appToolCommands } : {}),
       ...(options.captainThinking ? { captainThinking: options.captainThinking } : {}),
       onTurnSettled: (outcome) => {
