@@ -3,6 +3,8 @@ import { allowanceReaderCommandSchema } from "./allowanceReader";
 import { HERE } from "./deviceNames";
 import { formatNumber } from "./i18n/format.ts";
 
+export { CUSTOM_API_PROVIDER_PREFIX, isCustomApiProvider } from "./customApiProvider";
+
 export const CUSTOM_TOKEN_FAILURE = {
   message:
     "The token command failed. Renew your organization’s sign-in, or edit the command and save again.",
@@ -620,11 +622,6 @@ export const customApiAddressSchema = z.object({
   exceptionOffered: z.boolean().optional(),
 });
 export type CustomApiAddress = z.infer<typeof customApiAddressSchema>;
-export const CUSTOM_API_PROVIDER_PREFIX = "fm-custom-";
-export function isCustomApiProvider(provider: string): boolean {
-  return /^fm-custom-[a-f0-9]{16}$/.test(provider);
-}
-
 /**
  * The provider the usage report names for a custom model (docs/usage-report.md):
  * the name the person stated, else the company whose protocol the connection

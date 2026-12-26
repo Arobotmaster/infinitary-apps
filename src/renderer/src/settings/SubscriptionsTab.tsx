@@ -884,6 +884,9 @@ export function SubscriptionsTab() {
                 onFocused={() => setModelsFocus(null)}
                 onSaveRouting={saveRouting}
                 routingError={routingSave.error}
+                onEditCustomGroup={(edit) =>
+                  slotSave.save(() => window.infinitary.models.editCustomGroup(edit))
+                }
                 onSetSlotMembership={(key, slot, on) =>
                   slotSave.save(() => window.infinitary.models.setSlotMembership(key, slot, on))
                 }

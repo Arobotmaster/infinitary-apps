@@ -755,6 +755,10 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
             : invoke("inf:models:check", accountId),
         ),
       slots: () => readableRequest("inf:models:slots", () => invoke("inf:models:slots")),
+      editCustomGroup: (edit) =>
+        readableRequest("inf:models:custom-group:edit", () =>
+          invoke("inf:models:custom-group:edit", edit),
+        ),
       setSlotMembership: (key, slot, on) =>
         readableRequest("inf:models:slots:set", () =>
           invoke("inf:models:slots:set", key, slot, on),

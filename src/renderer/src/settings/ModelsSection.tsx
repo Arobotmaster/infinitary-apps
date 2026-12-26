@@ -3,12 +3,13 @@ import type { DecisionModelId, DecisionsSettings, DecisionsView } from "@shared/
 import type { DecisionUseRequest } from "@shared/decisionUses";
 import * as m from "@shared/i18n/messages.generated";
 import { levelWordInSentence } from "@shared/levelWords";
-import type { ModelSlotsView, ReasoningPick, Slot } from "@shared/modelSlots";
+import type { CustomModelGroupEdit, ModelSlotsView, ReasoningPick, Slot } from "@shared/modelSlots";
 import { SLOTS } from "@shared/modelSlots";
 import type { RoutingSettings } from "@shared/quota";
 import { allowanceProviderOf, restoredPins, servedModelKey } from "@shared/quota";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../design";
+import { CustomModelGroups } from "./CustomModelGroups";
 import { DecisionsGroup } from "./DecisionsGroup";
 import { LiveVoiceGroup } from "./LiveVoiceGroup";
 import { ModelLevels } from "./ModelLevels";
@@ -69,6 +70,7 @@ export function ModelsSection({
   onSaveRouting,
   routingError,
   onSetSlotMembership,
+  onEditCustomGroup,
   onSetReasoning,
   onSetSpeed,
   onResetSlots,
@@ -100,6 +102,7 @@ export function ModelsSection({
    * more than one. Resolves false when the write was refused.
    */
   onSetSlotMembership: (key: string, slot: Slot, on: boolean) => Promise<boolean>;
+  onEditCustomGroup?: (edit: CustomModelGroupEdit) => Promise<boolean>;
   onSetSpeed?: (key: string, speed: CrewSpeed) => Promise<boolean>;
   onSetReasoning?: (key: string, slot: Slot, value: ReasoningPick | null) => Promise<boolean>;
   onResetSlots: () => void;
@@ -111,7 +114,12 @@ export function ModelsSection({
   /** One use switched, after the consent dialog when it asks first. */
   onSetDecisionUse: (request: DecisionUseRequest) => void;
 }) {
-  const models = slots?.models ?? [];
+  const shared = slots?.customGroups?.models ?? [];
+  const grouped = new Set(shared.flatMap((model) => model.shared?.memberKeys ?? []));
+  const models = [
+    ...(slots?.models ?? []).filter((model) => !grouped.has(servedModelKey(model))),
+    ...shared,
+  ];
   const byName = slots?.byName ?? [];
   const [resetArmed, setResetArmed] = useState(false);
   /** Read from Live voice's own view, so Decisions' Gemini row speaks of the key Live voice shows. */
@@ -129,9 +137,8 @@ export function ModelsSection({
   ];
   const decisionsGeminiKept =
     decisions?.natives.some((native) => native.id === "gemini" && native.keyStored) ?? false;
-  // Live voice lists every provider even with nothing to place on the board; Decisions is not
-  // drawn then, so its error shows beside Live voice.
-  if (models.length === 0 && dormant.length === 0)
+  // Saved groups stay editable when none of their connections currently serves a model.
+  if (models.length === 0 && dormant.length === 0 && !slots?.customGroups?.groups.length)
     return (
       <>
         <LiveVoiceGroup accountsKey={accountsKey} decisionsGeminiKept={decisionsGeminiKept} />
@@ -166,7 +173,7 @@ export function ModelsSection({
   const notInUse = models.filter((model) => model.slots.length === 0).length;
   // In the order routing tries them: the first that can take the work wins.
   const alwaysUse = (routing?.pins ?? []).flatMap((pin) => {
-    const model = models.find((row) => servedModelKey(row) === servedModelKey(pin));
+    const model = slots?.models.find((row) => servedModelKey(row) === servedModelKey(pin));
     return model ? [model] : [];
   });
   const newCount = models.filter((model) => model.isNew).length;
@@ -262,12 +269,21 @@ export function ModelsSection({
             padding: "0 18px 16px",
           }}
         >
+          {slots?.customGroups && onEditCustomGroup && (
+            <CustomModelGroups view={slots.customGroups} onEdit={onEditCustomGroup} />
+          )}
           <ModelLevels
             models={models}
             byName={byName}
             alwaysUse={alwaysUse}
             isPinned={isPinned}
             onTogglePin={togglePin}
+            onEditCustomGroup={onEditCustomGroup}
+            groupProvider={(groupId, deviceId) =>
+              slots?.customGroups?.groups
+                .find((group) => group.id === groupId)
+                ?.members.find((member) => member.deviceId === deviceId)?.provider
+            }
             onSetSlotMembership={onSetSlotMembership}
             onSetReasoning={onSetReasoning}
             onSetSpeed={onSetSpeed}

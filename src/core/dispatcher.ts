@@ -1280,6 +1280,12 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       return services.slots.view();
     },
 
+    "inf:models:custom-group:edit": (edit) => {
+      services.slots.editCustomGroup(edit);
+      emit("inf:models:changed", { ok: true });
+      return services.slots.view();
+    },
+
     "inf:models:speed:set": (key, speed) => {
       services.slots.setSpeed(key, speed);
       emit("inf:models:changed", { ok: true });

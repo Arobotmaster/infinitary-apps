@@ -6481,6 +6481,21 @@ settingsCrewActionsDescription
 settingsCrewActionsFull		
 settingsCrewActionsFullDoes		
 settingsCrewActionsRunsAs	mode	
+settingsCustomGroupAdd		
+settingsCustomGroupComputer		
+settingsCustomGroupConnections		
+settingsCustomGroupEdit	name	
+settingsCustomGroupEnabled		
+settingsCustomGroupInherit		
+settingsCustomGroupLevel		
+settingsCustomGroupName		
+settingsCustomGroupNewLevels		
+settingsCustomGroupOffline		
+settingsCustomGroupReasoningAt		
+settingsCustomGroupRemove		
+settingsCustomGroupRemoveNote		
+settingsCustomGroupSaveFailed		
+settingsCustomGroups		
 settingsDecisionUseActionReviewDoes		
 settingsDecisionUseActionReviewName		
 settingsDecisionUseActionReviewReads		

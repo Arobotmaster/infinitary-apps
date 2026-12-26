@@ -6,6 +6,7 @@ import { modelDisplayName } from "@shared/modelDisplayName";
 import { isTrackedProvider, listedIds } from "@shared/modelListing";
 import {
   allStarterKeys,
+  type CustomModelGroupEdit,
   type ModelSlotsState,
   type ModelSlotsView,
   offeringKey,
@@ -29,6 +30,7 @@ import { levelDefaultReasoning } from "@shared/routingPolicy";
 import { isOfferedAntigravityModel } from "../antigravity/acpReading";
 import { openingReasoning } from "../session/session";
 import type { SettingsStore } from "../storage/settingsStore";
+import { applyCustomModelGroupEdit, CustomModelGroups } from "./customModelGroups";
 import type { PiModelRef, SlottedRef } from "./routingEngine";
 
 /**
@@ -100,6 +102,7 @@ export type AccountModels = {
   }[];
   /** The computer these models run on, when they are not this Mac's. */
   place?: string;
+  deviceId?: string;
 };
 
 /** One account's models as its last successful catalog read served them. */
@@ -224,14 +227,18 @@ export class ModelSlots {
    * are the person's own record, never a rung of the fallback: only models a
    * person placed take turns (INF-3782).
    */
-  routable(available: PiModelRef[]): {
+  routable(
+    available: PiModelRef[],
+    deviceId: string | null = null,
+  ): {
     models: SlottedRef[];
     note: string;
     placed?: true;
     /** What routing stands on: the person's placed models, or the fallback rung when none is available. */
     rung: RoutingRung;
   } {
-    const assigned = this.slottedOf(available);
+    available = this.availableOn(available, deviceId);
+    const assigned = this.slottedOf(available, deviceId);
     if (assigned.length > 0) {
       return {
         models: assigned,
@@ -351,14 +358,60 @@ export class ModelSlots {
    * computer serves it: the record, not a pool.
    */
   placements(): { ref: PiModelRef; slots: Slot[] }[] {
-    return Object.entries(this.read().assignments)
-      .filter(([, slots]) => slots.length > 0)
-      .map(([key, slots]) => ({ ref: parseOfferingKey(key), slots: [...slots] }));
+    const state = this.read();
+    const groups = new CustomModelGroups(state);
+    if (!state.customGroups?.length) {
+      return Object.entries(state.assignments)
+        .filter(([, slots]) => slots.length > 0)
+        .map(([key, slots]) => ({ ref: parseOfferingKey(key), slots: [...slots] }));
+    }
+    const placements = new Map<string, { ref: PiModelRef; slots: Slot[] }>();
+    for (const account of this.options.accounts()) {
+      for (const { provider, id } of account.models) {
+        const ref = { provider, id };
+        const key = offeringKey(ref);
+        const slots = groups.slotsOf(ref, account.deviceId ?? null);
+        if (slots.length)
+          placements.set(key, {
+            ref,
+            slots: [...new Set([...(placements.get(key)?.slots ?? []), ...slots])],
+          });
+      }
+    }
+    for (const [key, slots] of Object.entries(state.assignments)) {
+      const ref = parseOfferingKey(key);
+      if (
+        slots.length &&
+        !placements.has(key) &&
+        !groups.isGroupKey(key) &&
+        !groups.hasProvider(ref.provider)
+      )
+        placements.set(key, { ref, slots: [...slots] });
+    }
+    return [...placements.values()];
   }
 
   /** The slots one offering sits in, empty when it is off. */
-  slotsOf(ref: PiModelRef): Slot[] {
-    return this.read().assignments[offeringKey(ref)] ?? [];
+  slotsOf(ref: PiModelRef, deviceId: string | null = null): Slot[] {
+    return new CustomModelGroups(this.read()).slotsOf(ref, deviceId);
+  }
+
+  availableOn<T extends PiModelRef>(available: T[], deviceId: string | null): T[] {
+    const state = this.read();
+    if (!state.customGroups?.length) return available;
+    const groups = new CustomModelGroups(state);
+    return available.filter((model) => groups.on(model, deviceId).policy?.enabled !== false);
+  }
+
+  editCustomGroup(edit: CustomModelGroupEdit): void {
+    const state = structuredClone(this.read());
+    applyCustomModelGroupEdit(
+      state,
+      this.options.accounts(),
+      edit,
+      this.options.reasoningCapabilities,
+    );
+    this.write(state);
   }
 
   /**
@@ -369,19 +422,26 @@ export class ModelSlots {
    * computer's pool, since the model may be served only elsewhere.
    */
   namedOfferings(model: string): string[] {
-    const { assignments, seen } = this.read();
-    const known = new Set([...Object.keys(assignments), ...seen]);
+    const state = this.read();
+    const groups = new CustomModelGroups(state);
+    const known = new Set(
+      [...Object.keys(state.assignments), ...state.seen].filter((key) => !groups.isGroupKey(key)),
+    );
+    if (state.customGroups?.length) {
+      for (const { ref } of this.placements()) known.add(offeringKey(ref));
+    }
     if (known.has(model)) return [model];
     return [...known].filter((key) => parseOfferingKey(key).id === model);
   }
 
   /** Every slot the captain placed a named model at (`namedOfferings`); an Off offering adds none. */
   namedSlots(model: string): Slot[] {
-    const { assignments } = this.read();
-    const slots = this.namedOfferings(model).flatMap((key) =>
-      Object.hasOwn(assignments, key) ? (assignments[key] ?? []) : [],
-    );
-    return [...new Set(slots)];
+    const named = new Set(this.namedOfferings(model));
+    return [
+      ...new Set(
+        this.placements().flatMap(({ ref, slots }) => (named.has(offeringKey(ref)) ? slots : [])),
+      ),
+    ];
   }
 
   /**
@@ -441,8 +501,14 @@ export class ModelSlots {
   }
 
   /** A provider/model's choice for the tier actually served, not the requested tier. */
-  reasoningChoice(ref: PiModelRef, slot: Slot): ReasoningChoice | undefined {
-    return this.read().reasoning?.[offeringKey(ref)]?.[slot];
+  reasoningChoice(
+    ref: PiModelRef,
+    slot: Slot,
+    deviceId: string | null = null,
+  ): ReasoningChoice | undefined {
+    const state = this.read();
+    const { key, policy } = new CustomModelGroups(state).on(ref, deviceId);
+    return policy?.reasoning?.[slot] ?? state.reasoning?.[key]?.[slot];
   }
 
   /** Whether this computer's account's own list names Persistent for the model now. */
@@ -451,10 +517,14 @@ export class ModelSlots {
   }
 
   /** Whether that choice is Persistent: Max with its Persistent mark (docs/model-lists.md, "Persistent"). */
-  persistentChoice(ref: PiModelRef, slot: Slot): boolean {
+  persistentChoice(ref: PiModelRef, slot: Slot, deviceId: string | null = null): boolean {
     const state = this.read();
-    const key = offeringKey(ref);
-    return state.reasoning?.[key]?.[slot] === "max" && isPersistent(state, key, slot);
+    const { key, policy } = new CustomModelGroups(state).on(ref, deviceId);
+    return (
+      policy?.reasoning?.[slot] === undefined &&
+      state.reasoning?.[key]?.[slot] === "max" &&
+      isPersistent(state, key, slot)
+    );
   }
 
   /**
@@ -498,7 +568,8 @@ export class ModelSlots {
    * version that knows no Persistent reads Max.
    */
   setReasoning(key: string, slot: Slot, pick: ReasoningPick | null): void {
-    const model = [...this.view().models, ...this.view().byName].find(
+    const view = this.view();
+    const model = [...view.models, ...view.byName, ...(view.customGroups?.models ?? [])].find(
       (row) => offeringKey(row) === key,
     );
     if (!model) throw new Error("This model is not available. Reopen Settings to try again.");
@@ -549,12 +620,21 @@ export class ModelSlots {
    */
   reset(providerId?: string): void {
     const state = this.read();
+    const groups = new CustomModelGroups(state);
     for (const key of this.offeredKeys()) {
       const { provider, id } = parseOfferingKey(key);
       if (providerId && provider !== providerId) continue;
+      if (!providerId && groups.hasProvider(provider)) continue;
       const seed = starterSlots(provider, id);
       if (seed.length > 0) state.assignments[key] = [...seed];
       else delete state.assignments[key];
+    }
+    if (!providerId) {
+      for (const group of state.customGroups ?? []) {
+        group.policies = group.policies.flatMap(({ slot: _, ...policy }) =>
+          policy.enabled === false || policy.reasoning ? [policy] : [],
+        );
+      }
     }
     this.write(state);
   }
@@ -572,6 +652,7 @@ export class ModelSlots {
     const listed = this.listedKeysOf(accounts, state);
     const speedsOf = this.options.speeds?.();
     const byKey = new Map<string, SlotModelView>();
+    const groups = new CustomModelGroups(state);
     // The newest served speed per offering, across every account that served it.
     const servedAt = new Map<string, number>();
     for (const account of accounts) {
@@ -615,9 +696,11 @@ export class ModelSlots {
           own && persistent && own.levels.includes("max")
             ? { ...own, persistent: true as const }
             : own;
-        const choices = state.reasoning?.[key];
+        const deviceId = account.deviceId ?? null;
+        const policy = groups.on(model, deviceId);
+        const choices = { ...state.reasoning?.[policy.key], ...policy.policy?.reasoning };
         const reasoning =
-          capabilities || choices
+          capabilities || Object.keys(choices).length
             ? Object.fromEntries(
                 SLOTS.map((slot) => {
                   const chosen = choices?.[slot];
@@ -625,7 +708,10 @@ export class ModelSlots {
                   const effective = capabilities
                     ? effectiveReasoning(capabilities, requested)
                     : undefined;
-                  const marked = chosen === "max" && isPersistent(state, key, slot);
+                  const marked =
+                    chosen === "max" &&
+                    policy.policy?.reasoning?.[slot] === undefined &&
+                    isPersistent(state, policy.key, slot);
                   return [
                     slot,
                     {
@@ -653,7 +739,7 @@ export class ModelSlots {
             : (catalogEntry(model.provider)?.name ?? model.provider),
           id: model.id,
           label: rowLabel(model, row?.label),
-          slots: state.assignments[key] ?? [],
+          slots: groups.slotsOf(model, deviceId),
           ...(offer
             ? {
                 speed: state.speed?.[key] ?? "standard",
@@ -669,10 +755,24 @@ export class ModelSlots {
       }
     }
     const rows = sortModelRows([...byKey.values()]);
+    const customGroups = groups.sharedViews(accounts, byKey, (key, capabilities) => {
+      const choices = state.reasoning?.[key];
+      if (!choices && !capabilities) return undefined;
+      return Object.fromEntries(
+        SLOTS.map((slot) => {
+          const chosen = choices?.[slot];
+          const persistent = chosen === "max" && isPersistent(state, key, slot);
+          return [slot, { chosen, ...(persistent ? { persistent: true } : {}) }];
+        }),
+      );
+    });
     return {
       models: rows.filter((row) => listed.has(offeringKey(row))),
       byName: rows.filter((row) => !listed.has(offeringKey(row))),
-      usingDefaults: this.assignedInPool().size === 0,
+      usingDefaults: !accounts.some((account) =>
+        account.models.some((model) => groups.slotsOf(model, account.deviceId ?? null).length > 0),
+      ),
+      ...(customGroups.connections.length || customGroups.groups.length ? { customGroups } : {}),
     };
   }
 
@@ -737,28 +837,21 @@ export class ModelSlots {
   }
 
   /** One row per membership - an offering in two slots returns two rows. */
-  private slottedOf(available: PiModelRef[]): SlottedRef[] {
-    const state = this.read();
-    return available.flatMap((model) => {
-      const slots = state.assignments[offeringKey(model)] ?? [];
-      return slots.map((slot) => ({ ...model, slot }));
-    });
-  }
-
-  private assignedInPool(): Set<string> {
-    const state = this.read();
-    const offered = this.offeredKeys();
-    const keys = new Set<string>();
-    for (const [key, slots] of Object.entries(state.assignments)) {
-      if (slots.length > 0 && offered.has(key)) keys.add(key);
-    }
-    return keys;
+  private slottedOf(available: PiModelRef[], deviceId: string | null): SlottedRef[] {
+    const groups = new CustomModelGroups(this.read());
+    return available.flatMap((model) =>
+      groups.slotsOf(model, deviceId).map((slot) => ({ ...model, slot })),
+    );
   }
 
   private offeredKeys(): Set<string> {
     const keys = new Set<string>();
+    const groups = new CustomModelGroups(this.read());
     for (const account of this.options.accounts()) {
-      for (const model of account.models) keys.add(offeringKey(model));
+      for (const model of account.models) {
+        keys.add(offeringKey(model));
+        keys.add(groups.on(model, account.deviceId ?? null).key);
+      }
     }
     return keys;
   }

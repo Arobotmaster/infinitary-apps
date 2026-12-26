@@ -359,6 +359,10 @@ Mit diesem Schlüssel prüft er das erste Modell, das der Computer deines ersten
 Spätere Änderungen an der Verbindung folgen ihr dorthin.
 Siehe [Deine anderen Computer](/de/your-other-computers/).
 
+Um Modellstufen zu teilen, öffne **Einstellungen → Intelligenz → Modelle → Gruppen für eigene APIs**. Füge eine Gruppe hinzu und wähle pro Computer eine vorhandene Verbindung.
+Modelle mit derselben ID teilen sich einen Eintrag. Lege dort die Stufen und den Denkaufwand für die Gruppe fest. Unter **Computer** kannst du ein Modell auf einem Computer ausschalten oder dort eine andere Stufe oder einen anderen Denkaufwand wählen.
+Jede Verbindung behält ihre eigene Adresse, ihren Schlüssel, ihre Prüfungen und ihre Nutzung. Gemeinsame Stufen sind anfangs leer. Außerhalb der Gruppe gelten wieder die vorherigen Stufen einer Verbindung.
+
 ## Nutzung {#usage}
 
 Einstellungen → **Nutzung** zeigt, wie viel dein erster Offizier und deine Crew über alle Projekte hinweg genutzt haben.

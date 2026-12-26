@@ -203106,6 +203106,532 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Your crew runs under ${mode}, the nearest mode your organization allows.`;
   }
+  function settingsCustomGroupAdd() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إضافة مجموعة`;
+      case "cs":
+        return `Přidat skupinu`;
+      case "de":
+        return `Gruppe hinzufügen`;
+      case "es":
+        return `Añadir grupo`;
+      case "fr":
+        return `Ajouter un groupe`;
+      case "ja":
+        return `グループを追加`;
+      case "ko":
+        return `그룹 추가`;
+      case "pl":
+        return `Dodaj grupę`;
+      case "pt-BR":
+        return `Adicionar grupo`;
+      case "ru":
+        return `Добавить группу`;
+      case "vi":
+        return `Thêm nhóm`;
+      case "zh-Hans":
+        return `添加分组`;
+      case "zh-Hant":
+        return `新增群組`;
+      case "en-XA":
+        return `[Åðð ĝŕöûþ ~~~]`;
+      case "ar-XB":
+        return `‮Add group‬`;
+    }
+    return `Add group`;
+  }
+  function settingsCustomGroupComputer() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الكمبيوتر`;
+      case "cs":
+        return `Počítač`;
+      case "de":
+        return `Computer`;
+      case "es":
+        return `Equipo`;
+      case "fr":
+        return `Ordinateur`;
+      case "ja":
+        return `コンピュータ`;
+      case "ko":
+        return `컴퓨터`;
+      case "pl":
+        return `Komputer`;
+      case "pt-BR":
+        return `Computador`;
+      case "ru":
+        return `Компьютер`;
+      case "vi":
+        return `Máy tính`;
+      case "zh-Hans":
+        return `电脑`;
+      case "zh-Hant":
+        return `電腦`;
+      case "en-XA":
+        return `[Çöɱþûţéŕ ~~~]`;
+      case "ar-XB":
+        return `‮Computer‬`;
+    }
+    return `Computer`;
+  }
+  function settingsCustomGroupConnections() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `اختر اتصالًا واحدًا لكل كمبيوتر`;
+      case "cs":
+        return `Vyberte jedno připojení na počítač`;
+      case "de":
+        return `Wähle eine Verbindung pro Computer`;
+      case "es":
+        return `Elige una conexión por equipo`;
+      case "fr":
+        return `Choisissez une connexion par ordinateur`;
+      case "ja":
+        return `コンピュータごとに接続を1つ選択`;
+      case "ko":
+        return `컴퓨터마다 연결 하나를 선택하세요`;
+      case "pl":
+        return `Wybierz jedno połączenie na komputer`;
+      case "pt-BR":
+        return `Escolha uma conexão por computador`;
+      case "ru":
+        return `Выберите по одному подключению на компьютер`;
+      case "vi":
+        return `Chọn một kết nối cho mỗi máy tính`;
+      case "zh-Hans":
+        return `每台电脑选择一个连接`;
+      case "zh-Hant":
+        return `每台電腦選擇一個連線`;
+      case "en-XA":
+        return `[Çĥööšé öñé çöññéçţîöñ þéŕ çöɱþûţéŕ ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Choose one connection per computer‬`;
+    }
+    return `Choose one connection per computer`;
+  }
+  function settingsCustomGroupEdit(input2) {
+    const name = input2.name;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعديل ${name}`;
+      case "cs":
+        return `Upravit ${name}`;
+      case "de":
+        return `${name} bearbeiten`;
+      case "es":
+        return `Editar ${name}`;
+      case "fr":
+        return `Modifier ${name}`;
+      case "ja":
+        return `${name}を編集`;
+      case "ko":
+        return `${name} 편집`;
+      case "pl":
+        return `Edytuj ${name}`;
+      case "pt-BR":
+        return `Editar ${name}`;
+      case "ru":
+        return `Изменить ${name}`;
+      case "vi":
+        return `Sửa ${name}`;
+      case "zh-Hans":
+        return `编辑${name}`;
+      case "zh-Hant":
+        return `編輯${name}`;
+      case "en-XA":
+        return `[Éðîţ ${name} ~~]`;
+      case "ar-XB":
+        return `‮Edit ‬${name}`;
+    }
+    return `Edit ${name}`;
+  }
+  function settingsCustomGroupEnabled() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `السماح بهذا النموذج`;
+      case "cs":
+        return `Povolit tento model`;
+      case "de":
+        return `Dieses Modell zulassen`;
+      case "es":
+        return `Permitir este modelo`;
+      case "fr":
+        return `Autoriser ce modèle`;
+      case "ja":
+        return `このモデルを許可`;
+      case "ko":
+        return `이 모델 허용`;
+      case "pl":
+        return `Zezwól na ten model`;
+      case "pt-BR":
+        return `Permitir este modelo`;
+      case "ru":
+        return `Разрешить эту модель`;
+      case "vi":
+        return `Cho phép mô hình này`;
+      case "zh-Hans":
+        return `允许使用该模型`;
+      case "zh-Hant":
+        return `允許使用此模型`;
+      case "en-XA":
+        return `[Åļļöŵ ţĥîš ɱöðéļ ~~~~~~]`;
+      case "ar-XB":
+        return `‮Allow this model‬`;
+    }
+    return `Allow this model`;
+  }
+  function settingsCustomGroupInherit() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `استخدام الإعداد الافتراضي للمجموعة`;
+      case "cs":
+        return `Použít výchozí nastavení skupiny`;
+      case "de":
+        return `Gruppenstandard verwenden`;
+      case "es":
+        return `Usar el valor del grupo`;
+      case "fr":
+        return `Utiliser le réglage du groupe`;
+      case "ja":
+        return `グループの既定値を使用`;
+      case "ko":
+        return `그룹 기본값 사용`;
+      case "pl":
+        return `Użyj ustawienia grupy`;
+      case "pt-BR":
+        return `Usar o padrão do grupo`;
+      case "ru":
+        return `Использовать настройку группы`;
+      case "vi":
+        return `Dùng mặc định của nhóm`;
+      case "zh-Hans":
+        return `使用分组默认值`;
+      case "zh-Hant":
+        return `使用群組預設值`;
+      case "en-XA":
+        return `[Ûšé ĝŕöûþ ðéƒáûļţ ~~~~~~]`;
+      case "ar-XB":
+        return `‮Use group default‬`;
+    }
+    return `Use group default`;
+  }
+  function settingsCustomGroupLevel() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تجاوز المستوى`;
+      case "cs":
+        return `Vlastní úroveň`;
+      case "de":
+        return `Abweichende Stufe`;
+      case "es":
+        return `Nivel alternativo`;
+      case "fr":
+        return `Niveau propre à cet ordinateur`;
+      case "ja":
+        return `レベルの上書き`;
+      case "ko":
+        return `수준 재정의`;
+      case "pl":
+        return `Poziom dla tego komputera`;
+      case "pt-BR":
+        return `Nível alternativo`;
+      case "ru":
+        return `Уровень для компьютера`;
+      case "vi":
+        return `Cấp độ riêng`;
+      case "zh-Hans":
+        return `覆盖分档`;
+      case "zh-Hant":
+        return `覆寫分級`;
+      case "en-XA":
+        return `[Ļéṽéļ öṽéŕŕîðé ~~~~~]`;
+      case "ar-XB":
+        return `‮Level override‬`;
+    }
+    return `Level override`;
+  }
+  function settingsCustomGroupName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `اسم المجموعة`;
+      case "cs":
+        return `Název skupiny`;
+      case "de":
+        return `Gruppenname`;
+      case "es":
+        return `Nombre del grupo`;
+      case "fr":
+        return `Nom du groupe`;
+      case "ja":
+        return `グループ名`;
+      case "ko":
+        return `그룹 이름`;
+      case "pl":
+        return `Nazwa grupy`;
+      case "pt-BR":
+        return `Nome do grupo`;
+      case "ru":
+        return `Название группы`;
+      case "vi":
+        return `Tên nhóm`;
+      case "zh-Hans":
+        return `分组名称`;
+      case "zh-Hant":
+        return `群組名稱`;
+      case "en-XA":
+        return `[Ĝŕöûþ ñáɱé ~~~~]`;
+      case "ar-XB":
+        return `‮Group name‬`;
+    }
+    return `Group name`;
+  }
+  function settingsCustomGroupNewLevels() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تبدأ المستويات المشتركة فارغة. تعود المستويات السابقة عند إخراج اتصال من المجموعة.`;
+      case "cs":
+        return `Sdílené úrovně jsou zpočátku prázdné. Po odebrání připojení ze skupiny se obnoví jeho původní úrovně.`;
+      case "de":
+        return `Gemeinsame Stufen sind anfangs leer. Außerhalb der Gruppe gelten wieder die vorherigen Stufen der Verbindung.`;
+      case "es":
+        return `Los niveles compartidos empiezan vacíos. Al sacar una conexión del grupo, recupera sus niveles anteriores.`;
+      case "fr":
+        return `Les niveaux partagés sont initialement vides. Une connexion retrouve ses niveaux précédents en quittant le groupe.`;
+      case "ja":
+        return `共有レベルは最初は未設定です。接続をグループから外すと以前のレベルに戻ります。`;
+      case "ko":
+        return `공유 수준은 처음에 비어 있습니다. 연결을 그룹에서 빼면 이전 수준으로 돌아갑니다.`;
+      case "pl":
+        return `Wspólne poziomy są początkowo puste. Po usunięciu połączenia z grupy wrócą jego poprzednie poziomy.`;
+      case "pt-BR":
+        return `Os níveis compartilhados começam vazios. Ao sair do grupo, a conexão recupera os níveis anteriores.`;
+      case "ru":
+        return `Сначала общие уровни не заданы. При выходе из группы подключение вернётся к прежним уровням.`;
+      case "vi":
+        return `Ban đầu nhóm chưa có cấp độ chung. Kết nối dùng lại cấp độ cũ khi rời nhóm.`;
+      case "zh-Hans":
+        return `共享分档起初为空。连接退出分组后恢复原分档。`;
+      case "zh-Hant":
+        return `共用分級起初為空。連線退出群組後會恢復原本的分級。`;
+      case "en-XA":
+        return `[Šĥáŕéð ļéṽéļš šţáŕţ éɱþţý. Þŕéṽîöûš ļéṽéļš ŕéţûŕñ ŵĥéñ ýöû ûñĝŕöûþ á çöññéçţîöñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Shared levels start empty. Previous levels return when you ungroup a connection.‬`;
+    }
+    return `Shared levels start empty. Previous levels return when you ungroup a connection.`;
+  }
+  function settingsCustomGroupOffline() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `بعض الاتصالات غير متاحة. وستبقى في المجموعة.`;
+      case "cs":
+        return `Některá připojení nejsou dostupná. Zůstanou ve skupině.`;
+      case "de":
+        return `Einige Verbindungen sind nicht verfügbar. Sie bleiben in der Gruppe.`;
+      case "es":
+        return `Algunas conexiones no están disponibles. Permanecen en el grupo.`;
+      case "fr":
+        return `Certaines connexions sont indisponibles. Elles restent dans le groupe.`;
+      case "ja":
+        return `一部の接続は利用できません。グループには残ります。`;
+      case "ko":
+        return `일부 연결을 사용할 수 없습니다. 해당 연결은 그룹에 남습니다.`;
+      case "pl":
+        return `Niektóre połączenia są niedostępne. Pozostaną w grupie.`;
+      case "pt-BR":
+        return `Algumas conexões estão indisponíveis. Elas permanecem no grupo.`;
+      case "ru":
+        return `Некоторые подключения недоступны. Они останутся в группе.`;
+      case "vi":
+        return `Một số kết nối không khả dụng. Các kết nối này vẫn ở trong nhóm.`;
+      case "zh-Hans":
+        return `部分连接暂不可用，仍保留在分组中。`;
+      case "zh-Hant":
+        return `部分連線目前無法使用，仍保留在群組中。`;
+      case "en-XA":
+        return `[Šöɱé çöññéçţîöñš áŕé ûñáṽáîļáƀļé. Ţĥéý šţáý îñ ţĥé ĝŕöûþ. ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Some connections are unavailable. They stay in the group.‬`;
+    }
+    return `Some connections are unavailable. They stay in the group.`;
+  }
+  function settingsCustomGroupReasoningAt() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ينطبق الاستدلال على المستوى`;
+      case "cs":
+        return `Uvažování pro úroveň`;
+      case "de":
+        return `Denkaufwand für die Stufe`;
+      case "es":
+        return `Razonamiento para el nivel`;
+      case "fr":
+        return `Raisonnement pour le niveau`;
+      case "ja":
+        return `推論を設定するレベル`;
+      case "ko":
+        return `추론을 적용할 수준`;
+      case "pl":
+        return `Rozumowanie dla poziomu`;
+      case "pt-BR":
+        return `Raciocínio para o nível`;
+      case "ru":
+        return `Рассуждение для уровня`;
+      case "vi":
+        return `Áp dụng suy luận cho cấp độ`;
+      case "zh-Hans":
+        return `推理设置适用的分档`;
+      case "zh-Hant":
+        return `套用推理設定的分級`;
+      case "en-XA":
+        return `[Ŕéášöñîñĝ ļéṽéļ áþþļîéš ţö ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Reasoning level applies to‬`;
+    }
+    return `Reasoning level applies to`;
+  }
+  function settingsCustomGroupRemove() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إلغاء التجميع`;
+      case "cs":
+        return `Zrušit seskupení`;
+      case "de":
+        return `Gruppierung aufheben`;
+      case "es":
+        return `Desagrupar`;
+      case "fr":
+        return `Dissocier`;
+      case "ja":
+        return `グループを解除`;
+      case "ko":
+        return `그룹 해제`;
+      case "pl":
+        return `Rozgrupuj`;
+      case "pt-BR":
+        return `Desagrupar`;
+      case "ru":
+        return `Разгруппировать`;
+      case "vi":
+        return `Bỏ nhóm`;
+      case "zh-Hans":
+        return `解散分组`;
+      case "zh-Hant":
+        return `解散群組`;
+      case "en-XA":
+        return `[Ûñĝŕöûþ ~~~]`;
+      case "ar-XB":
+        return `‮Ungroup‬`;
+    }
+    return `Ungroup`;
+  }
+  function settingsCustomGroupRemoveNote() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يؤدي هذا إلى إزالة المستويات المشتركة والتجاوزات الخاصة بالكمبيوتر. ويعود كل اتصال إلى مستوياته السابقة.`;
+      case "cs":
+        return `Tím odeberete sdílené úrovně a výjimky pro počítače. Každé připojení se vrátí ke svým původním úrovním.`;
+      case "de":
+        return `Gemeinsame Stufen und Einstellungen pro Computer werden entfernt. Für jede Verbindung gelten wieder ihre vorherigen Stufen.`;
+      case "es":
+        return `Se eliminan los niveles compartidos y los ajustes por equipo. Cada conexión recupera sus niveles anteriores.`;
+      case "fr":
+        return `Les niveaux partagés et les réglages par ordinateur sont supprimés. Chaque connexion retrouve ses niveaux précédents.`;
+      case "ja":
+        return `共有レベルとコンピュータ別の設定が削除されます。各接続は以前のレベルに戻ります。`;
+      case "ko":
+        return `공유 수준과 컴퓨터별 재정의가 삭제됩니다. 각 연결은 이전 수준으로 돌아갑니다.`;
+      case "pl":
+        return `Usuwa wspólne poziomy i ustawienia poszczególnych komputerów. Każde połączenie wraca do poprzednich poziomów.`;
+      case "pt-BR":
+        return `Isso remove os níveis compartilhados e os ajustes por computador. Cada conexão recupera os níveis anteriores.`;
+      case "ru":
+        return `Общие уровни и настройки отдельных компьютеров будут удалены. Каждое подключение вернётся к прежним уровням.`;
+      case "vi":
+        return `Thao tác này xóa cấp độ chung và tùy chỉnh theo máy tính. Mỗi kết nối dùng lại cấp độ cũ.`;
+      case "zh-Hans":
+        return `这会移除共享分档和按电脑设置的覆盖项。每个连接恢复原分档。`;
+      case "zh-Hant":
+        return `這會移除共用分級和各電腦的覆寫設定。每個連線會恢復原本的分級。`;
+      case "en-XA":
+        return `[Ţĥîš ŕéɱöṽéš šĥáŕéð ļéṽéļš áñð çöɱþûţéŕ öṽéŕŕîðéš. Éáçĥ çöññéçţîöñ ŕéţûŕñš ţö îţš þŕéṽîöûš ļéṽéļš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This removes shared levels and computer overrides. Each connection returns to its previous levels.‬`;
+    }
+    return `This removes shared levels and computer overrides. Each connection returns to its previous levels.`;
+  }
+  function settingsCustomGroupSaveFailed() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذّر حفظ مجموعة النماذج. حاول مرة أخرى.`;
+      case "cs":
+        return `Skupinu modelů se nepodařilo uložit. Zkuste to znovu.`;
+      case "de":
+        return `Die Modellgruppe konnte nicht gespeichert werden. Versuch es erneut.`;
+      case "es":
+        return `No se pudo guardar el grupo de modelos. Inténtalo de nuevo.`;
+      case "fr":
+        return `Impossible d’enregistrer le groupe de modèles. Réessayez.`;
+      case "ja":
+        return `モデルグループを保存できませんでした。もう一度お試しください。`;
+      case "ko":
+        return `모델 그룹을 저장하지 못했습니다. 다시 시도하세요.`;
+      case "pl":
+        return `Nie udało się zapisać grupy modeli. Spróbuj ponownie.`;
+      case "pt-BR":
+        return `Não foi possível salvar o grupo de modelos. Tente novamente.`;
+      case "ru":
+        return `Не удалось сохранить группу моделей. Повторите попытку.`;
+      case "vi":
+        return `Không thể lưu nhóm mô hình. Hãy thử lại.`;
+      case "zh-Hans":
+        return `无法保存模型分组，请重试。`;
+      case "zh-Hant":
+        return `無法儲存模型群組，請再試一次。`;
+      case "en-XA":
+        return `[Çöûļð ñöţ šáṽé ţĥîš ɱöðéļ ĝŕöûþ. Þļéášé ţŕý áĝáîñ. ~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Could not save this model group. Please try again.‬`;
+    }
+    return `Could not save this model group. Please try again.`;
+  }
+  function settingsCustomGroups() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مجموعات واجهات API المخصصة`;
+      case "cs":
+        return `Skupiny vlastních API`;
+      case "de":
+        return `Gruppen für eigene APIs`;
+      case "es":
+        return `Grupos de API personalizadas`;
+      case "fr":
+        return `Groupes d’API personnalisées`;
+      case "ja":
+        return `カスタム API グループ`;
+      case "ko":
+        return `사용자 지정 API 그룹`;
+      case "pl":
+        return `Grupy niestandardowych API`;
+      case "pt-BR":
+        return `Grupos de APIs personalizadas`;
+      case "ru":
+        return `Группы пользовательских API`;
+      case "vi":
+        return `Nhóm API tùy chỉnh`;
+      case "zh-Hans":
+        return `自定义 API 分组`;
+      case "zh-Hant":
+        return `自訂 API 群組`;
+      case "en-XA":
+        return `[Çûšţöɱ ÅÞÎ ĝŕöûþš ~~~~~~]`;
+      case "ar-XB":
+        return `‮Custom API groups‬`;
+    }
+    return `Custom API groups`;
+  }
   function settingsDecisionUseActionReviewDoes() {
     switch (currentLanguage()) {
       case "ar":
@@ -348599,6 +349125,21 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsCrewActionsFull,
     settingsCrewActionsFullDoes,
     settingsCrewActionsRunsAs,
+    settingsCustomGroupAdd,
+    settingsCustomGroupComputer,
+    settingsCustomGroupConnections,
+    settingsCustomGroupEdit,
+    settingsCustomGroupEnabled,
+    settingsCustomGroupInherit,
+    settingsCustomGroupLevel,
+    settingsCustomGroupName,
+    settingsCustomGroupNewLevels,
+    settingsCustomGroupOffline,
+    settingsCustomGroupReasoningAt,
+    settingsCustomGroupRemove,
+    settingsCustomGroupRemoveNote,
+    settingsCustomGroupSaveFailed,
+    settingsCustomGroups,
     settingsDecisionUseActionReviewDoes,
     settingsDecisionUseActionReviewName,
     settingsDecisionUseActionReviewReads,
@@ -357345,6 +357886,21 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsCrewActionsFull": [],
     "settingsCrewActionsFullDoes": [],
     "settingsCrewActionsRunsAs": ["mode"],
+    "settingsCustomGroupAdd": [],
+    "settingsCustomGroupComputer": [],
+    "settingsCustomGroupConnections": [],
+    "settingsCustomGroupEdit": ["name"],
+    "settingsCustomGroupEnabled": [],
+    "settingsCustomGroupInherit": [],
+    "settingsCustomGroupLevel": [],
+    "settingsCustomGroupName": [],
+    "settingsCustomGroupNewLevels": [],
+    "settingsCustomGroupOffline": [],
+    "settingsCustomGroupReasoningAt": [],
+    "settingsCustomGroupRemove": [],
+    "settingsCustomGroupRemoveNote": [],
+    "settingsCustomGroupSaveFailed": [],
+    "settingsCustomGroups": [],
     "settingsDecisionUseActionReviewDoes": [],
     "settingsDecisionUseActionReviewName": [],
     "settingsDecisionUseActionReviewReads": [],
@@ -378351,6 +378907,7 @@ ${startersHtml()}`;
   lastRoundSchema.extend({
     previous: lastRoundSchema.nullable().optional()
   });
+  const customApiProviderPattern = /^fm-custom-[a-f0-9]{16}$/;
   const slotSchema = _enum(["premium", "high", "medium", "low"]);
   const slotMembershipSchema = union([slotSchema, array(slotSchema)]).transform((value) => Array.isArray(value) ? value : [value]);
   const reasoningChoiceSchema = _enum(["low", "medium", "high", "xhigh", "max"]);
@@ -378369,8 +378926,61 @@ ${startersHtml()}`;
     string(),
     partialRecord(slotSchema, reasoningChoiceSchema)
   );
+  const groupIdSchema = uuid();
+  const groupNameSchema = string().trim().min(1).max(80);
+  const groupDeviceSchema = string().min(1).nullable();
+  const customGroupMemberSchema = strictObject({
+    deviceId: groupDeviceSchema,
+    provider: string().regex(customApiProviderPattern)
+  });
+  const customGroupPolicySchema = object({
+    deviceId: groupDeviceSchema,
+    model: string().min(1),
+    enabled: literal(false).optional(),
+    slot: slotSchema.optional(),
+    reasoning: partialRecord(slotSchema, reasoningChoiceSchema).optional()
+  });
+  const customModelGroupSchema = object({
+    id: groupIdSchema,
+    name: groupNameSchema,
+    members: array(customGroupMemberSchema).min(2),
+    policies: array(customGroupPolicySchema)
+  });
+  discriminatedUnion("kind", [
+    strictObject({
+      kind: literal("save"),
+      id: groupIdSchema.optional(),
+      name: groupNameSchema,
+      members: array(customGroupMemberSchema).min(2).max(64)
+    }),
+    strictObject({ kind: literal("remove"), id: groupIdSchema }),
+    strictObject({
+      kind: literal("computer"),
+      id: groupIdSchema,
+      deviceId: groupDeviceSchema,
+      model: string().min(1),
+      change: discriminatedUnion("kind", [
+        strictObject({ kind: literal("enabled"), value: boolean() }),
+        strictObject({ kind: literal("slot"), value: slotSchema.nullable() }),
+        strictObject({
+          kind: literal("reasoning"),
+          slot: slotSchema,
+          value: reasoningChoiceSchema.nullable()
+        })
+      ])
+    })
+  ]);
+  const groupComputerViewSchema = customGroupPolicySchema.omit({ model: true }).extend({
+    place: string().optional(),
+    capabilities: reasoningCapabilitiesSchema.optional()
+  });
+  const groupConnectionViewSchema = customGroupMemberSchema.extend({
+    label: string(),
+    place: string().optional()
+  });
   object({
     version: literal(1),
+    customGroups: array(customModelGroupSchema).optional(),
     /** offering → slots. An absent key or an empty array is OFF: never auto-picked, still pinnable. */
     assignments: record(string(), slotMembershipSchema),
     /** every offering this install has ever been offered. Seeding only touches keys absent here. */
@@ -378439,6 +379049,12 @@ ${startersHtml()}`;
     /** The computer the model runs on, when it is not this Mac's. */
     place: string().min(1).max(64).optional()
   });
+  const sharedModelComputersSchema = object({
+    id: groupIdSchema,
+    memberKeys: array(string()),
+    computers: array(groupComputerViewSchema)
+  });
+  const groupSlotModelViewSchema = slotModelViewSchema.extend({ shared: sharedModelComputersSchema });
   object({
     /** The listed rows (docs/model-lists.md): what the board shows. */
     models: array(slotModelViewSchema),
@@ -378448,6 +379064,11 @@ ${startersHtml()}`;
      * lists it from then on.
      */
     byName: array(slotModelViewSchema).default([]),
+    customGroups: object({
+      models: array(groupSlotModelViewSchema),
+      connections: array(groupConnectionViewSchema),
+      groups: array(customModelGroupSchema.pick({ id: true, name: true, members: true }))
+    }).optional(),
     /**
      * True when nothing currently available is assigned, so routing is running
      * off the starter map (or the whole signed-in pool). The surface says so.

@@ -88,6 +88,7 @@ export function computerBoardModels(
   accountLabel: string;
   providerId: string;
   place: string;
+  deviceId?: string;
   models: {
     provider: string;
     id: string;
@@ -103,6 +104,7 @@ export function computerBoardModels(
     accountLabel: string;
     providerId: string;
     place: string;
+    deviceId?: string;
     models: {
       provider: string;
       id: string;
@@ -137,6 +139,7 @@ export function computerBoardModels(
         accountLabel: view.label,
         providerId: account.providerId,
         place,
+        deviceId: device.deviceId,
         models,
       });
     }

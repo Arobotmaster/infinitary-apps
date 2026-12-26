@@ -426,3 +426,57 @@
 .fm-models-speed p[role="alert"] {
   color: var(--danger);
 }
+
+.fm-models-custom-group,
+.fm-models-custom-computer {
+  color: var(--fg-1);
+  font-size: var(--text-sm);
+}
+
+.fm-models-custom-group > summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.fm-models-custom-group > .fm-models-group-stack,
+.fm-models-custom-computer {
+  padding-top: var(--space-3);
+}
+
+.fm-models-custom-computer {
+  border-top: 1px solid var(--line-1);
+}
+
+.fm-models-group-stack {
+  display: grid;
+  gap: var(--space-2);
+}
+
+fieldset.fm-models-group-stack {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.fm-models-group-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.fm-models-custom-computer select {
+  min-width: 0;
+  font: inherit;
+  color: var(--fg-1);
+  background: var(--bg-1);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-s);
+  padding: var(--space-1) var(--space-2);
+}
+
+.fm-models-custom-computer select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

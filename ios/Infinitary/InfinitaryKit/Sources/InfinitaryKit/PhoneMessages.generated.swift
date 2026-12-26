@@ -6487,6 +6487,21 @@ public enum PhoneMessages {
     public static func `settingsCrewActionsFull`() -> String { PhoneWords.format("settingsCrewActionsFull", []) }
     public static func `settingsCrewActionsFullDoes`() -> String { PhoneWords.format("settingsCrewActionsFullDoes", []) }
     public static func `settingsCrewActionsRunsAs`(`mode`: String) -> String { PhoneWords.format("settingsCrewActionsRunsAs", [`mode`]) }
+    public static func `settingsCustomGroupAdd`() -> String { PhoneWords.format("settingsCustomGroupAdd", []) }
+    public static func `settingsCustomGroupComputer`() -> String { PhoneWords.format("settingsCustomGroupComputer", []) }
+    public static func `settingsCustomGroupConnections`() -> String { PhoneWords.format("settingsCustomGroupConnections", []) }
+    public static func `settingsCustomGroupEdit`(`name`: String) -> String { PhoneWords.format("settingsCustomGroupEdit", [`name`]) }
+    public static func `settingsCustomGroupEnabled`() -> String { PhoneWords.format("settingsCustomGroupEnabled", []) }
+    public static func `settingsCustomGroupInherit`() -> String { PhoneWords.format("settingsCustomGroupInherit", []) }
+    public static func `settingsCustomGroupLevel`() -> String { PhoneWords.format("settingsCustomGroupLevel", []) }
+    public static func `settingsCustomGroupName`() -> String { PhoneWords.format("settingsCustomGroupName", []) }
+    public static func `settingsCustomGroupNewLevels`() -> String { PhoneWords.format("settingsCustomGroupNewLevels", []) }
+    public static func `settingsCustomGroupOffline`() -> String { PhoneWords.format("settingsCustomGroupOffline", []) }
+    public static func `settingsCustomGroupReasoningAt`() -> String { PhoneWords.format("settingsCustomGroupReasoningAt", []) }
+    public static func `settingsCustomGroupRemove`() -> String { PhoneWords.format("settingsCustomGroupRemove", []) }
+    public static func `settingsCustomGroupRemoveNote`() -> String { PhoneWords.format("settingsCustomGroupRemoveNote", []) }
+    public static func `settingsCustomGroupSaveFailed`() -> String { PhoneWords.format("settingsCustomGroupSaveFailed", []) }
+    public static func `settingsCustomGroups`() -> String { PhoneWords.format("settingsCustomGroups", []) }
     public static func `settingsDecisionUseActionReviewDoes`() -> String { PhoneWords.format("settingsDecisionUseActionReviewDoes", []) }
     public static func `settingsDecisionUseActionReviewName`() -> String { PhoneWords.format("settingsDecisionUseActionReviewName", []) }
     public static func `settingsDecisionUseActionReviewReads`() -> String { PhoneWords.format("settingsDecisionUseActionReviewReads", []) }
@@ -16649,6 +16664,21 @@ extension PhoneWords {
         "settingsCrewActionsFull": [],
         "settingsCrewActionsFullDoes": [],
         "settingsCrewActionsRunsAs": ["mode"],
+        "settingsCustomGroupAdd": [],
+        "settingsCustomGroupComputer": [],
+        "settingsCustomGroupConnections": [],
+        "settingsCustomGroupEdit": ["name"],
+        "settingsCustomGroupEnabled": [],
+        "settingsCustomGroupInherit": [],
+        "settingsCustomGroupLevel": [],
+        "settingsCustomGroupName": [],
+        "settingsCustomGroupNewLevels": [],
+        "settingsCustomGroupOffline": [],
+        "settingsCustomGroupReasoningAt": [],
+        "settingsCustomGroupRemove": [],
+        "settingsCustomGroupRemoveNote": [],
+        "settingsCustomGroupSaveFailed": [],
+        "settingsCustomGroups": [],
         "settingsDecisionUseActionReviewDoes": [],
         "settingsDecisionUseActionReviewName": [],
         "settingsDecisionUseActionReviewReads": [],

@@ -359,6 +359,10 @@ Với khóa đó, máy tính kia kiểm tra mô hình đầu tiên mà máy tín
 Những thay đổi sau này của kết nối cũng được áp dụng ở đó.
 Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
 
+Để chia sẻ cấp độ mô hình, mở **Cài đặt → Trí thông minh → Mô hình → Nhóm API tùy chỉnh**. Thêm một nhóm rồi chọn một kết nối sẵn có cho mỗi máy tính.
+Các mô hình có cùng mã định danh xuất hiện trong một mục. Đặt cấp độ và suy luận chung ở đó, hoặc mở cài đặt **Máy tính** của một mô hình để tắt mô hình hoặc đặt cấp độ hay suy luận riêng trên một máy.
+Mỗi kết nối giữ địa chỉ, khóa, kết quả kiểm tra và số liệu sử dụng riêng. Ban đầu nhóm chưa có cấp độ chung. Kết nối rời nhóm sẽ dùng lại cấp độ cũ.
+
 ## Sử dụng {#usage}
 
 Cài đặt → **Sử dụng** cho thấy thuyền phó và thủy thủ đoàn đã dùng bao nhiêu, trên mọi dự án.

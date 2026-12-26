@@ -769,6 +769,7 @@ describe("ipc contract", () => {
       "inf:live-voice:key:set",
       "inf:models:available",
       "inf:models:check",
+      "inf:models:custom-group:edit",
       "inf:models:reasoning:persistent:set",
       "inf:models:reasoning:set",
       "inf:models:slots",

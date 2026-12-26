@@ -14,7 +14,10 @@ import type { RoutingPool } from "../routing/router";
 export function quotaGateWhere(options: {
   /** The home's routing pool: every model one of its sign-ins serves now. */
   availableModels: QuotaGateReads["availableModels"];
-  slotsOf: QuotaGateReads["slotsOf"];
+  slotsOf: (
+    model: Parameters<QuotaGateReads["slotsOf"]>[0],
+    deviceId: string | null,
+  ) => ReturnType<QuotaGateReads["slotsOf"]>;
   /** The home's own readings and catalog. */
   quota: QuotaGateReads["quota"];
   /** Every computer's account selector (`AccountSelectors.at`). */
@@ -33,6 +36,7 @@ export function quotaGateWhere(options: {
     return (accountId: string) => selector.allows(accountId, project);
   };
   return async (ref, deviceId, taskId) => {
+    const slotsOf: QuotaGateReads["slotsOf"] = (model) => options.slotsOf(model, deviceId);
     if (deviceId === null) {
       const home = options.selectors.at(null);
       return quotaGateCleared(ref, {
@@ -40,14 +44,14 @@ export function quotaGateWhere(options: {
           options
             .availableModels()
             .filter((model) => home.servesProject(model.provider, taskId, model.id)),
-        slotsOf: options.slotsOf,
+        slotsOf,
         quota: options.quota,
         allows: allows(null, taskId),
       });
     }
     const pool = await options.pool(deviceId, taskId).catch(() => undefined);
     return pool
-      ? quotaGateCleared(ref, poolGateReads(pool, options.slotsOf, allows(deviceId, taskId)))
+      ? quotaGateCleared(ref, poolGateReads(pool, slotsOf, allows(deviceId, taskId)))
       : false;
   };
 }

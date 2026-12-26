@@ -11,6 +11,7 @@ import { Button, IconButton, Input, SlotBadge, Switch, useRestLabel } from "../d
 import { thisDesktop } from "../design/core/desktop";
 import { fixedKeys } from "../design/core/fixedKeys";
 import { useRestLabelWith } from "../design/core/restLabel";
+import { CustomGroupComputer, customGroupComputerName } from "./CustomModelGroups";
 import {
   alwaysUseBanner,
   chipDisplayParts,
@@ -192,6 +193,8 @@ export function ModelLevels({
   alwaysUse,
   isPinned,
   onTogglePin,
+  onEditCustomGroup,
+  groupProvider,
   onSetSlotMembership,
   onSetReasoning,
   onSetSpeed,
@@ -200,8 +203,10 @@ export function ModelLevels({
   byName: SlotModelView[];
   /** The models set to always use, in the order routing tries them. */
   alwaysUse: SlotModelView[];
-  isPinned: (model: SlotModelView) => boolean;
-  onTogglePin: (model: SlotModelView) => void;
+  isPinned: (model: Pick<SlotModelView, "provider" | "id">) => boolean;
+  onEditCustomGroup?: Parameters<typeof CustomGroupComputer>[0]["onEdit"];
+  onTogglePin: (model: Pick<SlotModelView, "provider" | "id">) => void;
+  groupProvider?: (groupId: string, deviceId: string | null) => string | undefined;
   /** Resolves false when the write was refused, so a move stops after its first half. */
   onSetSlotMembership: (key: string, slot: Slot, on: boolean) => Promise<boolean>;
   onSetSpeed?: (key: string, speed: CrewSpeed) => Promise<boolean>;
@@ -366,6 +371,11 @@ export function ModelLevels({
           </span>
         )}
         {model.place && <span className="fm-models-place">{model.place}</span>}
+        {model.shared && (
+          <span className="fm-models-place">
+            {model.shared.computers.map(customGroupComputerName).join(", ")}
+          </span>
+        )}
         {model.isNew && <span className="fm-models-new">{m.settingsLevelsNew()}</span>}
       </>
     );
@@ -592,8 +602,25 @@ export function ModelLevels({
     );
   };
 
+  const pinControl = (model: Pick<SlotModelView, "provider" | "id" | "label">) => (
+    <div className="fm-models-panel-row">
+      <div>
+        <span>
+          {m.settingsLevelsAlwaysUse()} <span className="fm-models-star">✱</span>
+        </span>
+        <span>{m.settingsLevelsAlwaysUseNote()}</span>
+      </div>
+      <Switch
+        checked={isPinned(model)}
+        aria-label={m.settingsLevelsAlwaysUseLabel({ model: model.label })}
+        onChange={() => onTogglePin(model)}
+      />
+    </div>
+  );
+
   const panel = (model: SlotModelView) => {
     const key = offeringKey(model);
+    const shared = model.shared;
     return (
       <aside
         className="fm-models-panel"
@@ -621,7 +648,7 @@ export function ModelLevels({
             ×
           </IconButton>
         </div>
-        <p className="fm-models-panel-used">{usedLine(model)}</p>
+        {!model.shared && <p className="fm-models-panel-used">{usedLine(model)}</p>}
         <fieldset
           aria-label={m.settingsLevelsPanelLevels()}
           className="fm-models-checks"
@@ -651,20 +678,20 @@ export function ModelLevels({
             );
           })}
         </fieldset>
-        <SpeedControl model={model} onSave={onSetSpeed} />
-        <div className="fm-models-panel-row">
-          <div>
-            <span>
-              {m.settingsLevelsAlwaysUse()} <span className="fm-models-star">✱</span>
-            </span>
-            <span>{m.settingsLevelsAlwaysUseNote()}</span>
-          </div>
-          <Switch
-            checked={isPinned(model)}
-            aria-label={m.settingsLevelsAlwaysUseLabel({ model: model.label })}
-            onChange={() => onTogglePin(model)}
+        {shared && onEditCustomGroup && (
+          <CustomGroupComputer
+            key={key}
+            model={model}
+            shared={shared}
+            onEdit={onEditCustomGroup}
+            pin={(deviceId) => {
+              const provider = groupProvider?.(shared.id, deviceId);
+              return provider ? pinControl({ provider, id: model.id, label: model.label }) : null;
+            }}
           />
-        </div>
+        )}
+        <SpeedControl model={model} onSave={onSetSpeed} />
+        {!model.shared && pinControl(model)}
         <div className="fm-models-panel-row">
           <div>
             <span>{m.settingsLevelsRemoveAll()}</span>

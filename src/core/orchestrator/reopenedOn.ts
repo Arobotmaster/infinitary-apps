@@ -26,6 +26,7 @@ import { type ConversationLevel, keptLevel } from "./repairLane";
 export function reopenedOn(
   core: Pick<CrewCore, "options">,
   record: TaskRecord,
+  deviceId?: string | null,
 ): Pick<CrewmateSpec, "model" | "thinkingLevel" | "quick"> {
   const kept = keptOn(core, record);
   const named = record.shape?.override_reasoning;
@@ -37,7 +38,7 @@ export function reopenedOn(
     };
   const routed = core.options.router?.servedChoice(record.id);
   if (!routed) return {};
-  const chosen = named ?? core.options.router?.reasoningChoice(routed.model, routed.slot);
+  const chosen = named ?? core.options.router?.reasoningChoice(routed.model, routed.slot, deviceId);
   return {
     model: routed.model,
     thinkingLevel: chosen ?? levelDefaultReasoning(routed.slot),

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "custom-model-groups",
+      "kind": "feature",
+      "title": "Share custom model settings across computers",
+      "body": "Group existing custom API connections in Settings, Intelligence, Models. Set levels and reasoning once for matching models, then turn models off or override settings on individual computers. Each connection keeps its own address, key and usage.",
+      "area": "subscriptions",
+      "picture": {
+        "dark": "custom-model-groups-dark.webp",
+        "light": "custom-model-groups-light.webp",
+        "alt": "The Models board lists five Atlas gateway models, each with the computers that serve it, beside a separate Personal models entry."
+      },
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

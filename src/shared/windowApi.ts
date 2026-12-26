@@ -138,7 +138,7 @@ import type { LocalOrchestratorSetting, LocalOrchestratorView } from "./localOrc
 import type { LocalYesAnswer, LocalYesState, LocalYesWorkState } from "./localYes";
 import type { ManagedPolicy } from "./managedPolicy";
 import type { ModelCheck } from "./modelCheck";
-import type { ModelSlotsView, ReasoningChoice, Slot } from "./modelSlots";
+import type { CustomModelGroupEdit, ModelSlotsView, ReasoningChoice, Slot } from "./modelSlots";
 import type { SwitchOptions } from "./modelSwitch";
 import type { NearbyMacsView } from "./nearbyMacs";
 import type { ObserveSessionDetail, ObserveSessionSummary } from "./observe";
@@ -1223,6 +1223,7 @@ export type FirstmateApi = {
     check: (accountId: string, deviceId?: string) => Promise<ModelCheck>;
     /** The slot-first Settings board. */
     slots: () => Promise<ModelSlotsView>;
+    editCustomGroup: (edit: CustomModelGroupEdit) => Promise<ModelSlotsView>;
     /** Adds or removes one slot from an offering's membership; returns the refreshed view. */
     setSlotMembership: (key: string, slot: Slot, on: boolean) => Promise<ModelSlotsView>;
     setSpeed: (key: string, speed: CrewSpeed) => Promise<ModelSlotsView>;

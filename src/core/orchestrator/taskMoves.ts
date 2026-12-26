@@ -243,9 +243,14 @@ export class TaskMoves {
     model: { provider: string; id: string },
     level: Slot,
   ): NonNullable<CrewmateSpec["thinkingLevel"]> {
+    const machine = this.host.machineOf(record.id);
     return (
       record.shape?.override_reasoning ??
-      this.options.router?.reasoningChoice(model, level) ??
+      this.options.router?.reasoningChoice(
+        model,
+        level,
+        machine === LOCAL_MACHINE_ID ? null : machine,
+      ) ??
       levelDefaultReasoning(level)
     );
   }

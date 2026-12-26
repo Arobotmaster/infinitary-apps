@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { crewSpeedSchema } from "./crewSpeed";
+import { customApiProviderPattern } from "./customApiProvider";
 import { catalogEntry } from "./providers";
 import { reasoningSchema } from "./reasoning";
 
@@ -107,8 +108,80 @@ const reasoningOverridesSchema = z.record(
   z.partialRecord(slotSchema, reasoningChoiceSchema),
 );
 
+const groupIdSchema = z.uuid();
+const groupNameSchema = z.string().trim().min(1).max(80);
+const groupDeviceSchema = z.string().min(1).nullable();
+export const customGroupMemberSchema = z.strictObject({
+  deviceId: groupDeviceSchema,
+  provider: z.string().regex(customApiProviderPattern),
+});
+export type CustomGroupMember = z.infer<typeof customGroupMemberSchema>;
+
+const customGroupPolicySchema = z.object({
+  deviceId: groupDeviceSchema,
+  model: z.string().min(1),
+  enabled: z.literal(false).optional(),
+  slot: slotSchema.optional(),
+  reasoning: z.partialRecord(slotSchema, reasoningChoiceSchema).optional(),
+});
+export type CustomGroupPolicy = z.infer<typeof customGroupPolicySchema>;
+
+const customModelGroupSchema = z.object({
+  id: groupIdSchema,
+  name: groupNameSchema,
+  members: z.array(customGroupMemberSchema).min(2),
+  policies: z.array(customGroupPolicySchema),
+});
+export type CustomModelGroup = z.infer<typeof customModelGroupSchema>;
+
+export const customModelGroupEditSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("save"),
+    id: groupIdSchema.optional(),
+    name: groupNameSchema,
+    members: z.array(customGroupMemberSchema).min(2).max(64),
+  }),
+  z.strictObject({ kind: z.literal("remove"), id: groupIdSchema }),
+  z.strictObject({
+    kind: z.literal("computer"),
+    id: groupIdSchema,
+    deviceId: groupDeviceSchema,
+    model: z.string().min(1),
+    change: z.discriminatedUnion("kind", [
+      z.strictObject({ kind: z.literal("enabled"), value: z.boolean() }),
+      z.strictObject({ kind: z.literal("slot"), value: slotSchema.nullable() }),
+      z.strictObject({
+        kind: z.literal("reasoning"),
+        slot: slotSchema,
+        value: reasoningChoiceSchema.nullable(),
+      }),
+    ]),
+  }),
+]);
+export type CustomModelGroupEdit = z.infer<typeof customModelGroupEditSchema>;
+
+const groupComputerViewSchema = customGroupPolicySchema.omit({ model: true }).extend({
+  place: z.string().optional(),
+  capabilities: reasoningCapabilitiesSchema.optional(),
+});
+
+const groupConnectionViewSchema = customGroupMemberSchema.extend({
+  label: z.string(),
+  place: z.string().optional(),
+});
+export type CustomGroupConnection = z.infer<typeof groupConnectionViewSchema>;
+
+export function customGroupMemberKey(member: CustomGroupMember): string {
+  return JSON.stringify([member.deviceId, member.provider]);
+}
+
+export function customGroupProvider(groupId: string): string {
+  return `custom-group:${groupId}`;
+}
+
 export const modelSlotsStateSchema = z.object({
   version: z.literal(1),
+  customGroups: z.array(customModelGroupSchema).optional(),
   /** offering → slots. An absent key or an empty array is OFF: never auto-picked, still pinnable. */
   assignments: z.record(z.string(), slotMembershipSchema),
   /** every offering this install has ever been offered. Seeding only touches keys absent here. */
@@ -495,7 +568,17 @@ export const slotModelViewSchema = z.object({
   /** The computer the model runs on, when it is not this Mac's. */
   place: z.string().min(1).max(64).optional(),
 });
-export type SlotModelView = z.infer<typeof slotModelViewSchema>;
+
+const sharedModelComputersSchema = z.object({
+  id: groupIdSchema,
+  memberKeys: z.array(z.string()),
+  computers: z.array(groupComputerViewSchema),
+});
+const groupSlotModelViewSchema = slotModelViewSchema.extend({ shared: sharedModelComputersSchema });
+export type GroupSlotModelView = z.infer<typeof groupSlotModelViewSchema>;
+export type SlotModelView = z.infer<typeof slotModelViewSchema> & {
+  shared?: GroupSlotModelView["shared"];
+};
 
 export const modelSlotsViewSchema = z.object({
   /** The listed rows (docs/model-lists.md): what the board shows. */
@@ -506,6 +589,13 @@ export const modelSlotsViewSchema = z.object({
    * lists it from then on.
    */
   byName: z.array(slotModelViewSchema).default([]),
+  customGroups: z
+    .object({
+      models: z.array(groupSlotModelViewSchema),
+      connections: z.array(groupConnectionViewSchema),
+      groups: z.array(customModelGroupSchema.pick({ id: true, name: true, members: true })),
+    })
+    .optional(),
   /**
    * True when nothing currently available is assigned, so routing is running
    * off the starter map (or the whole signed-in pool). The surface says so.

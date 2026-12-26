@@ -359,6 +359,10 @@ Avec cette clé, il vérifie le premier modèle que l’ordinateur de votre seco
 Les changements apportés ensuite à la connexion la suivent là-bas.
 Voir [Vos autres ordinateurs](/fr/your-other-computers/).
 
+Pour partager des niveaux de modèle, ouvrez **Réglages → Intelligence → Modèles → Groupes d’API personnalisées**. Ajoutez un groupe et sélectionnez une connexion existante par ordinateur.
+Les modèles qui ont le même identifiant partagent une entrée. Réglez les niveaux et le raisonnement du groupe à cet endroit. Dans les réglages **Ordinateur** d’un modèle, vous pouvez le désactiver ou choisir un niveau ou un raisonnement différent sur un ordinateur.
+Chaque connexion conserve son adresse, sa clé, ses vérifications et son suivi d’utilisation. Les niveaux partagés sont initialement vides. Une connexion qui quitte le groupe retrouve ses niveaux précédents.
+
 ## Utilisation {#usage}
 
 Réglages → **Utilisation** montre ce qu’ont utilisé votre second et votre équipage, dans tous les projets.

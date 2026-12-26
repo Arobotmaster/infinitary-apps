@@ -1067,7 +1067,7 @@ export class CrewSessions {
             thinkingLevel: rerouted.thinkingLevel,
             ...(rerouted.quick ? { quick: true } : {}),
           }
-        : reopenedOn(this.core, record);
+        : reopenedOn(this.core, record, machine === LOCAL_MACHINE_ID ? null : machine);
     // An open that may have opened a new conversation: all but one that
     // only reattaches to what is held there. A move's, and an older
     // computer's, which may reattach or open anew, are checked as new.

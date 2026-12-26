@@ -292,13 +292,13 @@ export class Router {
     return this.options.layHeld?.(rows) ?? rows;
   }
 
-  reasoningChoice(ref: PiModelRef, slot: Slot) {
-    return this.options.slots?.reasoningChoice(ref, slot);
+  reasoningChoice(ref: PiModelRef, slot: Slot, deviceId?: string | null) {
+    return this.options.slots?.reasoningChoice(ref, slot, deviceId);
   }
 
   /** Whether that choice is Persistent (`ModelSlots.persistentChoice`). */
-  persistentChoice(ref: PiModelRef, slot: Slot): boolean {
-    return this.options.slots?.persistentChoice(ref, slot) === true;
+  persistentChoice(ref: PiModelRef, slot: Slot, deviceId?: string | null): boolean {
+    return this.options.slots?.persistentChoice(ref, slot, deviceId) === true;
   }
 
   /** The reasoning a session on `ref` asked for `requested` opens at (`ModelSlots.servedReasoning`). */
@@ -437,6 +437,9 @@ export class Router {
     // What the router may pick: the catalog only describes, so leaving a
     // provider out of what serves leaves it out of the pick.
     const without = options.withoutProvider;
+    const deviceId = options.pool?.deviceId ?? null;
+    const allowed = <T extends PiModelRef>(models: T[]): T[] =>
+      this.options.slots?.availableOn(models, deviceId) ?? models;
     // Use on: a computer's pool already leaves out accounts the task's
     // project may not use (`usedThere`); this Mac's providers are read here.
     const servesProject = options.pool ? undefined : this.options.servesProject;
@@ -451,7 +454,7 @@ export class Router {
         : (asked ?? forTask);
     const reader = shape.unsafe_data_reader === true;
     const kept = <T extends { provider: string; id: string }>(models: T[]): T[] =>
-      models.filter(
+      allowed(models).filter(
         (model) =>
           (!without || model.provider !== without) &&
           (!only || only(model)) &&
@@ -483,7 +486,7 @@ export class Router {
         options.placed,
         pool?.deviceId,
       ) ?? rawCatalog;
-    const pooled = (options.pool?.available ?? this.options.availableModels()).filter(
+    const pooled = allowed(options.pool?.available ?? this.options.availableModels()).filter(
       (model) => !without || model.provider !== without,
     );
     const available = kept(pooled);
@@ -500,7 +503,7 @@ export class Router {
         : [];
     // The levels are read from the whole pool, so a model `only` passes over
     // never lets the starter map stand in; `only` then narrows what they hold.
-    const levels = this.options.slots?.routable(pooled);
+    const levels = this.options.slots?.routable(pooled, deviceId);
     const routable =
       levels && only ? { ...levels, models: levels.models.filter((model) => only(model)) } : levels;
     const tier = tierFor(shape);
@@ -511,7 +514,7 @@ export class Router {
       : available.length === 0 && leftOut.length > 0;
     // R0's tier is whichever slot the named model sits in; a model in no
     // slot (off, but still pinnable) leaves the engine's medium default.
-    const bucket = tier.bucket ?? (askPin ? this.slotOf(askPin) : undefined);
+    const bucket = tier.bucket ?? (askPin ? this.slotOf(askPin, deviceId) : undefined);
     // Taking turns (INF-3782) reads, for each model a person placed that has
     // no allowance row, the newest routing row that chose it.
     const unowned = options.pool?.unowned ? kept(options.pool.unowned) : undefined;
@@ -591,6 +594,7 @@ export class Router {
         ? this.withheldCause(
             input,
             options.pool ? (options.pool.withheld ?? []) : (this.options.withheldModels?.() ?? []),
+            options.pool?.deviceId ?? null,
           )
         : undefined;
     if (withheld) {
@@ -780,17 +784,22 @@ export class Router {
    * defaults leaving the model out while an account has not said what it
    * serves - so whether the defaults hold it is not known until it is.
    */
-  holdsAtALevel(ref: PiModelRef, available?: readonly PiModelRef[]): boolean | undefined {
+  holdsAtALevel(
+    ref: PiModelRef,
+    available?: readonly PiModelRef[],
+    deviceId: string | null = null,
+  ): boolean | undefined {
+    const slots = this.options.slots;
+    if (slots?.availableOn([ref], deviceId).length === 0) return false;
     const key = servedModelKey(ref);
     if (this.options.settings.getRoutingSettings().pins.some((pin) => servedModelKey(pin) === key))
       return true;
-    const slots = this.options.slots;
-    if (!slots || slots.slotsOf(ref).length > 0) return true;
+    if (!slots || slots.slotsOf(ref, deviceId).length > 0) return true;
     const models = [...(available ?? this.options.availableModels())];
     // Nothing read here yet: not known; a pool known to be empty holds it not.
     if (models.length === 0)
       return available === undefined && this.options.poolRead?.() !== true ? undefined : false;
-    const routable = slots.routable(models);
+    const routable = slots.routable(models, deviceId);
     if (routable.placed === true) return false;
     if (routable.models.some((model) => servedModelKey(model) === key)) return true;
     // Left out while an account here has not said what it serves: not known.
@@ -842,12 +851,14 @@ export class Router {
   private withheldCause(
     input: RoutingInput,
     withheld: readonly WithheldModel[],
+    deviceId: string | null,
   ): WithheldModel | undefined {
     const pooled = new Set(input.available.map((model) => `${model.provider}/${model.id}`));
-    const held = withheld.filter((model) => !pooled.has(`${model.provider}/${model.id}`));
+    const candidates = withheld.filter((model) => !pooled.has(`${model.provider}/${model.id}`));
+    const held = this.options.slots?.availableOn(candidates, deviceId) ?? candidates;
     if (held.length === 0) return undefined;
     const available = [...input.available, ...held.map(({ provider, id }) => ({ provider, id }))];
-    const routable = this.options.slots?.routable(available);
+    const routable = this.options.slots?.routable(available, deviceId);
     // A withheld account reads no allowance, so its models may have no
     // catalog row - a computer's pool lists only what serves there - and a
     // model with no row is never walked while the catalog lists others: each
@@ -906,8 +917,8 @@ export class Router {
    * at its strongest - pinning a premium-slotted model records premium,
    * not whatever weaker slot it also sits in.
    */
-  private slotOf(ref: PiModelRef): IntelligenceBucket | undefined {
-    const slots = this.options.slots?.slotsOf(ref) ?? [];
+  private slotOf(ref: PiModelRef, deviceId: string | null): IntelligenceBucket | undefined {
+    const slots = this.options.slots?.slotsOf(ref, deviceId) ?? [];
     return SLOTS.find((slot) => slots.includes(slot));
   }
 }

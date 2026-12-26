@@ -2,7 +2,12 @@ import { z } from "zod";
 import { crewSpeedSchema } from "../crewSpeed";
 import { localOrchestratorSettingSchema, localOrchestratorViewSchema } from "../localOrchestrator";
 import { modelCheckSchema } from "../modelCheck";
-import { modelSlotsViewSchema, reasoningChoiceSchema, slotSchema } from "../modelSlots";
+import {
+  customModelGroupEditSchema,
+  modelSlotsViewSchema,
+  reasoningChoiceSchema,
+  slotSchema,
+} from "../modelSlots";
 import {
   modelsCatalogViewSchema,
   piModelRefViewSchema,
@@ -132,6 +137,13 @@ export const modelChannels = {
     reach: "views",
     /** key, slot, on - adds or removes one slot from an offering's membership. */
     request: z.tuple([z.string(), slotSchema, z.boolean()]),
+    response: modelSlotsViewSchema,
+  },
+  "inf:models:custom-group:edit": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([customModelGroupEditSchema]),
     response: modelSlotsViewSchema,
   },
   "inf:models:speed:set": {

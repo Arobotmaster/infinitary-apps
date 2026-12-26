@@ -359,6 +359,10 @@ Con esa clave comprueba el primer modelo que ya comprobó la computadora de tu p
 Los cambios posteriores en la conexión la siguen hasta ahí.
 Consulta [Tus otras computadoras](/es/your-other-computers/).
 
+Para compartir niveles de modelos, abre **Ajustes → Inteligencia → Modelos → Grupos de API personalizadas**. Añade un grupo y selecciona una conexión existente por equipo.
+Los modelos con el mismo ID comparten una entrada. Configura ahí los niveles y el razonamiento del grupo, o abre los ajustes de **Equipo** de un modelo para desactivarlo o ajustar el nivel o el razonamiento en un solo equipo.
+Cada conexión conserva su dirección, clave, comprobaciones y uso. Los niveles compartidos empiezan vacíos. Al salir del grupo, una conexión recupera sus niveles anteriores.
+
 ## Uso {#usage}
 
 Configuración → **Uso** muestra cuánto han usado tu primer oficial y tu tripulación, en todos los proyectos.

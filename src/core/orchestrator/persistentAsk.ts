@@ -1,6 +1,6 @@
 import { PERSISTENT_BUDGET_MS } from "@shared/reasoning";
 import { formatServedLocalTime } from "../prompts/timeZone";
-import type { PersistentAsk, PersistentSelection } from "../session/session";
+import { LOCAL_MACHINE_ID, type PersistentAsk, type PersistentSelection } from "../session/session";
 import type { CrewCore } from "./crewCore";
 
 type ModelRef = { provider: string; id: string };
@@ -12,7 +12,7 @@ type ModelRef = { provider: string; id: string };
  * the task's care is not Quick, which steps that choice down to Max.
  */
 export function asksPersistent(
-  core: Pick<CrewCore, "options" | "briefs">,
+  core: Pick<CrewCore, "options" | "briefs" | "facts">,
   taskId: string,
   model: ModelRef,
 ): boolean {
@@ -22,7 +22,15 @@ export function asksPersistent(
   const routed = core.options.router?.servedChoice(taskId);
   if (!routed || routed.model.provider !== model.provider || routed.model.id !== model.id)
     return false;
-  if (!core.options.router?.persistentChoice(model, routed.slot)) return false;
+  const machine = core.facts.machineOf(taskId);
+  if (
+    !core.options.router?.persistentChoice(
+      model,
+      routed.slot,
+      machine === LOCAL_MACHINE_ID ? null : machine,
+    )
+  )
+    return false;
   return core.briefs.deriveRigor(taskId) !== "quick";
 }
 
@@ -34,7 +42,7 @@ export function asksPersistent(
  * would start now.
  */
 export function persistentAskFor(
-  core: Pick<CrewCore, "options" | "briefs" | "now">,
+  core: Pick<CrewCore, "options" | "briefs" | "facts" | "now">,
   taskId: string,
   model: ModelRef,
 ): PersistentAsk {

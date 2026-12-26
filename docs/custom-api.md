@@ -27,6 +27,13 @@ The account owner writes one unencrypted private `custom-auth.json` under 0700 a
 Pi receives only an in-memory availability marker, never the key, ambient credentials or connection-owned auth/model files.
 The provider-name pattern is reserved for app-owned connections.
 
+Settings → Intelligence → Models → Custom API groups joins existing connections, one per computer, only for crew placement.
+The home stores a group name and membership, shared model levels and reasoning, and optional per-computer model permissions and overrides.
+Matching model IDs collapse only within an explicit group.
+Grouping does not copy or change credentials, endpoints, checks, or usage attribution.
+Group levels start empty.
+An ungrouped connection uses its original levels and reasoning again.
+
 ## P1: guarded transport
 
 `src/core/pi/customApiPolicy.ts` owns canonical base addresses, network classes, literal bearer validation and safe errors.

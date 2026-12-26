@@ -720,7 +720,11 @@ export class CrewStarts {
       // taken before the working copy was prepared.
       const chosenReasoning = routedModel
         ? (this.core.options.tasks.get(taskId)?.shape?.override_reasoning ??
-          this.core.options.router?.reasoningChoice?.(routedModel, servedLevel))
+          this.core.options.router?.reasoningChoice?.(
+            routedModel,
+            servedLevel,
+            placed ? machine : null,
+          ))
         : undefined;
       // A task with no project elsewhere merges into this Mac's default workspace.
       const workspaceRepoDir =

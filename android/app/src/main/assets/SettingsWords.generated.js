@@ -24572,6 +24572,10 @@ ${events}` : prompt;
     confirmed: string().optional(),
     reason: string().optional()
   });
+  const customApiProviderPattern = /^fm-custom-[a-f0-9]{16}$/;
+  function isCustomApiProvider(provider) {
+    return customApiProviderPattern.test(provider);
+  }
   const HERE = {
     this: "this computer"
   };
@@ -24979,8 +24983,61 @@ ${events}` : prompt;
     string(),
     partialRecord(slotSchema, reasoningChoiceSchema)
   );
+  const groupIdSchema = uuid();
+  const groupNameSchema = string().trim().min(1).max(80);
+  const groupDeviceSchema = string().min(1).nullable();
+  const customGroupMemberSchema = strictObject({
+    deviceId: groupDeviceSchema,
+    provider: string().regex(customApiProviderPattern)
+  });
+  const customGroupPolicySchema = object({
+    deviceId: groupDeviceSchema,
+    model: string().min(1),
+    enabled: literal(false).optional(),
+    slot: slotSchema.optional(),
+    reasoning: partialRecord(slotSchema, reasoningChoiceSchema).optional()
+  });
+  const customModelGroupSchema = object({
+    id: groupIdSchema,
+    name: groupNameSchema,
+    members: array(customGroupMemberSchema).min(2),
+    policies: array(customGroupPolicySchema)
+  });
+  discriminatedUnion("kind", [
+    strictObject({
+      kind: literal("save"),
+      id: groupIdSchema.optional(),
+      name: groupNameSchema,
+      members: array(customGroupMemberSchema).min(2).max(64)
+    }),
+    strictObject({ kind: literal("remove"), id: groupIdSchema }),
+    strictObject({
+      kind: literal("computer"),
+      id: groupIdSchema,
+      deviceId: groupDeviceSchema,
+      model: string().min(1),
+      change: discriminatedUnion("kind", [
+        strictObject({ kind: literal("enabled"), value: boolean() }),
+        strictObject({ kind: literal("slot"), value: slotSchema.nullable() }),
+        strictObject({
+          kind: literal("reasoning"),
+          slot: slotSchema,
+          value: reasoningChoiceSchema.nullable()
+        })
+      ])
+    })
+  ]);
+  const groupComputerViewSchema = customGroupPolicySchema.omit({ model: true }).extend({
+    place: string().optional(),
+    capabilities: reasoningCapabilitiesSchema.optional()
+  });
+  const groupConnectionViewSchema = customGroupMemberSchema.extend({
+    label: string(),
+    place: string().optional()
+  });
   object({
     version: literal(1),
+    customGroups: array(customModelGroupSchema).optional(),
     /** offering → slots. An absent key or an empty array is OFF: never auto-picked, still pinnable. */
     assignments: record(string(), slotMembershipSchema),
     /** every offering this install has ever been offered. Seeding only touches keys absent here. */
@@ -25049,6 +25106,12 @@ ${events}` : prompt;
     /** The computer the model runs on, when it is not this Mac's. */
     place: string().min(1).max(64).optional()
   });
+  const sharedModelComputersSchema = object({
+    id: groupIdSchema,
+    memberKeys: array(string()),
+    computers: array(groupComputerViewSchema)
+  });
+  const groupSlotModelViewSchema = slotModelViewSchema.extend({ shared: sharedModelComputersSchema });
   object({
     /** The listed rows (docs/model-lists.md): what the board shows. */
     models: array(slotModelViewSchema),
@@ -25058,6 +25121,11 @@ ${events}` : prompt;
      * lists it from then on.
      */
     byName: array(slotModelViewSchema).default([]),
+    customGroups: object({
+      models: array(groupSlotModelViewSchema),
+      connections: array(groupConnectionViewSchema),
+      groups: array(customModelGroupSchema.pick({ id: true, name: true, members: true }))
+    }).optional(),
     /**
      * True when nothing currently available is assigned, so routing is running
      * off the starter map (or the whole signed-in pool). The surface says so.
@@ -25693,9 +25761,6 @@ ${events}` : prompt;
     /** `destination`: the person may make an exception for this address. */
     exceptionOffered: boolean().optional()
   });
-  function isCustomApiProvider(provider) {
-    return /^fm-custom-[a-f0-9]{16}$/.test(provider);
-  }
   const DECISION_CARDS = ["ask", "recommend", "choose"];
   const decisionCardsSchema = _enum(DECISION_CARDS);
   strictObject({

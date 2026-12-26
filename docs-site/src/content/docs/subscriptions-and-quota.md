@@ -359,6 +359,10 @@ With that key it checks the first model your first mate's computer already check
 Later changes to the connection follow it there.
 See [Your other computers](/your-other-computers/).
 
+To share model levels, open **Settings → Intelligence → Models → Custom API groups**. Add a group, then select one existing connection per computer.
+Matching model IDs share one entry. Set the group's levels and reasoning there, or open a model's **Computer** settings to turn it off or set a different level or reasoning on one computer.
+Each connection keeps its own address, key, checks and usage. Shared levels start empty; connections that leave a group return to their previous levels.
+
 ## Usage
 
 Settings → **Usage** shows how much your first mate and your crew have used, across every project.
