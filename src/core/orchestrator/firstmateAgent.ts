@@ -975,18 +975,14 @@ export class FirstmateAgent {
     void this.drainInbox();
   }
 
-  /**
-   * The purge control resets the rolling session (captain decision Q4) and
-   * deletes every message sent until then: one still on its way to a turn is
-   * dropped once its record is gone (`TakeBacks.dropped`).
-   */
+  /** The conversation purge (decision Q4) also drops any messages still on their way (`TakeBacks.dropped`). */
   async reset(): Promise<void> {
     this.lane.clearCoalesceTimer();
     await this.seat.forget(() => {
       this.options.inbox.deleteFor(FIRSTMATE_RECIPIENT);
       this.options.tasks.archive.purgeOpenAsks();
       this.delivery.lanePurged();
-      this.context.forgetRunbookGuides();
+      this.context.runbookReads.forget();
     });
   }
 
@@ -1302,7 +1298,7 @@ export class FirstmateAgent {
       decisions: this.decisions.unless(() => this.commandWaits.lateTurn() !== undefined),
       delivery: this.delivery,
       appDispatch: () => this.appDispatch,
-      noteRunbookGuideRead: (id) => this.context.noteRunbookGuideRead(id),
+      noteRunbookGuideRead: (id) => this.context.runbookReads.read(id),
       noteDelivery: (entry, under, answers, scope) =>
         this.noteDelivery(entry, under, answers, scope),
       holdsWords: (askId) => this.holdsWords(askId),

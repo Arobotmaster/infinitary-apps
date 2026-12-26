@@ -74,6 +74,7 @@ import {
 } from "./contextDelivery";
 import { ContextReadAhead, type OpenAskRows } from "./contextReadAhead";
 import type { FirstmateAgentOptions } from "./firstmateAgent";
+import { FirstmateRunbookReads } from "./firstmateRunbookReads";
 import { askLine, asksInTurn, cardLine, IN_TURN, lineText, openWorkHost } from "./openWork";
 import type { ProjectFilter } from "./projectFilter";
 import {
@@ -299,10 +300,7 @@ export class FirstmateContext {
   /** Set by a fold until an input carrying the recovery instruction is read. */
   private foldRecovery: number | undefined;
   private folds = 0;
-  private readonly runbookGuideReads = new Set<string>();
-  // A new conversation can follow a fold even after the recovery input was read.
-  private foldedRunbookGuides: string[] = [];
-  private recoveryRunbookGuides: string[] = [];
+  readonly runbookReads = new FirstmateRunbookReads();
   /** Prepared source facts for fold recovery; ordinary turns pass their own fresh reading. */
   private source: SelfSourceFacts | undefined;
   /**
@@ -347,20 +345,7 @@ export class FirstmateContext {
   }
 
   attach(conversation: string): void {
-    if (!this.delivery.attach(conversation)) return;
-    this.recoveryRunbookGuides = this.foldedRunbookGuides;
-    this.foldedRunbookGuides = [];
-    this.runbookGuideReads.clear();
-  }
-
-  noteRunbookGuideRead(id: string): void {
-    this.runbookGuideReads.add(id);
-  }
-
-  forgetRunbookGuides(): void {
-    this.runbookGuideReads.clear();
-    this.foldedRunbookGuides = [];
-    this.recoveryRunbookGuides = [];
+    if (this.delivery.attach(conversation)) this.runbookReads.opened();
   }
 
   /**
@@ -371,8 +356,7 @@ export class FirstmateContext {
     this.delivery.reset("compact");
     this.folds += 1;
     this.foldRecovery = this.folds;
-    this.foldedRunbookGuides = [...this.runbookGuideReads];
-    this.recoveryRunbookGuides = this.foldedRunbookGuides;
+    this.runbookReads.folded();
   }
 
   /** Whether the next context is the one after a fold, the only one that says rows as lines. */
@@ -410,17 +394,12 @@ export class FirstmateContext {
     );
     const rendered = this.delivery.render(parts.saved);
     const recovery = this.foldRecovery;
-    const runbookGuides = this.recoveryRunbookGuides;
-    // i18n-exempt: served to the first mate model, not shown to a person
-    const guideReminder = runbookGuides.length
-      ? `Runbook guides read before the summary: ${runbookGuides.join(", ")}. Read any that still apply.`
-      : "";
-    const recoveryWords = [recovery ? FOLD_RECOVERY : "", guideReminder].filter(Boolean).join(" ");
+    const guideRecovery = this.runbookReads.recovery(recovery ? FOLD_RECOVERY : "");
     const body = contextText({
       delivery: !rendered.complete
         ? DELIVERY_CHANGES
         : seatWords(this.delivery.compact ? DELIVERY_COMPACT : DELIVERY_COMPLETE),
-      ...(recoveryWords ? { recovery: seatWords(recoveryWords) } : {}),
+      ...(guideRecovery.words ? { recovery: seatWords(guideRecovery.words) } : {}),
       ...rendered.payload,
       ...parts.turn,
     });
@@ -429,7 +408,7 @@ export class FirstmateContext {
       this.resolutionsSeenThrough = Math.max(this.resolutionsSeenThrough, builtAt);
       this.threadsSeenThrough = Math.max(this.threadsSeenThrough, builtAt);
       if (recovery && this.foldRecovery === recovery) this.foldRecovery = undefined;
-      if (this.recoveryRunbookGuides === runbookGuides) this.recoveryRunbookGuides = [];
+      guideRecovery.read();
     });
     return body;
   }

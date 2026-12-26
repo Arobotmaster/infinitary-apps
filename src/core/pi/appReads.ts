@@ -59,7 +59,6 @@ export type ReadHost = {
   installedKeys?: () => KeymapSnapshot | null;
   /** The runbooks, which `runbooks.crew` and a runbook's `firstmate.guide` read; absent with none connected. */
   runbooks?: Pick<Runbooks, "crewPart" | "firstmateGuide">;
-  noteRunbookGuideRead?: (id: string) => void;
 };
 
 /**
@@ -311,7 +310,6 @@ export const APP_READS = {
         );
       try {
         const guide = host.runbooks.firstmateGuide(name);
-        host.noteRunbookGuideRead?.(guide.runbook);
         return { guide: guide.runbook, runbook: guide.name, text: seatWords(guide.text) };
       } catch (error) {
         throw new Error(
