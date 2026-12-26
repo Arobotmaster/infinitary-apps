@@ -18,9 +18,9 @@ import { OPERATION_UNDER_WAY } from "./operationUnderWay";
  * Treehouse's safety rules, not its binary:
  * - fail closed: a slot is handed out only when git proves it is a
  *   detached, pristine checkout of this repository; malformed slots are
- *   not reused;
- * - boot discards unrecognized entries, but the age setting does not
- *   authorize deleting a parked checkout Git cannot reconstruct;
+ *   retired, never reused;
+ * - task work is saved, landed, or explicitly discarded before parking,
+ *   so a cache slot does not need a ref of its own to be retired;
  * - stale git bookkeeping is pruned whenever a slot leaves.
  *
  * The filesystem is the state: a slot is a directory under
@@ -98,7 +98,7 @@ export class WorktreePool {
       const now = Date.now();
       for (const slot of this.idleSlots(key)) {
         if (this.isExpired(slot, now)) {
-          await this.retireIfRebuildable(slot.dir);
+          await this.retire(slot.dir);
           continue;
         }
         if (!(await isPristineSlot(slot.dir, common))) {
@@ -184,19 +184,13 @@ export class WorktreePool {
       this.retainedForMs = maxAgeMs;
       const now = Date.now();
       for (const slot of this.allIdleSlots()) {
-        if (this.isExpired(slot, now)) await this.retireIfRebuildable(slot.dir);
+        if (this.isExpired(slot, now)) await this.retire(slot.dir);
       }
     });
   }
 
   private isExpired(slot: IdleSlot, now: number): boolean {
     return this.maxIdleAgeMs === 0 || now - slot.parkedAt > this.maxIdleAgeMs;
-  }
-
-  private async retireIfRebuildable(dir: string): Promise<void> {
-    // The path and age do not prove that the files and HEAD can be rebuilt.
-    const common = await commonDir(dir).catch(() => undefined);
-    if (common && (await copyToTakeBack(dir, repoOf(common)))) await this.retire(dir);
   }
 
   /** Resolves once every background return started so far has finished. */
@@ -247,9 +241,8 @@ export class WorktreePool {
     let total = 0;
     for (const slot of this.allIdleSlots()) {
       const count = perRepo.get(slot.key) ?? 0;
-      if (this.isExpired(slot, now)) {
-        await this.retireIfRebuildable(slot.dir);
-      } else if (
+      if (
+        this.isExpired(slot, now) ||
         count >= (this.options.idlePerRepo ?? IDLE_PER_REPO) ||
         total >= (this.options.idleTotal ?? IDLE_TOTAL)
       ) {

@@ -295,7 +295,7 @@ Once that computer lists the change, the next pass sends the orders it held with
 It starts at a week and also offers a day or Off.
 Off stops parking and clears the existing reusable copies; a shorter age clears eligible copies that are already too old.
 The pool also checks expiry periodically, at startup, and when copies enter or leave.
-It keeps any idle copy Git cannot prove is safe to rebuild and does not touch live tasks or recovery refs.
+Only copies whose work is saved, landed or explicitly discarded enter the pool, so expiring a slot does not touch a live task or a recovery ref.
 The separate setting for a closed task's working files does not change.
 
 ## The session footprint (measured, not pruned)

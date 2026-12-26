@@ -212,34 +212,36 @@ describe("warm worktree pool: a closed task's tree is reused, never dirty", () =
     expect(workspace.pooledTrees()).toHaveLength(0);
   });
 
-  // Upstream #1312: lowering retention removes only reusable cached copies.
-  it("clears the eligible cache, keeps live copies and unmerged work, and stops caching", async () => {
+  // Upstream #1312: disabling the cache does not change the retention of task work.
+  it("clears parked copies with or without a kept ref and preserves task work", async () => {
     const repo = await project();
     const { workspace } = service();
     const closed = await workspace.createTaskWorktree("aaaa2001", repo);
-    const edited = await workspace.createTaskWorktree("aaaa2002", repo);
+    const discarded = await workspace.createTaskWorktree("aaaa2002", repo);
     const active = await workspace.createTaskWorktree("aaaa2003", repo);
     const savedCommit = await commitFile(closed.cwd, "layout.txt", "Print layout\n");
     writeFileSync(join(closed.cwd, "proof.txt"), "Proof to send\n");
+    const discardedCommit = await commitFile(discarded.cwd, "draft.txt", "Old draft\n");
+    const activeDraft = join(active.cwd, "cover.txt");
+    writeFileSync(activeDraft, "Cover in progress\n");
     await closeTask(workspace, closed);
-    const [expired] = workspace.pooledTrees();
-    if (!expired) throw new Error("Closing the task did not leave a reusable copy");
-    await closeTask(workspace, edited);
-    const unproven = workspace.pooledTrees().find((slot) => slot !== expired);
-    if (!unproven) throw new Error("Closing the second task did not leave a reusable copy");
-    await commitFile(unproven, "draft.txt", "Draft corrections\n");
+    await workspace.removeTaskWorktree(discarded);
+    await workspace.poolSettled();
+    expect(
+      await git(repo, ["for-each-ref", "--contains", discardedCommit, "--format=%(refname)"]),
+    ).toBe("");
+    expect(workspace.pooledTrees()).toHaveLength(2);
 
     await workspace.setPoolRetention(0);
-    expect(existsSync(expired)).toBe(false);
-    expect(await git(unproven, ["show", "HEAD:draft.txt"])).toBe("Draft corrections");
-    expect(existsSync(active.cwd)).toBe(true);
+    expect(workspace.pooledTrees()).toEqual([]);
+    expect(readFileSync(activeDraft, "utf8")).toBe("Cover in progress\n");
     expect(await git(repo, ["show", `${keptRefFor(closed.taskId)}:proof.txt`])).toBe(
       "Proof to send",
     );
     expect(await git(repo, ["rev-parse", `${keptRefFor(closed.taskId)}^`])).toBe(savedCommit);
 
     await closeTask(workspace, active);
-    expect(workspace.pooledTrees()).toEqual([unproven]);
+    expect(workspace.pooledTrees()).toEqual([]);
   });
 
   it("boot finishes a return a quit interrupted: the half-returned tree is reset and parked", async () => {
