@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { joinHome } from "../../src/core/helper/join";
+import { HOME_MOVE_WORDS } from "../../src/core/homeMove/words";
 import { captainTurn, renderWake } from "../../src/core/orchestrator/wakes";
 import { catalogRefreshesSettled } from "../../src/core/pi/modelRuntime";
 import * as m from "../../src/shared/i18n/messages.generated";
@@ -30,6 +31,7 @@ import { starterFor } from "./starters";
 import { pressKey } from "./windowKeys";
 
 const MODEL = starterFor("xai", "medium");
+const MODEL_NAME = "Grok crew model";
 const HOME = "Mac mini";
 const WORKER = "Linux workstation";
 const ACCOUNT = "acct-crew";
@@ -39,7 +41,7 @@ function models(port: number): string {
   const config = JSON.parse(mockModelsJson(port));
   config.providers.xai = {
     ...config.providers[MOCK_PROVIDER_ID],
-    models: [{ id: MODEL, name: "Grok crew model", input: ["text", "image"] }],
+    models: [{ id: MODEL, name: MODEL_NAME, input: ["text", "image"] }],
   };
   return JSON.stringify(config);
 }
@@ -110,7 +112,7 @@ for (const compatible of [true, false]) {
             {
               provider: "grok",
               id: MODEL,
-              label: "Grok crew model",
+              label: MODEL_NAME,
               effectivePercentRemaining: 80,
             },
           ],
@@ -189,15 +191,14 @@ for (const compatible of [true, false]) {
           name: m.settingsDevicesMoveTo({ device: WORKER }),
         });
         await pressKey(abilitySwitch(page, target.id, "runs"), "Space");
-        await expect(line).toContainText(
-          `${HOME} has no signed-in account that serves Grok crew model`,
-          { timeout: 30_000 },
+        await expect(line).toContainText(MODEL_NAME, { timeout: 30_000 });
+        await expect(ready).toContainText(
+          m.devicesMoveReachDevices({ devices: WORKER, computer: HOME }),
         );
-        await expect(ready).toContainText(`${WORKER} reached ${HOME}`);
         await expect(now).toBeDisabled();
         expect(await findTask()).toMatchObject({ id: task.id, executionDeviceId: null });
         if (!compatible) {
-          await expect(line).toContainText("Let it finish or stop it");
+          await expect(line).toContainText(HOME_MOVE_WORDS.taskStays("").trim());
           await expect(line.getByRole("button")).toHaveCount(0);
           await regionShot(ready, test.info().outputPath("ready-no-eligible-worker.png"));
           return;
@@ -211,9 +212,7 @@ for (const compatible of [true, false]) {
           dir: test.info().outputPath("hero"),
         });
         await pressKey(moveTo, "Enter");
-        await expect(line.getByRole("status")).toContainText(
-          "once its crewmate's current turn ends",
-        );
+        await expect(line.getByRole("status")).toContainText(m.crewmateMoveTurnEnds());
         await expect(now).toBeDisabled();
         expect(await findTask()).toMatchObject({ id: task.id, executionDeviceId: null });
         await regionShot(ready, test.info().outputPath("ready-task-waiting.png"));

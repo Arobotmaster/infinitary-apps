@@ -156,20 +156,20 @@ function TaskMoveChoices({
   move: ComputerMoveView | undefined;
 }) {
   const here = useHereAs();
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
   const [answer, setAnswer] = useState<{ ok: boolean; text: string } | null>(null);
   const accepted = answer?.ok === true;
   useEffect(() => {
     if (move && accepted) setAnswer(null);
   }, [move, accepted]);
   const ask = (deviceId: string) => {
-    setPending(deviceId);
+    setPending(true);
     setAnswer(null);
     void window.infinitary.task
       .move(offer.taskId, deviceId)
       .then(setAnswer)
       .catch(() => setAnswer({ ok: false, text: m.settingsDevicesMoveTaskFailed() }))
-      .finally(() => setPending(null));
+      .finally(() => setPending(false));
   };
   const problem = move?.problem || (answer?.ok === false ? answer.text : undefined);
   const status = move ? computerMoveLine(move) : (answer?.text ?? (pending && m.uiButtonPending()));
@@ -182,8 +182,7 @@ function TaskMoveChoices({
               key={id}
               variant="secondary"
               size="sm"
-              off={accepted || Boolean(move) || pending !== null}
-              aria-busy={pending === id || undefined}
+              off={accepted || Boolean(move) || pending}
               onClick={() => ask(id)}
             >
               {m.settingsDevicesMoveTo({ device: here(name) })}
