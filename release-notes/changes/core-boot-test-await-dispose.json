@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "core-boot-test-await-dispose",
+      "reason": "Test-only fix: awaiting core.dispose() before removing temporary directories in core.boot.test.ts does not change the app."
+    }
+  ]
+}
