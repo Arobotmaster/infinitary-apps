@@ -216858,6 +216858,41 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Once your first mate runs there, ${device} can control and run it.`;
   }
+  function settingsDevicesMoveTaskFailed() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذّر طلب نقل هذه المهمة. حاول مرة أخرى.`;
+      case "cs":
+        return `Přesun této úlohy se nepodařilo vyžádat. Zkuste to znovu.`;
+      case "de":
+        return `Der Umzug dieser Aufgabe konnte nicht angefragt werden. Versuche es erneut.`;
+      case "es":
+        return `No se pudo pedir el traslado de esta tarea. Inténtalo de nuevo.`;
+      case "fr":
+        return `Impossible de demander le déplacement de cette tâche. Réessayez.`;
+      case "ja":
+        return `このタスクの移動を依頼できませんでした。もう一度お試しください。`;
+      case "ko":
+        return `이 작업을 옮겨 달라고 요청하지 못했어요. 다시 시도하세요.`;
+      case "pl":
+        return `Nie udało się zlecić przeniesienia tego zadania. Spróbuj ponownie.`;
+      case "pt-BR":
+        return `Não foi possível pedir a mudança desta tarefa. Tente novamente.`;
+      case "ru":
+        return `Не удалось запросить перенос этой задачи. Попробуйте ещё раз.`;
+      case "vi":
+        return `Không thể yêu cầu chuyển tác vụ này. Hãy thử lại.`;
+      case "zh-Hans":
+        return `无法请求搬移这项任务。请重试。`;
+      case "zh-Hant":
+        return `無法要求搬移這項任務。請重試。`;
+      case "en-XA":
+        return `[Çöûļð ñöţ ášķ ţö ɱöṽé ţĥîš ţášķ. Ţŕý áĝáîñ. ~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Could not ask to move this task. Try again.‬`;
+    }
+    return `Could not ask to move this task. Try again.`;
+  }
   function settingsDevicesMoveTo(input2) {
     const device = input2.device;
     switch (currentLanguage()) {
@@ -348974,6 +349009,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsDevicesMoveStartOn,
     settingsDevicesMoveStartedSecretsStay,
     settingsDevicesMoveSwitchesOn,
+    settingsDevicesMoveTaskFailed,
     settingsDevicesMoveTo,
     settingsDevicesMoveWhereAsk,
     settingsDevicesNoNewWork,
@@ -357720,6 +357756,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsDevicesMoveStartOn": ["device"],
     "settingsDevicesMoveStartedSecretsStay": ["device"],
     "settingsDevicesMoveSwitchesOn": ["device"],
+    "settingsDevicesMoveTaskFailed": [],
     "settingsDevicesMoveTo": ["device"],
     "settingsDevicesMoveWhereAsk": [],
     "settingsDevicesNoNewWork": [],
