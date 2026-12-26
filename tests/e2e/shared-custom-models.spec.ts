@@ -292,9 +292,11 @@ test("shares custom model defaults without sharing endpoints, keys or usage", as
     await expect(unavailable).toHaveCount(0);
     await editBoard.getByRole("button", { name: m.accountsCustomApiCancel(), exact: true }).click();
     // Keep the first mate on the separate connection so its requests do not count as Atlas work.
-    const personalAccount = await page.evaluate(async () =>
-      (await window.infinitary.accounts.custom.list()).find((row) => row.label === "Personal models")
-        ?.accountId,
+    const personalAccount = await page.evaluate(
+      async () =>
+        (await window.infinitary.accounts.custom.list()).find(
+          (row) => row.label === "Personal models",
+        )?.accountId,
     );
     if (!personalAccount) throw new Error("Personal models is missing from the home account list.");
     await customApiBlock(page, personalAccount).firstmate(MODEL).check();
