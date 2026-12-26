@@ -1,3 +1,4 @@
+import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { levelWordInSentence } from "@shared/levelWords";
 import {
@@ -173,7 +174,7 @@ function GroupForm({
                 onChange={(event) => change(member, event.target.checked)}
               />
               <span>
-                {computer ?? (index + 1).toLocaleString()}{" "}
+                {computer ?? formatNumber(index + 1)}{" "}
                 <span className="fm-models-hint">{m.settingsCustomGroupOffline()}</span>
               </span>
             </label>

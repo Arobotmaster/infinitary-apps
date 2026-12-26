@@ -17,6 +17,7 @@ import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
 import { startHelper } from "./helperRun";
 import { builtAppDir, type LaunchedApp, launchApp } from "./launch";
 import { resizeWindow } from "./layout";
+import { MOCK_MODEL_ID, MOCK_PROVIDER_ID } from "./mockModels";
 import { startMockProvider } from "./mockProvider";
 import {
   closeModelPanel,
@@ -26,6 +27,7 @@ import {
   openModelsBoard,
   setLevelInPanel,
 } from "./modelsBoard";
+import { promptInput } from "./prompt";
 import { expectNoCard, shownCard } from "./stack";
 import { ask, projectWithOrigin } from "./workComputerSecrets";
 
@@ -233,7 +235,51 @@ test("shares custom model defaults without sharing endpoints, keys or usage", as
     const alternate = await openModelPanel(page, off, FALLBACK);
     await setLevelInPanel(alternate, FALLBACK, "low", true);
     await expect(modelName(levelLane(board, "low"), FALLBACK)).toBeVisible();
+    // A disconnected work computer's connection remains editable even when its account no longer appears.
+    const workshopAccount = await page.evaluate(async (deviceId) => {
+      const devices = await window.infinitary.devices.signIns();
+      return devices
+        .find((row) => row.deviceId === deviceId)
+        ?.signIns?.custom?.find((row) => row.label === "Atlas workshop")?.accountId;
+    }, shop.id);
+    if (!workshopAccount)
+      throw new Error("Workshop's connection is missing from its account list.");
+    await showComputerAccounts(page, shop.id);
+    const workshopBlock = customApiBlock(page, workshopAccount).block;
+    const disconnect = m.accountsCustomApiDisconnect();
+    await workshopBlock.getByRole("button", { name: disconnect, exact: true }).click();
+    await workshopBlock
+      .getByRole("button", { name: m.accountsCustomApiKeepConnection(), exact: true })
+      .locator("..")
+      .getByRole("button", { name: disconnect, exact: true })
+      .click();
+    await expect(workshopBlock).toHaveCount(0);
+    await showHomeAccounts(page);
+    const editBoard = await openModelsBoard(page);
+    const editGroup = editBoard.getByRole("button", {
+      name: m.settingsCustomGroupEdit({ name: GROUP }),
+    });
+    if (!(await editGroup.isVisible()))
+      await editBoard.getByText(m.settingsCustomGroups(), { exact: true }).click();
+    await editGroup.click();
+    const unavailable = editBoard.getByRole("checkbox", {
+      name: `Workshop ${m.settingsCustomGroupOffline()}`,
+      exact: true,
+    });
+    await expect(unavailable).toBeChecked();
+    await unavailable.uncheck();
+    await expect(unavailable).not.toBeChecked();
+    await editBoard.getByRole("button", { name: m.accountsCustomApiSave(), exact: true }).click();
+    await editGroup.click();
+    await expect(unavailable).toHaveCount(0);
+    await editBoard.getByRole("button", { name: m.accountsCustomApiCancel(), exact: true }).click();
+    await page.evaluate((model) => window.infinitary.settings.setFirstmateModel(model), {
+      provider: MOCK_PROVIDER_ID,
+      id: MOCK_MODEL_ID,
+    });
     await leaveSettings(page);
+
+    await expect(promptInput(page)).toBeEnabled();
 
     const runs: Array<{
       work: string;
@@ -323,42 +369,6 @@ test("shares custom model defaults without sharing endpoints, keys or usage", as
     await expect
       .poll(() => askedFor(reviewer.fixture, title)?.body.reasoning_effort, { timeout: 60_000 })
       .toBe("medium");
-    // A disconnected work computer's connection remains editable even when its account no longer appears.
-    const workshopAccount = remote
-      .find((row) => row.deviceId === shop.id)
-      ?.signIns?.custom?.find((row) => row.label === "Atlas workshop")?.accountId;
-    if (!workshopAccount)
-      throw new Error("Workshop's connection is missing from its account list.");
-    await intelligence(page);
-    await showComputerAccounts(page, shop.id);
-    const workshopBlock = customApiBlock(page, workshopAccount).block;
-    const disconnect = m.accountsCustomApiDisconnect();
-    await workshopBlock.getByRole("button", { name: disconnect, exact: true }).click();
-    await workshopBlock
-      .getByRole("button", { name: m.accountsCustomApiKeepConnection(), exact: true })
-      .locator("..")
-      .getByRole("button", { name: disconnect, exact: true })
-      .click();
-    await expect(workshopBlock).toHaveCount(0);
-    await showHomeAccounts(page);
-    const editBoard = await openModelsBoard(page);
-    const editGroup = editBoard.getByRole("button", {
-      name: m.settingsCustomGroupEdit({ name: GROUP }),
-    });
-    if (!(await editGroup.isVisible()))
-      await editBoard.getByText(m.settingsCustomGroups(), { exact: true }).click();
-    await editGroup.click();
-    const unavailable = editBoard.getByRole("checkbox", {
-      name: `Workshop ${m.settingsCustomGroupOffline()}`,
-      exact: true,
-    });
-    await expect(unavailable).toBeChecked();
-    await unavailable.uncheck();
-    await expect(unavailable).not.toBeChecked();
-    await editBoard.getByRole("button", { name: m.accountsCustomApiSave(), exact: true }).click();
-    await editGroup.click();
-    await expect(unavailable).toHaveCount(0);
-    await editBoard.getByRole("button", { name: m.accountsCustomApiCancel(), exact: true }).click();
     const { userDataDir, homeDir } = app;
     await app.close();
     app = undefined;
