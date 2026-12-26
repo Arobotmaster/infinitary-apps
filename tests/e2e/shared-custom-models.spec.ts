@@ -17,7 +17,6 @@ import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
 import { startHelper } from "./helperRun";
 import { builtAppDir, type LaunchedApp, launchApp } from "./launch";
 import { resizeWindow } from "./layout";
-import { MOCK_MODEL_ID, MOCK_PROVIDER_ID } from "./mockModels";
 import { startMockProvider } from "./mockProvider";
 import {
   closeModelPanel,
@@ -113,11 +112,16 @@ async function connect(
   expect(await saveCustomApi(page)).toBe("saved");
 }
 
-async function sendWork(app: LaunchedApp, title: string, deviceId?: string) {
+async function sendWork(
+  app: LaunchedApp,
+  title: string,
+  intelligence: "high" | "medium",
+  deviceId?: string,
+) {
   const repoId = await app.page.evaluate(
     async ({ path, device, name }) => {
       const { repo } = await window.infinitary.repos.setup({ kind: "adopt", path, name });
-      if (device) await window.infinitary.devices.runsOn(repo.id, device);
+      await window.infinitary.devices.runsOn(repo.id, device ?? null);
       return repo.id;
     },
     { path: projectWithOrigin(), device: deviceId, name: title },
@@ -130,14 +134,28 @@ async function sendWork(app: LaunchedApp, title: string, deviceId?: string) {
         goal: title,
         user_words: title,
         repo_id: repoId,
-        shape: { skipped_plan_because: "Inspect one README" },
+        shape: { skipped_plan_because: "Inspect one README", intelligence },
       },
     },
   ]);
 }
 
-function askedFor(fixture: Awaited<ReturnType<typeof startCustomApiFixture>>, title: string) {
-  return fixture.requests.find(({ body }) => (JSON.stringify(body.messages) ?? "").includes(title));
+function crewRequest(fixture: Awaited<ReturnType<typeof startCustomApiFixture>>, title: string) {
+  // The host's classification and other preflight requests also carry the task title.
+  return fixture.requests.find(({ body }) => {
+    const messages = JSON.stringify(body.messages) ?? "";
+    return messages.includes("You are a crewmate") && messages.includes(title);
+  });
+}
+
+async function taskRoute(page: Page, title: string) {
+  return page.evaluate(async (name) => {
+    const { tasks } = await window.infinitary.tasks.board();
+    const task = tasks.find((row) => row.title === name);
+    if (!task) return null;
+    const { modelLabel } = await window.infinitary.tasks.detail(task.id);
+    return { model: modelLabel, level: task.tier };
+  }, title);
 }
 
 // Upstream #2305: the board shares placement, but requests and usage stay with the computer that serves it.
@@ -273,36 +291,59 @@ test("shares custom model defaults without sharing endpoints, keys or usage", as
     await editGroup.click();
     await expect(unavailable).toHaveCount(0);
     await editBoard.getByRole("button", { name: m.accountsCustomApiCancel(), exact: true }).click();
-    await page.evaluate((model) => window.infinitary.settings.setFirstmateModel(model), {
-      provider: MOCK_PROVIDER_ID,
-      id: MOCK_MODEL_ID,
-    });
+    // Keep the first mate on the separate connection so its requests do not count as Atlas work.
+    const personalAccount = await page.evaluate(async () =>
+      (await window.infinitary.accounts.custom.list()).find((row) => row.label === "Personal models")
+        ?.accountId,
+    );
+    if (!personalAccount) throw new Error("Personal models is missing from the home account list.");
+    await customApiBlock(page, personalAccount).firstmate(MODEL).check();
     await leaveSettings(page);
 
     await expect(promptInput(page)).toBeEnabled();
 
     const runs: Array<{
       work: string;
+      requestedLevel: string;
+      task: Awaited<ReturnType<typeof taskRoute>>;
       model: unknown;
       accountKeyMatched: boolean;
       effort: unknown;
     }> = [];
-    for (const { title, target, serve, model, reasoning } of [
-      { title: "Inspect the home README", serve: home, model: MODEL, reasoning: "medium" },
-      { title: "Inspect the builder README", target: build.id, serve: builder, model: FALLBACK },
+    for (const { title, target, serve, model, reasoning, level, servedLevel } of [
+      {
+        title: "Inspect the home README",
+        target: undefined,
+        serve: home,
+        model: MODEL,
+        reasoning: "medium",
+        level: "high",
+        servedLevel: "high",
+      },
+      {
+        title: "Inspect the builder README",
+        target: build.id,
+        serve: builder,
+        model: FALLBACK,
+        reasoning: undefined,
+        level: "medium",
+        servedLevel: "low",
+      },
       {
         title: "Inspect the reviewer README",
         target: review.id,
         serve: reviewer,
         model: MODEL,
         reasoning: "low",
+        level: "medium",
+        servedLevel: "medium",
       },
-    ]) {
-      await sendWork(app, title, target);
+    ] as const) {
+      await sendWork(app, title, level, target);
       await expect
         .poll(
           () => {
-            const request = askedFor(serve.fixture, title);
+            const request = crewRequest(serve.fixture, title);
             const effort = request?.body.reasoning_effort;
             return {
               model: request?.body.model,
@@ -317,9 +358,12 @@ test("shares custom model defaults without sharing endpoints, keys or usage", as
           keyMatches: true,
           ...(reasoning ? { effort: reasoning } : {}),
         });
-      const request = askedFor(serve.fixture, title);
+      await expect.poll(() => taskRoute(page, title)).toEqual({ model, level: servedLevel });
+      const request = crewRequest(serve.fixture, title);
       runs.push({
         work: title,
+        requestedLevel: level,
+        task: await taskRoute(page, title),
         model: request?.body.model,
         accountKeyMatched: request?.key === serve.key,
         effort: request?.body.reasoning_effort,
@@ -365,9 +409,9 @@ test("shares custom model defaults without sharing endpoints, keys or usage", as
     ).toHaveValue("");
     await leaveSettings(page);
     const title = "Inspect the README with inherited settings";
-    await sendWork(app, title, review.id);
+    await sendWork(app, title, "high", review.id);
     await expect
-      .poll(() => askedFor(reviewer.fixture, title)?.body.reasoning_effort, { timeout: 60_000 })
+      .poll(() => crewRequest(reviewer.fixture, title)?.body.reasoning_effort, { timeout: 60_000 })
       .toBe("medium");
     const { userDataDir, homeDir } = app;
     await app.close();
@@ -398,7 +442,7 @@ test("shares custom model defaults without sharing endpoints, keys or usage", as
           unavailableConnectionRemoved: true,
           runs,
           usageRecords,
-          inheritedEffort: askedFor(reviewer.fixture, title)?.body.reasoning_effort,
+          inheritedEffort: crewRequest(reviewer.fixture, title)?.body.reasoning_effort,
           builderAllowedAfterRestart:
             (await restoredSwitch.getAttribute("aria-checked")) === "true",
         },
