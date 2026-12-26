@@ -1,4 +1,4 @@
-import { firstmateGuideKey } from "../prompts/firstmateGuides";
+import { FIRSTMATE_GUIDES } from "../prompts/firstmateGuides";
 
 export class FirstmateRunbookReads {
   private readonly guides = new Map<string, string>();
@@ -7,8 +7,9 @@ export class FirstmateRunbookReads {
   private pending: readonly string[] = [];
 
   read(id: string, name: string): void {
-    // A built-in guide wins over a runbook id; the name that reached this read still opens it.
-    this.guides.set(id, firstmateGuideKey(id) ? JSON.stringify(name.trim()) : id);
+    // Runbook ids that can match built-in keys are already lowercase. A built-in
+    // guide wins over such an id, so keep the lookup that reached this runbook.
+    this.guides.set(id, Object.hasOwn(FIRSTMATE_GUIDES, id) ? JSON.stringify(name.trim()) : id);
   }
 
   folded(): void {

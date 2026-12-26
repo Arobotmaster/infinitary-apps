@@ -107,10 +107,5 @@ export const FIRSTMATE_GUIDES = {
 
 export type FirstmateGuideName = keyof typeof FIRSTMATE_GUIDES;
 
-export function firstmateGuideKey(name: string): FirstmateGuideName | undefined {
-  const key = name.trim().toLowerCase();
-  return Object.hasOwn(FIRSTMATE_GUIDES, key) ? (key as FirstmateGuideName) : undefined;
-}
-
 /** How the prompt and the runbook index name the read that answers a guide. */
 export const GUIDE_READ = "firstmate.guide";
