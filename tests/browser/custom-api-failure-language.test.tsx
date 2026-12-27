@@ -6,9 +6,7 @@ import { held, shown } from "./devicesTab";
 import { freshHome, subscribed } from "./freshHome";
 import { openSize, openWindow } from "./window";
 
-// #319 review: reopening a failed draft shows local errors in the current language,
-// but preserves the server's own words.
-test("A failed custom API draft keeps its models and translates its errors when reopened", async () => {
+test("A failed custom API draft keeps its models and translates its errors when reopened (#319)", async () => {
   const address = "https://llm.lab.example/v1";
   const label = "Lab server";
   const ids = ["qwen3-32b", "qwen3-14b"];
