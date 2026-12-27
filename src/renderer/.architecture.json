@@ -94,7 +94,7 @@
     {
       "from": "app",
       "to": "accounts",
-      "why": "shows the first sign-in chips"
+      "why": "shows sign-in chips and keeps custom API checks running outside Settings"
     },
     {
       "from": "app",

@@ -4062,6 +4062,41 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `API key (or no key)`;
   }
+  function accountsCustomApiBackground() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `متابعة التحقق في الخلفية`;
+      case "cs":
+        return `Pokračovat v kontrole na pozadí`;
+      case "de":
+        return `Im Hintergrund weiter prüfen`;
+      case "es":
+        return `Seguir en segundo plano`;
+      case "fr":
+        return `Continuer en arrière-plan`;
+      case "ja":
+        return `バックグラウンドでチェックを続行`;
+      case "ko":
+        return `백그라운드에서 계속 확인`;
+      case "pl":
+        return `Kontynuuj sprawdzanie w tle`;
+      case "pt-BR":
+        return `Continuar em segundo plano`;
+      case "ru":
+        return `Продолжить в фоне`;
+      case "vi":
+        return `Tiếp tục kiểm tra trong nền`;
+      case "zh-Hans":
+        return `在后台继续检查`;
+      case "zh-Hant":
+        return `在背景繼續檢查`;
+      case "en-XA":
+        return `[Ķééþ çĥéçķîñĝ îñ ƀáçķĝŕöûñð ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Keep checking in background‬`;
+    }
+    return `Keep checking in background`;
+  }
   function accountsCustomApiBudget() {
     switch (currentLanguage()) {
       case "ar":
@@ -12913,6 +12948,41 @@ var PhoneCardCatalog = (function(exports) {
       default:
         return `Save checks ${count} models. Checks kept: ${kept}.`;
     }
+  }
+  function accountsCustomApiSaved() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تم حفظ الاتصال`;
+      case "cs":
+        return `Připojení uloženo`;
+      case "de":
+        return `Verbindung gespeichert`;
+      case "es":
+        return `Conexión guardada`;
+      case "fr":
+        return `Connexion enregistrée`;
+      case "ja":
+        return `接続を保存しました`;
+      case "ko":
+        return `연결 저장됨`;
+      case "pl":
+        return `Zapisano połączenie`;
+      case "pt-BR":
+        return `Conexão salva`;
+      case "ru":
+        return `Подключение сохранено`;
+      case "vi":
+        return `Đã lưu kết nối`;
+      case "zh-Hans":
+        return `连接已保存`;
+      case "zh-Hant":
+        return `連線已儲存`;
+      case "en-XA":
+        return `[Çöññéçţîöñ šáṽéð ~~~~~~]`;
+      case "ar-XB":
+        return `‮Connection saved‬`;
+    }
+    return `Connection saved`;
   }
   function accountsCustomApiSavedKeyKept() {
     switch (currentLanguage()) {
@@ -356750,6 +356820,7 @@ var PhoneCardCatalog = (function(exports) {
     accountsCustomApiApproveCertificates,
     accountsCustomApiApproveTitle,
     accountsCustomApiAuthKey,
+    accountsCustomApiBackground,
     accountsCustomApiBudget,
     accountsCustomApiBudgetHint,
     accountsCustomApiCache,
@@ -356987,6 +357058,7 @@ var PhoneCardCatalog = (function(exports) {
     accountsCustomApiSavePlanAll,
     accountsCustomApiSavePlanNone,
     accountsCustomApiSavePlanSome,
+    accountsCustomApiSaved,
     accountsCustomApiSavedKeyKept,
     accountsCustomApiSavedReasoning,
     accountsCustomApiSavedValueKept,
@@ -366029,6 +366101,7 @@ var PhoneCardCatalog = (function(exports) {
     "accountsCustomApiApproveCertificates": [],
     "accountsCustomApiApproveTitle": ["name"],
     "accountsCustomApiAuthKey": [],
+    "accountsCustomApiBackground": [],
     "accountsCustomApiBudget": [],
     "accountsCustomApiBudgetHint": [],
     "accountsCustomApiCache": [],
@@ -366266,6 +366339,7 @@ var PhoneCardCatalog = (function(exports) {
     "accountsCustomApiSavePlanAll": ["count"],
     "accountsCustomApiSavePlanNone": ["kept"],
     "accountsCustomApiSavePlanSome": ["count", "kept"],
+    "accountsCustomApiSaved": [],
     "accountsCustomApiSavedKeyKept": [],
     "accountsCustomApiSavedReasoning": [],
     "accountsCustomApiSavedValueKept": [],
@@ -375313,6 +375387,7 @@ var PhoneCardCatalog = (function(exports) {
     accountsCustomApiApproveCertificates,
     accountsCustomApiApproveTitle,
     accountsCustomApiAuthKey,
+    accountsCustomApiBackground,
     accountsCustomApiBudget,
     accountsCustomApiBudgetHint,
     accountsCustomApiCache,
@@ -375550,6 +375625,7 @@ var PhoneCardCatalog = (function(exports) {
     accountsCustomApiSavePlanAll,
     accountsCustomApiSavePlanNone,
     accountsCustomApiSavePlanSome,
+    accountsCustomApiSaved,
     accountsCustomApiSavedKeyKept,
     accountsCustomApiSavedReasoning,
     accountsCustomApiSavedValueKept,

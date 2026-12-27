@@ -114,6 +114,7 @@
   "accountsCustomApiApproveCertificates": "Zatwierdzam te certyfikaty tylko dla tego prywatnego połączenia",
   "accountsCustomApiApproveTitle": "Zatwierdź: {name}",
   "accountsCustomApiAuthKey": "Klucz API (lub bez klucza)",
+  "accountsCustomApiBackground": "Kontynuuj sprawdzanie w tle",
   "accountsCustomApiBudget": "Budżet",
   "accountsCustomApiBudgetHint": "Opcjonalne. Rozkłada pracę załogi na tym połączeniu w ramach wybranej przez ciebie kwoty, liczonej według ceny każdego modelu na wszystkich komputerach. Odczyt limitu, jeśli jest ustawiony, ma pierwszeństwo.",
   "accountsCustomApiCache": "Przechowywanie w pamięci podręcznej",
@@ -381,6 +382,7 @@
     "many": "„Zapisz” sprawdzi {count} modeli. Zachowane sprawdzenia: {kept}.",
     "other": "„Zapisz” sprawdzi {count} modelu. Zachowane sprawdzenia: {kept}."
   },
+  "accountsCustomApiSaved": "Zapisano połączenie",
   "accountsCustomApiSavedKeyKept": "Zapisany klucz zachowany · wpisz, aby zastąpić",
   "accountsCustomApiSavedReasoning": "Zapisane ustawienie rozumowania",
   "accountsCustomApiSavedValueKept": "Zapisana wartość zachowana; wpisz, aby ją zastąpić",

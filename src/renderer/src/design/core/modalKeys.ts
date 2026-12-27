@@ -9,10 +9,15 @@ const CONTROLS =
  * ⇧Tab stay inside it; Escape closes it alone, never Settings around it; and
  * closing gives focus back to what had it before it opened.
  */
-export function useModalKeys(root: RefObject<HTMLElement | null>, onClose: () => void): void {
+export function useModalKeys(
+  root: RefObject<HTMLElement | null>,
+  onClose: () => void,
+  active = true,
+): void {
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
+    if (!active) return;
     const previous = document.activeElement as HTMLElement | null;
     const controls = () => [...(root.current?.querySelectorAll<HTMLElement>(CONTROLS) ?? [])];
     controls()[0]?.focus();
@@ -40,5 +45,5 @@ export function useModalKeys(root: RefObject<HTMLElement | null>, onClose: () =>
       document.removeEventListener("keydown", keys);
       previous?.focus();
     };
-  }, [root]);
+  }, [root, active]);
 }

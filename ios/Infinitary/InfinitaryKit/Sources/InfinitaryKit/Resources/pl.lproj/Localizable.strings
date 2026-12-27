@@ -107,6 +107,7 @@
 "accountsCustomApiApproveCertificates" = "Zatwierdzam te certyfikaty tylko dla tego prywatnego połączenia";
 "accountsCustomApiApproveTitle" = "Zatwierdź: %1$@";
 "accountsCustomApiAuthKey" = "Klucz API (lub bez klucza)";
+"accountsCustomApiBackground" = "Kontynuuj sprawdzanie w tle";
 "accountsCustomApiBudget" = "Budżet";
 "accountsCustomApiBudgetHint" = "Opcjonalne. Rozkłada pracę załogi na tym połączeniu w ramach wybranej przez ciebie kwoty, liczonej według ceny każdego modelu na wszystkich komputerach. Odczyt limitu, jeśli jest ustawiony, ma pierwszeństwo.";
 "accountsCustomApiCache" = "Przechowywanie w pamięci podręcznej";
@@ -339,6 +340,7 @@
 "accountsCustomApiSaveFailed" = "Nie udało się zapisać tego połączenia.";
 "accountsCustomApiSavePaused" = "Zapisz na pauzie, bez sprawdzania";
 "accountsCustomApiSavePlanNone" = "„Zapisz” nie sprawdzi żadnego modelu. Zachowane sprawdzenia: %1$@.";
+"accountsCustomApiSaved" = "Zapisano połączenie";
 "accountsCustomApiSavedKeyKept" = "Zapisany klucz zachowany · wpisz, aby zastąpić";
 "accountsCustomApiSavedReasoning" = "Zapisane ustawienie rozumowania";
 "accountsCustomApiSavedValueKept" = "Zapisana wartość zachowana; wpisz, aby ją zastąpić";

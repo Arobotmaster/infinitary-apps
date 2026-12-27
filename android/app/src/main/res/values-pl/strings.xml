@@ -116,6 +116,7 @@
     <string name="accountsCustomApiApproveCertificates">Zatwierdzam te certyfikaty tylko dla tego prywatnego połączenia</string>
     <string name="accountsCustomApiApproveTitle">Zatwierdź: %1$s</string>
     <string name="accountsCustomApiAuthKey">Klucz API (lub bez klucza)</string>
+    <string name="accountsCustomApiBackground">Kontynuuj sprawdzanie w tle</string>
     <string name="accountsCustomApiBudget">Budżet</string>
     <string name="accountsCustomApiBudgetHint">Opcjonalne. Rozkłada pracę załogi na tym połączeniu w ramach wybranej przez ciebie kwoty, liczonej według ceny każdego modelu na wszystkich komputerach. Odczyt limitu, jeśli jest ustawiony, ma pierwszeństwo.</string>
     <string name="accountsCustomApiCache">Przechowywanie w pamięci podręcznej</string>
@@ -378,6 +379,7 @@
         <item quantity="many">„Zapisz” sprawdzi %1$s modeli. Zachowane sprawdzenia: %2$s.</item>
         <item quantity="other">„Zapisz” sprawdzi %1$s modelu. Zachowane sprawdzenia: %2$s.</item>
     </plurals>
+    <string name="accountsCustomApiSaved">Zapisano połączenie</string>
     <string name="accountsCustomApiSavedKeyKept">Zapisany klucz zachowany · wpisz, aby zastąpić</string>
     <string name="accountsCustomApiSavedReasoning">Zapisane ustawienie rozumowania</string>
     <string name="accountsCustomApiSavedValueKept">Zapisana wartość zachowana; wpisz, aby ją zastąpić</string>

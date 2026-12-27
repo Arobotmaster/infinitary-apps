@@ -114,6 +114,7 @@
   "accountsCustomApiApproveCertificates": "Tyto certifikáty schvaluji jen pro toto soukromé připojení",
   "accountsCustomApiApproveTitle": "Schválit připojení {name}",
   "accountsCustomApiAuthKey": "Klíč API (nebo žádný klíč)",
+  "accountsCustomApiBackground": "Pokračovat v kontrole na pozadí",
   "accountsCustomApiBudget": "Rozpočet",
   "accountsCustomApiBudgetHint": "Nepovinné. Rozvrhne práci posádky na tomto připojení do zvolené částky, počítané z ceny každého modelu na všech počítačích. Je-li nastavena čtečka limitu, má přednost ona.",
   "accountsCustomApiCache": "Uchovávání mezipaměti",
@@ -381,6 +382,7 @@
     "many": "Uložení ověří {count} modelu. Ponechaná ověření: {kept}.",
     "other": "Uložení ověří {count} modelů. Ponechaná ověření: {kept}."
   },
+  "accountsCustomApiSaved": "Připojení uloženo",
   "accountsCustomApiSavedKeyKept": "Uložený klíč zůstává · psaním ho nahradíte",
   "accountsCustomApiSavedReasoning": "Uložené nastavení uvažování",
   "accountsCustomApiSavedValueKept": "Uložená hodnota zůstává; psaním ji nahradíte",

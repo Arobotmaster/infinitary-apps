@@ -11,14 +11,13 @@ import {
   customExactProfile,
   customNetworkLabel,
 } from "@shared/customApi";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { useShellStore } from "../app/store";
 import { Button } from "../design";
 import { useHeldUnderPress } from "../design/core/heldUnderPress";
-import { useModalKeys } from "../design/core/modalKeys";
 import { focusWithRing } from "../design/focus";
 import { useFirstMatePlace } from "../devices/useFirstMatePlace";
+import { CheckControls, CheckDialog, CustomApiFooter } from "./CustomApiHost";
 import {
   CUSTOM_EXCEPTION_WORDS,
   destinationWords,
@@ -66,6 +65,7 @@ import { asPrepared, RemoveFailing, useSavePlan } from "./customSavePlan";
 import { FormInput } from "./FormInput";
 
 export type { FormModel } from "./CustomApiFormModels";
+export { CustomApiDialog } from "./CustomApiHost";
 
 /** A line nobody chose a profile for takes its exact catalog match, or none. */
 function withExactProfile(
@@ -331,6 +331,8 @@ export function CustomApiForm({
   const [fix, setFix] = useState<string>();
   const [rowErrors, setRowErrors] = useState<Record<string, RowError>>({});
   const [summary, setSummary] = useState("");
+  const dialog = useContext(CheckDialog);
+  const [committing, setCommitting] = useState(false);
   const [busy, setBusy] = useState<"" | "fetch" | "save">("");
   const [progress, setProgress] = useState("");
   const [pausedDraft, setPausedDraft] = useState<string>();
@@ -338,6 +340,7 @@ export function CustomApiForm({
   const draftId = useRef<string | undefined>(undefined);
   // Cancelled or gone: a draft that answers after that is let go, never saved.
   const closed = useRef(false);
+  const saveAbort = useRef<AbortController | undefined>(undefined);
   const saveButton = useRef<HTMLButtonElement>(null);
   const savePlan = useSavePlan(label, models, busy);
 
@@ -345,6 +348,7 @@ export function CustomApiForm({
     closed.current = false;
     return () => {
       closed.current = true;
+      saveAbort.current?.abort();
       if (draftId.current) void apiRef.current.cancel(draftId.current);
     };
   }, []);
@@ -491,9 +495,11 @@ export function CustomApiForm({
   };
   const cancel = () => {
     closed.current = true;
+    saveAbort.current?.abort();
     setKey("");
     if (draftId.current) void api.cancel(draftId.current);
     draftId.current = undefined;
+    dialog?.finish(false);
     onClose();
   };
 
@@ -665,6 +671,7 @@ export function CustomApiForm({
           found.http = m.accountsCustomApiHttpFirst();
           return;
         }
+        if (closed.current) return;
         const result = await api.connect(connectInput(models, read.destination));
         if (!keep(result.view)) return;
         if (result.view) savePlan.prepared();
@@ -703,11 +710,15 @@ export function CustomApiForm({
     onSaved?.();
     if (firstSetup && view.enabled && view.models.some((model) => model.checked))
       setSavedView(view);
-    else onClose();
+    else {
+      dialog?.finish(true);
+      onClose();
+    }
   };
 
   const save = () =>
     void (async () => {
+      if (busy || closed.current) return;
       startAttempt();
       if (!validCommand()) return;
       const found: Errors = {};
@@ -756,6 +767,7 @@ export function CustomApiForm({
         budgetAsked &&
         (wantedBudget?.usd !== budget.current?.usd ||
           wantedBudget?.period !== budget.current?.period);
+      dialog?.checking(true);
       setBusy("save");
       setProgress(m.accountsCustomApiReaching());
       try {
@@ -768,6 +780,7 @@ export function CustomApiForm({
           found.http = m.accountsCustomApiHttpToSave();
           return stop();
         }
+        if (closed.current) return;
         const result = await api.connect(connectInput(models, read.destination));
         if (!keep(result.view)) return;
         if (result.view) savePlan.prepared();
@@ -861,6 +874,8 @@ export function CustomApiForm({
           );
         if (toCheck.length) counted(0);
         let stopped = false;
+        const controller = new AbortController();
+        saveAbort.current = controller;
         await checkForSave(
           toCheck,
           view,
@@ -891,16 +906,19 @@ export function CustomApiForm({
             counted,
           },
           toCheck[0] !== undefined && toCheck[0].id.trim() === homeAnchorId(fromHome?.definition),
+          controller.signal,
         );
+        if (closed.current) return;
         // A check stopped before its last try leaves its line as it was before Save.
         current = current.map(({ state, ...row }) => (state === "run" ? row : { ...row, state }));
         setModels(current);
         // Nothing could be tested, and the list did not answer at this path either.
         if (!tested && noListHint) show(noListHint, found);
         if (Object.keys(found).length || Object.keys(rows).length) return stop();
-        if (closed.current) return;
+        setCommitting(true);
         setProgress(m.accountsCustomApiSaving());
         const saved = await api.save(view.draftId, false);
+        if (closed.current) return;
         if (budget && budgetChanged) {
           try {
             await budget.save(wantedBudget);
@@ -909,11 +927,13 @@ export function CustomApiForm({
             return stop();
           }
         }
-        finish(saved);
+        if (!closed.current) finish(saved);
       } catch (caught) {
         found.save = caught instanceof Error ? caught.message : m.accountsCustomApiSaveFailed();
-        stop();
+        if (!closed.current) stop();
       } finally {
+        if (!closed.current) dialog?.checking(false);
+        setCommitting(false);
         setBusy("");
         setProgress("");
       }
@@ -921,20 +941,39 @@ export function CustomApiForm({
 
   const savePaused = () =>
     void (async () => {
-      if (!pausedDraft) return;
+      if (!pausedDraft || busy || closed.current) return;
+      setProgress(m.accountsCustomApiSaving());
+      setCommitting(true);
+      dialog?.checking(true);
       setBusy("save");
       try {
-        finish(await api.save(pausedDraft, true));
+        const saved = await api.save(pausedDraft, true);
+        if (!closed.current) finish(saved);
       } catch (caught) {
         setErrors({
           save: caught instanceof Error ? caught.message : m.accountsCustomApiSaveFailed(),
         });
       } finally {
+        setCommitting(false);
+        setProgress("");
+        if (!closed.current) dialog?.checking(false);
         setBusy("");
       }
     })();
 
-  if (savedView) return <FirstmateChoice view={savedView} onDone={onClose} />;
+  if (savedView)
+    return (
+      <>
+        <CheckControls progress={m.accountsCustomApiSaved()} />
+        <FirstmateChoice
+          view={savedView}
+          onDone={() => {
+            dialog?.finish(false);
+            onClose();
+          }}
+        />
+      </>
+    );
 
   const fieldError = (field: Field, extra?: ReactNode) =>
     errors[field] ? (
@@ -1393,58 +1432,16 @@ export function CustomApiForm({
         </div>
       )}
       {auth === "command" && reader.trim() && <CustomReaderApproval command={reader.trim()} />}
-      <div className="fm-custom-foot">
-        <span className="fm-custom-hint" aria-live="polite">
-          {footHint}
-        </span>
-        <Button variant="ghost" size="sm" onClick={cancel}>
-          {m.accountsCustomApiCancel()}
-        </Button>
-        <Button
-          ref={saveButton}
-          variant="primary"
-          size="sm"
-          pending={busy === "save"}
-          pendingLabel={m.accountsCustomApiCheckingPending()}
-          disabled={busy !== ""}
-          onClick={save}
-        >
-          {m.accountsCustomApiSave()}
-        </Button>
-      </div>
-      {savePlan.text && busy !== "save" && (
-        <p className="fm-custom-hint fm-custom-save-plan" data-custom-save-plan>
-          {savePlan.text}
-        </p>
-      )}
+      <CustomApiFooter
+        footHint={footHint}
+        progress={progress}
+        busy={busy}
+        committing={committing}
+        saveButton={saveButton}
+        savePlanText={savePlan.text}
+        onCancel={cancel}
+        onSave={save}
+      />
     </section>
-  );
-}
-
-/** The same bounded, focus-contained aside at every entry point: first setup, Add and Edit. */
-export function CustomApiDialog({
-  children,
-  label = m.accountsCustomApiDialogLabel(),
-  onClose,
-}: {
-  children: ReactNode;
-  label?: string;
-  onClose: () => void;
-}) {
-  const root = useRef<HTMLDivElement>(null);
-  useModalKeys(root, onClose);
-  return createPortal(
-    <div className="fm-custom-overlay">
-      <div
-        ref={root}
-        className="fm-custom-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-      >
-        {children}
-      </div>
-    </div>,
-    document.body,
   );
 }

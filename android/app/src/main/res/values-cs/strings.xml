@@ -116,6 +116,7 @@
     <string name="accountsCustomApiApproveCertificates">Tyto certifikáty schvaluji jen pro toto soukromé připojení</string>
     <string name="accountsCustomApiApproveTitle">Schválit připojení %1$s</string>
     <string name="accountsCustomApiAuthKey">Klíč API (nebo žádný klíč)</string>
+    <string name="accountsCustomApiBackground">Pokračovat v kontrole na pozadí</string>
     <string name="accountsCustomApiBudget">Rozpočet</string>
     <string name="accountsCustomApiBudgetHint">Nepovinné. Rozvrhne práci posádky na tomto připojení do zvolené částky, počítané z ceny každého modelu na všech počítačích. Je-li nastavena čtečka limitu, má přednost ona.</string>
     <string name="accountsCustomApiCache">Uchovávání mezipaměti</string>
@@ -378,6 +379,7 @@
         <item quantity="many">Uložení ověří %1$s modelu. Ponechaná ověření: %2$s.</item>
         <item quantity="other">Uložení ověří %1$s modelů. Ponechaná ověření: %2$s.</item>
     </plurals>
+    <string name="accountsCustomApiSaved">Připojení uloženo</string>
     <string name="accountsCustomApiSavedKeyKept">Uložený klíč zůstává · psaním ho nahradíte</string>
     <string name="accountsCustomApiSavedReasoning">Uložené nastavení uvažování</string>
     <string name="accountsCustomApiSavedValueKept">Uložená hodnota zůstává; psaním ji nahradíte</string>

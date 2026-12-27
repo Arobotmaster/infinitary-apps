@@ -286,6 +286,7 @@ Cada modelo adicionado da lista recebe os tamanhos de contexto e de saída que o
 Quando o servidor não informa nenhum tamanho, um modelo cujo perfil de raciocínio os informa no catálogo oferece **Usar estes tamanhos**, que preenche os dois para você mudar; os limites do seu servidor podem ser menores que os do catálogo.
 **Salvar** verifica cada modelo antes que sua tripulação possa usá-lo.
 Depois, você escolhe no quadro **Modelos** se sua tripulação usa esses modelos.
+Durante a verificação, escolha **Continuar em segundo plano** ou pressione Esc para trabalhar em outra parte. Use o botão de progresso para voltar e ver cada resultado ou cancelar antes de salvar.
 
 ### Os certificados da sua organização {#your-organizations-certificates}
 

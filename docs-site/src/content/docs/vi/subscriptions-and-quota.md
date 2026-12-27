@@ -286,6 +286,7 @@ Mỗi mô hình bạn thêm từ danh sách sẽ nhận kích thước ngữ c�
 Khi máy chủ không nêu kích thước nào, mô hình có cấu hình suy luận nêu kích thước trong danh mục sẽ hiện **Dùng các kích thước này**, nút này điền cả hai để bạn thay đổi; giới hạn riêng của máy chủ bạn có thể thấp hơn của danh mục.
 **Lưu** kiểm tra từng mô hình trước khi thủy thủ đoàn có thể dùng.
 Sau đó bạn chọn trên bảng **Mô hình** xem thủy thủ đoàn có dùng các mô hình này hay không.
+Trong khi kiểm tra, chọn **Tiếp tục kiểm tra trong nền** hoặc nhấn Esc để làm việc khác. Chọn nút tiến độ để quay lại xem từng kết quả hoặc hủy trước khi lưu.
 
 ### Chứng chỉ của tổ chức bạn {#your-organizations-certificates}
 
