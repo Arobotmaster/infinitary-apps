@@ -5,7 +5,7 @@
       "kind": "improvement",
       "area": "subscriptions",
       "title": "Keep working while Infinitary checks your custom API models",
-      "body": "Choose Keep checking in background or press Escape while saving a connection. Select the progress button to see each model's result or cancel before the connection is saved.",
+      "body": "Choose Keep checking in background or press Escape during a check. Use the progress button to return. You can cancel before writing starts. While saving, you can hide the form and return to it, but not cancel.",
       "picture": {
         "dark": "custom-checks-background-dark.webp",
         "light": "custom-checks-background-light.webp",

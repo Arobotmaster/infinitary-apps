@@ -89,7 +89,7 @@ type Field =
   | "models"
   | "budget"
   | "save";
-type Errors = Partial<Record<Field, string>>;
+type Errors = Partial<Record<Field, () => string>>;
 type SaveProgress =
   | { phase: "reaching" | "saving" }
   | { phase: "checking"; done: number; total: number };
@@ -623,7 +623,7 @@ export function CustomApiForm({
   };
   const show = (placed: PlacedFailure, into: Errors) => {
     if (placed.at === "row" || !placed.text) return;
-    into[placed.at] = placed.text;
+    into[placed.at] = () => placed.text;
     if (placed.fix) setFix(placed.fix);
     if (placed.askCertificate) setCertificateAsked(true);
   };
@@ -674,7 +674,7 @@ export function CustomApiForm({
       (command.trim() && Number.isSafeInteger(refreshSeconds) && refreshSeconds > 0)
     )
       return true;
-    setErrors({ key: m.accountsCustomApiCommandNeeded() });
+    setErrors({ key: m.accountsCustomApiCommandNeeded });
     return false;
   };
 
@@ -685,7 +685,7 @@ export function CustomApiForm({
       setNoList(false);
       const found: Errors = {};
       if (!baseUrl.trim()) {
-        setErrors({ address: m.accountsCustomApiAddressNeeded() });
+        setErrors({ address: m.accountsCustomApiAddressNeeded });
         return;
       }
       setBusy("fetch");
@@ -696,7 +696,7 @@ export function CustomApiForm({
           return;
         }
         if (http && !approved("http") && !httpRemembered) {
-          found.http = m.accountsCustomApiHttpFirst();
+          found.http = m.accountsCustomApiHttpFirst;
           return;
         }
         if (closed.current) return;
@@ -724,7 +724,8 @@ export function CustomApiForm({
           setModels((current) => filled(current, view));
         }
       } catch (caught) {
-        found.save = caught instanceof Error ? caught.message : m.accountsCustomApiFetchFailed();
+        found.save =
+          caught instanceof Error ? () => caught.message : m.accountsCustomApiFetchFailed;
       } finally {
         setErrors(found);
         setBusy("");
@@ -760,28 +761,28 @@ export function CustomApiForm({
         setSummary(fields.length ? "field" : Object.keys(rows).length ? "row" : "save");
         setPausedDraft(failedDraft);
       };
-      if (!label.trim()) found.name = m.accountsCustomApiNameNeeded();
-      if (!baseUrl.trim()) found.address = m.accountsCustomApiAddressNeeded();
-      if (!models.length) found.models = m.accountsCustomApiModelsNeeded();
+      if (!label.trim()) found.name = m.accountsCustomApiNameNeeded;
+      if (!baseUrl.trim()) found.address = m.accountsCustomApiAddressNeeded;
+      if (!models.length) found.models = m.accountsCustomApiModelsNeeded;
       const seen = new Set<string>();
       for (const model of models) {
         const modelId = model.id.trim();
-        if (!modelId) rows[model.uiId] = { text: m.accountsCustomApiModelIdNeeded(), at: "id" };
+        if (!modelId) rows[model.uiId] = { text: m.accountsCustomApiModelIdNeeded, at: "id" };
         else if (seen.has(modelId))
-          rows[model.uiId] = { text: m.accountsCustomApiModelTwice(), at: "id" };
+          rows[model.uiId] = { text: m.accountsCustomApiModelTwice, at: "id" };
         else if (model.context && model.output && model.output >= model.context)
           rows[model.uiId] = {
-            text: m.accountsCustomApiOutputTooLarge(),
+            text: m.accountsCustomApiOutputTooLarge,
             at: "sizes",
           };
         else if (typedCost(model.prices) === "invalid")
-          rows[model.uiId] = { text: m.accountsCustomApiPriceInvalid(), at: "price" };
+          rows[model.uiId] = { text: m.accountsCustomApiPriceInvalid, at: "price" };
         seen.add(modelId);
       }
       // A reader, when set, wins over a budget, so a budget is asked for only without one.
       const budgetAsked = budget && !(auth === "command" && reader.trim());
       const wantedUsd = budgetAmount.trim() ? typedBudgetUsd(budgetAmount) : null;
-      if (budgetAsked && wantedUsd === undefined) found.budget = m.settingsBudgetAmountWrong();
+      if (budgetAsked && wantedUsd === undefined) found.budget = m.settingsBudgetAmountWrong;
       if (Object.keys(found).length || Object.keys(rows).length) return stop();
       const wantedBudget: AccountBudget | null =
         budgetAsked && wantedUsd ? { usd: wantedUsd, period: budgetEvery } : null;
@@ -799,7 +800,7 @@ export function CustomApiForm({
           return stop();
         }
         if (http && !approved("http") && !httpRemembered) {
-          found.http = m.accountsCustomApiHttpToSave();
+          found.http = m.accountsCustomApiHttpToSave;
           return stop();
         }
         if (closed.current) return;
@@ -829,26 +830,27 @@ export function CustomApiForm({
           else {
             show(placed, found);
             if (!Object.keys(found).length)
-              found.save = placed.text || m.accountsCustomApiNotReached();
+              found.save = () => placed.text || m.accountsCustomApiNotReached();
             return stop();
           }
         }
         const view = result.view;
         if (!view?.draftId) {
-          found.save = m.accountsCustomApiPrepareFailed();
+          found.save = m.accountsCustomApiPrepareFailed;
           return stop();
         }
         // A budget counts only priced replies, so it asks for a price or Free on every model before anything saves.
         if (wantedBudget && budgetChanged) {
           const counts = budgetCounts(view.models);
           if (counts === "unpriced")
-            found.budget = m.settingsBudgetNeedsPrices({
-              models: view.models
-                .filter((model) => model.unpriced)
-                .map((model) => model.name ?? model.id)
-                .join(", "),
-            });
-          else if (counts === "free") found.budget = m.settingsBudgetAllFree();
+            found.budget = () =>
+              m.settingsBudgetNeedsPrices({
+                models: view.models
+                  .filter((model) => model.unpriced)
+                  .map((model) => model.name ?? model.id)
+                  .join(", "),
+              });
+          else if (counts === "free") found.budget = m.settingsBudgetAllFree;
           if (found.budget) return stop();
         }
         let current = asPrepared(filled(models, view), view);
@@ -877,7 +879,7 @@ export function CustomApiForm({
         const toCheck: typeof testable = [];
         for (const row of testable) {
           if (!row.context || !row.output) {
-            rows[row.uiId] = { text: sizesUnknown(), at: "sizes" };
+            rows[row.uiId] = { text: sizesUnknown, at: "sizes" };
             mark(row.uiId, "bad");
             continue;
           }
@@ -905,7 +907,7 @@ export function CustomApiForm({
               mark(row.uiId, "bad");
               if (placed.at === "row")
                 rows[row.uiId] = {
-                  text: placed.text,
+                  text: () => placed.text,
                   at: placed.reasoning
                     ? "reasoning"
                     : placed.cache
@@ -939,13 +941,13 @@ export function CustomApiForm({
           try {
             await budget.save(wantedBudget);
           } catch (caught) {
-            found.budget = caught instanceof Error ? caught.message : m.settingsSaveFailed();
+            found.budget = caught instanceof Error ? () => caught.message : m.settingsSaveFailed;
             return stop();
           }
         }
         if (!closed.current) finish(saved);
       } catch (caught) {
-        found.save = caught instanceof Error ? caught.message : m.accountsCustomApiSaveFailed();
+        found.save = caught instanceof Error ? () => caught.message : m.accountsCustomApiSaveFailed;
         if (!closed.current) stop();
       } finally {
         if (!closed.current) dialog?.setSaveActive(false);
@@ -965,7 +967,7 @@ export function CustomApiForm({
         if (!closed.current) finish(saved);
       } catch (caught) {
         setErrors({
-          save: caught instanceof Error ? caught.message : m.accountsCustomApiSaveFailed(),
+          save: caught instanceof Error ? () => caught.message : m.accountsCustomApiSaveFailed,
         });
       } finally {
         setProgress(undefined);
@@ -991,7 +993,7 @@ export function CustomApiForm({
   const fieldError = (field: Field, extra?: ReactNode) =>
     errors[field] ? (
       <p role="alert" className="fm-custom-field-error" data-custom-error={field}>
-        {errors[field]}
+        {errors[field]?.()}
         {extra}
       </p>
     ) : null;
@@ -1421,7 +1423,7 @@ export function CustomApiForm({
         <div className="fm-custom-summary" role="status" data-custom-summary>
           {errors.save && (
             <p role="alert" className="fm-custom-field-error" data-custom-error="save">
-              {errors.save}
+              {errors.save()}
             </p>
           )}
           {summary && <span>{summary}</span>}

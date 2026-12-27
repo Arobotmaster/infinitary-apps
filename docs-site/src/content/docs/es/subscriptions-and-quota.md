@@ -286,7 +286,10 @@ Cada modelo que agregas desde la lista toma los tamaños de contexto y de salida
 Cuando el servidor no indica ningún tamaño, un modelo cuyo perfil de razonamiento los indica en el catálogo ofrece **Usar estos tamaños**, que rellena ambos para que los cambies; los límites de tu servidor pueden ser menores que los del catálogo.
 **Guardar** comprueba cada modelo antes de que tu tripulación pueda usarlo.
 Luego eliges en el tablero **Modelos** si tu tripulación usa estos modelos.
-Durante la comprobación, elige **Seguir en segundo plano** o pulsa Esc para trabajar en otra parte. El botón de progreso te permite volver para ver cada resultado o cancelar antes de guardar.
+Durante la comprobación, elige **Seguir en segundo plano** o pulsa Esc para trabajar en otra parte.
+El botón de progreso te permite volver y ver cada resultado.
+Puedes cancelar antes de que empiece la escritura.
+Mientras se guarda la conexión, elige **Seguir guardando en segundo plano** o pulsa Esc para ocultar el formulario y usa el botón de progreso para volver.
 
 ### Los certificados de tu organización {#your-organizations-certificates}
 

@@ -286,7 +286,10 @@ Each model added from the list takes the context and output sizes the server sta
 When the server states no sizes at all, a model whose reasoning profile lists them in the catalog offers **Use these sizes**, which fills in both for you to change; your server's own limits may be lower than the catalog's.
 **Save** checks each model before your crew can use it.
 You then choose on the **Models** board whether your crew uses these models.
-During checks, choose **Keep checking in background** or press Escape to work elsewhere. Select the progress button to return and see each result or cancel before saving.
+During checks, choose **Keep checking in background** or press Escape to work elsewhere.
+Select the progress button to return and see each result.
+You can cancel before writing starts.
+While the connection is being saved, choose **Keep saving in background** or press Escape to hide the form, then use the progress button to return.
 
 ### Your organization's certificates
 

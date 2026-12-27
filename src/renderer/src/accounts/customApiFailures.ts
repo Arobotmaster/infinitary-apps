@@ -27,7 +27,7 @@ export type CustomApiFailurePlace =
 
 export type PlacedFailure = {
   at: CustomApiFailurePlace;
-  text: string;
+  readonly text: string;
   /** An address the person can take with one press, such as the same one ending in /v1. */
   fix?: string;
   /** The list did not answer: Save goes on without it, and Fetch says the list is unavailable. */
@@ -156,8 +156,22 @@ export function placeCustomApiFailure(
   category: CustomApiFailureCategory,
   context: FailureContext,
 ): PlacedFailure {
+  // The form can outlive a language change while it is hidden.
+  const { text, ...placement } = describeFailure(category, context);
+  return {
+    ...placement,
+    get text() {
+      return text();
+    },
+  };
+}
+
+function describeFailure(
+  category: CustomApiFailureCategory,
+  context: FailureContext,
+): Omit<PlacedFailure, "text"> & { text: () => string } {
   const { host, where, base } = hostAndPath(context.address);
-  const model = context.model ?? m.accountsCustomApiThisModel();
+  const model = () => context.model ?? m.accountsCustomApiThisModel();
   const check = context.stage === "check";
   const operation = context.stage === "list" ? "models" : "chat/completions";
   switch (category) {
@@ -165,63 +179,65 @@ export function placeCustomApiFailure(
       return context.suggestion
         ? {
             at: "address",
-            text: m.accountsCustomApiOperationAddress(),
+            text: m.accountsCustomApiOperationAddress,
             fix: context.suggestion,
           }
         : {
             at: "address",
-            text: m.accountsCustomApiFullAddress(),
+            text: m.accountsCustomApiFullAddress,
           };
     case "destination":
       return {
         at: "address",
-        text: destinationWords(context),
+        text: () => destinationWords(context),
       };
     case "network":
       return {
         at: "address",
-        text: m.accountsCustomApiUnreachable({ host }),
+        text: () => m.accountsCustomApiUnreachable({ host }),
       };
     case "timeout":
     case "stalled":
       return check
         ? {
             at: "row",
-            text: context.timedOutAt
-              ? m.accountsCustomApiTestSlowAtLevel({
-                  model,
-                  level: reasoningWord({ level: context.timedOutAt.level }),
-                  reached: formatNumber(context.timedOutAt.reached),
-                  levels: formatNumber(context.timedOutAt.levels),
-                })
-              : m.accountsCustomApiTestSlow({ model }),
+            text: () =>
+              context.timedOutAt
+                ? m.accountsCustomApiTestSlowAtLevel({
+                    model: model(),
+                    level: reasoningWord({ level: context.timedOutAt.level }),
+                    reached: formatNumber(context.timedOutAt.reached),
+                    levels: formatNumber(context.timedOutAt.levels),
+                  })
+                : m.accountsCustomApiTestSlow({ model: model() }),
           }
-        : { at: "address", text: m.accountsCustomApiHostSlow({ host }) };
+        : { at: "address", text: () => m.accountsCustomApiHostSlow({ host }) };
     case "certificate":
       return context.network === "private"
         ? {
             at: "address",
-            text: m.accountsCustomApiCertificateAdd({ host }),
+            text: () => m.accountsCustomApiCertificateAdd({ host }),
             askCertificate: true,
           }
-        : { at: "address", text: m.accountsCustomApiCertificate({ host }) };
+        : { at: "address", text: () => m.accountsCustomApiCertificate({ host }) };
     case "redirect":
       return {
         at: "address",
-        text: m.accountsCustomApiRedirect(),
+        text: m.accountsCustomApiRedirect,
       };
     case "not-found": {
       if (check && context.listed)
-        return { at: "row", text: m.accountsCustomApiNotOffered({ model }) };
+        return { at: "row", text: () => m.accountsCustomApiNotOffered({ model: model() }) };
       const fix = withV1(base);
       // A missing list is no failure on its own: some servers have none. When
       // the address lacks a version, it is offered the one many servers use.
-      if (context.stage === "list" && !fix) return { at: "models", text: "", noList: true };
+      if (context.stage === "list" && !fix) return { at: "models", text: () => "", noList: true };
       return {
         at: "address",
-        text: fix
-          ? m.accountsCustomApiNothingAnsweredV1({ where, operation })
-          : m.accountsCustomApiNothingAnswered({ where, operation }),
+        text: () =>
+          fix
+            ? m.accountsCustomApiNothingAnsweredV1({ where, operation })
+            : m.accountsCustomApiNothingAnswered({ where, operation }),
         ...(fix ? { fix } : {}),
         ...(context.stage === "list" ? { noList: true } : {}),
       };
@@ -229,39 +245,41 @@ export function placeCustomApiFailure(
     case "key-rejected":
       return {
         at: "key",
-        text: context.keyed ? m.accountsCustomApiKeyRefused() : m.accountsCustomApiKeyNeeded(),
+        text: () =>
+          context.keyed ? m.accountsCustomApiKeyRefused() : m.accountsCustomApiKeyNeeded(),
       };
     case "access-refused":
       return {
         at: "key",
-        text: m.accountsCustomApiAccessRefused(),
+        text: m.accountsCustomApiAccessRefused,
       };
     case "credential":
       if (context.tokenCommand)
         return {
           at: "key",
-          text: CUSTOM_TOKEN_FAILURE.message,
+          text: () => CUSTOM_TOKEN_FAILURE.message,
         };
       return {
         at: "key",
-        text: m.accountsCustomApiKeyFormat(),
+        text: m.accountsCustomApiKeyFormat,
       };
     case "header":
       return {
         at: "headers",
-        text: m.accountsCustomApiHeaders(),
+        text: m.accountsCustomApiHeaders,
       };
     case "certificate-policy":
       return {
         at: "certificates",
-        text: context.certificate
-          ? CERTIFICATE_REFUSAL[context.certificate]()
-          : m.accountsCustomApiCertificatePolicy(),
+        text: () =>
+          context.certificate
+            ? CERTIFICATE_REFUSAL[context.certificate]()
+            : m.accountsCustomApiCertificatePolicy(),
       };
     case "rate-limit":
       return {
         at: "save",
-        text: m.accountsCustomApiRateLimit(),
+        text: m.accountsCustomApiRateLimit,
       };
     case "server":
       if (check && context.settingsRefused && context.profile) {
@@ -270,59 +288,62 @@ export function placeCustomApiFailure(
         return {
           at: "row",
           reasoning: true,
-          text: context.reason
-            ? m.accountsCustomApiProfileRefusedSaid({ profile, reason: context.reason })
-            : m.accountsCustomApiProfileRefused({ profile }),
+          text: () =>
+            context.reason
+              ? m.accountsCustomApiProfileRefusedSaid({ profile, reason: context.reason })
+              : m.accountsCustomApiProfileRefused({ profile }),
         };
       }
       if (check && context.cacheRefused)
         return {
           at: "row",
           cache: true,
-          text: context.reason
-            ? m.accountsCustomApiCacheRefusedSaid({ reason: context.reason })
-            : m.accountsCustomApiCacheRefused(),
+          text: () =>
+            context.reason
+              ? m.accountsCustomApiCacheRefusedSaid({ reason: context.reason })
+              : m.accountsCustomApiCacheRefused(),
         };
       // A 4xx is the server's answer, not a passing trouble: no retry is offered.
       if (context.status !== undefined && context.status >= 400 && context.status < 500)
         return {
           at: "save",
-          text: context.reason
-            ? m.accountsCustomApiRefusedSaid({ reason: context.reason })
-            : m.accountsCustomApiRefused(),
+          text: () =>
+            context.reason
+              ? m.accountsCustomApiRefusedSaid({ reason: context.reason })
+              : m.accountsCustomApiRefused(),
         };
       return {
         at: "save",
-        text: m.accountsCustomApiServer(),
+        text: m.accountsCustomApiServer,
       };
     case "malformed":
     case "oversized":
       if (check)
         return {
           at: "row",
-          text:
+          text: () =>
             category === "malformed"
-              ? m.accountsCustomApiMalformed({ model })
-              : m.accountsCustomApiOversized({ model }),
+              ? m.accountsCustomApiMalformed({ model: model() })
+              : m.accountsCustomApiOversized({ model: model() }),
         };
       return context.stage === "list"
-        ? { at: "models", text: "", noList: true }
-        : { at: "save", text: m.accountsCustomApiPrepareFailed() };
+        ? { at: "models", text: () => "", noList: true }
+        : { at: "save", text: m.accountsCustomApiPrepareFailed };
     case "incompatible":
       return check
         ? {
             at: "row",
-            text: m.accountsCustomApiIncompatible({ model }),
+            text: () => m.accountsCustomApiIncompatible({ model: model() }),
           }
-        : { at: "models", text: m.accountsCustomApiModelOnce() };
+        : { at: "models", text: m.accountsCustomApiModelOnce };
     case "limits":
     case "context-limit":
       return {
         at: "row",
-        text: m.accountsCustomApiLimits(),
+        text: m.accountsCustomApiLimits,
       };
     case "cancelled":
     case "closed":
-      return { at: "save", text: m.accountsCustomApiCancelled() };
+      return { at: "save", text: m.accountsCustomApiCancelled };
   }
 }

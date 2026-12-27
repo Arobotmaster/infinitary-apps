@@ -9,3 +9,14 @@ reviewed ru/subscriptions-and-quota.md #custom-api read=8d73670c171cb295 lines=d
 reviewed vi/subscriptions-and-quota.md #custom-api read=8d73670c171cb295 lines=dffadf36
 reviewed zh-hans/subscriptions-and-quota.md #custom-api read=8d73670c171cb295 lines=dffadf36
 reviewed zh-hant/subscriptions-and-quota.md #custom-api read=8d73670c171cb295 lines=dffadf36
+reviewed ar/subscriptions-and-quota.md #custom-api read=f0b5bc0b78931968 lines=7ce26edb,f92300d8,cc0a3bb9,6ca3b239
+reviewed de/subscriptions-and-quota.md #custom-api read=f0b5bc0b78931968 lines=7ce26edb,f92300d8,cc0a3bb9,6ca3b239
+reviewed es/subscriptions-and-quota.md #custom-api read=f0b5bc0b78931968 lines=7ce26edb,f92300d8,cc0a3bb9,6ca3b239
+reviewed fr/subscriptions-and-quota.md #custom-api read=f0b5bc0b78931968 lines=7ce26edb,f92300d8,cc0a3bb9,6ca3b239
+reviewed ja/subscriptions-and-quota.md #custom-api read=f0b5bc0b78931968 lines=7ce26edb,f92300d8,cc0a3bb9,6ca3b239
+reviewed ko/subscriptions-and-quota.md #custom-api read=f0b5bc0b78931968 lines=7ce26edb,f92300d8,cc0a3bb9,6ca3b239
+reviewed pt-br/subscriptions-and-quota.md #custom-api read=f0b5bc0b78931968 lines=7ce26edb,f92300d8,cc0a3bb9,6ca3b239
+reviewed ru/subscriptions-and-quota.md #custom-api read=f0b5bc0b78931968 lines=7ce26edb,f92300d8,cc0a3bb9,6ca3b239
+reviewed vi/subscriptions-and-quota.md #custom-api read=f0b5bc0b78931968 lines=7ce26edb,f92300d8,cc0a3bb9,6ca3b239
+reviewed zh-hans/subscriptions-and-quota.md #custom-api read=f0b5bc0b78931968 lines=7ce26edb,f92300d8,cc0a3bb9,6ca3b239
+reviewed zh-hant/subscriptions-and-quota.md #custom-api read=f0b5bc0b78931968 lines=7ce26edb,f92300d8,cc0a3bb9,6ca3b239

@@ -54,7 +54,7 @@ export function CustomCertificatesField({
   onChoice: (next: CertificateChoice) => void;
   approved: boolean;
   onApprove: (on: boolean) => void;
-  onError: (text: string) => void;
+  onError: (text: () => string) => void;
   onEdited: () => void;
   error: ReactNode;
 }) {
@@ -63,12 +63,13 @@ export function CustomCertificatesField({
   const refuse = (certificate: "too-large" | "unreadable" | undefined) =>
     onError(
       certificate
-        ? placeCustomApiFailure("certificate-policy", {
-            address: destination,
-            stage: "address",
-            certificate,
-          }).text
-        : m.accountsCustomApiCertificateUnreadable(),
+        ? () =>
+            placeCustomApiFailure("certificate-policy", {
+              address: destination,
+              stage: "address",
+              certificate,
+            }).text
+        : m.accountsCustomApiCertificateUnreadable,
     );
   const choose = async (file: File | undefined) => {
     const turn = ++latest.current;
@@ -92,11 +93,12 @@ export function CustomCertificatesField({
       if (turn !== latest.current) return;
       if (reviewed.certificateRefusal) {
         onError(
-          placeCustomApiFailure("certificate-policy", {
-            address: destination,
-            stage: "address",
-            certificate: reviewed.certificateRefusal,
-          }).text,
+          () =>
+            placeCustomApiFailure("certificate-policy", {
+              address: destination,
+              stage: "address",
+              certificate: reviewed.certificateRefusal,
+            }).text,
         );
         return;
       }
