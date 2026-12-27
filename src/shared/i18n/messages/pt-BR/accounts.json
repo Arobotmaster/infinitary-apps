@@ -362,6 +362,7 @@
   "accountsCustomApiRowState": "{name}: {state}",
   "accountsCustomApiSave": "Salvar",
   "accountsCustomApiSaveFailed": "Não foi possível salvar esta conexão.",
+  "accountsCustomApiSaveInBackground": "Continuar salvando em segundo plano",
   "accountsCustomApiSavePaused": "Salvar pausada sem verificar",
   "accountsCustomApiSavePlanAll": {
     "plural": "count",

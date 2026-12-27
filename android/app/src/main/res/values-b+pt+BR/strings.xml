@@ -361,6 +361,7 @@
     <string name="accountsCustomApiRowState">%1$s: %2$s</string>
     <string name="accountsCustomApiSave">Salvar</string>
     <string name="accountsCustomApiSaveFailed">Não foi possível salvar esta conexão.</string>
+    <string name="accountsCustomApiSaveInBackground">Continuar salvando em segundo plano</string>
     <string name="accountsCustomApiSavePaused">Salvar pausada sem verificar</string>
     <plurals name="accountsCustomApiSavePlanAll">
         <item quantity="one">Salvar verifica %1$s modelo.</item>

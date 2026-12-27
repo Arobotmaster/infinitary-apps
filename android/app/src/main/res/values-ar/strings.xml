@@ -373,6 +373,7 @@
     <string name="accountsCustomApiRowState">%1$s: %2$s</string>
     <string name="accountsCustomApiSave">حفظ</string>
     <string name="accountsCustomApiSaveFailed">تعذّر حفظ هذا الاتصال.</string>
+    <string name="accountsCustomApiSaveInBackground">متابعة الحفظ في الخلفية</string>
     <string name="accountsCustomApiSavePaused">الحفظ متوقفًا مؤقتًا دون فحص</string>
     <plurals name="accountsCustomApiSavePlanAll">
         <item quantity="zero">لن يفحص «حفظ» أي نموذج.</item>

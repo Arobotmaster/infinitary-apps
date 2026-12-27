@@ -514,7 +514,9 @@ function ComputerGroup({
       {device.signIns && !device.flows && <SignInNeedsUpdate />}
       {customOpen && (
         <CustomApiDialog
-          label={m.settingsDevicesSignInsCustomApi({ where: place.where })}
+          label={() =>
+            m.settingsDevicesSignInsCustomApi({ where: wordedPlace(signInPlace(device)).where })
+          }
           onClose={() => onCustom(false)}
         >
           <CustomApiForm client={customClient} place={placeWords} onClose={() => onCustom(false)} />

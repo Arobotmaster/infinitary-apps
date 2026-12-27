@@ -90,6 +90,25 @@ type Field =
   | "budget"
   | "save";
 type Errors = Partial<Record<Field, string>>;
+type SaveProgress =
+  | { phase: "reaching" | "saving" }
+  | { phase: "checking"; done: number; total: number };
+
+function progressWords(progress: SaveProgress | undefined): string {
+  switch (progress?.phase) {
+    case "reaching":
+      return m.accountsCustomApiReaching();
+    case "checking":
+      return m.accountsCustomApiCheckingCount({
+        done: formatNumber(progress.done),
+        total: formatNumber(progress.total),
+      });
+    case "saving":
+      return m.accountsCustomApiSaving();
+    case undefined:
+      return "";
+  }
+}
 /** An approval holds for the address it was given for, and returns with that address. */
 type Approvals = { http?: string; storage?: string; certificates?: string; exception?: string };
 
@@ -330,11 +349,20 @@ export function CustomApiForm({
   const [errors, setErrors] = useState<Errors>({});
   const [fix, setFix] = useState<string>();
   const [rowErrors, setRowErrors] = useState<Record<string, RowError>>({});
-  const [summary, setSummary] = useState("");
+  const [summaryKind, setSummary] = useState<"field" | "row" | "save">();
+  const summary =
+    summaryKind === "field"
+      ? m.accountsCustomApiNotSavedField()
+      : summaryKind === "row"
+        ? m.accountsCustomApiNotSavedRow()
+        : summaryKind === "save"
+          ? m.accountsCustomApiNotSaved()
+          : "";
   const dialog = useContext(CheckDialog);
-  const [committing, setCommitting] = useState(false);
   const [busy, setBusy] = useState<"" | "fetch" | "save">("");
-  const [progress, setProgress] = useState("");
+  const [saveProgress, setProgress] = useState<SaveProgress>();
+  const committing = saveProgress?.phase === "saving";
+  const progress = progressWords(saveProgress);
   const [pausedDraft, setPausedDraft] = useState<string>();
   const [savedView, setSavedView] = useState<CustomApiView>();
   const draftId = useRef<string | undefined>(undefined);
@@ -392,7 +420,7 @@ export function CustomApiForm({
   // Any change to the form makes the last attempt's draft stale.
   const edited = (...fields: Field[]) => {
     setPausedDraft(undefined);
-    setSummary("");
+    setSummary(undefined);
     // The name and the allowance reader are no part of a check. A line's own edit
     // drops that line's tag and Checked status (changeModel); any other field was
     // sent with every check, so every line's go.
@@ -626,7 +654,7 @@ export function CustomApiForm({
   const startAttempt = () => {
     setErrors({});
     setRowErrors({});
-    setSummary("");
+    setSummary(undefined);
     setFix(undefined);
     setPausedDraft(undefined);
   };
@@ -729,13 +757,7 @@ export function CustomApiForm({
         setRowErrors(rows);
         // The words beside Save mark no field, so they alone never ask for one to be fixed.
         const fields = Object.keys(found).filter((field) => field !== "save");
-        setSummary(
-          fields.length
-            ? m.accountsCustomApiNotSavedField()
-            : Object.keys(rows).length
-              ? m.accountsCustomApiNotSavedRow()
-              : m.accountsCustomApiNotSaved(),
-        );
+        setSummary(fields.length ? "field" : Object.keys(rows).length ? "row" : "save");
         setPausedDraft(failedDraft);
       };
       if (!label.trim()) found.name = m.accountsCustomApiNameNeeded();
@@ -767,9 +789,9 @@ export function CustomApiForm({
         budgetAsked &&
         (wantedBudget?.usd !== budget.current?.usd ||
           wantedBudget?.period !== budget.current?.period);
-      dialog?.checking(true);
+      dialog?.setSaveActive(true);
       setBusy("save");
-      setProgress(m.accountsCustomApiReaching());
+      setProgress({ phase: "reaching" });
       try {
         const read = await readLine();
         if (!read.destination) {
@@ -866,12 +888,7 @@ export function CustomApiForm({
           else toCheck.push(row);
         }
         const counted = (done: number) =>
-          setProgress(
-            m.accountsCustomApiCheckingCount({
-              done: formatNumber(done),
-              total: formatNumber(toCheck.length),
-            }),
-          );
+          setProgress({ phase: "checking", done, total: toCheck.length });
         if (toCheck.length) counted(0);
         let stopped = false;
         const controller = new AbortController();
@@ -915,8 +932,7 @@ export function CustomApiForm({
         // Nothing could be tested, and the list did not answer at this path either.
         if (!tested && noListHint) show(noListHint, found);
         if (Object.keys(found).length || Object.keys(rows).length) return stop();
-        setCommitting(true);
-        setProgress(m.accountsCustomApiSaving());
+        setProgress({ phase: "saving" });
         const saved = await api.save(view.draftId, false);
         if (closed.current) return;
         if (budget && budgetChanged) {
@@ -932,19 +948,17 @@ export function CustomApiForm({
         found.save = caught instanceof Error ? caught.message : m.accountsCustomApiSaveFailed();
         if (!closed.current) stop();
       } finally {
-        if (!closed.current) dialog?.checking(false);
-        setCommitting(false);
+        if (!closed.current) dialog?.setSaveActive(false);
         setBusy("");
-        setProgress("");
+        setProgress(undefined);
       }
     })();
 
   const savePaused = () =>
     void (async () => {
       if (!pausedDraft || busy || closed.current) return;
-      setProgress(m.accountsCustomApiSaving());
-      setCommitting(true);
-      dialog?.checking(true);
+      setProgress({ phase: "saving" });
+      dialog?.setSaveActive(true);
       setBusy("save");
       try {
         const saved = await api.save(pausedDraft, true);
@@ -954,9 +968,8 @@ export function CustomApiForm({
           save: caught instanceof Error ? caught.message : m.accountsCustomApiSaveFailed(),
         });
       } finally {
-        setCommitting(false);
-        setProgress("");
-        if (!closed.current) dialog?.checking(false);
+        setProgress(undefined);
+        if (!closed.current) dialog?.setSaveActive(false);
         setBusy("");
       }
     })();
@@ -1008,7 +1021,9 @@ export function CustomApiForm({
     setModels((current) => current.filter((model) => kept(model.uiId)));
     if (saveButton.current) focusWithRing(saveButton.current);
   };
-  const footHint = progress || m.accountsCustomApiFootHint({ sent: formatList(sent) });
+  const footHint = committing
+    ? ""
+    : progress || m.accountsCustomApiFootHint({ sent: formatList(sent) });
   const [sendsBefore, sendsAfter] = aroundPart(
     m.accountsCustomApiSendsTo({ destination: PART_MARK }),
   );

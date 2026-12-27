@@ -338,6 +338,7 @@
 "accountsCustomApiRowState" = "%1$@：%2$@";
 "accountsCustomApiSave" = "儲存";
 "accountsCustomApiSaveFailed" = "無法儲存這個連線。";
+"accountsCustomApiSaveInBackground" = "在背景繼續儲存";
 "accountsCustomApiSavePaused" = "儲存為暫停，不檢查";
 "accountsCustomApiSavePlanNone" = "「儲存」不會檢查任何模型。保留的檢查：%1$@。";
 "accountsCustomApiSaved" = "連線已儲存";

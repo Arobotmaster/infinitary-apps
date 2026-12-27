@@ -353,6 +353,7 @@
     <string name="accountsCustomApiRowState">%1$s：%2$s</string>
     <string name="accountsCustomApiSave">儲存</string>
     <string name="accountsCustomApiSaveFailed">無法儲存這個連線。</string>
+    <string name="accountsCustomApiSaveInBackground">在背景繼續儲存</string>
     <string name="accountsCustomApiSavePaused">儲存為暫停，不檢查</string>
     <plurals name="accountsCustomApiSavePlanAll">
         <item quantity="other">「儲存」會檢查全部 %1$s 個模型。</item>

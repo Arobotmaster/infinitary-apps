@@ -354,6 +354,7 @@
   "accountsCustomApiRowState": "{name}：{state}",
   "accountsCustomApiSave": "保存",
   "accountsCustomApiSaveFailed": "この接続を保存できませんでした。",
+  "accountsCustomApiSaveInBackground": "バックグラウンドで保存を続行",
   "accountsCustomApiSavePaused": "チェックせずに一時停止で保存",
   "accountsCustomApiSavePlanAll": {
     "plural": "count",

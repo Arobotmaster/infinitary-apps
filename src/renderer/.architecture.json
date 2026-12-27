@@ -94,7 +94,7 @@
     {
       "from": "app",
       "to": "accounts",
-      "why": "shows sign-in chips and keeps custom API checks running outside Settings"
+      "why": "shows sign-in chips and keeps custom API drafts alive across Settings and language changes"
     },
     {
       "from": "app",

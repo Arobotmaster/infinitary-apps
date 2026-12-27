@@ -338,6 +338,7 @@
 "accountsCustomApiRowState" = "%1$@: %2$@";
 "accountsCustomApiSave" = "Save";
 "accountsCustomApiSaveFailed" = "This connection could not be saved.";
+"accountsCustomApiSaveInBackground" = "Keep saving in background";
 "accountsCustomApiSavePaused" = "Save paused without checking";
 "accountsCustomApiSavePlanNone" = "Save checks no models. Checks kept: %1$@.";
 "accountsCustomApiSaved" = "Connection saved";

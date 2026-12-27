@@ -256,7 +256,7 @@ export function FileApproval({
   if (!definition) return null;
   return (
     <CustomApiDialog
-      label={m.accountsCustomApiApproveTitle({ name: definition.label })}
+      label={() => m.accountsCustomApiApproveTitle({ name: definition.label })}
       onClose={onClose}
     >
       <CustomApiForm

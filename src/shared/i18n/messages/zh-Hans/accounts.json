@@ -354,6 +354,7 @@
   "accountsCustomApiRowState": "{name}：{state}",
   "accountsCustomApiSave": "保存",
   "accountsCustomApiSaveFailed": "无法保存此连接。",
+  "accountsCustomApiSaveInBackground": "在后台继续保存",
   "accountsCustomApiSavePaused": "保存为暂停，不检查",
   "accountsCustomApiSavePlanAll": {
     "plural": "count",

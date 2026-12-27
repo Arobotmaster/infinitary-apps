@@ -354,6 +354,7 @@
   "accountsCustomApiRowState": "{name}: {state}",
   "accountsCustomApiSave": "Lưu",
   "accountsCustomApiSaveFailed": "Không thể lưu kết nối này.",
+  "accountsCustomApiSaveInBackground": "Tiếp tục lưu trong nền",
   "accountsCustomApiSavePaused": "Lưu ở trạng thái tạm dừng không kiểm tra",
   "accountsCustomApiSavePlanAll": {
     "plural": "count",

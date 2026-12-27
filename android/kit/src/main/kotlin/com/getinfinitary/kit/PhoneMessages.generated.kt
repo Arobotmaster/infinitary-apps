@@ -347,6 +347,7 @@ object PhoneMessages {
     fun `accountsCustomApiRowState`(`name`: String, `state`: String): String = PhoneWords.format("accountsCustomApiRowState", listOf(`name`, `state`))
     fun `accountsCustomApiSave`(): String = PhoneWords.format("accountsCustomApiSave", listOf())
     fun `accountsCustomApiSaveFailed`(): String = PhoneWords.format("accountsCustomApiSaveFailed", listOf())
+    fun `accountsCustomApiSaveInBackground`(): String = PhoneWords.format("accountsCustomApiSaveInBackground", listOf())
     fun `accountsCustomApiSavePaused`(): String = PhoneWords.format("accountsCustomApiSavePaused", listOf())
     fun `accountsCustomApiSavePlanAll`(`count`: Int): String = PhoneWords.format("accountsCustomApiSavePlanAll", listOf(`count`), count = `count`)
     fun `accountsCustomApiSavePlanNone`(`kept`: String): String = PhoneWords.format("accountsCustomApiSavePlanNone", listOf(`kept`))

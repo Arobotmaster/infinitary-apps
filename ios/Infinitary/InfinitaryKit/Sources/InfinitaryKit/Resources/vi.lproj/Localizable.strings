@@ -338,6 +338,7 @@
 "accountsCustomApiRowState" = "%1$@: %2$@";
 "accountsCustomApiSave" = "Lưu";
 "accountsCustomApiSaveFailed" = "Không thể lưu kết nối này.";
+"accountsCustomApiSaveInBackground" = "Tiếp tục lưu trong nền";
 "accountsCustomApiSavePaused" = "Lưu ở trạng thái tạm dừng không kiểm tra";
 "accountsCustomApiSavePlanNone" = "Nhấn Lưu sẽ không kiểm tra mô hình nào. Các kiểm tra được giữ lại: %1$@.";
 "accountsCustomApiSaved" = "Đã lưu kết nối";

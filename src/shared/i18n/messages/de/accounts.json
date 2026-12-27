@@ -358,6 +358,7 @@
   "accountsCustomApiRowState": "{name}: {state}",
   "accountsCustomApiSave": "Speichern",
   "accountsCustomApiSaveFailed": "Diese Verbindung konnte nicht gespeichert werden.",
+  "accountsCustomApiSaveInBackground": "Im Hintergrund weiter speichern",
   "accountsCustomApiSavePaused": "Pausiert speichern, ohne zu prüfen",
   "accountsCustomApiSavePlanAll": {
     "plural": "count",

@@ -338,6 +338,7 @@
 "accountsCustomApiRowState" = "%1$@: %2$@";
 "accountsCustomApiSave" = "Zapisz";
 "accountsCustomApiSaveFailed" = "Nie udało się zapisać tego połączenia.";
+"accountsCustomApiSaveInBackground" = "Kontynuuj zapisywanie w tle";
 "accountsCustomApiSavePaused" = "Zapisz na pauzie, bez sprawdzania";
 "accountsCustomApiSavePlanNone" = "„Zapisz” nie sprawdzi żadnego modelu. Zachowane sprawdzenia: %1$@.";
 "accountsCustomApiSaved" = "Zapisano połączenie";

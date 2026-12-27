@@ -341,6 +341,7 @@ accountsCustomApiRowNotChecked
 accountsCustomApiRowState	name,state	
 accountsCustomApiSave		
 accountsCustomApiSaveFailed		
+accountsCustomApiSaveInBackground		
 accountsCustomApiSavePaused		
 accountsCustomApiSavePlanAll	count	count
 accountsCustomApiSavePlanNone	kept	

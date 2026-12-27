@@ -365,6 +365,7 @@
     <string name="accountsCustomApiRowState">%1$s: %2$s</string>
     <string name="accountsCustomApiSave">Сохранить</string>
     <string name="accountsCustomApiSaveFailed">Не удалось сохранить это подключение.</string>
+    <string name="accountsCustomApiSaveInBackground">Продолжить сохранение в фоне</string>
     <string name="accountsCustomApiSavePaused">Сохранить на паузе без проверки</string>
     <plurals name="accountsCustomApiSavePlanAll">
         <item quantity="one">Сохранение проверит %1$s модель.</item>

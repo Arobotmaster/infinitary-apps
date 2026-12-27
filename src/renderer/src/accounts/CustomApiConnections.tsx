@@ -364,7 +364,7 @@ export function CustomConnection({
       )}
       {editing && (
         <CustomApiDialog
-          label={m.accountsCustomApiEditTitle({ name: view.label })}
+          label={() => m.accountsCustomApiEditTitle({ name: view.label })}
           onClose={() => {
             setEditing(false);
             onSaved?.();
@@ -762,7 +762,12 @@ export function CustomApiAccountsSection() {
           };
           return (
             <CustomApiDialog
-              label={m.accountsCustomApiUseTitle({ name: using.definition.label, on: place.where })}
+              label={() =>
+                m.accountsCustomApiUseTitle({
+                  name: using.definition.label,
+                  on: wordedPlace(signInPlace(using.device)).where,
+                })
+              }
               onClose={close}
             >
               <CustomApiForm
@@ -776,7 +781,7 @@ export function CustomApiAccountsSection() {
         })()}
       {editing && (
         <CustomApiDialog
-          label={m.accountsCustomApiEditTitle({ name: editing.label })}
+          label={() => m.accountsCustomApiEditTitle({ name: editing.label })}
           onClose={closeEditing}
         >
           <CustomApiForm

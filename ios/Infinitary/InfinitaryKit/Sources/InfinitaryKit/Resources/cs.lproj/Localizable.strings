@@ -338,6 +338,7 @@
 "accountsCustomApiRowState" = "%1$@: %2$@";
 "accountsCustomApiSave" = "Uložit";
 "accountsCustomApiSaveFailed" = "Toto připojení se nepodařilo uložit.";
+"accountsCustomApiSaveInBackground" = "Pokračovat v ukládání na pozadí";
 "accountsCustomApiSavePaused" = "Uložit pozastavené bez ověření";
 "accountsCustomApiSavePlanNone" = "Uložení neověří žádný model. Ponechaná ověření: %1$@.";
 "accountsCustomApiSaved" = "Připojení uloženo";

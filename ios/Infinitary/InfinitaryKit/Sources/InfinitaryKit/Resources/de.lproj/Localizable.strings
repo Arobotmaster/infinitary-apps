@@ -338,6 +338,7 @@
 "accountsCustomApiRowState" = "%1$@: %2$@";
 "accountsCustomApiSave" = "Speichern";
 "accountsCustomApiSaveFailed" = "Diese Verbindung konnte nicht gespeichert werden.";
+"accountsCustomApiSaveInBackground" = "Im Hintergrund weiter speichern";
 "accountsCustomApiSavePaused" = "Pausiert speichern, ohne zu prüfen";
 "accountsCustomApiSavePlanNone" = "Speichern prüft kein Modell. Behaltene Prüfungen: %1$@.";
 "accountsCustomApiSaved" = "Verbindung gespeichert";

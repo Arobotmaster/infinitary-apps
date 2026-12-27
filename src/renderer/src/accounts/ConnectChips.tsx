@@ -423,7 +423,7 @@ export function ProviderChips({
         </button>
       )}
       {customOpen && (
-        <CustomApiDialog label={m.accountsCustomApiAddTitle()} onClose={() => setCustomOpen(false)}>
+        <CustomApiDialog label={m.accountsCustomApiAddTitle} onClose={() => setCustomOpen(false)}>
           <CustomApiForm firstSetup={variant === "stage"} onClose={() => setCustomOpen(false)} />
         </CustomApiDialog>
       )}

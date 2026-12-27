@@ -354,6 +354,7 @@
   "accountsCustomApiRowState": "{name}：{state}",
   "accountsCustomApiSave": "儲存",
   "accountsCustomApiSaveFailed": "無法儲存這個連線。",
+  "accountsCustomApiSaveInBackground": "在背景繼續儲存",
   "accountsCustomApiSavePaused": "儲存為暫停，不檢查",
   "accountsCustomApiSavePlanAll": {
     "plural": "count",

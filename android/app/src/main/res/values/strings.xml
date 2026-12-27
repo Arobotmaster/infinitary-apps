@@ -357,6 +357,7 @@
     <string name="accountsCustomApiRowState">%1$s: %2$s</string>
     <string name="accountsCustomApiSave">Save</string>
     <string name="accountsCustomApiSaveFailed">This connection could not be saved.</string>
+    <string name="accountsCustomApiSaveInBackground">Keep saving in background</string>
     <string name="accountsCustomApiSavePaused">Save paused without checking</string>
     <plurals name="accountsCustomApiSavePlanAll">
         <item quantity="one">Save checks %1$s model.</item>

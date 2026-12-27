@@ -354,6 +354,7 @@
   "accountsCustomApiRowState": "{name}: {state}",
   "accountsCustomApiSave": "저장",
   "accountsCustomApiSaveFailed": "이 연결을 저장할 수 없었어요.",
+  "accountsCustomApiSaveInBackground": "백그라운드에서 계속 저장",
   "accountsCustomApiSavePaused": "확인 없이 일시 정지 상태로 저장",
   "accountsCustomApiSavePlanAll": {
     "plural": "count",

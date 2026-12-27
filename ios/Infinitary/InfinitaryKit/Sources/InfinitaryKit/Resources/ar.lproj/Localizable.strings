@@ -338,6 +338,7 @@
 "accountsCustomApiRowState" = "%1$@: %2$@";
 "accountsCustomApiSave" = "حفظ";
 "accountsCustomApiSaveFailed" = "تعذّر حفظ هذا الاتصال.";
+"accountsCustomApiSaveInBackground" = "متابعة الحفظ في الخلفية";
 "accountsCustomApiSavePaused" = "الحفظ متوقفًا مؤقتًا دون فحص";
 "accountsCustomApiSavePlanNone" = "لن يفحص «حفظ» أي نموذج. الفحوص المحفوظة: %1$@.";
 "accountsCustomApiSaved" = "تم حفظ الاتصال";

@@ -583,11 +583,21 @@
   border-color: var(--accent);
 }
 
+[data-rail-row] > [data-stage] {
+  anchor-name: --custom-api-stage;
+}
+
+/* The return button sits below the message and any notices hanging from it. */
+html:has(.fm-custom-return) {
+  --prompt-bottom-extra: var(--space-7);
+}
+
 .fm-custom-return {
   position: fixed;
+  position-anchor: --custom-api-stage;
   z-index: 99;
-  inset-inline-end: var(--space-4);
-  bottom: var(--space-4);
+  inset-inline-end: calc(anchor(inside, 0px) + var(--space-4));
+  inset-block-end: var(--space-4);
   background: var(--bg-2);
   border-radius: var(--radius-m);
   box-shadow: var(--shadow-2);

@@ -354,6 +354,7 @@
   {"said":{"m":"accountsCustomApiRowState","a":{"name":"‹name›","state":"‹state›"}},"words":"‹name›: ‹state›"},
   {"said":{"m":"accountsCustomApiSave"},"words":"Save"},
   {"said":{"m":"accountsCustomApiSaveFailed"},"words":"This connection could not be saved."},
+  {"said":{"m":"accountsCustomApiSaveInBackground"},"words":"Keep saving in background"},
   {"said":{"m":"accountsCustomApiSavePaused"},"words":"Save paused without checking"},
   {"said":{"m":"accountsCustomApiSavePlanAll","a":{"count":0}},"words":"Save checks all 0 models."},
   {"said":{"m":"accountsCustomApiSavePlanAll","a":{"count":1}},"words":"Save checks 1 model."},

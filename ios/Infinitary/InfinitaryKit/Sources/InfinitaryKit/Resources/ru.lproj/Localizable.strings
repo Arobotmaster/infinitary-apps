@@ -338,6 +338,7 @@
 "accountsCustomApiRowState" = "%1$@: %2$@";
 "accountsCustomApiSave" = "Сохранить";
 "accountsCustomApiSaveFailed" = "Не удалось сохранить это подключение.";
+"accountsCustomApiSaveInBackground" = "Продолжить сохранение в фоне";
 "accountsCustomApiSavePaused" = "Сохранить на паузе без проверки";
 "accountsCustomApiSavePlanNone" = "Сохранение не проверит ни одной модели. Прежние проверки остаются: %1$@.";
 "accountsCustomApiSaved" = "Подключение сохранено";

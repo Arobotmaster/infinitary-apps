@@ -365,6 +365,7 @@
     <string name="accountsCustomApiRowState">%1$s: %2$s</string>
     <string name="accountsCustomApiSave">Zapisz</string>
     <string name="accountsCustomApiSaveFailed">Nie udało się zapisać tego połączenia.</string>
+    <string name="accountsCustomApiSaveInBackground">Kontynuuj zapisywanie w tle</string>
     <string name="accountsCustomApiSavePaused">Zapisz na pauzie, bez sprawdzania</string>
     <plurals name="accountsCustomApiSavePlanAll">
         <item quantity="one">„Zapisz” sprawdzi %1$s model.</item>

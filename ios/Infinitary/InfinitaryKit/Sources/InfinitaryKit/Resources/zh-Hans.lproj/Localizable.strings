@@ -338,6 +338,7 @@
 "accountsCustomApiRowState" = "%1$@：%2$@";
 "accountsCustomApiSave" = "保存";
 "accountsCustomApiSaveFailed" = "无法保存此连接。";
+"accountsCustomApiSaveInBackground" = "在后台继续保存";
 "accountsCustomApiSavePaused" = "保存为暂停，不检查";
 "accountsCustomApiSavePlanNone" = "“保存”不会检查任何模型。保留的检查：%1$@。";
 "accountsCustomApiSaved" = "连接已保存";

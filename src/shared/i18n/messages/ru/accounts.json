@@ -366,6 +366,7 @@
   "accountsCustomApiRowState": "{name}: {state}",
   "accountsCustomApiSave": "Сохранить",
   "accountsCustomApiSaveFailed": "Не удалось сохранить это подключение.",
+  "accountsCustomApiSaveInBackground": "Продолжить сохранение в фоне",
   "accountsCustomApiSavePaused": "Сохранить на паузе без проверки",
   "accountsCustomApiSavePlanAll": {
     "plural": "count",

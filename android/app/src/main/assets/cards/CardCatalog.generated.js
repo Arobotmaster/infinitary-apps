@@ -12613,6 +12613,41 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `This connection could not be saved.`;
   }
+  function accountsCustomApiSaveInBackground() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `متابعة الحفظ في الخلفية`;
+      case "cs":
+        return `Pokračovat v ukládání na pozadí`;
+      case "de":
+        return `Im Hintergrund weiter speichern`;
+      case "es":
+        return `Seguir guardando en segundo plano`;
+      case "fr":
+        return `Continuer l’enregistrement en arrière-plan`;
+      case "ja":
+        return `バックグラウンドで保存を続行`;
+      case "ko":
+        return `백그라운드에서 계속 저장`;
+      case "pl":
+        return `Kontynuuj zapisywanie w tle`;
+      case "pt-BR":
+        return `Continuar salvando em segundo plano`;
+      case "ru":
+        return `Продолжить сохранение в фоне`;
+      case "vi":
+        return `Tiếp tục lưu trong nền`;
+      case "zh-Hans":
+        return `在后台继续保存`;
+      case "zh-Hant":
+        return `在背景繼續儲存`;
+      case "en-XA":
+        return `[Ķééþ šáṽîñĝ îñ ƀáçķĝŕöûñð ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Keep saving in background‬`;
+    }
+    return `Keep saving in background`;
+  }
   function accountsCustomApiSavePaused() {
     switch (currentLanguage()) {
       case "ar":
@@ -357054,6 +357089,7 @@ var PhoneCardCatalog = (function(exports) {
     accountsCustomApiRowState,
     accountsCustomApiSave,
     accountsCustomApiSaveFailed,
+    accountsCustomApiSaveInBackground,
     accountsCustomApiSavePaused,
     accountsCustomApiSavePlanAll,
     accountsCustomApiSavePlanNone,
@@ -366335,6 +366371,7 @@ var PhoneCardCatalog = (function(exports) {
     "accountsCustomApiRowState": ["name", "state"],
     "accountsCustomApiSave": [],
     "accountsCustomApiSaveFailed": [],
+    "accountsCustomApiSaveInBackground": [],
     "accountsCustomApiSavePaused": [],
     "accountsCustomApiSavePlanAll": ["count"],
     "accountsCustomApiSavePlanNone": ["kept"],
@@ -375621,6 +375658,7 @@ var PhoneCardCatalog = (function(exports) {
     accountsCustomApiRowState,
     accountsCustomApiSave,
     accountsCustomApiSaveFailed,
+    accountsCustomApiSaveInBackground,
     accountsCustomApiSavePaused,
     accountsCustomApiSavePlanAll,
     accountsCustomApiSavePlanNone,

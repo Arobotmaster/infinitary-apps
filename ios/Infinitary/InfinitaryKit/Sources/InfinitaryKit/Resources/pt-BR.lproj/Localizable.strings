@@ -338,6 +338,7 @@
 "accountsCustomApiRowState" = "%1$@: %2$@";
 "accountsCustomApiSave" = "Salvar";
 "accountsCustomApiSaveFailed" = "Não foi possível salvar esta conexão.";
+"accountsCustomApiSaveInBackground" = "Continuar salvando em segundo plano";
 "accountsCustomApiSavePaused" = "Salvar pausada sem verificar";
 "accountsCustomApiSavePlanNone" = "Salvar não verifica nenhum modelo. Verificações mantidas: %1$@.";
 "accountsCustomApiSaved" = "Conexão salva";

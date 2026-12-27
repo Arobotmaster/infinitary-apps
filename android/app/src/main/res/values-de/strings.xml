@@ -357,6 +357,7 @@
     <string name="accountsCustomApiRowState">%1$s: %2$s</string>
     <string name="accountsCustomApiSave">Speichern</string>
     <string name="accountsCustomApiSaveFailed">Diese Verbindung konnte nicht gespeichert werden.</string>
+    <string name="accountsCustomApiSaveInBackground">Im Hintergrund weiter speichern</string>
     <string name="accountsCustomApiSavePaused">Pausiert speichern, ohne zu prüfen</string>
     <plurals name="accountsCustomApiSavePlanAll">
         <item quantity="one">Speichern prüft %1$s Modell.</item>

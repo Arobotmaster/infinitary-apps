@@ -353,6 +353,7 @@
     <string name="accountsCustomApiRowState">%1$s：%2$s</string>
     <string name="accountsCustomApiSave">保存</string>
     <string name="accountsCustomApiSaveFailed">この接続を保存できませんでした。</string>
+    <string name="accountsCustomApiSaveInBackground">バックグラウンドで保存を続行</string>
     <string name="accountsCustomApiSavePaused">チェックせずに一時停止で保存</string>
     <plurals name="accountsCustomApiSavePlanAll">
         <item quantity="other">「保存」で%1$s個すべてのモデルをチェックします。</item>

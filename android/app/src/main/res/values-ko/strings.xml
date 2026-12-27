@@ -353,6 +353,7 @@
     <string name="accountsCustomApiRowState">%1$s: %2$s</string>
     <string name="accountsCustomApiSave">저장</string>
     <string name="accountsCustomApiSaveFailed">이 연결을 저장할 수 없었어요.</string>
+    <string name="accountsCustomApiSaveInBackground">백그라운드에서 계속 저장</string>
     <string name="accountsCustomApiSavePaused">확인 없이 일시 정지 상태로 저장</string>
     <plurals name="accountsCustomApiSavePlanAll">
         <item quantity="other">저장하면 모델 %1$s개를 모두 확인해요.</item>

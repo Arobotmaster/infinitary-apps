@@ -366,6 +366,7 @@
   "accountsCustomApiRowState": "{name}: {state}",
   "accountsCustomApiSave": "Zapisz",
   "accountsCustomApiSaveFailed": "Nie udało się zapisać tego połączenia.",
+  "accountsCustomApiSaveInBackground": "Kontynuuj zapisywanie w tle",
   "accountsCustomApiSavePaused": "Zapisz na pauzie, bez sprawdzania",
   "accountsCustomApiSavePlanAll": {
     "plural": "count",

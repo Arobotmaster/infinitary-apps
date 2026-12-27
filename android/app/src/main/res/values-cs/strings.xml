@@ -365,6 +365,7 @@
     <string name="accountsCustomApiRowState">%1$s: %2$s</string>
     <string name="accountsCustomApiSave">Uložit</string>
     <string name="accountsCustomApiSaveFailed">Toto připojení se nepodařilo uložit.</string>
+    <string name="accountsCustomApiSaveInBackground">Pokračovat v ukládání na pozadí</string>
     <string name="accountsCustomApiSavePaused">Uložit pozastavené bez ověření</string>
     <plurals name="accountsCustomApiSavePlanAll">
         <item quantity="one">Uložení ověří %1$s model.</item>

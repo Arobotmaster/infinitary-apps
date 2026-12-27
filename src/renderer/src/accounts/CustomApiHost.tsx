@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
 import { Button } from "../design";
 import { useModalKeys } from "../design/core/modalKeys";
 
-type Dialog = { children: ReactNode; label?: string; onClose: () => void };
+type Dialog = { children: ReactNode; label?: () => string; onClose: () => void };
 type Entry = Dialog & { id: string };
 type Registry = {
   mount: (entry: Entry) => () => void;
@@ -24,7 +24,7 @@ export const CheckDialog = createContext<{
   hide: () => void;
   show: () => void;
   hidden: boolean;
-  checking: (value: boolean) => void;
+  setSaveActive: (value: boolean) => void;
   finish: (saved: boolean) => void;
 } | null>(null);
 
@@ -34,7 +34,7 @@ export function CustomApiHost({ children }: { children: ReactNode }) {
   const [entry, setEntry] = useState<Entry>();
   const [hidden, setHidden] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [checking, setChecking] = useState(false);
+  const [saveActive, setSaveActive] = useState(false);
   const entryRef = useRef<Entry | undefined>(undefined);
   entryRef.current = entry;
   const retained = useRef<string | undefined>(undefined);
@@ -68,7 +68,7 @@ export function CustomApiHost({ children }: { children: ReactNode }) {
     retained.current = undefined;
     setSaved(success && background.current);
     show();
-    setChecking(false);
+    setSaveActive(false);
     setEntry(undefined);
   };
   const hide = () => {
@@ -87,15 +87,12 @@ export function CustomApiHost({ children }: { children: ReactNode }) {
     <Register.Provider value={registry}>
       {children}
       {entry && (
-        <CheckDialog.Provider
-          key={entry.id}
-          value={{ hide, show, hidden, checking: setChecking, finish }}
-        >
+        <CheckDialog.Provider key={entry.id} value={{ hide, show, hidden, setSaveActive, finish }}>
           <Surface
             {...entry}
             hidden={hidden}
             onClose={
-              checking
+              saveActive
                 ? hide
                 : () => {
                     finish(false);
@@ -130,7 +127,7 @@ export function CustomApiDialog(props: Dialog) {
 
 function Surface({
   children,
-  label = m.accountsCustomApiDialogLabel(),
+  label = m.accountsCustomApiDialogLabel,
   onClose,
   hidden,
 }: Dialog & { hidden: boolean }) {
@@ -143,7 +140,7 @@ function Surface({
         className="fm-custom-dialog"
         role="dialog"
         aria-modal={hidden ? undefined : true}
-        aria-label={label}
+        aria-label={label()}
       >
         {children}
       </div>
@@ -155,10 +152,10 @@ function Surface({
 /** When the form is hidden, its progress stays outside the hidden subtree. */
 export function CheckControls({
   progress,
-  checking = false,
+  backgroundAction,
 }: {
   progress: string;
-  checking?: boolean;
+  backgroundAction?: string;
 }) {
   const dialog = useContext(CheckDialog);
   if (!dialog) return null;
@@ -171,9 +168,9 @@ export function CheckControls({
       </div>,
       document.body,
     );
-  return checking ? (
+  return backgroundAction ? (
     <Button variant="ghost" size="sm" onClick={dialog.hide}>
-      {m.accountsCustomApiBackground()}
+      {backgroundAction}
     </Button>
   ) : null;
 }
@@ -198,14 +195,23 @@ export function CustomApiFooter({
   onSave: () => void;
 }) {
   const dialog = useContext(CheckDialog);
-  const checking = busy === "save";
+  const saving = busy === "save";
   return (
     <>
-      <div className="fm-custom-foot" data-checking={dialog && checking ? true : undefined}>
+      <div className="fm-custom-foot" data-checking={dialog && saving ? true : undefined}>
         <span className="fm-custom-hint" aria-live="polite">
           {footHint}
         </span>
-        <CheckControls progress={progress} checking={checking} />
+        <CheckControls
+          progress={progress}
+          backgroundAction={
+            saving
+              ? committing
+                ? m.accountsCustomApiSaveInBackground()
+                : m.accountsCustomApiBackground()
+              : undefined
+          }
+        />
         <Button variant="ghost" size="sm" disabled={committing} onClick={onCancel}>
           {m.accountsCustomApiCancel()}
         </Button>
@@ -213,15 +219,17 @@ export function CustomApiFooter({
           ref={saveButton}
           variant="primary"
           size="sm"
-          pending={checking}
-          pendingLabel={m.accountsCustomApiCheckingPending()}
+          pending={saving}
+          pendingLabel={
+            committing ? m.accountsCustomApiSaving() : m.accountsCustomApiCheckingPending()
+          }
           disabled={busy !== ""}
           onClick={onSave}
         >
           {m.accountsCustomApiSave()}
         </Button>
       </div>
-      {savePlanText && !checking && (
+      {savePlanText && !saving && (
         <p className="fm-custom-hint fm-custom-save-plan" data-custom-save-plan>
           {savePlanText}
         </p>

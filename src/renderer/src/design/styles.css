@@ -40,7 +40,7 @@
      less than the notices hanging under it need. */
   --prompt-floor-base: max(
     calc(var(--space-9) - var(--stage-squeeze) * 84 / 144),
-    calc(var(--prompt-notices) + var(--space-2))
+    calc(var(--prompt-notices) + var(--space-2) + var(--prompt-bottom-extra, 0px))
   );
   /* With no card up, the foot stands on those headers instead of being
      drawn over them (docs/renderer.md, "Collapsed headers under the input"). */

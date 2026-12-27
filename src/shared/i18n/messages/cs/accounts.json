@@ -366,6 +366,7 @@
   "accountsCustomApiRowState": "{name}: {state}",
   "accountsCustomApiSave": "Uložit",
   "accountsCustomApiSaveFailed": "Toto připojení se nepodařilo uložit.",
+  "accountsCustomApiSaveInBackground": "Pokračovat v ukládání na pozadí",
   "accountsCustomApiSavePaused": "Uložit pozastavené bez ověření",
   "accountsCustomApiSavePlanAll": {
     "plural": "count",

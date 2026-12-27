@@ -353,6 +353,7 @@
     <string name="accountsCustomApiRowState">%1$s: %2$s</string>
     <string name="accountsCustomApiSave">Lưu</string>
     <string name="accountsCustomApiSaveFailed">Không thể lưu kết nối này.</string>
+    <string name="accountsCustomApiSaveInBackground">Tiếp tục lưu trong nền</string>
     <string name="accountsCustomApiSavePaused">Lưu ở trạng thái tạm dừng không kiểm tra</string>
     <plurals name="accountsCustomApiSavePlanAll">
         <item quantity="other">Nhấn Lưu sẽ kiểm tra tất cả %1$s mô hình.</item>

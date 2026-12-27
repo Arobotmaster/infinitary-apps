@@ -362,6 +362,7 @@
   "accountsCustomApiRowState": "{name} : {state}",
   "accountsCustomApiSave": "Enregistrer",
   "accountsCustomApiSaveFailed": "Cette connexion n’a pas pu être enregistrée.",
+  "accountsCustomApiSaveInBackground": "Continuer l’enregistrement en arrière-plan",
   "accountsCustomApiSavePaused": "Enregistrer en pause sans vérifier",
   "accountsCustomApiSavePlanAll": {
     "plural": "count",

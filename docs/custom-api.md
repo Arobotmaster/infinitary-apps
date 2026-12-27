@@ -13,7 +13,8 @@ Anthropic Messages (FI3-1754) runs Pi's own Anthropic adapter through the same g
 The base address ends in `/v1` like the others, and Pi's adapter is given a base without it because it appends `/v1/messages` itself.
 Responses defaults to `store:false`; only connection-specific retention consent can permit omission, never `store:true` or server-saved continuation.
 
-The complete connection flow is exposed from **Intelligence → Add account**, first setup and a connection's **Edit**, using the same bounded, focus-contained dialog (`CustomApiDialog`); Escape closes the dialog alone, not Settings around it.
+The complete connection flow is exposed from **Intelligence → Add account**, first setup and a connection's **Edit**, using the same bounded, focus-contained dialog (`CustomApiDialog`).
+Escape closes the idle form without closing Settings; during Save, it hides the form and keeps the draft.
 The same form adds a connection for a computer that runs work, from that computer's Add account row (`docs/helper.md`, "Its own sign-ins").
 The form is drawn here and that computer reads the address, checks each model and keeps the key; this Mac keeps no copy.
 A connection saved there shows Edit and Disconnect only, and never offers the first mate's own model.
@@ -129,13 +130,13 @@ This is a transport lifetime, not the account Pause policy.
    **Fetch from server** lists the server's models above the lines; picking one adds its line with the limits the server states, and **Add by hand** adds an empty line.
    A listed model already added shows a check mark, and pressing it again removes its line.
    Above the listed models, **Filter models** narrows the list to the IDs that hold the typed words anywhere, ignoring case, beside a count of how many it shows ("12 of 41"); **Add N shown** adds a line for every shown chat model not yet added, each with the limits the server states, and reads **All shown are added**, disabled, when none is left, putting the keyboard on the filter.
-   Escape in the filter while it holds words empties it and keeps the form open; the next Escape closes the form, as the app's other searches do.
+   Escape in the filter while it holds words empties it and keeps the form open; the next Escape closes the idle form or hides it if Save is running.
    Unknown/zero limits block checks and use rather than inventing limits.
 2. Save, with the address shown above it, is the approval to send the key, headers and content there: the form passes the displayed canonical address as `approvedDestination`, and the owner refuses any other.
    There is no Review step and no general approval checkbox.
    Plain HTTP keeps one checkbox under the address, remembered for that address; organization certificates appear when Save fails on an untrusted certificate in the organization class, with their own approval; Responses storage keeps one checkbox.
    An approval holds for the address it was given for: a changed address asks again, and the form's one-press /v1 correction keeps it.
-   Key input stays in the form until the dialog closes.
+   Key input stays in the draft while the form is hidden or a failed check awaits correction. Cancelling or completing Save releases the input.
 3. Save runs four stages and stops at the first problem (`inf:accounts:custom:connect`, then `check` per model, then `save`).
    It checks the form, sending nothing; it reaches the server, reading the network, preparing a draft and reading the model list; it tests the models several at once ("Checking several models at once" below), with progress on each line and a count of finished models beside Save, such as "Checking 14 of 40"; and it saves checked and returns to the list, where first setup then asks which model the first mate answers with.
    Save tests only the models whose check no longer counts (INF-8364's plan, part 1).
@@ -146,7 +147,7 @@ This is a transport lifetime, not the account Pause policy.
    A Save that changes nothing on a connection whose every check counts tests every model again, so Save is how a check is retried; until that Save's draft tests a model, a later Save from it, such as after Fetch from server, still builds on the checks it set aside.
    Once that draft has tested a model, a later Save builds on the draft, so a model whose check failed or never ran there is tested again rather than counted on its old check; as Save starts, each line shows Checked only where the prepared draft holds a check that counts.
    A line under Save says how many models Save will test and how many keep their checks.
-   A failure keeps the form open and saves nothing, with a plain sentence beside the field at fault: the address (unreachable, redirected, refused, untrusted certificate, or nothing at the path, with a one-press `/v1` when the path has no version), the key (refused, needed, access refused), a model's line (sizes unknown, no tool call, too slow, not offered) or above Save (rate limit, server error, or a refusal with the server's own reason and no advice to try again).
+   A failure keeps the draft and saves nothing. The form shows a plain sentence beside the field at fault: the address (unreachable, redirected, refused, untrusted certificate, or nothing at the path, with a one-press `/v1` when the path has no version), the key (refused, needed, access refused), a model's line (sizes unknown, no tool call, too slow, not offered) or above Save (rate limit, server error, or a refusal with the server's own reason and no advice to try again).
    The line under it asks to fix the marked field only when a field is marked, the marked row when only a model's line is, and otherwise says only that nothing was saved.
    The owner returns each failure as a closed category (`customApiFailureSchema`, and `category` on a checked model), never text the form parses; `customApiFailures.ts` places it and words it, and no raw state word reaches the screen.
    A 404 is the model's when the model list answered, and the address's when it did not.
@@ -230,10 +231,10 @@ Allowance remains unknown unless the connection has an allowance reader ("An all
 ## Checking several models at once
 
 While Save checks a connection, **Keep checking in background** and Escape both leave the form running in the current window.
-The progress button returns to the same draft and its per-model results, even after leaving Settings.
+The progress button returns to the same draft and its per-model results after leaving Settings or changing the window's language.
 Opening another custom connection during that time returns to this one, so only one Save can run.
-**Cancel** releases the draft before saving.
-Once the owner starts writing, Cancel is unavailable.
+**Cancel** releases the draft before writing starts.
+While the owner writes, the form shows **Saving…** and offers **Keep saving in background**; Cancel is unavailable.
 A failure leaves the form available from **Not saved**.
 Success shows **Connection saved** and, in first setup, that button opens the model choice.
 Closing the window ends the form's lifetime.
