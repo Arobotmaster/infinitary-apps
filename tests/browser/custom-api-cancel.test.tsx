@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { CustomApiDialog, CustomApiForm } from "../../src/renderer/src/accounts/CustomApiForm";
 import { CustomApiHost } from "../../src/renderer/src/accounts/CustomApiHost";
+import { deferred } from "../helpers/deferred";
 import { fakeBridge } from "./bridge";
 import { button, shown } from "./devicesTab";
 
@@ -83,8 +84,8 @@ test("Cancel while Save reaches the server saves nothing, and lets the draft tha
 
 for (const outcome of ["save", "cancel", "failure"] as const) {
   test(`A background check survives leaving Settings: ${outcome} (#319)`, async () => {
-    const connection = Promise.withResolvers<CustomApiConnectResult>();
-    const check = Promise.withResolvers<CustomApiView>();
+    const connection = deferred<CustomApiConnectResult>();
+    const check = deferred<CustomApiView>();
     const reach = () =>
       connection.resolve({
         view: {
