@@ -83,7 +83,7 @@ test("A failed custom API draft keeps its models and translates its errors when 
     .toBe("Model qwen3-32b poslal odpověď, kterou aplikace Infinitary nedokázala přečíst.");
   expect
     .soft(document.querySelector(saveError)?.textContent)
-    .toBe("Server požadavek odmítl. Uvedl: „This model is not enabled on this gateway.”");
+    .toBe("Server požadavek odmítl. Uvedl: „This model is not enabled on this gateway.“");
   await changeLanguage("pl");
   await page.getByRole("button", { name: "Nie zapisano.", exact: true }).click();
 
