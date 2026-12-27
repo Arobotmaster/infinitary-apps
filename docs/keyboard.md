@@ -332,7 +332,8 @@ A person never sees the mark and nothing in the app reads it: the end-to-end tes
 
 `commandRefusal` (`commandRefusals.ts`) says why a command cannot run, in the words command search shows beside it, from the store and the window's facts (another modal dialog is open; a panel's command asks its panel, `panelCommandRefusal`).
 What holds every key comes first: Settings picking the dictation key, then command search itself (only its own key closes it), then another open modal dialog.
-Escape closes the picture viewer, file viewer or idle custom API form before it closes Settings. While Save runs, Escape only hides the custom API form and retains the draft and key input.
+Escape closes the picture viewer, file viewer or idle custom API form before it closes Settings.
+While Save runs, Escape only hides the custom API form and retains the draft and key input.
 The main process's own commands, the size keys, are never refused by the page.
 
 - `focus.main-message`, Go to the main message, is the way back from wherever focus is.

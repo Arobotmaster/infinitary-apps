@@ -136,7 +136,8 @@ This is a transport lifetime, not the account Pause policy.
    There is no Review step and no general approval checkbox.
    Plain HTTP keeps one checkbox under the address, remembered for that address; organization certificates appear when Save fails on an untrusted certificate in the organization class, with their own approval; Responses storage keeps one checkbox.
    An approval holds for the address it was given for: a changed address asks again, and the form's one-press /v1 correction keeps it.
-   Key input stays in the draft while the form is hidden or a failed check awaits correction. Cancelling or completing Save releases the input.
+   Key input stays in the draft while the form is hidden or a failed check awaits correction.
+   Cancelling or completing Save releases the input.
 3. Save runs four stages and stops at the first problem (`inf:accounts:custom:connect`, then `check` per model, then `save`).
    It checks the form, sending nothing; it reaches the server, reading the network, preparing a draft and reading the model list; it tests the models several at once ("Checking several models at once" below), with progress on each line and a count of finished models beside Save, such as "Checking 14 of 40"; and it saves checked and returns to the list, where first setup then asks which model the first mate answers with.
    Save tests only the models whose check no longer counts (INF-8364's plan, part 1).
@@ -147,7 +148,23 @@ This is a transport lifetime, not the account Pause policy.
    A Save that changes nothing on a connection whose every check counts tests every model again, so Save is how a check is retried; until that Save's draft tests a model, a later Save from it, such as after Fetch from server, still builds on the checks it set aside.
    Once that draft has tested a model, a later Save builds on the draft, so a model whose check failed or never ran there is tested again rather than counted on its old check; as Save starts, each line shows Checked only where the prepared draft holds a check that counts.
    A line under Save says how many models Save will test and how many keep their checks.
-   A failure keeps the draft and saves nothing. The form shows a plain sentence beside the field at fault: the address (unreachable, redirected, refused, untrusted certificate, or nothing at the path, with a one-press `/v1` when the path has no version), the key (refused, needed, access refused), a model's line (sizes unknown, no tool call, too slow, not offered) or above Save (rate limit, server error, or a refusal with the server's own reason and no advice to try again).
+   A failure keeps the draft and saves nothing.
+   The form shows a plain sentence beside the field at fault:
+   the address (unreachable,
+   redirected,
+   refused,
+   untrusted certificate,
+   or nothing at the path,
+   with a one-press `/v1` when the path has no version),
+   the key (refused,
+   needed,
+   access refused),
+   a model's line (sizes unknown,
+   no tool call,
+   too slow,
+   not offered) or above Save (rate limit,
+   server error,
+   or a refusal with the server's own reason and no advice to try again).
    The line under it asks to fix the marked field only when a field is marked, the marked row when only a model's line is, and otherwise says only that nothing was saved.
    The owner returns each failure as a closed category (`customApiFailureSchema`, and `category` on a checked model), never text the form parses; `customApiFailures.ts` places it and words it, and no raw state word reaches the screen.
    A 404 is the model's when the model list answered, and the address's when it did not.
