@@ -249,6 +249,7 @@ Allowance remains unknown unless the connection has an allowance reader ("An all
 
 While Save checks a connection, **Keep checking in background** and Escape both leave the form running in the current window.
 The progress button returns to the same draft and its per-model results after leaving Settings or changing the window's language.
+The Settings scroll area ends above the progress button.
 Opening another custom connection during that time returns to this one, so only one Save can run.
 **Cancel** releases the draft before writing starts.
 While the owner writes, the form shows **Saving…** and offers **Keep saving in background**; Cancel is unavailable.

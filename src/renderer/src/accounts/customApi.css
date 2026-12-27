@@ -587,9 +587,8 @@
   anchor-name: --custom-api-stage;
 }
 
-/* The return button sits below the message and any notices hanging from it. */
 html:has(.fm-custom-return) {
-  --prompt-bottom-extra: var(--space-7);
+  --window-bottom-extra: var(--space-7);
 }
 
 .fm-custom-return {

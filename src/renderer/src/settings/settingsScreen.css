@@ -1,3 +1,8 @@
+/* Bottom padding would still let a row scroll behind the window control. */
+[data-screen-label="Settings"] {
+  margin-block-end: var(--window-bottom-extra, 0px);
+}
+
 /* Settings' tabs: one column on the left of the page under its search
    field (design skill components/core/SettingsTabs.prompt.md). The column
    sticks to the top of the page while the section scrolls; each tab is a
