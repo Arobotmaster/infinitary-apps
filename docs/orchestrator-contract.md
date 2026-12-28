@@ -73,10 +73,21 @@ A passage only some turns need is a guide the first mate reads when its moment c
 Its prompt keeps one line naming each guide and its moment, and every rule a turn always needs; the guide's text moved out word for word.
 It reads one whole with `app_state`'s named read `firstmate.guide`, by name, the way it reads anything else on demand: the captain's answer on that plan was that the first mate's reads go through commands as much as possible, so a guide adds no typed tool, and once the first mate's commands are on, the same read is a command's.
 A summary of its conversation drops what it read, so the prompt tells it to read a guide again after one.
-After a summary, the recovery context (`ContextRecovery`, `src/core/orchestrator/contextRecovery.ts`) gives a name that reopens each runbook guide successfully read since the previous summary, plus any from a reminder that was never read, without its text, and tells it to read again any that still apply.
+After a summary,
+the recovery context (`ContextRecovery`,
+`src/core/orchestrator/contextRecovery.ts`) gives a name that reopens each runbook guide successfully read since the previous summary,
+plus any from a reminder that was never read,
+without its text,
+and tells it to read again any that still apply.
 The names are added after `inSeatCommands`, so a runbook name is never reworded.
-A late turn's cut names no runbook guides, because the calls that read them stay in the conversation, and keeps them for the next summary, including when a Claude session reopens the original before the model answers in the copy.
-A new conversation opened in the same app run gets the last summary's names and every runbook guide read since once, until one new conversation reads the reminder; when it carries guides read with no summary or after the last summary, it says they were read earlier instead of before the summary.
+A late turn's cut names no runbook guides,
+because the calls that read them stay in the conversation,
+and keeps them for the next summary,
+including when a Claude session reopens the original before the model answers in the copy.
+A new conversation opened in the same app run gets the last summary's names and every runbook guide read since once,
+until one new conversation reads the reminder;
+when it carries guides read with no summary or after the last summary,
+it says they were read earlier instead of before the summary.
 Clearing the conversation or restarting the app forgets the names.
 
 - **Its own guides** (`src/core/prompts/firstmateGuides.ts`):

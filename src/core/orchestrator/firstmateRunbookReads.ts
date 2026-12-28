@@ -32,9 +32,7 @@ export class FirstmateRunbookReads {
     this.lastSummary = next;
     this.lastSummaryOnly = true;
     this.pending =
-      next.size > 0
-        ? { entries: next, fromSummaryOnly: true, clearLastSummary: false }
-        : undefined;
+      next.size > 0 ? { entries: next, fromSummaryOnly: true, clearLastSummary: false } : undefined;
   }
 
   opened(): void {
