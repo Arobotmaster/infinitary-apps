@@ -339,7 +339,9 @@ describe("the gateway on a GitLab project, through crewmate tools and the key ma
         }),
       });
       expect(result.text).toContain(
-        method === "POST" ? "prepare_change and open_change" : "saved story with open_change",
+        method === "POST"
+          ? "infinitary-change-axi prepare and infinitary-change-axi open"
+          : "saved story with infinitary-change-axi open",
       );
       expect(f.seen).toEqual([]);
     });
@@ -358,7 +360,7 @@ describe("the gateway on a GitLab project, through crewmate tools and the key ma
         path: `${OWN}/${rest}`,
         ...(body === undefined ? {} : { body }),
       });
-      expect(result.text).toContain("saved story with open_change");
+      expect(result.text).toContain("saved story with infinitary-change-axi open");
       expect(f.seen).toEqual([]);
     });
   });
@@ -567,7 +569,7 @@ describe("the gateway on a GitLab project, through crewmate tools and the key ma
         title: "fix: notes",
       }),
     });
-    expect(opening.text).toContain("prepare_change and open_change");
+    expect(opening.text).toContain("infinitary-change-axi prepare and infinitary-change-axi open");
     expect(server.seen).toEqual([]);
   });
 

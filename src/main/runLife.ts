@@ -3,10 +3,12 @@ import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import type { LocalDoorRun } from "@core/connection/localDoor";
 import { agentRunExit } from "@core/helper/background";
+import { bootedAt } from "@core/helper/lock";
 import { forgetRunAgentFiles, restartOwnJob } from "@core/helper/runAgent";
 import { type RunPipes, watchRunForce } from "@core/helper/runForce";
 import { userUnitsDir } from "@core/helper/serviceLifecycle";
-import { watchRunStop } from "@core/helper/windowsTask";
+import { RunStops, stopRequested, UNASKED_STOP_EXIT } from "@core/helper/unaskedStop";
+import { type RunInstance, watchRunStop } from "@core/helper/windowsTask";
 import { configureSettingsPath } from "@core/hostEnv";
 import { ownWindowsBirth } from "@core/placed/windowsProcesses";
 import { restClock } from "@core/restClock";
@@ -35,6 +37,7 @@ import {
   RUN_WORDS,
   type RunEnd,
   type RunOptions,
+  unaskedTimes,
 } from "./runCommand";
 import {
   type RunEnvironment,
@@ -108,11 +111,13 @@ export class RunLife {
   stop: () => void = () => {};
   /** Whether the run was asked to stop, which then alone ends it (`stop`). */
   stopping = false;
-  /** 0 for a stop; an update ends the run with a code its starter starts again on. */
+  /** 0 for a stop someone asked for; an update and a stop nobody asked for end the run with a code its starter starts again on. */
   exitCode = 0;
   /** What the run ends with once its core stopped: its reason, its code and its last lines. */
   end: RunEnd = { reason: "quit", exitCode: 0, lines: [RUN_WORDS.stopped] };
   private endedUpdated = false;
+  /** What a run its own agent started heard of its stop; null for one started by hand and on Windows. */
+  private stops: RunStops | null = null;
   /**
    * The agent that started this run (`startedByAgent`), by its label and where its files are, read
    * once it holds the folder; null for a run started by hand.
@@ -135,7 +140,8 @@ export class RunLife {
   // A run that ends to start its first mate again here ends the same
   // way, with words of its own (docs/devices.md, "Moving the first mate").
   endToStartAgain(reason: "updated" | "restart"): void {
-    if (this.endedUpdated) return;
+    // A run already stopping keeps the end it has: this code would start a stopped one again.
+    if (this.endedUpdated || this.stopping) return;
     this.endedUpdated = true;
     const lines = reason === "updated" ? RUN_WORDS.updated : RUN_WORDS.restart;
     process.stdout.write(`${lines.join("\n")}\n`);
@@ -150,6 +156,7 @@ export class RunLife {
   endForGood(line: string): void {
     this.resets.forgetRunEntries();
     process.stdout.write(`${line}\n`);
+    this.stops?.told();
     this.end = { reason: "quit", exitCode: 0, lines: [line] };
     this.stop();
   }
@@ -171,6 +178,27 @@ export class RunLife {
     }
     forgetRunAgentFiles(this.agent);
     endRun(0, RUN_WORDS.controls);
+  }
+
+  /**
+   * A stop signal nobody asked for ends the run with a failure, so its
+   * starter starts it again, or with 0 once too many came
+   * (docs/run.md, "A stop nobody asked for"). Read last, once the crew
+   * stopped, so a Stop pressed meanwhile counts.
+   */
+  private settleSignal(): void {
+    const end = this.stops?.end();
+    if (!end || end.asked) return;
+    const { signal, held } = end.stop;
+    this.exitCode = held ? 0 : UNASKED_STOP_EXIT;
+    this.end = {
+      reason: "signal",
+      exitCode: this.exitCode,
+      lines: held ? RUN_WORDS.unaskedHeld(signal) : RUN_WORDS.unasked(signal),
+      unasked: end.stop,
+      unaskedTimes: end.times,
+    };
+    process.stdout.write(`${this.end.lines.join("\n")}\n`);
   }
 
   /**
@@ -209,7 +237,8 @@ export class RunLife {
     while (noteHold && existsSync(noteHold))
       await new Promise((resolve) => setTimeout(resolve, 100));
     const runStartedAt = new Date();
-    this.ownRun = { pid: process.pid, startedAt: runStartedAt.toISOString() };
+    const ownRun: RunInstance = { pid: process.pid, startedAt: runStartedAt.toISOString() };
+    this.ownRun = ownRun;
     const byAgent = startedByAgent({
       mark: run?.agentMark,
       word: options.agent,
@@ -223,6 +252,15 @@ export class RunLife {
           unitsDir: userUnitsDir(process.env, homedir()),
         }
       : null;
+    if (byAgent && hostPlatform() !== "win32") {
+      const dataDir = app.getPath("userData");
+      this.stops = new RunStops({
+        requested: () => stopRequested(dataDir, ownRun),
+        before: () => unaskedTimes(dataDir),
+        now: Date.now,
+        booted: bootedAt,
+      });
+    }
     // Read before the settings file below, which a run can end on.
     const agentManager = byAgent ? work.serviceManager : null;
     exitOf = (code) => agentRunExit(code, agentManager);
@@ -285,6 +323,7 @@ export class RunLife {
     };
     onStopSignals((signal) => {
       if (this.stopping) return;
+      this.stops?.heard(signal);
       this.end = {
         reason: "signal",
         exitCode: 0,
@@ -315,12 +354,14 @@ export class RunLife {
         app.getPath("userData"),
         runStartedAt,
         () => {
+          // Reading the request took it away, so this is the only word of it.
+          this.stops?.told();
           if (this.stopping) return;
           this.end = { reason: "signal", exitCode: 0, lines: [RUN_WORDS.stopAsked] };
           this.stop();
         },
         undefined,
-        { pid: process.pid, startedAt: runStartedAt.toISOString() },
+        ownRun,
         hostPlatform() === "win32",
         restClock.every,
       ),
@@ -363,6 +404,7 @@ export class RunLife {
       event.preventDefault();
       stopForceWatch();
       this.guard?.stop();
+      this.settleSignal();
       leaveRun(this.end);
       const manager = work.serviceManager;
       process.stdout.write(`${RUN_WORDS.stopped}\n`, () => {

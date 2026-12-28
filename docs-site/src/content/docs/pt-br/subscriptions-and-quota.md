@@ -55,6 +55,7 @@ Na aba desse computador em **Ajustes → Inteligência**, aperte **Claude** em *
 Cada conta guarda o login dela em uma pasta própria ali, e assim o login do Claude que um terminal ali usa continua como está.
 Para adicionar outra assinatura do Claude ali, aperte **Adicionar outra conta do Claude** e faça login do mesmo jeito.
 O trabalho que roda nesse computador usa as contas do Claude dele: primeiro a conta marcada com **Preferir para o trabalho da tripulação**, depois a que tiver mais franquia para gastar.
+Lá também, uma conta preferida com 10% ou menos restante dá lugar a uma com mais.
 O trabalho lá usa só as contas de lá cujo **Usar em** inclui o projeto dele.
 Quando uma conta de lá esgota a cota no meio de uma tarefa, as tarefas nela passam sozinhas, entre um turno e outro, para outra conta do Claude de lá com cota sobrando que o projeto delas pode usar, e o trabalho continua naquele computador.
 **Desconectar** faz logout da pasta dessa conta ali.
@@ -145,6 +146,13 @@ Cada janela precisa de um `id` e de um `left_percent` de 0 a 100; `resets_at`, `
 Os ids `five_hour`, `seven_day`, `seven_day_opus`, `seven_day_sonnet` e `monthly` mantêm o significado de sempre, e qualquer outro id vale para a conta inteira.
 Quando o comando falha ou imprime outra coisa, a linha mantém a última leitura com a idade dela, nunca um zero.
 
+### Claude Code atrás de um proxy da empresa {#claude-code-behind-a-company-proxy}
+
+Quando o seu próprio arquivo de configurações do Claude Code, `~/.claude/settings.json`, define um proxy ou uma autoridade certificadora em `env`, o trabalho que o Infinitary executa com o Claude também os usa.
+O Infinitary lê `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` e `NODE_EXTRA_CA_CERTS`, e uma mudança vale na próxima vez que o Claude iniciar.
+Cada computador que executa trabalho usa o arquivo de configurações daquele computador.
+As solicitações do próprio Infinitary, como algumas leituras da franquia, não passam por esse proxy.
+
 ## Amazon Bedrock pela sua organização {#amazon-bedrock-through-your-organization}
 
 Quando você adiciona o Amazon Bedrock, o Infinitary pergunta para onde as solicitações devem ir: **Direto para a AWS** ou **O endereço da minha organização**.
@@ -162,6 +170,7 @@ Abra o menu de uma conta, os três pontos na linha dela, para estas opções.
 As configurações vêm primeiro, cada uma com um interruptor que mostra se está ligada; escolher uma liga ou desliga e deixa o menu aberto.
 
 - **Preferir para o trabalho da tripulação** faz sua tripulação usar esta conta primeiro.
+  Quando ela tem 10% ou menos restante e outra conta da sua tripulação no mesmo provedor tem mais, o novo trabalho da tripulação usa a outra, e a Atividade avisa uma vez.
   Um ✱ a marca.
 - **Pausada** para todo o trabalho nesta conta enquanto o interruptor estiver ligado.
 - **Usar em** define quais projetos podem usar esta conta: **Todos os projetos**, o padrão, ou **Projetos escolhidos**, que você marca numa lista que se abre embaixo da linha.
@@ -246,9 +255,12 @@ No cartão, você pode escolher **Verificar a franquia de novo**, passar seu ime
 Se a verificação não encontrar mudança, o cartão também oferece tentar seu provedor de novo, como **Try Claude again**, para quando seu imediato chega a ele por outro login; se a franquia ainda estiver esgotada, ele pausa de novo.
 
 Alguns provedores podem continuar respondendo com créditos que você configura com eles.
-Em uma conta do Claude ou do Codex, o menu tem **Continuar com créditos**.
+Em uma conta do Claude, do Codex ou do OpenCode Go, o menu tem **Continuar com créditos**.
 Sua tripulação então só gasta créditos depois de usar todas as franquias incluídas.
 O Infinitary nunca compra créditos nem define o limite deles; quem faz isso é o próprio site do provedor.
+O OpenCode Go gasta seu saldo do OpenCode, desde que **Use balance** esteja ativado em opencode.ai.
+O OpenCode não informa se está ativado, então o Infinitary descobre pela resposta: se estiver desativado, ou se seu saldo ou orçamento acabou, o OpenCode recusa e sua tripulação deixa de usar essa conta até a franquia renovar.
+Depois de mudar isso em opencode.ai, pressione **Atualizar** em Configurações → **Inteligência** para tentar de novo.
 
 ### Redefinições salvas do Codex {#saved-codex-resets}
 
@@ -406,6 +418,7 @@ Tab chega a cada botão, e Espaço liga ou desliga.
 Abaixo da lista, **Adicionar serviço de pesquisa** oferece **Brave Search** e **Exa com sua chave**, para um serviço de pesquisa que você paga com sua própria chave de API.
 Escolha um, cole a chave de API e escolha **Adicionar**; o campo nunca mostra a chave, e Esc cancela.
 O Infinitary guarda a chave em [Segredos](/pt-br/secrets/) e a envia só para esse serviço, com cada pesquisa.
+Se a chave já estiver em Segredos, peça ao seu imediato para [dá-la ao serviço](/pt-br/secrets/#when-another-service-needs-one).
 O serviço aparece então na lista depois dos seus planos e antes da Exa Free, com seu próprio botão.
 Se o serviço recusar sua chave, a linha dele avisa: remova o serviço e adicione-o de novo com uma chave que funcione.
 Para remover um serviço, escolha **Remover** na linha dele e depois **Remover serviço**; o Infinitary esquece a chave.
@@ -426,6 +439,21 @@ Os planos Free do Codex não criam imagens, e quando a franquia de um plano acab
 Sua tripulação só cria imagens com o Grok enquanto o medidor do Grok mostra créditos compartilhados restantes.
 Desligue um botão e sua tripulação não cria imagens com ele.
 Tab chega a cada botão, e Espaço liga ou desliga.
+
+## Geração de vídeos {#video-generation}
+
+Em **Inteligência**, depois de **Geração de imagens**, **Geração de vídeos** permite que sua tripulação crie vídeos curtos com o Grok Imagine da xAI pela sua assinatura do Grok.
+Ela aparece enquanto uma assinatura do Grok está conectada, no computador onde seu imediato mora ou em um que executa o seu trabalho; uma chave de API do Grok nunca cria vídeos.
+
+Ela começa ligada.
+Um tripulante só cria um vídeo quando o trabalho precisa de um, como um clipe de lançamento ou um fundo em movimento, e o salva como um MP4 novo na cópia de trabalho ou na pasta da tarefa, nunca por cima de um arquivo.
+Um vídeo dura de 1 a 15 segundos: 6 segundos em 720p sem som, a menos que o trabalho peça outra coisa.
+**Modelo** escolhe com o que cada vídeo é criado, e cada opção mostra o preço da xAI por segundo.
+Os vídeos contam na sua franquia do Grok e gastam muito mais dela do que as imagens.
+Sua tripulação só começa um vídeo enquanto o medidor do Grok mostra pelo menos 10% restantes, e cria um de cada vez em cada assinatura.
+Um tripulante que trabalha em outro dos seus computadores cria os vídeos lá, com a assinatura do Grok conectada naquele computador.
+Desligue o botão e sua tripulação não cria vídeos.
+Tab chega ao botão e ao modelo, e Espaço liga ou desliga o botão.
 
 ## Conversas longas {#long-conversations}
 

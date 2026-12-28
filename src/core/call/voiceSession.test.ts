@@ -180,3 +180,63 @@ it("gives a Gemini voice its own description of the work tool, and GPT-Realtime 
     await realtime.stop();
   }
 });
+
+// The project's call replay, Grok Voice call 7: each response's words start with no space,
+// so core spaces only a new response's first words (ReplyClock).
+it("marks the first words of each new response, on GPT-Realtime and Grok and on Gemini", async () => {
+  const gemini = new GeminiVoiceStandIn();
+  const realtime = new VoiceStandIn();
+  const said: { voice: string; text: string; opens?: true }[] = [];
+  const quiet = () => {};
+  const events = (voice: string): VoiceEvents => ({
+    audio: quiet,
+    cut: quiet,
+    heard: quiet,
+    said: (text, opens) => said.push({ voice, text, ...(opens ? { opens } : {}) }),
+    work: quiet,
+    usage: quiet,
+    closed: quiet,
+  });
+  const sessions = [
+    await openGeminiVoice({
+      url: await gemini.start(),
+      model: "gemini-live-1",
+      token: "one-session-token",
+      setup: CALL_SETUP,
+      events: events("gemini"),
+    }),
+    await openRealtimeVoice({
+      socket: new WebSocket(await realtime.start()),
+      dialect: OPENAI_REALTIME,
+      setup: CALL_SETUP,
+      events: events("realtime"),
+    }),
+  ];
+  try {
+    realtime.say("Going to card four.");
+    realtime.say("No card is titled card four.");
+    gemini.sends(
+      { serverContent: { outputTranscription: { text: "Going to" } } },
+      { serverContent: { outputTranscription: { text: " card four." } } },
+      { serverContent: { turnComplete: true } },
+      { serverContent: { outputTranscription: { text: "No card" } } },
+      { serverContent: { interrupted: true } },
+      { serverContent: { outputTranscription: { text: "Sorry." } } },
+    );
+    await vi.waitFor(() => expect(said).toHaveLength(6));
+    expect(said.filter((piece) => piece.voice === "realtime")).toEqual([
+      { voice: "realtime", text: "Going to card four.", opens: true },
+      { voice: "realtime", text: "No card is titled card four.", opens: true },
+    ]);
+    expect(said.filter((piece) => piece.voice === "gemini")).toEqual([
+      { voice: "gemini", text: "Going to" },
+      { voice: "gemini", text: " card four." },
+      { voice: "gemini", text: "No card", opens: true },
+      { voice: "gemini", text: "Sorry.", opens: true },
+    ]);
+  } finally {
+    for (const session of sessions) session.close();
+    await gemini.stop();
+    await realtime.stop();
+  }
+});

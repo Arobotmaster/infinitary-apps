@@ -54,12 +54,7 @@ export function fixture(
               return true;
             },
           },
-          ...(options.joined?.connections
-            ? {
-                copiesReplaced: (refs: readonly string[]) =>
-                  void options.joined?.connections?.()?.restart(refs),
-              }
-            : {}),
+          copiesReplaced: (refs) => settings.copiesReplaced(refs),
         });
         return owner;
       },

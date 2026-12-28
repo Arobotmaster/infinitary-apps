@@ -171,9 +171,13 @@ It also opens the home page with the system asking for dark and then for light, 
 The tests are `pnpm --dir docs-site test`: the publish checks' and the Markdown step's.
 It runs, with the full history the What's new page reads, on each pushed task branch and pull request whose own changes are on the workflow's list.
 `docs/testing/own-files-checks.md` says how.
-The list holds `docs-site/`, the token and font files the site reads, the app icon, the What's new script, the language list, the release-notes ledger and the workflow itself.
+The list holds `docs-site/`, the token and font files the site reads, the app icon, the What's new script and every file it loads, the language list, the release-notes ledger and the workflow itself.
+A test walks the script's imports and fails when one is missing from the list, so a change to `scripts/release-notes.ts` alone still runs the check.
+The publish's merge list matches it.
 A catalog message edit starts nothing: the site reads only the catalog's folder names, and a new language adds its words file under `docs-site/`.
-A pushed branch's run, and the publish, fetch only `main`'s history, every release tag (`v*`, stable and alpha) and the commit they check, with plain `git fetch` as the branch check does (`docs/testing.md`, "A pushed branch"), and leave out the repository's other branches; a pull request's run checks out its merge commit with every branch and tag.
+Every run, and the publish, fetch only `main`'s history, every release tag (`v*`) and the commit they check.
+For a pull request, that commit is its merge commit.
+They use plain `git fetch`, as the branch check does (`docs/testing.md`, "A pushed branch"), and leave out the repository's other branches.
 It holds no secret and publishes nothing.
 
 The app's own checks leave the site alone: `docs-site/` is one of `scripts/pr-paths.ts`'s light paths, so a change to the site alone skips the app's build and the critical path, and it is in `main.yml`'s `paths-ignore`, so it starts no desktop release check.

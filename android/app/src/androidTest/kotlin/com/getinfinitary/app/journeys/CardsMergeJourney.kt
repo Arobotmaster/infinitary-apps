@@ -20,15 +20,16 @@ import java.util.regex.Pattern
 /**
  * The `cards-merge` part (scripts/android-test-plan.ts), what the iPhone's `testMergeCard` checks: a press on a task
  * whose card waits shows that card on Home; a crewmate's revised merge card opens with its summary since the version
- * the captain saw, above the story, shows its task key, its thread on its back and its Merge, keeps typed words through Put aside,
+ * the captain saw, above the story, shows its task key, its thread on its back, its status line above its Merge, keeps typed words through Put aside,
  * which minimizes it on the computer, and sends the words with a choice; it shows the steps only the person can take
  * before the crew's, why only the person can, its risk sheet, its revised line and the writer of another task's line;
  * putting an answer aside never answers it, while the record's Done and the note's own Done, shown at the tap, do; hiding a question's record never ends it and
  * Decline ends it as answered, shown at the tap; an asked line folds and opens, and names the card a reply or a choice
  * came from, opening it live or past; a held card is never a page until it is released, and a reply under it
  * keeps it on the stage; a card read elsewhere leaves this phone's place, and a card read here is marked seen on the
- * computer; the chevrons go round past either end; an ended card's Close takes it off the stack; a closed card gives way
- * to the card after it; and a thread read a dropped connection failed leaves no out-of-reach words once back in reach.
+ * computer; the chevrons go round past either end; an ended card's thread says what ended it and its Close takes it off
+ * the stack; a closed card gives way to the card after it; and a thread read a dropped connection failed leaves no
+ * out-of-reach words once back in reach.
  *
  * Data: the disposable test home's merge card with its revision and thread, two answer notes, a first mate question,
  * the asked card and the cards a reply and a choice came from,
@@ -50,7 +51,8 @@ class CardsMergeJourney : Journey() {
         onlyAReleasedCardIsAPage()
         seenElsewhereAndHere()
         chevronsGoRound()
-        endedCardCloses()
+        endedCardCloses("ended-card")
+        endedCardCloses("task-ended-card")
         closedCardGivesWayToTheNext()
         threadReadAcrossDrop()
         theirPullRequest()
@@ -59,8 +61,10 @@ class CardsMergeJourney : Journey() {
     /**
      * INF-16705's approved plan, part 1, what the iPhone's `verifyTheirPullRequest` checks: the head of a merge card about
      * a contributor's pull request names its author, GitHub's longest handle at 39 characters, on its first line under
-     * the bar, whose minus can still be pressed, and Review carefully asks first since the author's own Careful record covers the version; Cancel
+     * the bar, whose minus can still be pressed, its status line reads Review passed and Careful rigor, and Review carefully asks first since the author's own Careful record covers the version; Cancel
      * brings the choices back and sends nothing.
+     * Part 2 of the plan: the story the author's own Infinitary wrote opens from its fold with the line saying the
+     * words are unchecked and the author's pictures from the computer's own copies.
      */
     private fun theirPullRequest() {
         val fixture = home("their-card")
@@ -74,6 +78,13 @@ class CardsMergeJourney : Journey() {
         val minus = requireVisible(inCard(page, "card-aside"), "the card's minus")
         assertTrue("The chip sits under the bar, clear of its controls\n${dump()}", chip.visibleBounds.top >= minus.visibleBounds.bottom)
         picture("their-pull-request-bar")
+        // The author's own Careful record fills the status line as a careful review of the captain's own would.
+        val line = statusLineAbove(page, "card-action-review-carefully")
+        // The Review cell reads out its rest words, which say the author's record passed review, in place of its two words.
+        val review = By.text(Pattern.compile("(?is).*\\breview passed\\b.*"))
+        assertTrue("The status line reads Review passed\n${dump()}", line.findObject(review) != null)
+        assertTrue("The status line reads Careful rigor\n${dump()}", line.findObject(By.textContains("Careful")) != null)
+        picture("their-pull-request-status-line")
         val tall = requireVisible(By.res("card-action-review-carefully"), "Review carefully").visibleBounds.height()
         tap(By.res("card-action-review-carefully"))
         requireVisible(By.res("card-careful-cancel"), "the question's Cancel")
@@ -90,7 +101,27 @@ class CardsMergeJourney : Journey() {
         tap(By.res("card-careful-cancel"))
         requireVisible(By.res("card-action-review-carefully"), "the choices back after Cancel")
         requireAbsent(By.res("card-careful-cancel"), "Cancel sends nothing and the question goes")
+        theirOwnStory(handle)
         questionShortOfTheEnd(tall)
+    }
+
+    private fun theirOwnStory(handle: String) {
+        val story = By.textContains("@$handle's own story")
+        val theirs = By.textContains("The footer cut its last word on narrow windows")
+        reveal(story, "the fold holding the author's own story")
+        requireAbsent(theirs, "The author's story starts closed")
+        picture("their-own-story-closed")
+        tap(story)
+        reveal(theirs, "the author's Why")
+        requireVisible(By.textContains("The app has not checked them."), "the line saying the words are unchecked")
+        picture("their-own-story-open")
+        // The pair is drawn as one picture only once both of the computer's copies load.
+        val pair = {
+            CardNodes.read(instrumentation).firstOrNull { it.description.endsWith("Before and After") || it.text.endsWith("Before and After") }?.bounds
+        }
+        assertTrue("The author's pictures draw as one\n${dump()}", CardNodes.waitUntil(20_000) { pair() != null })
+        assertTrue("The author's pictures come into view\n${dump()}", CardNodes.reveal(device, pair) != null)
+        picture("their-own-story-pictures")
     }
 
     /**
@@ -164,6 +195,7 @@ class CardsMergeJourney : Journey() {
         assertTrue("The summary comes before the story's Why\n${dump()}", summaryTop < whyTop)
         picture("merge-card-since-seen")
         control(page, "card-action-merge", "Merge")
+        statusLineAbove(page, "card-action-merge")
         picture("merge-card")
 
         // INF-3149, the person's steps before the crew's; INF-8391, both after the story, near the card's foot.
@@ -437,8 +469,8 @@ class CardsMergeJourney : Journey() {
         waitForRow(titles[2]) { place() == "3 of 3" }
     }
 
-    private fun endedCardCloses() {
-        val fixture = home("ended-card-fixture")
+    private fun endedCardCloses(ended: String) {
+        val fixture = home("$ended-fixture")
         val id = fixture.getString("id")
         val title = fixture.getString("title")
         pageTo(title)
@@ -446,7 +478,13 @@ class CardsMergeJourney : Journey() {
         assertEquals("The ended card's one button\n${dump()}", fixture.getString("close"),
             label(reveal(inCard(page, "note-done"), "the ended card's Close")))
         requireAbsent(inCard(page, "card-action-build"), "An ended card keeps none of its choices")
-        picture("ended-card")
+        control(page, "thread-cue", "the ended card's latest line on its face").tapWhenStill()
+        requireVisible(By.res("card-back"), "the ended card's back")
+        onTheBack(fixture.getString("line"), "the line saying what ended the card")
+        picture("$ended-thread")
+        tap(By.res("thread-return"))
+        assertTrue("Card left the ended card's back drawn\n${dump()}", waitForGone(By.res("card-back")))
+        picture(ended)
         control(page, "note-done", "the ended card's Close").tapWhenStill()
         assertTrue("Close left the ended card on Home\n${dump()}", leftHome(page))
         homeUntil("ended-card-state", "Close took the ended card off the stack", body = JSONObject().put("id", id).toString()) {
@@ -534,6 +572,24 @@ class CardsMergeJourney : Journey() {
     }
 
     private fun inCard(page: String, tag: String): BySelector = By.res(tag).hasAncestor(By.res(page))
+
+    /**
+     * INF-1524 on Android, what the iPhone's `card-facts` check reads: the host's status line, which the body's page splits
+     * off a merge card, draws its words in the card's foot, above the choice `choice`. Compose's `card-facts` tag never
+     * reaches the WebView it holds, so the line is the card's lower WebView with words in it, below the body's.
+     */
+    private fun statusLineAbove(page: String, choice: String): UiObject2 {
+        val below = control(page, choice, "the choice under the status line")
+        val line = eventually("Never showed above the choices: the merge card's status line", WAIT_MS) {
+            runCatching {
+                device.findObjects(By.clazz("android.webkit.WebView").hasAncestor(By.res(page)))
+                    .filter { it.findObject(By.text(Pattern.compile(".*\\S.*"))) != null }
+                    .takeIf { it.size >= 2 }?.maxByOrNull { it.visibleBounds.top }
+            }.getOrNull()
+        }
+        assertTrue("The status line sits above the choices\n${dump()}", line.visibleBounds.bottom <= below.visibleBounds.top)
+        return line
+    }
 
     /**
      * Finds the line on the card's back, scrolling its thread up from the foot it opens at and then down: UiAutomator

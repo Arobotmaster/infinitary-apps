@@ -1,11 +1,13 @@
-import { rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ACTIONS } from "@shared/actions";
 import type { DeviceView } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
 import { feedLineFrom } from "@shared/feed";
+import type { KeptFilesLength } from "@shared/keptFiles";
 import { remoteLoginWords } from "@shared/remoteLogin";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { giveToAnother, takeBack } from "../../tests/helpers/anothersFolders";
 import { fakeHost, quotaFixture } from "../../tests/helpers/bootedCore";
 import { SAMPLE_NOTES } from "../../tests/helpers/mcpStandIn";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
@@ -13,6 +15,8 @@ import { SETTLE_MS } from "./dispatcher/actionTrail";
 import { type Core, startCore } from "./index";
 import { actionValue, createAppTools } from "./pi/appTools";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
+import { removeUnlocking } from "./removePastRefusals";
+import { KeptFilesStore } from "./tasks/keptFilesStore";
 
 // This file is not about the utility-QoS clamp, so what the product spawns
 // runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -452,6 +456,59 @@ describe("the trail a change leaves, driven through the core with no Electron in
     }
   });
 
+  // INF-18986's review, from docs/orchestrator-contract.md: "Each applied catalog change leaves a
+  // feed line and an operation". A shorter time is saved though a file it ends cannot be deleted.
+  it("leaves the trail of a shorter time for kept files that could not delete one, and tells the first mate what stayed", async () => {
+    const { paths, tasks } = core.services;
+    const change = createAppTools({
+      dispatch: core.dispatch,
+      actor: () => ({ kind: "firstmate", wake: "captain" }),
+    }).find((tool) => tool.name === "app_change");
+    if (!change) throw new Error("Missing app_change");
+    const keepFor = async (length: KeptFilesLength) =>
+      JSON.parse(
+        (
+          await change.run({
+            action: "kept-files",
+            value: { length },
+            evidence: "Keep a closed task's files for that long.",
+          })
+        ).text,
+      );
+    const evidence = join(paths.keptFilesDir, "HUL-1", "evidence");
+    try {
+      expect(await keepFor("forever")).not.toHaveProperty("answer");
+      const from = join(scratchDir("kept-files-trail-"), "t-hull");
+      mkdirSync(join(from, "evidence"), { recursive: true });
+      writeFileSync(join(from, "evidence", "after.png"), "x".repeat(3000));
+      await new KeptFilesStore(
+        paths.keptFilesDir,
+        paths.worktreeTrashDir,
+        removeUnlocking,
+      ).keepLeftovers("t-hull", from, ["evidence"], {
+        key: "HUL-1",
+        title: "Rivet the hull",
+        closedAt: 1,
+        until: null,
+        at: 1,
+      });
+      giveToAnother(evidence);
+
+      const answer = await keepFor("week");
+
+      expect(answer.answer.refused).toMatch(/ could not delete some of the files: .*after\.png/);
+      expect(answer.current).toMatchObject({ length: "week", tasks: 0 });
+    } finally {
+      takeBack(userDataDir);
+      await core.dispatch("inf:retention:kept-files:set", ["week"]);
+    }
+    const text = "working files kept for a week";
+    const operations = tasks.list().filter((task) => task.kind === "operation");
+    expect(operations.filter((task) => task.title === text)).toHaveLength(1);
+    const lines = await core.dispatch("inf:feed:recent", []);
+    expect(lines.filter((line) => line.text.includes(text))).toHaveLength(1);
+  }, 20_000);
+
   // INF-1110: adding a server names that server in its operation and Activity,
   // through Settings or app_change; additions are separate acts, not a slider run.
   // It starts three servers as programs, so its budget is five times its fastest
@@ -614,15 +671,25 @@ describe("the trail a change leaves, driven through the core with no Electron in
     const server = vi
       .spyOn(core.services.forges, "signInWithKey")
       .mockResolvedValue({ ok: false, problem: "address", host: null });
+    // Sign in again on a further account's row names that account's key (#2834).
+    const there = vi
+      .spyOn(core.services.deviceSignIns, "startForge")
+      .mockResolvedValue({ signInId: "again-1" });
     try {
+      await core.dispatch("inf:forges:sign-in", ["github.com+96e8e841738464d4", "mini"]);
       await core.dispatch("inf:integrations:sign-in", ["google", { noticeAccepted: true }]);
       await core.dispatch("inf:forges:sign-in-key", [
         { kind: "github", address: "https://code.example.com/team/app", key: "disposable-key" },
       ]);
       expect(titles()).toEqual(
-        ["Google sign-in started", "GitHub Enterprise sign-in started for code.example.com"].sort(),
+        [
+          "GitHub sign-in started",
+          "Google sign-in started",
+          "GitHub Enterprise sign-in started for code.example.com",
+        ].sort(),
       );
     } finally {
+      there.mockRestore();
       google.mockRestore();
       server.mockRestore();
     }

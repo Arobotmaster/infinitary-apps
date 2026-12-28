@@ -5,7 +5,9 @@ import { BETWEEN_PARTS, partsHeader } from "./frameParts";
 import { replacedFrame, WHOLE_LISTS } from "./journal";
 
 /**
- * What the home writes to one device, paced by the device's own answers
+ * What the home writes to one device, and a computer to its home
+ * (`homeLink.ts`, which speaks of the home where this says the device),
+ * paced by the reader's own answers
  * (docs/connection.md, "Pacing and liveness"; INF-2669). Every frame is
  * written in pieces, each followed by a ping that names it, and the device's
  * pong for that ping says the piece arrived. Only so much goes ahead of the
@@ -542,8 +544,17 @@ export class Outbox {
     return Math.max(this.options.pieceBytes, Math.floor(this.window / 4));
   }
 
-  private pump(): void {
-    while (this.queue.length && this.unanswered < this.window) {
+  /**
+   * Writes everything waiting here to the socket at once, whatever the
+   * window. For a sender about to close its connection itself: a close still
+   * delivers what the socket holds, and drops what waits here.
+   */
+  flush(): void {
+    this.pump(Number.POSITIVE_INFINITY);
+  }
+
+  private pump(window = this.window): void {
+    while (this.queue.length && this.unanswered < window) {
       if (this.ws.readyState !== WebSocket.OPEN) return;
       const frame = this.queue[0] as Frame;
       const piece = frame.pieces.shift() as Piece;

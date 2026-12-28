@@ -113,6 +113,8 @@ export type RowExtras = {
   onCheckModels?: () => void;
   /** Why Check for new models is dim on a computer that cannot take it yet. */
   checkModelsOff?: string;
+  /** Why Keep going on credits is dim for this account on a computer that takes it for others. */
+  keepGoingOff?: string;
   modelCheck?: ModelCheckLine;
 };
 
@@ -405,7 +407,7 @@ export function AccountGroup({
                       actions.saveBudget?.(account, budget) ?? Promise.resolve(),
                   }
                 : {})}
-              off={off}
+              off={more.keepGoingOff ? { ...off, keepGoing: more.keepGoingOff } : off}
               {...(place ? { place: place.who } : {})}
             />
             {refusal?.accountId === account.id ||

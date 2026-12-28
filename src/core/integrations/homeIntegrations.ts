@@ -249,18 +249,19 @@ export function startHomeIntegrations(options: {
         }
       : {}),
     asks: {
-      keep: (taskId, ask) => tasks.delivery.keepWriteAsk(taskId, ask),
+      keep: (taskId, ask, replaces) => tasks.delivery.keepWriteAsk(taskId, ask, replaces),
       present: (taskId, ask) => options.crew().integrationAsks.askIntegration(taskId, ask),
-      keepForFirstmate: (ask) => options.crew().integrationAsks.askIntegrationForFirstmate(ask),
+      keepForFirstmate: (ask, replaces) =>
+        options.crew().integrationAsks.askIntegrationForFirstmate(ask, replaces),
       // One ask per panel and action at a time (docs/integrations.md, "Panels").
       keepForPanel: (ask) => {
         const held = ask.panel
           ? panelAsks.held(ask.panel.key, ask.integration, ask.action)
           : undefined;
         if (held) return { held: held.state };
-        const card = options.crew().integrationAsks.askIntegrationForPanel(ask);
-        panelAsks.asking(ask, card);
-        return { card };
+        const kept = options.crew().integrationAsks.askIntegrationForPanel(ask);
+        panelAsks.asking(kept.ask, kept.card);
+        return { card: kept.card };
       },
       take: (taskId, askId) => tasks.delivery.takeWriteAsk(taskId, askId),
       record: (taskId, askId, outcome) =>

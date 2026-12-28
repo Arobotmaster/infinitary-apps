@@ -151,6 +151,34 @@ describe("the first mate's give_secret", () => {
     });
   });
 
+  // Intent: INF-17634, the same ask for the other key fields: the tool carries a place's own settings.
+  it("names another key field with its settings, and refuses a mix of the two ways to name one", async () => {
+    const t = await kept();
+    const asked: unknown[] = [];
+    t.settings.registerPlace({
+      id: "usage-report",
+      takes: "with: address",
+      reads: ["field"],
+      settings: ["address"],
+      find: (to) => {
+        asked.push(to);
+        return { refused: "no collector answers there" };
+      },
+      holding: () => [],
+    });
+    const { connection, variable: _variable, ...secret } = GIVE;
+    const field = {
+      place: "usage-report",
+      field: "x-api-key",
+      with: { address: "https://collector.example.com" },
+    };
+    const out = await t.give.run({ ...secret, ...field });
+    expect(JSON.parse(out.text)).toMatchObject({ state: "unavailable", refused: "place" });
+    expect(asked).toEqual([{ field: field.field, with: field.with }]);
+    expect((await t.give.run({ ...secret, ...field, connection })).text).toMatch(/^Refused: /);
+    expect(asked).toHaveLength(1);
+  });
+
   it("says why nothing was asked, with no card", async () => {
     const t = await kept();
     const { secret: _secret, ...unnamed } = GIVE;

@@ -1,8 +1,8 @@
 import { FEEDBACK_COMMAND } from "@shared/feedback";
+import { SHARE_COMMAND } from "@shared/listingShare";
 import { INBOX_COMMAND, INFINITARY_COMMAND } from "../integrations/commandWords";
 import { type AppToolOp, appToolAxi } from "./appToolCommands";
 import { isAppToolCommand } from "./appToolRegistry";
-import { withAppToolWords } from "./appToolWords";
 import { browserAxi } from "./browserCommands";
 import { captainAxi, withRenamedNotice } from "./captainCommands";
 import { runTaskAxiCli, type TaskAxiCli } from "./cli";
@@ -20,6 +20,7 @@ import type {
   IntegrationOp,
 } from "./protocol";
 import { type SecretsOp, secretsAxi } from "./secretsCommands";
+import { type ShareOp, shareAxi } from "./shareCommands";
 import { type StopsOp, stopsAxi } from "./stopCommands";
 
 /**
@@ -82,6 +83,7 @@ type Connection = {
       | FilesOp
       | StopsOp
       | FeedbackOp
+      | ShareOp
       | AppToolOp,
     input: unknown,
   ) => Promise<never>;
@@ -101,6 +103,7 @@ const TOOLS: Record<
   "infinitary-files-axi": filesAxi as never,
   "infinitary-stops-axi": stopsAxi as never,
   [FEEDBACK_COMMAND]: feedbackAxi as never,
+  [SHARE_COMMAND]: shareAxi as never,
 };
 
 const port = parentPort();
@@ -138,18 +141,16 @@ async function run(message: AxiRunMessage): Promise<void> {
       }),
   });
   try {
-    await withAppToolWords(message.appToolWords ?? "tools", async () => {
-      const tool = make
-        ? make(message.version, connect, message.cwd)
-        : (appToolAxi(
-            message.tool,
-            message.toolSpecs ?? [],
-            message.version,
-            connect as never,
-            message.cwd,
-          ) as unknown as TaskAxiCli<Connection>);
-      await runTaskAxiCli(tool, message.argv, capture);
-    });
+    const tool = make
+      ? make(message.version, connect, message.cwd)
+      : (appToolAxi(
+          message.tool,
+          message.toolSpecs ?? [],
+          message.version,
+          connect as never,
+          message.cwd,
+        ) as unknown as TaskAxiCli<Connection>);
+    await runTaskAxiCli(tool, message.argv, capture);
   } catch (error) {
     stdout += `error: ${error instanceof Error ? error.message : String(error)}\ncode: UNKNOWN\n`;
     process.exitCode = 1;

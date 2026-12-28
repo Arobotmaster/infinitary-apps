@@ -101,7 +101,7 @@ extension PhoneJourney {
         tapOnPhone(appearance)
         let pencilSwitch = app.switches["phone-pencil-top"]
         XCTAssertTrue(pencilSwitch.waitForPresence(timeout: 10), app.debugDescription)
-        tapOnPhone(pencilSwitch)
+        toggleOnPhone(pencilSwitch)
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "value == '0'"), object: pencilSwitch, timeout: 10), .completed)
         _ = try await home("hero-card")
         app.terminate(); try await launchPhoneApp(app)

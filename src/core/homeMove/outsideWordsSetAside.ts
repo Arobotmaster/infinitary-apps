@@ -2,7 +2,6 @@ import { lstat, readFile, utimes } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { SET_ASIDE_WORDS_ORDER, setAsideWordsOrders } from "@shared/outsideWordsSetAside";
-import { HANDOVER_FILE_NAME } from "@shared/work";
 import { z } from "zod";
 import { writePrivate } from "../devices/identity";
 import { kindAt } from "../files/noFollow";
@@ -11,16 +10,16 @@ import {
   dueRule,
   FIRSTMATE_READER,
   type OutsideDue,
+  removeNamedFiles,
   removeSavedFiles,
   sessionIdsIn,
-  textFilesUnder,
+  taskWordFiles,
   writeDueOutsideData,
 } from "../integrations";
+import { dropSetAsidePanelFiles, panelKeptFilesUnder } from "../personal/panelKeptFiles";
 import { PANEL_READS_FILE, setAsidePanelEntryDue } from "../personal/panelOutsideData";
-import { answersDir } from "../session/answerFiles";
 import { DATABASE_FILE, rewriteSetAsideRecord } from "../storage/setAsideRecordWords";
 import { HANDOVER_IN_DIR_NAME } from "../tasks/handoverFiles";
-import { COMMAND_OUTPUT_DIR_NAME } from "../tasks/keptFilesStore";
 import { TEMP_DIR_NAME } from "../tasks/taskTemp";
 import { arriveUnderWay } from "./arriving";
 import { firstMateLivesIn, MOVED_AWAY_DIR } from "./record";
@@ -28,17 +27,13 @@ import {
   type ClaudeClient,
   LeftClaudeFiles,
   recordFiles,
+  recordPanelFiles,
   recordPanelReads,
   recordSessions,
   type SetAsideRecord,
   setAsideRecords,
 } from "./setAsideRecords";
-import {
-  foldersIn,
-  removeSetAsideSignIns,
-  type SetAsideTask,
-  setAsideTasks,
-} from "./setAsideTasks";
+import { removeLeftStores, type SetAsideTask, setAsideTasks } from "./setAsideTasks";
 
 /**
  * What the last pass read, under `moved-away/` beside the moves' folders and
@@ -47,10 +42,10 @@ import {
  */
 const READ_FILE = "outside-words.json";
 
-/** Read since: the Claude client's own files, and what panels saved, which a note kept before says nothing of. */
-const READ_SINCE = ["claude-client", "panels"];
+/** Read since: the Claude client's own files, what panels saved and the files they kept, which a note kept before says nothing of. */
+const READ_SINCE = ["claude-client", "panels", "panel-files"];
 
-/** A task folder or a first mate's record as a pass left it: its files' count, size and newest change, when the earliest words of each kind still in it were read, or a panel's entry that may hold them was written, and the Claude sessions it left to their own pass. */
+/** A task folder or a first mate's record as a pass left it: its files' count, size and newest change, when the earliest words of each kind still in it were read, or a panel's entry that may hold them was written or its file kept, and the Claude sessions it left to their own pass. */
 const folderReadSchema = z.object({
   files: z.number(),
   bytes: z.number(),
@@ -172,50 +167,6 @@ const said = (error: unknown) => (error instanceof Error ? error.message : Strin
 
 const handedOverIn = (taskDir: string) => join(taskDir, TEMP_DIR_NAME, HANDOVER_IN_DIR_NAME);
 
-/**
- * What a computer that runs work keeps for its home beside a conversation,
- * until the home answers: a steer no turn read (`turn_ended`), and the end
- * of a finished background command's output (`PlacedJob.exit`).
- */
-const UNANSWERED_FILES = ["outbox.jsonl", "jobs.json"];
-
-/**
- * The text files a set-aside task's words are in: its conversations, the
- * callbacks' answers of one that ran on another computer, the outputs saved
- * apart from a conversation, and what its home never answered. A file its
- * crewmate made is none of them.
- */
-async function wordFiles(dir: string): Promise<string[]> {
-  const temp = join(dir, TEMP_DIR_NAME);
-  const folders = [
-    join(dir, "sessions"),
-    join(dir, "placed"),
-    join(dir, COMMAND_OUTPUT_DIR_NAME),
-    answersDir(temp),
-    ...(await clientOutputs(temp)),
-  ];
-  const files = folders.flatMap((folder) => textFilesUnder(folder));
-  for (const name of UNANSWERED_FILES) {
-    const file = join(dir, name);
-    if ((await kindAt(file)) === "file") files.push(file);
-  }
-  return files;
-}
-
-/**
- * Where the Claude client keeps its background commands' output, in the
- * scratch a crewmate's session gives it (docs/claude-client.md):
- * `claude-<uid>/<project>/<session>/tasks`.
- */
-async function clientOutputs(temp: string): Promise<string[]> {
-  const found: string[] = [];
-  for (const scratch of await foldersIn(temp))
-    for (const project of scratch.startsWith("claude-") ? await foldersIn(join(temp, scratch)) : [])
-      for (const session of await foldersIn(join(temp, scratch, project)))
-        found.push(join(temp, scratch, project, session, "tasks"));
-  return found;
-}
-
 async function factsOf(files: readonly string[]): Promise<Omit<FolderRead, "left" | "spared">> {
   let bytes = 0;
   let newest = 0;
@@ -227,9 +178,6 @@ async function factsOf(files: readonly string[]): Promise<Omit<FolderRead, "left
   return { files: files.length, bytes, newest };
 }
 
-/** The kept names of saved files that words from outside name, as an answer that saved one does. */
-const NAMED_FILES = new RegExp(HANDOVER_FILE_NAME.source.slice(1, -1), "g");
-
 async function readFolder(
   folder: SetAsideTask | SetAsideRecord,
   due: OutsideDue,
@@ -239,10 +187,16 @@ async function readFolder(
   const { dir, taskId } = folder;
   const database = taskId === undefined ? join(dir, DATABASE_FILE) : undefined;
   const panelReads = taskId === undefined ? await recordPanelReads(dir) : undefined;
-  const kept = taskId === undefined ? await recordFiles(dir) : await wordFiles(dir);
+  const panelFiles = taskId === undefined ? await recordPanelFiles(dir) : undefined;
+  const kept = taskId === undefined ? await recordFiles(dir) : await taskWordFiles(dir);
   // The log beside a database holds its newest rows until the database is next closed.
   const facts = async () =>
-    factsOf([...kept, ...(panelReads ? [panelReads] : []), ...(await standing(database))]);
+    factsOf([
+      ...kept,
+      ...(panelReads ? [panelReads] : []),
+      ...(panelFiles ? await panelKeptFilesUnder(panelFiles) : []),
+      ...(await standing(database)),
+    ]);
   const before = await facts();
   const until = new Map(due.kinds.map((kind) => [kind.label, kind.until]));
   if (
@@ -255,29 +209,30 @@ async function readFolder(
     return { read: last, changed: false, unread: [] };
   const rule = { ...dueRule(due.kinds), noWriter: true };
   const left: Record<string, number> = {};
-  const saved = new Set<string>();
   const noting: typeof rule = {
     ...rule,
-    due: (label, at, words) => {
-      if (!rule.due(label, at)) {
-        if (until.has(label)) left[label] = Math.min(at, left[label] ?? at);
-        return false;
-      }
-      for (const [name] of words?.matchAll(NAMED_FILES) ?? []) saved.add(name);
-      return true;
+    due: (label, at) => {
+      if (rule.due(label, at)) return true;
+      if (until.has(label)) left[label] = Math.min(at, left[label] ?? at);
+      return false;
     },
   };
   const unread: string[] = [];
   const sessions = taskId === undefined ? recordSessions(dir) : sessionIdsIn(join(dir, "sessions"));
   let replaced = 0;
+  let entryDue: ReturnType<typeof setAsidePanelEntryDue> | undefined;
+  try {
+    if (panelReads)
+      entryDue = setAsidePanelEntryDue(await readFile(panelReads, "utf8"), noting.due);
+  } catch (error) {
+    unread.push(`${PANEL_READS_FILE}: ${said(error)}`);
+  }
+  try {
+    if (panelFiles && entryDue) await dropSetAsidePanelFiles(panelFiles, entryDue);
+  } catch (error) {
+    unread.push(`${basename(panelFiles ?? dir)}: ${said(error)}`);
+  }
   if (database && (await standing(database)).length > 0) {
-    let entryDue: ReturnType<typeof setAsidePanelEntryDue> | undefined;
-    try {
-      if (panelReads)
-        entryDue = setAsidePanelEntryDue(await readFile(panelReads, "utf8"), noting.due);
-    } catch (error) {
-      unread.push(`${PANEL_READS_FILE}: ${said(error)}`);
-    }
     try {
       const record = await keepingTimes(dir, () =>
         rewriteSetAsideRecord(database, noting, entryDue),
@@ -293,11 +248,7 @@ async function readFolder(
   const files = [...kept, ...(await client.of(cleaned, taskId))];
   const found = await dueAmong(files, noting, due.legacy);
   unread.push(...found.unread);
-  // Before the words that name them go, so a file that could not be removed is named again by the next pass.
-  if (taskId !== undefined) {
-    const [stays] = await removeSavedFiles(handedOverIn(dir), [...saved]);
-    if (stays) throw stays.error;
-  }
+  if (taskId !== undefined) await removeNamedFiles(handedOverIn(dir), found.named);
   if (found.due.length > 0) {
     // A first mate can come back, or a task run here again, while the folder is read.
     const taken = () => client.taken(cleaned, taskId);
@@ -335,10 +286,10 @@ async function keepingTimes<T>(dir: string, run: () => Promise<T>): Promise<T> {
 
 /**
  * Whether the folders set aside beside this work folder are the work run's to
- * clean: a first mate that lives there has its own app do it, and one
- * arriving is moving them now.
+ * clean and to check (`setAsideOnWork`): a first mate that lives there has its
+ * own app do it, and one arriving is moving them now.
  */
-function cleansSetAside(workDir: string): boolean {
+export function cleansSetAside(workDir: string): boolean {
   return (
     basename(workDir) === "work" && !arriveUnderWay(workDir) && !firstMateLivesIn(dirname(workDir))
   );
@@ -346,8 +297,8 @@ function cleansSetAside(workDir: string): boolean {
 
 /**
  * What is set aside on a computer that runs work, such as the one a first
- * mate left: the task folders' sign-ins go as its run starts, and their words from
- * outside when the home sends `inf:computer:set-aside-words`.
+ * mate left: the Antigravity program's folders go as its run starts, and the
+ * words from outside when the home sends `inf:computer:set-aside-words`.
  */
 export function setAsideWordsOnWork(
   workDir: string,
@@ -359,7 +310,7 @@ export function setAsideWordsOnWork(
     ...client,
     firstMateHere: () => !cleansSetAside(workDir),
   });
-  if (cleansSetAside(workDir)) void removeSetAsideSignIns(homeData);
+  if (cleansSetAside(workDir)) void removeLeftStores(homeData, log);
   return async (args) => {
     const [due] = setAsideWordsOrders[SET_ASIDE_WORDS_ORDER].request.parse(args);
     return { tasks: cleansSetAside(workDir) ? await words.delete(due) : [] };

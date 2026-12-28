@@ -156,11 +156,16 @@ abstract class PhoneScreenFixture {
      * A hardware key takes a phone out of touch mode, which lets buttons take focus; a window Robolectric builds never
      * leaves it on a dispatched key, so a test leaves it as the system would.
      */
-    protected fun leaveTouchMode(window: android.view.View) {
+    protected fun leaveTouchMode(window: android.view.View) = touchMode(window, false)
+
+    /** A finger puts a phone in touch mode; a window Robolectric builds starts out of it and stays so. */
+    protected fun enterTouchMode(window: android.view.View) = touchMode(window, true)
+
+    private fun touchMode(window: android.view.View, on: Boolean) {
         val attachInfo = android.view.View::class.java.getDeclaredField("mAttachInfo").apply { isAccessible = true }.get(window)
-        attachInfo.javaClass.getDeclaredField("mInTouchMode").apply { isAccessible = true }.setBoolean(attachInfo, false)
+        attachInfo.javaClass.getDeclaredField("mInTouchMode").apply { isAccessible = true }.setBoolean(attachInfo, on)
         android.view.ViewTreeObserver::class.java.getDeclaredMethod("dispatchOnTouchModeChanged", Boolean::class.javaPrimitiveType)
-            .apply { isAccessible = true }.invoke(window.viewTreeObserver, false)
+            .apply { isAccessible = true }.invoke(window.viewTreeObserver, on)
         compose.waitForIdle()
     }
 

@@ -46,6 +46,7 @@ const spec = {
   binding: { backend: "claude" },
   thinking: { level: "off" },
   tools: [],
+  appCommandTool: true,
   instructions: "Fix the footer.",
 };
 

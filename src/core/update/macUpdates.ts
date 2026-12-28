@@ -23,8 +23,13 @@ import {
   type UpdateFailureRecord,
   updateFailureRecordAt,
 } from "./macUpdateFailures";
-import { readUpdateMarker, resolveUpdateChannel, UPDATE_CHANNEL_MARKER } from "./updateChannels";
-import type { UpdateChecker } from "./updateChecker";
+import {
+  readUpdateChannelMarker,
+  readUpdateMarker,
+  resolveUpdateChannel,
+  UPDATE_CHANNEL_MARKER,
+} from "./updateChannels";
+import type { InstalledUpdateChecker, KnownUpdate } from "./updateChecker";
 import { createUpdateSaving, type UpdateSaving } from "./updateWork";
 
 /** Native effects live in main; channel, version and consent policy live here (INF-640). */
@@ -99,7 +104,7 @@ export function createMacUpdateChecker(options: {
   policy?: ChannelPolicy;
   /** Where each failed try's own error is kept; absent, `logs/update-failures.jsonl` in `dataRoot`. */
   failures?: UpdateFailureRecord;
-}): UpdateChecker {
+}): InstalledUpdateChecker {
   const now = options.now ?? Date.now;
   const failures =
     options.failures ??
@@ -166,6 +171,18 @@ export function createMacUpdateChecker(options: {
       ...(work ? { work } : {}),
       ...(lock ? { channelLock: lock.lock } : {}),
     };
+  }
+
+  /**
+   * The saved choice is read from disk: the window opened beside a first mate
+   * a command started changes it from its own process, and an offer found on
+   * the channel before is not one on the channel followed now.
+   */
+  function known(): KnownUpdate {
+    const followed = locked()?.channel ?? readUpdateChannelMarker(options.dataRoot) ?? channel;
+    const version = followed === reads() ? offer?.version : undefined;
+    const newer = version && isNewerVersion(version, options.currentVersion);
+    return { channel: followed, offered: newer ? version : null };
   }
 
   function persist(): void {
@@ -522,6 +539,7 @@ export function createMacUpdateChecker(options: {
   }
 
   return {
+    known,
     getStatus,
     checkNow,
     setChannel,

@@ -15,7 +15,12 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-export const OWN_FILES_CHECKS = ["linux-secrets", "share-page", "docs-site"];
+export const OWN_FILES_CHECKS = [
+  "linux-secrets",
+  "share-page",
+  "docs-site",
+  "worker-environments",
+];
 
 /** The block list under `pull_request:`'s `paths:`; throws on any other shape. */
 export function pullRequestPaths(workflow: string): string[] {

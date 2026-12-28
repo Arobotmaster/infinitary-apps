@@ -2,7 +2,7 @@ import type { CardPlaces } from "@shared/cardPlace";
 import { type Card, onStage } from "@shared/cards";
 import { inLanguage } from "@shared/i18n/current";
 import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
-import type { VoiceMovePlace } from "@shared/liveVoice";
+import type { CallSection, VoiceMovePlace } from "@shared/liveVoice";
 import { VOICE_MOVE_REFUSALS, type VoiceMove } from "@shared/voiceMoves";
 import { bringForwardHeld } from "../app/bringForwardHeld";
 import { cardSearchRefusal } from "../app/cardSearchRows";
@@ -11,6 +11,7 @@ import { runWindowCommand, windowCommandRefusal } from "../app/shellCommands";
 import { type CenterView, centerView, shownEntry } from "../app/stack";
 import { cardsPutAside } from "../app/stackActions";
 import { type ShellState, useShellStore } from "../app/store";
+import { showCardSection } from "../cards/cardSection";
 import { changesOff, changesOffWords, isView } from "../devices/viewWords";
 import { isCardOverlayPage } from "../overlay/overlayPage";
 
@@ -30,6 +31,8 @@ export type VoiceMoveRun =
       from?: VoiceMovePlace;
       leaves?: string;
       brings?: string[];
+      /** Whether the phrase asked for in a section was lit there. */
+      words?: "lit" | "missing";
     };
 
 const refused = (refusal: string): VoiceMoveRun => ({ ran: false, refusal });
@@ -47,6 +50,7 @@ export async function runVoiceMove(
   move: VoiceMove,
   card: { id?: string; title?: string } = {},
   value?: string,
+  asked?: { section: CallSection; words?: string },
 ): Promise<VoiceMoveRun> {
   if (move === "cards.view" && isCardOverlayPage())
     return refused(VOICE_MOVE_REFUSALS.noViewSwitch);
@@ -61,6 +65,8 @@ export async function runVoiceMove(
   // Go to a card opens command search to type in; the call names the card instead,
   // and reaches a card off the stack too.
   if (move === "cards.go-to") return goToCard(card);
+  // The key opens command search to choose from; the call names the section instead.
+  if (move === "cards.show-section") return showSection(asked);
   const refusal = english(() => windowCommandRefusal(move));
   if (refusal !== null) return refused(refusal);
   if (move === "cards.view") {
@@ -89,6 +95,31 @@ export async function runVoiceMove(
   runWindowCommand(move, "voice");
   return leaves === undefined ? RAN : { ran: true, leaves };
 }
+
+/** Brings the section the call named into view (docs/live-voice/sections.md), or says why nothing moved. */
+async function showSection(
+  asked: { section: CallSection; words?: string } | undefined,
+): Promise<VoiceMoveRun> {
+  if (!asked) return refused(VOICE_MOVE_REFUSALS.sayWhichSection);
+  if (isCardOverlayPage()) return refused(VOICE_MOVE_REFUSALS.noSectionsHere);
+  const { cardId, version, ...section } = asked.section;
+  const shown = await showCardSection({
+    cardId,
+    version,
+    section,
+    ...(asked.words ? { words: asked.words } : {}),
+  });
+  if (!shown.shown)
+    return refused(
+      shown.why === "changed"
+        ? VOICE_MOVE_REFUSALS.sectionCardChanged
+        : VOICE_MOVE_REFUSALS.sectionNotDrawn(section.name.slice(0, SECTION_REFUSED_NAME)),
+    );
+  return shown.words ? { ran: true, words: shown.words } : RAN;
+}
+
+/** How much of a section's name its refusal says, so the answer fits the wire (`callMovedSchema`). */
+const SECTION_REFUSED_NAME = 120;
 
 /** Whether every card in `ids` has left the put-aside list, as a bring-back saves them. */
 export function broughtBack(ids: readonly string[]): boolean {

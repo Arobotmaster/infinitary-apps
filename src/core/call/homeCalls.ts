@@ -18,6 +18,7 @@ import { LiveVoiceModels, type LiveVoiceModelsOptions } from "./liveVoiceModels"
 import { MOVE_BY_MS, MOVE_LOOK_MS } from "./quietSession";
 import { loadSpeechModel, type SpeechModel, speechModelPath } from "./speechDetector";
 import type { VoiceCardHost } from "./voiceCardActs";
+import { VoiceSamples } from "./voiceSamples";
 
 /**
  * The live voice models list and calls, built at the home (docs/live-voice.md).
@@ -49,13 +50,18 @@ export function openHomeCalls(input: {
   onEvent(listener: (event: FmEvent) => void): () => void;
   recordUsage: LiveVoiceModelsOptions["recordUsage"] & CallsOptions["recordUsage"];
   /** Stand-in addresses and times, honored only in development and journeys (`standIns.ts`). */
-  standIns: Pick<StandIns, "liveVoiceGrokUrl" | "bedrockUrl" | "liveVoiceQuietMs">;
-}): { liveVoice: LiveVoiceModels; calls: Calls } {
+  standIns: Pick<
+    StandIns,
+    "liveVoiceGrokUrl" | "liveVoiceGeminiUrl" | "bedrockUrl" | "liveVoiceQuietMs"
+  >;
+}): { liveVoice: LiveVoiceModels; voiceSamples: VoiceSamples; calls: Calls } {
   const stand = input.standIns;
+  const geminiUrl = stand.liveVoiceGeminiUrl ?? GEMINI_API_URL;
   const keys = liveVoiceKeys({
     secrets: input.keys,
     settings: input.settings,
-    url: GEMINI_API_URL,
+    url: geminiUrl,
+    given: () => void liveVoice.keyGiven().catch(() => undefined),
   });
   const accounts = (providerId: string) =>
     input.vault.list(providerId).map((account) => ({
@@ -109,14 +115,19 @@ export function openHomeCalls(input: {
           },
         }
       : {}),
-    geminiUrl: GEMINI_API_URL,
+    geminiUrl,
     recordUsage: input.recordUsage,
     speech: async () => {
       speech ??= loadSpeechModel(speechModelPath(input.build));
       return (await speech)?.detector();
     },
   });
-  const tracesDir = appPathsFor(input.build.userDataDir).callTracesDir;
+  const { callTracesDir: tracesDir, voiceSamplesDir } = appPathsFor(input.build.userDataDir);
+  const voiceSamples = new VoiceSamples({
+    voices: liveVoice,
+    dir: voiceSamplesDir,
+    recordUsage: input.recordUsage,
+  });
   void pruneCallTraces(tracesDir);
   const calls = new Calls({
     voices: liveVoice,
@@ -131,5 +142,5 @@ export function openHomeCalls(input: {
     recordUsage: input.recordUsage,
     traces: buildCallTraces(tracesDir, input.build.version),
   });
-  return { liveVoice, calls };
+  return { liveVoice, voiceSamples, calls };
 }

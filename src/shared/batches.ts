@@ -356,6 +356,8 @@ export const openBatchSchema = z.object({
    * last task whose `check_change` batch declaration answered the hold. Kept
    * while that task is open and the batch is, through a combine on the same
    * pull request, so a later hold names it; the app judges nothing from it.
+   * One just started waits in `BatchAsks.repair`, and a project's row reads it
+   * here already (`withFiledRepair`).
    */
   repair: z.string().optional(),
   /**
@@ -572,8 +574,9 @@ export type FinishedBatch = z.infer<typeof finishedBatchSchema>;
 
 /**
  * One crewmate told to rebuild its change (`BatchRecord.rebuilds`): on an
- * open batch's version, or, while it waited in line, on a practice version
- * of the next batch or the default branch (`practice`).
+ * open batch's version, or, while it waited in line or its own checks still
+ * ran, on a practice version of the next batch or the default branch
+ * (`practice`).
  */
 export const batchRebuildSchema = z.object({
   taskId: z.string(),
@@ -588,8 +591,8 @@ export const batchRebuildSchema = z.object({
   members: z.array(z.object({ taskId: z.string(), head: z.string() })),
   at: z.number(),
   /**
-   * Told while the change waited in line, on a practice version of the next
-   * batch (docs/forge.md, "A change rebuilt while it waits"): `on` is the
+   * Told while the change waited in line, or its own checks still ran before
+   * it was in line, on a practice version of the next batch (docs/forge.md, "A change rebuilt while it waits"): `on` is the
    * practice version carrying every waiting change that fits, published at
    * the ref `branch`, which is no branch of the project
    * (`BatchRecord.practiced`), and `members` the changes it carries, the
@@ -633,12 +636,12 @@ export const batchRebuildSchema = z.object({
 export type BatchRebuild = z.infer<typeof batchRebuildSchema>;
 
 /**
- * The result of the last finished check of the changes in line (docs/forge.md, "The Batches
- * panel"), saved so the Batches panel's counts outlive an app restart and the batch it was made
+ * What the last check of the changes in line read, kept after each change's own try (docs/forge.md,
+ * "The Batches panel"), saved so the panel's counts outlive an app restart and the batch it was made
  * on. Only the panel reads it: no rebuild is told from it.
  */
 export const batchCheckedSchema = z.object({
-  /** When the check finished (epoch ms). */
+  /** When it was last read (epoch ms). */
   at: z.number(),
   /** The open batch's or early run's version it was made on; null on the branch work goes into. */
   onto: z.string().nullable(),
@@ -658,6 +661,8 @@ export const batchCheckedSchema = z.object({
        */
       state: z.string(),
       ahead: z.string().optional(),
+      /** Why the batch cannot take it, in the English a left-out reason has. */
+      reason: z.string().optional(),
     }),
   ),
 });
@@ -785,7 +790,7 @@ const batchRecordShape = z.object({
   /**
    * The workflows the project's last finished batch reading ran, each by the host's id for
    * it and the event that started it (docs/forge.md, "A batch's own workflows"): a later
-   * batch version stays pending until each has a run there, or `BATCH_WORKFLOWS_WAIT_MS`
+   * batch version stays pending until each has a run there, or `WORKFLOWS_WAIT_MS`
    * after its push. An older app ignores it.
    */
   workflows: z
@@ -794,10 +799,11 @@ const batchRecordShape = z.object({
   /**
    * The refs, outside the project's branches, where the app published a
    * practice version for a crewmate to rebuild on, until it deletes each
-   * once no told rebuild names it.
+   * once no told rebuild names it, and the one the waiting batch's commits
+   * are sent to ahead of its start, until no change waits.
    */
   practiced: z.array(z.string()).optional(),
-  /** The last finished check of the line, replaced by the next. An older app ignores it. */
+  /** What the last check of the line read, written after each change's try. An older app ignores it. */
   checked: batchCheckedSchema.optional(),
   pushing: batchPushingSchema.optional(),
 });
@@ -1042,9 +1048,9 @@ export const batchAskSchema = z.object({
 export type BatchAsk = z.infer<typeof batchAskSchema>;
 
 /**
- * A project's saved batch controls (docs/forge.md, "Batch controls"), kept apart from
- * `BatchRecord`: a pass saves the record it read whole, so a press written there while it runs
- * would be lost. An older app ignores them.
+ * A project's saved batch controls (docs/forge.md, "Batch controls") and the repair last filed
+ * for its held batch ("A held batch"), kept apart from `BatchRecord`: a pass saves the record it
+ * read whole, so one written there while it runs would be lost. An older app ignores them.
  */
 export const batchAsksSchema = z.object({
   /** In the order they were asked. */
@@ -1059,8 +1065,30 @@ export const batchAsksSchema = z.object({
       said: saidSchema.optional(),
     })
     .optional(),
+  /** The task filed as the open batch's repair, until a turn puts it in that batch's `repair`. */
+  repair: z
+    .object({
+      taskId: z.string(),
+      /** The batch it was filed for, whose branch no later batch has. */
+      branch: z.string(),
+      /** When it was filed (epoch ms). */
+      at: z.number(),
+    })
+    .optional(),
 });
 export type BatchAsks = z.infer<typeof batchAsksSchema>;
+
+/** The open batch's repair once the filed one is in its record; a filing for another batch counts for nothing. */
+export function repairNow(open: OpenBatch, asks: BatchAsks | undefined): string | undefined {
+  return asks?.repair?.branch === open.branch ? asks.repair.taskId : open.repair;
+}
+
+/** The record as it stands once a filed repair is in it: what every reader of a project gets. */
+export function withFiledRepair(record: BatchRecord, asks: BatchAsks | undefined): BatchRecord {
+  const { open } = record;
+  const repair = open && repairNow(open, asks);
+  return !repair || repair === open.repair ? record : { ...record, open: { ...open, repair } };
+}
 
 /** The pause as it stands once every waiting ask is carried out: what every reader shows. */
 export function pauseAfter(
@@ -1422,8 +1450,8 @@ export const batchesViewSchema = z.object({
        */
       practiceOnTrial: z.boolean().optional(),
       /**
-       * When the check `line` reads from finished (epoch ms), while that is a saved result: no
-       * check of this app run has finished on the batch as it is now.
+       * When what `line` reads was last read (epoch ms), while that is a saved result: this app
+       * run has checked nothing on the batch as it is now.
        */
       practiceAt: z.number().optional(),
       line: z.array(
@@ -1449,8 +1477,14 @@ export const batchesViewSchema = z.object({
            * to count on: it waits for that batch's repair, or for it to combine again.
            */
           practiceWaitsBatch: z.boolean().optional(),
-          /** The branch work goes into, which this outside pull request clashes with. */
+          /** The branch work goes into, which it clashes with while no crewmate rebuilds it. */
           practiceClashesWith: z.string().optional(),
+          /** Key of the change ahead it clashes with while no crewmate rebuilds it. */
+          practiceClashesKey: z.string().optional(),
+          /** Its first try is under way: it has no result to show yet. */
+          practiceTrying: z.boolean().optional(),
+          /** Why the batch cannot take it as approved, in the words `leftOut` says a reason in. */
+          practiceRefused: z.string().optional(),
           /** Its pushed branch is no longer at the approved version. */
           practiceMoved: z.boolean().optional(),
         }),

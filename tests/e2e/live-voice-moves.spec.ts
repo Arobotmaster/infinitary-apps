@@ -89,9 +89,12 @@ async function handleOf(voice: VoiceStandIn, title: string): Promise<string> {
   return read();
 }
 
-/** The voice goes to the card titled `title` by its handle on the cards list. */
-const goTo = async (voice: VoiceStandIn, title: string) =>
-  voice.press("cards.go-to", await handleOf(voice, title));
+/** Asked aloud for the card titled `title`, the voice goes to it by its handle on the cards list. */
+async function goTo(voice: VoiceStandIn, title: string): Promise<string> {
+  const handle = await handleOf(voice, title);
+  voice.hears(`Show me ${title}`);
+  return voice.press("cards.go-to", handle);
+}
 
 const minimizedOf = (userDataDir: string, id: string) =>
   readSavedData(userDataDir, (db) => new CardStore(db).get(id)?.minimized === true);

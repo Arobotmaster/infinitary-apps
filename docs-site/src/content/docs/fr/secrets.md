@@ -28,6 +28,12 @@ Les programmes lancés sous votre compte peuvent alors les lire.
 Chiffrez le disque pour les protéger en cas de vol de l’ordinateur.
 systemd 250–255: Les autres membres du groupe tss peuvent aussi les ouvrir.
 
+Sur Ubuntu 24.04, par exemple, la carte de redémarrage peut proposer `sudo usermod -aG tss` suivi du nom de votre compte.
+Votre compte aura alors accès à l’ensemble du TPM.
+Choisissez **Exécuter via SSH** depuis un ordinateur qui contrôle votre second, ou choisissez **Copier la ligne**, exécutez la commande puis choisissez **Je l’ai exécutée moi-même**.
+Si la commande réussit, redémarrez l’ordinateur Linux et déverrouillez le trousseau une fois pour que le TPM puisse ouvrir les secrets lors des prochains redémarrages.
+Si la carte indique plutôt des paquets manquants, installez-les d’abord.
+
 Les secrets restent sur l’ordinateur où vit votre second.
 Sur un ordinateur qui contrôle votre second depuis ailleurs, **Réglages**, puis **Secrets** affiche les mêmes secrets.
 Vous pouvez y ajouter, remplacer et oublier un secret, mettre fin à un accès, examiner ou annuler une demande en attente, et exporter ou supprimer l’**Historique d’utilisation**.
@@ -142,6 +148,21 @@ Demandez à votre second de la lui donner : Infinitary affiche une carte qui nom
 Ce que vous y aviez réglé sur Toujours autoriser reste, et vous pouvez ajouter un nouveau serveur d’une même pression.
 Si le programme ne démarre pas avec la clé, rien ne change.
 La connexion garde sa propre copie : **Remplacer** la met aussi à jour là-bas, tandis que **Oublier** l’y laisse jusqu’à ce que vous retiriez la connexion.
+
+### Quand un autre service en a besoin {#when-another-service-needs-one}
+
+Votre second peut aussi donner un secret gardé à tout ce qui demande une clé dans Réglages, pour que vous n’ayez jamais à l’y coller :
+
+- un service de **Recherche web**, Gemini sous **Voix en direct**, un modèle de décision et les **Rapports d’utilisation**
+- le bot Discord, votre propre client Google et votre propre application pour un serveur MCP
+- un hébergeur de code, comme GitLab, et une API personnalisée
+
+La carte nomme le secret, ce qui le reçoit et chaque adresse à laquelle la clé est envoyée.
+**Autoriser** vous demande de confirmer une fois ; Infinitary essaie ensuite la clé là-bas et n’en garde une copie que si elle fonctionne.
+La copie sert sans autre question jusqu’à ce que vous la retiriez dans Réglages.
+Google et un serveur MCP vous demandent toujours de vous connecter dans votre navigateur ensuite.
+**Remplacer** met aussi à jour la copie là-bas, tandis que **Oublier** l’y laisse et indique où.
+Vous pouvez toujours saisir une clé vous-même dans Réglages.
 
 ## Décisions enregistrées {#saved-decisions}
 

@@ -13,6 +13,12 @@ A `fieldset` that starts under the picked row's name, its `legend` at `--text-xs
 Each setting is one row: its label at `--text-xs` / `--fg-2`, then the control, `GroupedPills` for the steps and the Settings select style for a list.
 A change is written as soon as it is picked, with no Save.
 
+**Hearing a choice.**
+Where a choice is a sound, one small secondary button right after its control plays it: **Hear it** beside Voice (`src/renderer/src/settings/HearVoice.tsx`, `docs/live-voice/hear-it.md`).
+It becomes **Stop** while it plays, and stays in the tab order, `off`, while the provider is asked.
+One `--text-xs` line under the row says what is being asked or, in `--warn`, why nothing played, and takes no room otherwise.
+What it uses sits on the group's `InfoMark`, never in a line of its own.
+
 **The notes.**
 Under the rows, one `--text-xs` / `--fg-3` line for each setting the picked model takes only approximately ("is asked for in its instructions and may drift", shown only away from Standard) or not at all ("has no setting for how long it waits"), naming the model.
 A setting the provider refused gets one `--warn` line naming the provider, the settings it refused and the model, saying the calls use Standard and that changing any setting there tries it again, since a choice already made sends nothing.
@@ -23,7 +29,7 @@ The whole fieldset is disabled while the pick is being changed.
 
 ```jsx
 <fieldset><legend><span>How it sounds</span><InfoMark words="A change reaches a call at its next pause." /></legend>
-  <div><span>Voice</span><select><option>Marin (standard)</option><option>Cinder</option></select></div>
+  <div><span>Voice</span><select><option>Marin (standard)</option><option>Cinder</option></select><Button size="sm" variant="secondary">Hear it</Button></div>
   <div><span>Pace</span><GroupedPills htmlName="live-voice-pace" value="standard" options={[{value:"slower",label:"Slower"},{value:"standard",label:"Standard"},{value:"faster",label:"Faster"}]}/></div>
   <div><span>Wait before answering</span><GroupedPills htmlName="live-voice-wait" value="standard" options={[{value:"standard",label:"Standard"},{value:"longer",label:"Longer"}]}/></div>
   <span>GPT-Live 1.2 has no setting for how long it waits, so Wait before answering does not change it.</span>

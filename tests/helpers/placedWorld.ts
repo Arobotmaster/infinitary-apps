@@ -54,6 +54,7 @@ import { piStubRuntime } from "./piStubRuntime";
 import { type PlacedHome, startPlacedHome } from "./placedHome";
 import { stopPlacedWorld, stops } from "./placedWorldStops";
 import { scratchDir } from "./scratchDirs";
+import { throughCommandTool } from "./scriptedCalls";
 import type { ContractWorld } from "./sessionContract";
 import { untilHolds } from "./traceWait";
 import { moveWorkFolder, olderWorkFolder } from "./workFolderMove";
@@ -141,7 +142,7 @@ function until(holds: () => boolean, what: string): Promise<void> {
   });
 }
 
-/** What the model does on one request: call tools, answer, or answer once a test lets it. */
+/** What the model does on one request: call tools, an app tool as its command, answer, or answer once a test lets it. */
 export type Step = (
   | { tools: { name: string; args: Record<string, unknown> }[] }
   | { text: string }
@@ -179,7 +180,9 @@ export function model(steps: Step[] | ((request: StubRequest, index: number) => 
         finishAnthropicStream(res, "end_turn", 3);
         return;
       }
-      for (const [index, tool] of step.tools.entries())
+      const offered = request.body.tools?.map(({ name }) => name);
+      const calls = step.tools.map((tool) => throughCommandTool(tool, offered));
+      for (const [index, tool] of calls.entries())
         writeAnthropicToolUse(res, index, {
           id: `toolu_${request.n}_${index}`,
           name: tool.name,
@@ -744,6 +747,7 @@ export async function world(
                 ...(options.jobs === "counted"
                   ? {}
                   : { oldestRunningJob: (task: string) => jobs.oldestRunningJob(task) }),
+                runningOutputs: (task: string) => jobs.runningOutputs(task),
                 killJobs: (task: string) => jobs.killForOwner(task),
               }
             : {}),
@@ -783,6 +787,8 @@ export async function world(
             ? {
                 commands: {
                   grant: (task, granted) => channel.grant(task, granted),
+                  grantAppTools: (task, appTools, appHome) =>
+                    channel.grantAppTools(task, appTools, appHome),
                   close: (task) => channel.close(task),
                 },
               }

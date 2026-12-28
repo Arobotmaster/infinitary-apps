@@ -37,4 +37,23 @@ struct PhoneTheirsTests {
         let uncovered = card(["handle": "octo-crew", "host": "github.com", "request": "pull"])
         #expect(PhoneTheirs.carefulQuestion(uncovered, action: json(reviewCarefully)) == nil)
     }
+
+    /// Part 2 of the same plan: "Desktop, iPhone, iPad and Android draw it alike". The app keeps a drawn body, with the
+    /// answers picked in it, while its face stays the same: the author's own story joining or changing under one offer
+    /// is another face, and the fact strip's changes are not.
+    @Test func drawsTheBodyAgainWhenTheAuthorsStoryJoinsOrChanges() throws {
+        func face(_ body: String, story: String?) throws -> String {
+            var theirs: [String: Any] = ["handle": "octo-crew", "host": "github.com", "request": "pull"]
+            if let story { theirs["story"] = story }
+            return try PhoneCard(json([
+                "id": "merge-footer-fix", "author": "crewmate", "title": "Merge the footer fix", "body": body,
+                "actions": [[String: Any]](), "offerId": "offer-1", "theirs": theirs,
+            ] as [String: Any])).faceID
+        }
+        let plain = try face("<p>The crew's story.</p>", story: nil)
+        #expect(try face("<p>The crew's story.</p><div>checks passed</div>", story: nil) == plain)
+        let told = try face("<p>The crew's story.</p><details></details>", story: "0f3c")
+        #expect(told != plain)
+        #expect(try face("<p>The crew's story.</p><details></details>", story: "9b1e") != told)
+    }
 }

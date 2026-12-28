@@ -2,7 +2,7 @@
 
 The home writes and syncs a task's kept answers (`calls.jsonl`) and begun marks (`begun.jsonl`) in the thread pool, never on its main thread (`AppendLog.appendAway`, `src/core/storage/appendLog.ts`).
 The write waits there as well as the sync, because on macOS a write that makes a file longer waits for any sync under way on that disk, another program's included, for up to seconds.
-The home's place in the task's events (`state.json`) is saved there too, unsynced (`PlacedLedger.keepPlace`, `src/core/storage/awayFile.ts`).
+The home's place in the task's events (`state.json`) is written and synced there too (`PlacedLedger.keepPlace`, `src/core/storage/awayFile.ts`).
 
 - **In order.**
   Each file's lines are written in the order they were asked.
@@ -14,8 +14,18 @@ The home's place in the task's events (`state.json`) is saved there too, unsynce
 - **A place is written over the one before it.**
   One write, always of the same 64 bytes, covers the whole earlier place, so a stop leaves one or the other and never part of each.
   Making a new file and renaming it waits for a sync under way, as a write that makes a file longer does; writing over the file seldom does, so a crash seldom finds the older place.
+  A place found older than what that computer has let go of is moved up to it (`place-the-home-lost.md`).
+- **What is kept is on the disk first.**
+  A place waits for the record's log to be synced (`docs/architecture.md`, "An answer waits for the disk"), since one that outlived a power cut its events did not would have them skipped for good.
+  A callback's answer waits for it too: one kept without its change would call a lost change done.
+- **Turns' ends share a save.**
+  A batch goes on to its next event while a place is saved,
+  and places that wait for their turn are saved as the newest one,
+  so a long catch-up waits for the disk once or twice and not at every turn in it.
 - **A place is saved before it is told.**
-  The other computer lets go of each event it is told is kept, so a batch of events is answered only once the place it reached is in the file (`PlacedRequests.events`).
+  The other computer lets go of each event it is told is kept, so a batch of events is answered only once the place it reached is on the disk (`PlacedRequests.events`, `PlacedLedger.keptOnDisk`).
+  A place an earlier run left is synced again before it is told, since that run may have stopped with it only written.
+  A place that could not be saved is not told as kept, so the events stay there and go again after a restart here.
   A place taken up from that computer's count stays marked as one (`counted`) until it is in the file too.
 - **A folder set aside.**
   An answer or a place still waiting when its folder is set aside, or when its stay ends, goes where the folder went, never into what is kept at the old place next (`PlacedLedger.setAside`, `left`).

@@ -11,7 +11,7 @@ import { onSearchPath } from "../userBin";
 import { type BuildDownload, isLinuxPackage, type LinuxPackage } from "./releaseBuilds";
 import { ROOT_INSTALL_MISMATCH, rootInstallScript } from "./rootInstall";
 import type { RootUpdater } from "./rootUpdater";
-import { downloadChecked, rememberUpdateChannel, UpdateInstallProblem } from "./updateDownload";
+import { downloadUpdate, rememberUpdateChannel, UpdateInstallProblem } from "./updateDownload";
 
 /**
  * How an installed Linux app updates itself (docs/alpha.md "Updates on
@@ -243,7 +243,7 @@ export function createLinuxInstaller(
   const spawnImpl = options.spawnImpl ?? spawn;
 
   const download = (plan: LinuxInstallPlan, file: string) =>
-    downloadChecked(options.fetchImpl, plan.download, file);
+    downloadUpdate(options.fetchImpl, plan.download, file);
 
   function runPrivileged(file: string, plan: LinuxInstallPlan): Promise<void> {
     return new Promise((resolve, reject) => {

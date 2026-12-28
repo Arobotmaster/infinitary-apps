@@ -50,7 +50,8 @@ class NewBadgeSpaceTest : PhoneScreenFixture() {
         val rim = (3 * dp).toInt()
         val fill = pill[pill.width - rim, middle]
         fun drawn(x: Int, y: Int) = pill[x, y].let { maxOf(abs(it.red - fill.red), abs(it.green - fill.green), abs(it.blue - fill.blue)) > 0.03f }
-        val band = (middle - (6 * dp).toInt())..(middle + (6 * dp).toInt())
+        // Level with the arrow's glyph and the badge's words, under the new-card dot that stands above the arrow's tip.
+        val band = (middle - (4 * dp).toInt())..(middle + (4 * dp).toInt())
         fun column(x: Int) = band.any { drawn(x, it) }
         val right = (pill.width - rim downTo 0).first(::column)
         val left = (right downTo 0).first { !column(it) } + 1

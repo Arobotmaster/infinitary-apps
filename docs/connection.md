@@ -46,7 +46,15 @@ With `allowRemoteAccess` it admits only the kinds the list allows ("Who gets in"
   WebSocket upgrades go to `CONNECTION_PATH` (`/connection`); a request there that is not an upgrade is answered 426.
   A device uses its link once at `PAIR_PATH` (`/pair`, `docs/devices.md`, "Joining").
   Any other path is 404.
-- A refused address or a failed bind is one log line; the connection stays off and tries again on the next change to what is paired.
+- **A refused address or a failed bind is one log line;** the connection stays off and tries again on the next change to what is paired.
+  A port refused as in use is tried again first,
+  since the app may hold it itself:
+  a program starting on the programs' thread (`docs/freeze-recorder.md`,
+  "Waiting to collect an ended program") is born with a copy of every listener the app has open,
+  and lets go of it only once it runs.
+  So a home that closed its port and listens there again waits until the programs that were starting have started,
+  then tries up to four more times within about 0.3 seconds (`src/core/connection/listenPastStarts.ts`).
+  The browser door does the same.
 
 ## Who gets in
 
@@ -54,7 +62,7 @@ Every refusal happens on the upgrade, before the device can send a frame:
 
 | The request | Answer |
 | --- | --- |
-| Carries an `Origin` header (every browser sends one, so no web page reaches the home) | 403 |
+| Carries an `Origin` header (every browser sends one, so no web page reaches the home; a browser the captain pairs comes in at the browser door instead, `docs/browser-door.md`) | 403 |
 | Asks for another path | 404 |
 | Is not admitted by the pairing seam, or its device's pairing went while it was asked | 401 |
 
@@ -157,6 +165,7 @@ A device counts the numbers: a push whose `seq` skips one after the place it hol
 The phone reconnects and reads everything again (`ReadOnlySession.swift`).
 A computer's link (`HomeLink`, `src/core/devices/homeLink.ts`) logs the hole, hands on nothing more from that connection and dials again at once from its place, so the home replays what it missed or answers `reload` by the weighing below; the drop never says the home is out of reach.
 A replay that itself skips a number would skip it again, so the link drops its place and the next welcome is a reload.
+A paired browser's page does the same (`DoorLink`, `src/web/doorLink.ts`), and reads nothing more from the socket it closed, which still hands on what the browser had already received.
 A push outside the numbering, which a view that reads only numbered ones gets under the newest number again ("Live pushes"), skips nothing and leaves its place where it is.
 A replay from a home before major 16 is not counted, since such a home left a replaced whole list out; its live pushes are.
 
@@ -192,6 +201,15 @@ The line goes to the home's console as `[connection] phone catch-up: ...`; `onCa
 ## Requests
 
 A device asks with `invoke` (`id`, `channel`, `args`) and gets one `result` per `id`, either `ok: true` with the answer or `ok: false` with the reason, in whatever order the answers finish.
+A view's change that is made,
+though the home's disk did not confirm its save,
+is `ok: true` with `unconfirmed: true` (`save-unconfirmed`),
+so the view keeps the change shown and says a power cut could undo it (`docs/composer.md`,
+"Recall and a failed send");
+work a card's press started has no request left to answer,
+so the push `inf:save:unconfirmed` tells every view;
+a computer that runs work hears `ok: false`,
+so it keeps what it told and tells it again.
 `args` leaves off empty arguments at its end (`invokeArgs` in `src/shared/connection.ts`), since JSON would write each as null and a request's optional last argument refuses null.
 An empty argument before a given one still goes as null, so a request that can have one reads null there as absent, as `inf:task:run` does for a panel's move with no review.
 
@@ -214,7 +232,10 @@ Asked of anything else, or of a device whose connection goes before it answers, 
 `onWorkDevice` hears each such device come into reach and go.
 `onViewDevice` hears each view come into reach, once welcomed, and go once its last connection goes; `WorkDevices` holds which are connected for Settings -> Devices (`docs/devices.md`).
 The shell attaches the connection only once its window opened, so a computer or view that reconnected while the home started was welcomed before `WorkDevices` listened: `welcomedNow` answers what those listeners and `onWorkVersion` were told and still holds, and the attach hears it once, each version before its contact, as a welcome tells them.
-A computer that runs work asks its work requests again after a drop under the same call id, which its home answers from what it kept; a view never asks again.
+A computer that runs work asks its work requests again after a drop under the same call id,
+which its home answers from what it kept;
+a view never asks again,
+and asks only what became of a message ("A message whose answer was lost").
 
 Every core channel of the contract (`src/shared/ipc.ts`, with its groups of channels in `src/shared/channels/`) declares its `reach`, and the type of the contract refuses one that does not.
 A view of any first mate, with its window or started by a command, asks everything but what stays with that first mate's computer (`reach: "home"`): a Secrets use's rehearsal, and what is only ever that computer's own (look, dictation, voice model, Observe, release notes, Dock and update), with what only the window on that computer may ask of a first mate a command started (`docs/run.md`, "The window opened beside it").
@@ -233,6 +254,13 @@ A picture of a task's browser goes only to the view that watches it, as a `live`
 A view's request to watch, size or stop watching a task's browser reaches the core with that connection as its viewer (`BrowserViewer`, `src/core/browser/browserViews.ts`), and the core sends that viewer's pictures down that connection alone.
 The connection ends every watch it holds when it closes, so a view watches again after each welcome (`ViewBackend`, `docs/view.md`, "A task's browser on a view").
 Per task, one picture is written at a time through the outbox; a newer one that comes meanwhile replaces any still waiting, so a slow link shows the page as it is now rather than a queue of old pictures, and `behind` still cuts a device that stops reading.
+A small view,
+such as a phone,
+gives its watch options (`paced-browser-pictures`):
+at most one picture per interval,
+counted from the end of the last one's write,
+with the focused field's kind and a sharp still of a resting page (`docs/task-browser.md`,
+"Pictures for a small view").
 A view older than major 16 whose hello does not list the change is sent no `live` frame, since it never watches; a home older than major 16 that does not list it answers no watch, and its views say to update it.
 
 A call with the first mate sends its state, the voice's speech and its words to the connection that started it alone, as `live` frames on `inf:call:live`, never through the journal (`live-voice-calls`, `docs/live-voice.md`); a connection that falls behind is cut rather than sent a gap in the speech, and the call ends when the connection goes.
@@ -294,14 +322,70 @@ A marked request naming a string that never arrived is refused, so nothing is se
 What a connection kept goes when it closes.
 A view refuses a request whose frame would still pass the limit itself, or whose staged strings would exceed `STAGED_MAX` (64) or `STAGED_MAX_BYTES` (128 MiB) (`stagedFitsLimits`), before sending anything, in words naming what to send less of, so the connection and every other request on it stay up; an older home gets that refusal.
 
+### A message whose answer was lost
+
+A connection can go after the first mate has a message and before the answer reaches the window that sent it.
+A window told only that the connection went gives the captain the draft back, and sending it again says it twice.
+So a view names each request that sends a message (`NAMED_CHANNELS`,
+`src/core/connection/requestOutcomes.ts`:
+`inf:converse`,
+`inf:cards:reply`,
+`inf:cards:act`,
+`inf:cards:note-done` and `inf:task:steer`) with an id of its own,
+`once`,
+to a home that lists `request-outcomes`.
+When the connection drops before the answer, the request stays unanswered in the window, and the view asks about it first thing on its next connection, `{"t":"outcome","id":…,"of":<once>}`.
+The home answers with the request's own result, waiting for it while the request is still being carried out, so a message that arrived is answered as if nothing had dropped.
+One that never reached it is refused with `missed: "never"`,
+and from then on the home does not carry it out however late it lands,
+as bytes still arriving on the dropped connection may;
+so the draft the captain gets back is safe to send again.
+The view never sends the message again itself.
+
+The home keeps this for one run of the connection (`RequestOutcomes`), each device's apart: every id, since one forgotten would read as never arrived, and the newest 64 answers (`OUTCOMES_KEPT`).
+An answer no longer kept is refused with `missed: "forgotten"`.
+What became of a message stays unknown,
+and it is refused as any request in flight is,
+when the home started again since,
+which the welcome's `epoch` says,
+when the view is not back within 30 seconds of a drop (`OUTCOME_WAIT_MS`),
+and with a home that does not list the change,
+which is sent no `once` and asked nothing.
+Once the view is back and has asked, that limit is over: it waits for the home's answer as any request does, however long the message takes to carry out.
+A phone and a browser page name no request, and are answered as before.
+
 ### A read the view already holds
 
 A view on a slow link asks the same reads again on every push that might change them, such as a task's record on each board, card and turn push, and most answers are the one it already holds.
 A view whose home lists `held-answers` keeps each read's newest answer, by channel and arguments, with its digest: the unpadded base64url SHA-256 of the answer's value as JSON text (`HeldAnswers`, `src/core/connection/heldAnswers.ts`).
 It keeps only reads (`effect: "read"`), answers of at least `HELD_MIN_BYTES` (256 bytes), and at most `HELD_LIMITS`, 128 answers and 8 MiB of their text, dropping the least recently asked first.
-It never keeps the board (`inf:tasks:board`), which carries the moment it was read, so no two answers have the same digest (`NEVER_HELD`).
+It never keeps the board (`inf:tasks:board`),
+which carries the moment it was read,
+so no two answers have the same digest,
+nor a hidden secret's value (`inf:tasks:secret`),
+which the window holds only until Esc (`NEVER_HELD`).
 Asking a read it holds an answer to, its `invoke` names that digest as `held`.
-The home builds the answer as it always does, for that view, and when the digest of the value it would send is `held`, it sends `{"t":"result","id":…,"ok":true,"held":true}` with no value (`resultText`); otherwise it sends the whole answer, which replaces the one the view kept.
+The home builds the answer as it always does,
+for that view,
+and when the digest of the value it would send is `held`,
+it sends `{"t":"result","id":…,"ok":true,"held":true}` with no value (`resultParts`);
+otherwise it sends the whole answer,
+which replaces the one the view kept.
+An answer is written as JSON once,
+in pieces (`answerPieces`;
+the board is one piece,
+from the row texts kept between its reads),
+and the digest,
+the frame and the reload weight read those pieces;
+one is walked for a terminal step its view cannot read (`terminalStepFor`) only when its text holds such a step's mark (`carriesTerminalStep`).
+A task's record,
+which can run to megabytes,
+is written and digested over the main thread's turns (`OVER_TURNS`,
+`src/core/connection/deviceRequest.ts`),
+so a push may leave ahead of it,
+and its reader asks what it heard meanwhile again of the answer ([live reads](../primitives/live-reads.md));
+every other answer is written and sent on the turn that made it,
+so nothing pushed after it was read goes ahead of it.
 The view hands back the answer it held, parsed again from its kept text, so a held answer is exactly the value a whole one would have carried.
 The home's reload weights still count the whole answer's bytes.
 A home without the change reads no `held` field and answers whole; the phone names no digest.
@@ -325,7 +409,10 @@ The welcome carries `homeNumber` from `devices/home-number.json`.
 
 ## Pacing and liveness
 
-What the home writes to a device goes through that device's outbox (`src/core/connection/outbox.ts`), never straight to its socket.
+What the home writes to a device goes through that device's outbox (`src/core/connection/outbox.ts`),
+never straight to its socket,
+and so does what a computer writes to the home (below,
+"What a computer sends").
 The outbox writes each frame in pieces, as one WebSocket message in several fragments, and follows each piece with a ping whose payload names it.
 A device's pong echoes that payload, so it says how much has arrived; a pong answers for its ping and every one before it, and one naming no ping answers for the oldest.
 Only a window goes ahead of the newest answer, and the rest waits in the outbox.
@@ -387,7 +474,25 @@ A frame's parts are cut as it is sent, each a piece of the window the link last 
 So a phone's parts are never longer than `PHONE_PART_BYTES` (16 KiB, `src/core/connection/outbox.ts`), which arrives inside that patience on a link down to about 0.8 KB/s, however fast the link was before.
 A computer gets parts a piece long, since its link never cuts the home for want of a whole message (`homeLink.ts`), and a shorter part costs the device more on a fast link, where it reads each message apart.
 A device that does not list the change, such as an older phone or computer, gets every frame whole, and an older home sends no parts.
-Every build of the app lists every change of its own (`homeLink.ts`), so it reads parts too; a device never sends parts to the home.
+Every build of the app lists every change of its own (`homeLink.ts`), so it reads parts too; a device never sends parts to the home, only fragments.
+
+What a computer sends goes through an outbox of its own (`DEVICE_PACING`, `src/core/devices/homeLink.ts`), a window's requests and a work computer's answers alike.
+Written at once,
+a long upload put the computer's next ping behind all of it,
+and nothing came back until it had gone:
+an 18 MiB file on a 1 MB/s upload was cut by the computer itself 20 seconds in,
+every time.
+Paced, a ping goes with each piece and the home's pongs come back all the while.
+At most 1 MiB goes ahead of an answer,
+so a ping sent as the link slows still comes back between two of the computer's own on an upload down to about 0.1 MB/s,
+and a piece is never less than 16 KiB,
+which keeps the longest frame well under the 16,384 fragments the home's `ws` takes in one message.
+Fragments and pings are the WebSocket protocol's own, so a home from before reads them as it always did.
+A computer that closes a connection because its link stops, the first mate moved or it was taken off the list first writes everything still waiting to its socket (`HomeLink.finish`),
+so an answer given just before,
+such as that it restarts to update,
+still arrives (`computerUpdateDownload.test.ts`).
+A phone and a browser page write through their own sockets, unpaced.
 
 A device that reads parts and lists `call-between-parts` gets a call's frames ahead of every push and answer waiting, and between the parts of one already begun.
 So the voice waits behind about one window of a long board, not the whole of it.
@@ -506,7 +611,25 @@ The names are open strings: a client ignores one it does not know, and a newer h
 - `src/core/core.connection.test.ts`, "the connection serves the core to paired devices": the real core, two devices, a dropped one caught up exactly, and every no-argument read a view may ask parsed against its own schema after the wire.
 - `src/core/core.contract.test.ts`, "a client that knows only the published contract": `scripts/contract-client.ts`, which reads only `docs/contract.json`, answers a card and reads the feed over the connection, and the version rule's window from both sides (`docs/contract.md`).
 - `src/core/devices/homeLink.test.ts`: the device's own side as the app as a view runs it (`docs/view.md`): catching up, a push lost on the way caught up before the next is handed on, a replay that keeps skipping a number ending in a reload, a major-15 home's replay followed and its rest replayed after a drop partway through, a seeded loop of lost pushes and drops that checks each push is handed on once and in order, refusing while out of reach, Remove and Leave, a long push read whole from its parts, a message longer than a frame sent as several to a home that reads them and refused whole to one that does not, and strings sent ahead read only into the one marked request that names them, from a view; and a home and a device on two sides of the Infinitary rename, read on the wire.
-- `src/core/devices/homeLink.liveness.test.ts`: over a real link that slows with a long push under way, a Mac's link staying up until the push has arrived whole, and cut and dialed again when it goes silent; and, in every order of seven ping intervals that brought nothing, some bytes or a pong, the link cut at the first silent one after a ping and at no other.
+- `src/core/devices/homeLink.liveness.test.ts`:
+  over a real link that slows with a long push under way,
+  a Mac's link staying up until the push has arrived whole,
+  and cut and dialed again when it goes silent;
+  and,
+  in every order of seven ping intervals that brought nothing,
+  some bytes or a pong,
+  the link cut at the first silent one after a ping and at no other;
+  and a file whose upload outlasts many pings arriving whole on one connection.
+- `src/core/connection/requestOutcomes.bounded.test.ts`:
+  in every order of five steps - a frame landing on the oldest or the newest connection,
+  the first mate finishing,
+  an answer read,
+  a drop,
+  30 seconds passing on a working connection - a message said to have failed is never carried out and one said to have arrived was carried out once ("A message whose answer was lost");
+  `homeLink.test.ts` holds the same against the real connection,
+  with a home from before,
+  one that started again,
+  one that stays away and one that takes longer over the message than the view waits.
 - `src/core/connection/heldAnswers.test.ts`, "a read the view already holds": the real link against the real home connection, with the real task record behind `inf:tasks:detail` ("A read the view already holds").
 - `tests/helpers/connectionClient.ts`: a device written against the wire alone (`connectClient`), dialing with a real grant through the device's own side of pairing (`src/core/devices/dial.ts`), at any target, and able to change its upgrade for refusal tests; a home that closes before welcoming it fails its dial with the close code.
 - `tests/helpers/connectionHome.ts`: the home's connection with the real event bus, the real pairing over a scratch folder and a stand-in core (`home`), whose heartbeat runs on the time the worker ran (`beatEvery`, `tests/helpers/runningBeat.ts`) rather than the wall clock, since the tests' devices share its process and a stall of the worker holds them too.

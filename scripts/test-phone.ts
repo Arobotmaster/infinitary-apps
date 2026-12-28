@@ -25,12 +25,13 @@ import { keepPhoneFailureLogs, runPhoneLog } from "./phone-failure-logs.ts";
 import { GATE_SIMULATOR, removePhoneLeftovers, SCRATCH_PREFIX } from "./phone-leftovers.ts";
 import { buildPhoneHinge, type PhoneHinge, type PhoneKey, type PhoneTurn, pressPhoneKey, setPhoneHinge, turnPhone } from "./phone-hinge.ts";
 import { phoneRecording } from "./phone-recording.ts";
+import { nearLimitLines } from "./near-limit.ts";
 import { phoneBuildArguments, phoneGateEnvs, phonePackageResolveArguments, readPhoneBuildIdentity, swiftPackageResolveArguments, useSharedPhoneBuild } from "./phone-build.ts";
 import { checkPhoneBundleLoads } from "./phone-bundle-loads.ts";
 import { endPhoneHang, PHONE_COMMAND_BUDGET_MS, PHONE_WRAP_UP_BUDGET_MS, PhoneDeadlinePassed, phoneCommandBudget, phoneCommandName, phonePartBudget, withinPhoneDeadline } from "./phone-deadlines.ts";
 import { startPhoneGuestObserver } from "./phone-guest-observer.ts";
 import { buildPhoneFaceId, PHONE_BOOT_BUDGET_MS, PHONE_FACE_ID_BUDGET_MS, PHONE_PREWARM_BUDGET_MS, phoneFaceIdStarted, phonePrewarmFinished, phoneSharedCacheFolder, phoneSimulator, phoneSimulatorBooted, phoneSimulatorInEnglish, phoneXcode, removeEmptyPhoneSharedCache } from "./phone-simulator.ts";
-import { devicePartNames, PHONE_APP, PHONE_STORE_TEST, devicePhotos, endPhoneGate, firstPhoneLanes, macTestFilter, packageTestFilter, packageTestsStarted, partHinge, PHONE_DEVICES, PHONE_PARTS, partOnMac, partPlanEdits, partPlanPath, type PhoneWork, phoneWork, phoneWorkPast, runSideBySide, type PhoneDevice, type PhoneJob, type PhonePassEnd, phonePassName, phoneCasesEnded, phoneSelectedCases, phoneSelectionRunsJourney, phoneTestSelection, phoneTestsStarted, phoneAnimationWaits, phoneExecutionArguments, phoneLanePlan, phoneLanes, phonePasses, phoneStopsEarly, PHONE_PART_TIMES, partTimes, runDeviceLanes } from "./phone-test-plan.ts";
+import { devicePartNames, PHONE_APP, PHONE_STORE_TEST, devicePhotos, endPhoneGate, firstPhoneLanes, macTestFilter, packageTestFilter, packageTestsStarted, partHinge, PHONE_DEVICES, PHONE_PARTS, partOnMac, partPlanEdits, partPlanPath, type PhoneWork, phoneWork, phoneWorkPast, runSideBySide, type PhoneDevice, type PhoneJob, type PhonePassEnd, phonePassName, phoneCasesEnded, phoneSelectedCases, phoneSelectionRunsJourney, phoneTestSelection, phoneTestsStarted, phoneAnimationWaits, phoneExecutionArguments, phoneLimitUses, phoneLanePlan, phoneLanes, phonePasses, phoneStopsEarly, PHONE_PART_TIMES, partTimes, runDeviceLanes } from "./phone-test-plan.ts";
 
 // INF-800: with CI mode on, the phone check runs only through CI (docs/testing.md).
 const refusal = ciModeRefusal("phone");
@@ -374,7 +375,8 @@ const recording = {
   // INF-5183: a part presses a key once, as an attached keyboard does, and the answer names where the simulator sent
   // it: the app's own process, or nowhere. The keyboard is attached for the press alone, as XCTest's own is for its
   // key, so the simulator ends detached and still shows its own keyboard for the next field. The fold part needs it on
-  // the open Duo; a part marked `keys` needs it for a key XCTest's typist sends no event for, such as Escape.
+  // the open Duo; a part marked `keys` needs it for a key XCTest's typist sends no event for, such as Escape, and for
+  // the keys an open UIKit menu takes.
   ...(values["key-helper"] ? {
     key: async (key: PhoneKey) => {
       if (!simulator || !keyboard) throw new Error("No owned simulator keyboard observer exists");
@@ -912,6 +914,11 @@ const onePart = async () => {
   // INF-2625: a test XCTest no longer finds passes silently; the part's own journey test must have started.
   if (!only && !phoneTestsStarted(values.part![0]!, output, values.test, values["tool-test"]))
     throw new Error(`The ${values.part![0]} part never started its journey test${values["tool-test"] ? " or an edited tool test it runs" : ""}: XCTest did not find it in the built tests`);
+  // INF-19681: only a branch's own request fails here (phone.yml). The release and main's runs hold many changes, so
+  // they only name the part. A graded run keeps Xcode's own allowances, not this limit.
+  const near = GRADES_BUDGETS ? [] : nearLimitLines(phoneLimitUses(values.part![0]!, output, partBudget / 1000));
+  if (near.length && process.env.INFINITARY_PHONE_NEAR_LIMIT === "1") throw new Error(near.join("\n"));
+  for (const line of near) console.log(line);
 };
 // INF-4326 (INF-4241's speed-ups): a part on the Mac itself, beside the simulated devices: its own disposable home, and
 // its tests from the phone's package, built by the gate's package tests, on the real timers. Its phone identity is kept

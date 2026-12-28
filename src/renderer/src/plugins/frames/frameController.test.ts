@@ -1,4 +1,5 @@
 import { cardNavigationParts } from "@shared/cardParts";
+import { LAST_QUESTION_ANSWER, OPENED_TEXT_ANSWER } from "@shared/cards";
 import {
   PERSONAL_STORE_VALUE_MAX_BYTES,
   type PersonalStoreChange,
@@ -1341,6 +1342,24 @@ describe("a card body's form (inline decisions, contract 4.22)", () => {
     expect(posted.slice(beforeBirth)).toContainEqual({ fm: 2, type: "form", fill: active.answers });
     controller.receive({ fm: 2, type: "answers", document: "revised-survey", ...active, steps: 1 });
     expect(observed.steps).toBe(1);
+    controller.dispose();
+  });
+
+  // INF-18817's approved plan keeps an opened text open across a joining row,
+  // and the row last used, so the frame reports both beside the questions they are no part of.
+  it("keeps a reading whose body has a text opened and a question last used, neither a question of its total", () => {
+    const { controller, onAnswers } = formHarness();
+    controller.receive({ fm: 2, type: "ready" });
+    const opened = {
+      ...reading,
+      answers: [
+        ...reading.answers,
+        { name: `${OPENED_TEXT_ANSWER}ia-mail-3/1`, values: [], changed: true },
+        { name: LAST_QUESTION_ANSWER, values: [], labels: ["allow_ia-mail-3"], changed: false },
+      ],
+    };
+    controller.receive({ fm: 2, type: "answers", ...opened });
+    expect(onAnswers).toHaveBeenCalledExactlyOnceWith(opened);
     controller.dispose();
   });
 

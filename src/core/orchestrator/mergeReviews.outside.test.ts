@@ -19,6 +19,7 @@ import { type LinePlace, placeOf } from "../batches/line";
 import { ForgeError } from "../forge";
 import { pipelineAttestationSection } from "../forge/pipelineAttestation";
 import { captainMergeCommits } from "../projectFiles/captainMerges";
+import { seedTask } from "../tasks/seedTask";
 import type { MergeGuard } from "./changeMerge";
 
 // Integration budget (docs/test-cohorts/merge-reviews-harness.md): a real git init per
@@ -90,6 +91,35 @@ describe("an outside pull request a batched project's click puts in line", () =>
     await at.service.reviews.mergeReview(at.task.id, review.id, guard);
     expect(approveChange).toHaveBeenCalledTimes(1);
     expect(at.forge.calls.some((call) => call.startsWith("putIn"))).toBe(false);
+  });
+
+  // INF-18674: a review whose working copy started on another task's approved version keeps
+  // that version as its recorded base, but the contributor's branch is not built on it. The
+  // line takes the pull request with no task to go behind, so the combine never reads it
+  // against that version: neither a wait for that task nor a left-out for not holding it.
+  it("puts a review that started on another task's approved version in line with no task to go behind", async () => {
+    const { at, enqueue, guard } = await batched();
+    const other = seedTask(at.tasks, {
+      id: "other-review",
+      title: "Review another contributor's pull request",
+      status: "completed",
+      repoId: at.task.repoId as string,
+    });
+    at.tasks.placement.setBuiltOn(at.task.id, {
+      task: other.key,
+      branch: "contributor/x:feature",
+      head: "c5a1d45c5a1d45c5a1d45c5a1d45c5a1d45c5a1d",
+    });
+    expect(at.tasks.graph.startedOn(at.tasks.get(at.task.id))?.task.id).toBe(other.id);
+    await at.service.checkTool.checkForCrew(at.task.id, { pull: 23 });
+    const review = at.reviews().find((item) => !item.skips) as MergeReview;
+
+    const lined = await at.service.reviews.mergeReview(at.task.id, review.id, guard);
+    expect(lined, lined.text).toMatchObject({ ok: false, stop: "queue" });
+    const change = enqueue.mock.calls[0]?.[1];
+    expect(change).toMatchObject({ number: 23, fork: CONTRIBUTOR, head: HEAD });
+    expect(change).not.toHaveProperty("after");
+    expect(change).not.toHaveProperty("base");
   });
 
   it("puts it in line from its saved-story card's merge, under the crew's story title", async () => {

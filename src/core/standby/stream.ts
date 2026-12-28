@@ -46,6 +46,7 @@ import {
   MOVE_ONLY_ROOTS,
   RECORD_ROOTS,
   SKIPPED_IN_TASK,
+  signInStays,
   type WalkOptions,
 } from "../homeMove/record";
 import { hostPlatform } from "../platform";
@@ -802,7 +803,7 @@ export class StandbyStream {
       const parts = path.split("/");
       if (parts[0] === "crewmates" && parts.length >= 3 && SKIPPED_IN_TASK.has(parts[2] ?? ""))
         return null;
-      return path;
+      return signInStays(path) ? null : path;
     }
     if (!this.host.claudeDir) return null;
     for (const [index, folder] of CLAUDE_FOLDERS.entries()) {

@@ -30,6 +30,7 @@ import {
   withdraw,
 } from "./line";
 import { stackReady } from "./stackPractice";
+import { keepTurn } from "./turns";
 import { BATCH_WORDS } from "./words";
 
 /**
@@ -165,11 +166,15 @@ export class BatchMerges {
     // While the captain paused new batches, only the waited batch's own changes go up again. The
     // rest are named to the combine, never saved out of the line: whoever reads the record
     // meanwhile, a story confirmed for one of them included, still finds them waiting.
-    await this.host.recombine(
-      repo,
-      closed,
-      "line",
-      closed.paused ? { holdBack: record.line } : undefined,
+    // Nor does the record say this batch goes up again now, so the combine keeps the turn: a
+    // pass that started over would leave its changes to the gap between batches, or the pause.
+    await keepTurn(() =>
+      this.host.recombine(
+        repo,
+        closed,
+        "line",
+        closed.paused ? { holdBack: record.line } : undefined,
+      ),
     );
     return undefined;
   }

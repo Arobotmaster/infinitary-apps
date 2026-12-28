@@ -1,6 +1,9 @@
-import { open, readdir, readFile, realpath } from "node:fs/promises";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { readdir, readFile, realpath } from "node:fs/promises";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { git } from "./git";
+import { gitPath, writeOver } from "./linkFiles";
+import { moveCloneHome } from "./taskClone";
+import { taskCloneAt, taskCloneFile } from "./taskCloneFile";
 import { pathExists, repositoryOf, worktreeAdmin } from "./worktreeLink";
 
 /**
@@ -30,15 +33,22 @@ const LANES = 8;
  * link and its branch, or none of them is touched.
  * `others` are copies that come along when they can and never stand in the
  * way, such as one kept at a close because its work could not be saved then.
+ * A task's own clone has no link to make again: its note names the folder.
  */
 export async function followFolder(
   folder: string,
-  copies: readonly FollowingCopy[],
-  others: readonly string[] = [],
+  every: readonly FollowingCopy[],
+  rest: readonly string[] = [],
 ): Promise<FolderFollow> {
+  const [clones, copies] = partition(every, (copy) => taskCloneAt(copy.cwd) !== null);
+  const [spareClones, others] = partition(rest, (cwd) => taskCloneAt(cwd) !== null);
   const common = await git(folder, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
   const found = await inLanes(copies, (copy) => heldLink(common, copy.cwd, copy.branch));
-  const missing = copies.filter((_, at) => found[at] === null).map((copy) => copy.cwd);
+  const held = await inLanes(clones, (copy) => holdsBranch(common, copy.branch));
+  const missing = [
+    ...copies.filter((_, at) => found[at] === null),
+    ...clones.filter((_, at) => !held[at]),
+  ].map((copy) => copy.cwd);
   if (missing.length > 0) return { missing };
   const spare = await inLanes(others, (cwd) => heldLink(common, cwd));
   const links = [...found, ...spare].filter((link): link is HeldLink => !!link);
@@ -60,6 +70,10 @@ export async function followFolder(
     if (unread.length > 0) {
       await files.restore();
       return { missing: unread };
+    }
+    for (const cwd of [...clones.map((copy) => copy.cwd), ...spareClones]) {
+      await files.remember(taskCloneFile(cwd));
+      await moveCloneHome(cwd, folder);
     }
   } catch (caught) {
     await files.restore();
@@ -86,14 +100,24 @@ async function heldLink(common: string, cwd: string, branch?: string): Promise<H
   const to = own ? from : join(common, "worktrees", basename(from));
   if (!(await pathExists(join(to, "HEAD"))) || (await linkedElsewhere(to, cwd))) return null;
   try {
-    if (branch !== undefined)
-      await git(common, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`]);
+    if (branch !== undefined && !(await holdsBranch(common, branch))) return null;
     // Submodules are linked by path too, so they read only once they are made again.
     await readCopy(cwd, ["--ignore-submodules=all"], [`--git-dir=${to}`, `--work-tree=${cwd}`]);
   } catch {
     return null;
   }
   return { cwd, from, to };
+}
+
+function holdsBranch(common: string, branch: string): Promise<boolean> {
+  return git(common, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`]).then(
+    () => true,
+    () => false,
+  );
+}
+
+function partition<T>(items: readonly T[], isFirst: (item: T) => boolean): [T[], T[]] {
+  return [items.filter(isFirst), items.filter((item) => !isFirst(item))];
 }
 
 /** Whether the entry `admin` belongs to a copy that is still somewhere else than `cwd`. */
@@ -167,7 +191,7 @@ async function relinkSubmodules(link: HeldLink, files: LinkFiles): Promise<void>
     if (!(await worktreeAdmin(checkout))) continue;
     await files.remember(config);
     await files.remember(file);
-    await rewrite(file, Buffer.from(`gitdir: ${gitPath(module)}\n`));
+    writeOver(file, Buffer.from(`gitdir: ${gitPath(module)}\n`));
     await git(link.to, ["config", "--file", config, "core.worktree", gitPath(checkout)]);
   }
 }
@@ -206,23 +230,8 @@ class LinkFiles {
     for (const file of files) {
       const bytes = this.before.get(file);
       const now = await readFile(file).catch(() => null);
-      if (bytes && !now?.equals(bytes)) await rewrite(file, bytes);
+      if (bytes && !now?.equals(bytes)) writeOver(file, bytes);
     }
-  }
-}
-
-/**
- * Writes over a link file that is there. Git for Windows hides a copy's
- * `.git` file, and Windows refuses to open a hidden file the way a plain
- * write does, by creating it anew, so it is opened as it is and cut to length.
- */
-async function rewrite(file: string, bytes: Buffer): Promise<void> {
-  const handle = await open(file, "r+");
-  try {
-    await handle.write(bytes, 0, bytes.length, 0);
-    await handle.truncate(bytes.length);
-  } finally {
-    await handle.close();
   }
 }
 
@@ -233,11 +242,6 @@ async function samePlace(a: string, b: string): Promise<boolean> {
 /** One spelling for a place, links and Windows' short names followed. */
 function realPlace(path: string): Promise<string> {
   return realpath(path).catch(() => resolve(path));
-}
-
-/** Git writes its paths with forward slashes on every system. */
-function gitPath(path: string): string {
-  return path.split(sep).join("/");
 }
 
 async function inLanes<T, R>(items: readonly T[], run: (item: T) => Promise<R>): Promise<R[]> {

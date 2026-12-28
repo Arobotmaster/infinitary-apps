@@ -151,16 +151,20 @@ class NovaStream {
         encoding: "base64",
         audioType: "SPEECH",
       },
-      toolUseOutputConfiguration: { mediaType: "application/json" },
-      toolConfiguration: {
-        tools: setup.tools.map((tool) => ({
-          toolSpec: {
-            name: tool.name,
-            description: tool.description,
-            inputSchema: { json: JSON.stringify(toolParameters(tool)) },
-          },
-        })),
-      },
+      ...(setup.tools.length
+        ? {
+            toolUseOutputConfiguration: { mediaType: "application/json" },
+            toolConfiguration: {
+              tools: setup.tools.map((tool) => ({
+                toolSpec: {
+                  name: tool.name,
+                  description: tool.description,
+                  inputSchema: { json: JSON.stringify(toolParameters(tool)) },
+                },
+              })),
+            },
+          }
+        : {}),
     });
     this.text("SYSTEM", instructions, false);
     for (const turn of history) this.text(turn.role, turn.text, false);

@@ -1185,6 +1185,14 @@ describe("the core, driven with no Electron in the process", () => {
       forges: {
         signIns: [
           { host: "github.com", name: "GitHub", login: "octo", state: "ok" as const, since: 1 },
+          {
+            host: "github.com",
+            key: "github.com+96e8e841738464d4",
+            name: "GitHub",
+            login: "octo-work",
+            state: "ok" as const,
+            since: 2,
+          },
         ],
         hosts: [{ host: "github.com", name: "GitHub" }],
       },
@@ -1206,8 +1214,9 @@ describe("the core, driven with no Electron in the process", () => {
       said = { ...said, accounts: [] };
       return { ok: true };
     });
-    const signOutForge = vi.spyOn(computer, "signOutForge").mockImplementation(async () => {
-      said = { ...said, forges: { ...said.forges, signIns: [] } };
+    const signOutForge = vi.spyOn(computer, "signOutForge").mockImplementation(async (_id, key) => {
+      const signIns = said.forges.signIns.filter((each) => (each.key ?? each.host) !== key);
+      said = { ...said, forges: { ...said.forges, signIns } };
       return { ok: true };
     });
     const readAllowance = vi.spyOn(computer, "readAllowance").mockResolvedValue();
@@ -1226,9 +1235,18 @@ describe("the core, driven with no Electron in the process", () => {
       expect(signOut).toHaveBeenCalledWith("mini", account.id);
       expect(await feed()).toContain("First mate · account Studio on Mac mini disconnected");
 
+      // A further account (#2834) is signed out by its key; the feed names its host, never the key.
+      const signedOut = async () => (await feed()).filter((line) => line.includes("signed out on"));
+      await ask("forge-sign-out", { host: "github.com+96e8e841738464d4", deviceId: "mini" });
+      expect(signOutForge).toHaveBeenCalledWith("mini", "github.com+96e8e841738464d4");
+      expect(await signedOut()).toEqual(["First mate · GitHub signed out on Mac mini"]);
+
       await ask("forge-sign-out", { host: "github.com", deviceId: "mini" });
       expect(signOutForge).toHaveBeenCalledWith("mini", "github.com");
-      expect(await feed()).toContain("First mate · GitHub signed out on Mac mini");
+      expect(await signedOut()).toEqual([
+        "First mate · GitHub signed out on Mac mini",
+        "First mate · GitHub signed out on Mac mini",
+      ]);
       expect(await core.dispatch("inf:accounts:list", [])).toEqual(home);
 
       await core.dispatch("inf:quota:refresh", []);

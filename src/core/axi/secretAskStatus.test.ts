@@ -208,6 +208,7 @@ describe("reading an ask's state with status", () => {
 describe("giving a kept secret to a connection by command", () => {
   const TO = { connection: "Notes", variable: "NOTES_KEY" };
   const REASON = "The notes service needs its key";
+  const PLACE = "usage-report";
 
   async function kept() {
     const { settings, cards } = secrets({
@@ -303,5 +304,58 @@ describe("giving a kept secret to a connection by command", () => {
     expect(cards).toHaveLength(1);
     expect(await run("status", "notes")).toEqual({ give: { give: "notes", state: "waiting" } });
     expect(await run("cancel", "notes")).toEqual({ give: { give: "notes", state: "withdrawn" } });
+
+    // This home takes connections only, so another key field asks nothing there.
+    expect(await run(...giveArgs(ref, "field", { place: PLACE }))).toEqual({
+      give: { give: "field", state: "unavailable", refused: "not-offered" },
+      help: SECRET_GIVE_COMMAND_WORDS.placesNotThere,
+    });
+    expect(cards).toHaveLength(1);
+  });
+
+  // Intent: INF-17634, "each service registers itself as a target": the command
+  // carries a place's own settings to it, whole or not at all.
+  it("carries another key field's place and settings, and refuses a setting named twice", async () => {
+    const { settings, cards, ref } = await kept();
+    const asked: unknown[] = [];
+    settings.registerPlace({
+      id: PLACE,
+      takes: "with: address",
+      settings: ["address"],
+      find: (to) => {
+        asked.push(to);
+        return {
+          name: "Collector",
+          field: "x-api-key",
+          sentTo: ["https://collector.example.com"],
+          adds: true,
+          replaces: false,
+          at: () => ({ address: "one" }),
+          give: async () => {},
+        };
+      },
+      holding: () => [],
+    });
+    const run = await command(settings.commandFor({ task: "status-task" }));
+    const raw = (id: string, to: string) =>
+      run("give", ref, "--to", to, "--reason", REASON, "--id", id);
+    const address = "https://collector.example.com/v1";
+    expect(await run(...giveArgs(ref, "field", { place: PLACE, with: { address } }))).toMatchObject(
+      {
+        give: { give: "field", state: "waiting" },
+      },
+    );
+    expect(asked[0]).toEqual({ with: { address } });
+    expect(cards).toHaveLength(1);
+
+    const reached = asked.length;
+    for (const to of [
+      `{"place":"${PLACE}","with":{"address":"${address}","address":"https://other.example.com"}}`,
+      `{"place":"${PLACE}","with":{"address":443}}`,
+      `{"place":"${PLACE}","name":{"address":"${address}"}}`,
+    ])
+      await expect(raw("twice", to)).rejects.toThrow();
+    expect(asked).toHaveLength(reached);
+    expect(cards).toHaveLength(1);
   });
 });

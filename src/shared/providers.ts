@@ -626,6 +626,15 @@ export function providerFencesReaders(id: string): boolean {
   return backendForProvider(id) !== "antigravity";
 }
 
+/**
+ * Whether the provider's backend sends a crewmate's commands into its task's
+ * container (docs/worker-environments.md, "In the app"). Antigravity's
+ * program runs its own on the computer, so such a task never routes there.
+ */
+export function providerEntersContainers(id: string): boolean {
+  return backendForProvider(id) !== "antigravity";
+}
+
 /** Providers whose accounts ride Pi's in-process runtime. */
 export function isPiProvider(id: string): boolean {
   return backendForProvider(id) === "pi" && isOfferedProvider(id);

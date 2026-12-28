@@ -6,6 +6,7 @@ import { HERE } from "@shared/deviceNames";
 import { type ComputerReach, type DeviceView, deviceRunsWork, reachFrom } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
 import { hostOfAddress } from "@shared/forge";
+import { hostOfSignInKey } from "@shared/forgeAccounts";
 import {
   type CommitIdentity,
   type ForgeBrowserSignIn,
@@ -17,6 +18,7 @@ import {
 import * as m from "@shared/i18n/messages.generated";
 import { checksModelsFree, type ModelCheck } from "@shared/modelCheck";
 import { catalogEntry, keepsOneAccount } from "@shared/providers";
+import { learnsCredits } from "@shared/quota";
 import type { SavedResetResult } from "@shared/savedResets";
 import {
   type ComputerSignIns,
@@ -35,7 +37,7 @@ import { oneAntigravityRow } from "../antigravity/oneAccount";
 import { ANTIGRAVITY_ON_COMPUTERS } from "../antigravity/placedContract";
 import { accountWords } from "../codex/savedResets";
 import type { ComputerSignInsSide } from "../computers/computers";
-import { FORGE_COMMIT_IDENTITY } from "../connection/cardCompatibility";
+import { FORGE_ACCOUNTS, FORGE_COMMIT_IDENTITY } from "../connection/cardCompatibility";
 import {
   DeviceOutOfReachError,
   type WorkDeviceContact,
@@ -72,6 +74,8 @@ import type { WorkDevices } from "../placed/workDevices";
 
 /** A computer that takes Keep going on credits for its own accounts (`computer-keep-going.md`). */
 const COMPUTER_KEEP_GOING = contractChange("computer-keep-going");
+/** A computer that takes it for its OpenCode Go accounts, and ends a refusal it holds on a Recheck (`opencode-go-credits.md`). */
+const OPENCODE_GO_CREDITS = contractChange("opencode-go-credits");
 /** A computer that runs an allowance reader for its own accounts (`allowance-reader.md`). */
 const ALLOWANCE_READER = contractChange("allowance-reader");
 /** A computer that keeps a custom connection's allowance reader (`custom-allowance-reader.md`). */
@@ -221,12 +225,14 @@ export class DeviceSignIns {
         customApi: speaksCustomApi(this.lastVersion(device.id)?.contract ?? ""),
         ...(this.takesCustomFromHome(device.id) ? { customFromHome: true } : {}),
         keepGoing: this.takesKeepGoing(device.id),
+        ...(this.takesLearnedCredits(device.id) ? { learnedCredits: true } : {}),
         allowanceReader: this.takesAllowanceReader(device.id),
         ...(this.takesUseOn(device.id) ? { useOn: true } : {}),
         ...(this.takesNewProjectChoices(device.id) ? { allowNewProject: true } : {}),
         ...(this.takesSavedReset(device.id) ? { savedReset: true } : {}),
         ...(this.takesAutoSavedResets(device.id) ? { autoSavedResets: true } : {}),
         accountSettings: this.takesAccountSettings(device.id),
+        ...(this.takes(device.id, FORGE_ACCOUNTS) ? { forgeAccounts: true } : {}),
         ...(this.takesModelCheck(device.id) ? { modelCheck: true } : {}),
         signIns: this.narrowed(said?.signIns ?? null),
         flows: [...this.running.values()]
@@ -456,9 +462,12 @@ export class DeviceSignIns {
   /**
    * Starts that computer's own sign-in where a project lives (GitHub's
    * device flow) there; its code to read and its end arrive as
-   * `inf:devices:sign-in`, and `cancel` stops it.
+   * `inf:devices:sign-in`, and `cancel` stops it. A host adds whichever
+   * account the captain approves; a further account's key
+   * (`@shared/forgeAccounts`) signs that one in again.
    */
-  async startForge(deviceId: string, host: string): Promise<{ signInId: string }> {
+  async startForge(deviceId: string, target: string): Promise<{ signInId: string }> {
+    const host = hostOfSignInKey(target);
     const device = this.computer(deviceId);
     const words = signInPlace({ ...device, onThisMac: device.onThisMac === true });
     const offered = this.said
@@ -471,6 +480,7 @@ export class DeviceSignIns {
       providerId: host,
       target: "forge",
       phase: "running",
+      ...(target !== host ? { signInKey: target } : {}),
       ...(offered ? { name: offered.name } : {}),
     });
     try {
@@ -482,7 +492,7 @@ export class DeviceSignIns {
         throw new Error(
           `${words.who} does not offer a sign-in there. It may need ${HERE.this}'s version of Infinitary.`,
         );
-      await this.options.work.ask(deviceId, "inf:sign-ins:forge", [{ signInId, host }]);
+      await this.options.work.ask(deviceId, "inf:sign-ins:forge", [{ signInId, host: target }]);
     } catch (error) {
       this.end(signInId, {
         kind: "ended",
@@ -691,9 +701,15 @@ export class DeviceSignIns {
     const who = this.who(deviceId);
     if (!this.options.work.inReach(deviceId))
       throw new Error(`${who} is out of reach, so nothing was sent.`);
-    if (!this.takesKeepGoing(deviceId))
+    const account = this.said
+      .get(deviceId)
+      ?.signIns?.accounts.find((entry) => entry.id === accountId);
+    if (
+      !this.takesKeepGoing(deviceId) ||
+      (account && learnsCredits(account.providerId) && !this.takesLearnedCredits(deviceId))
+    )
       throw new Error(`Update Infinitary on ${who} to keep going on credits there.`);
-    if (!this.said.get(deviceId)?.signIns?.accounts.some((account) => account.id === accountId))
+    if (!account)
       throw new Error(`${who} has no account with that id. Look in Settings → Intelligence.`);
     try {
       await this.options.work.ask(deviceId, "inf:sign-ins:keep-going", [{ accountId, on }]);
@@ -1132,6 +1148,11 @@ export class DeviceSignIns {
     return this.takes(deviceId, COMPUTER_KEEP_GOING);
   }
 
+  /** Whether that computer takes the switch for its OpenCode Go accounts (`opencode-go-credits.md`). */
+  takesLearnedCredits(deviceId: string): boolean {
+    return this.takes(deviceId, OPENCODE_GO_CREDITS);
+  }
+
   /**
    * Renames, pauses or resumes, or prefers one of that computer's own
    * accounts (docs/helper.md, "Its own sign-ins"), saved only there. Its
@@ -1178,8 +1199,10 @@ export class DeviceSignIns {
    * Has every computer in reach read its accounts' allowance now, as
    * Settings' Refresh and the first mate's refresh read this Mac's
    * (docs/quota.md). A computer without `computer-account-settings` is
-   * only asked for its sign-ins again. Resolves once each answered or
-   * could not; a refusal leaves that computer's last reading as it was.
+   * only asked for its sign-ins again. The person's own Refresh also ends
+   * the refusals held there that only their press ends; opening the page
+   * never does. Resolves once each answered or could not; a refusal leaves
+   * that computer's last reading as it was.
    */
   async readAllowance(trigger: "refresh" | "opened" = "refresh"): Promise<void> {
     await Promise.all(
@@ -1193,7 +1216,13 @@ export class DeviceSignIns {
         .map(async (device) => {
           if (this.takesAccountSettings(device.id))
             await this.options.work
-              .ask(device.id, "inf:sign-ins:read-allowance", [])
+              .ask(
+                device.id,
+                "inf:sign-ins:read-allowance",
+                trigger === "refresh" && this.takesLearnedCredits(device.id)
+                  ? [{ recheck: true }]
+                  : [],
+              )
               .catch(() => undefined);
           await this.refresh(device.id);
         }),
@@ -1212,26 +1241,43 @@ export class DeviceSignIns {
     revision: string,
   ): Promise<void> {
     this.computer(deviceId);
-    if (!listsChange(this.options.work.version(deviceId)?.changes, FORGE_COMMIT_IDENTITY))
-      throw new Error(`${this.who(deviceId)} needs an update before it can set a commit identity.`);
-    await this.options.work.ask(deviceId, "inf:sign-ins:commit-identity", [
-      host,
-      identity,
-      revision,
-    ]);
+    const who = this.who(deviceId);
+    if (!this.options.work.inReach(deviceId))
+      throw new Error(`${who} is out of reach, so nothing was sent.`);
+    if (!this.takes(deviceId, FORGE_COMMIT_IDENTITY))
+      throw new Error(`${who} needs an update before it can set a commit identity.`);
+    try {
+      await this.options.work.ask(deviceId, "inf:sign-ins:commit-identity", [
+        host,
+        identity,
+        revision,
+      ]);
+    } catch (error) {
+      throw reachable(error, who);
+    }
     await this.refresh(deviceId);
   }
 
-  /** Signs that computer out where a project lives; its sign-in there is deleted. */
-  async signOutForge(deviceId: string, host: string): Promise<{ ok: true }> {
+  /**
+   * Signs that computer out of one account where a project lives, named by
+   * its sign-in's key (`@shared/forgeAccounts`): the host's own name for its
+   * first account there. Its sign-in there is deleted.
+   */
+  async signOutForge(deviceId: string, key: string): Promise<{ ok: true }> {
     this.computer(deviceId);
-    const forges = this.said.get(deviceId)?.signIns?.forges;
-    if (forges && !forges.signIns.some((signIn) => signIn.host === host))
-      throw new Error(
-        `${this.who(deviceId)} has no sign-in to ${host}. Signed in: ${forges.signIns.map((signIn) => signIn.host).join(", ") || "none"}.`,
+    const held = this.said.get(deviceId)?.signIns?.forges?.signIns;
+    if (held && !held.some((signIn) => (signIn.key ?? signIn.host) === key)) {
+      // A further account's key means nothing to a person: its host does, and each other's login.
+      const host = hostOfSignInKey(key);
+      const named = held.map(({ host: on, login }) =>
+        login && held.filter((other) => other.host === on).length > 1 ? `${on} (${login})` : on,
       );
+      throw new Error(
+        `${this.who(deviceId)} has no sign-in to ${key === host ? host : `that account on ${host}`}. Signed in: ${named.join(", ") || "none"}.`,
+      );
+    }
     try {
-      await this.options.work.ask(deviceId, "inf:sign-ins:forge-out", [{ host }]);
+      await this.options.work.ask(deviceId, "inf:sign-ins:forge-out", [{ host: key }]);
     } catch (error) {
       throw reachable(error, this.who(deviceId));
     }

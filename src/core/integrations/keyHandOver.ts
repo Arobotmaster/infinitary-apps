@@ -1,4 +1,10 @@
-import { type IntegrationKind, integrationMcpAddSchema } from "@shared/integrations";
+import {
+  INTEGRATION_KIND_NAMES,
+  type IntegrationKind,
+  integrationIdSchema,
+  integrationMcpAddSchema,
+} from "@shared/integrations";
+import type { KeyPlace, KeyPlaceRefused, KeyPlaceTarget } from "../secrets/keyPlaces";
 import type {
   IntegrationBinding,
   IntegrationCaller,
@@ -125,6 +131,65 @@ export class KeyHandOver {
       await row?.binding.check(id);
     }
     this.host.changed();
+  }
+
+  /** Each binding's own key field, as Secrets registers it. */
+  places(): KeyPlace[] {
+    return this.options.bindings.flatMap((binding): KeyPlace[] => {
+      const field = binding.keyField;
+      if (!field) return [];
+      return [
+        {
+          ...field,
+          reads: ["name"],
+          find: (to, caller) => this.fieldOf(binding, to, caller),
+          holding: (refs) => {
+            const rows = this.host.rows().filter((row) => row.binding === binding);
+            return field.holding(refs).map((id) => {
+              const row = rows.find((entry) => entry.connection.id === id);
+              return row ? this.names.rowName(row) : INTEGRATION_KIND_NAMES[binding.kind];
+            });
+          },
+        },
+      ];
+    });
+  }
+
+  private async fieldOf(
+    binding: IntegrationBinding,
+    { name, with: settings = {} }: Pick<Parameters<KeyPlace["find"]>[0], "name" | "with">,
+    caller: IntegrationCaller,
+  ): Promise<KeyPlaceTarget | KeyPlaceRefused> {
+    const row = name === undefined ? undefined : this.host.find(name, this.host.rows(), caller);
+    if (row && (!("binding" in row) || row.binding !== binding || this.useOn.refused(caller, row)))
+      return {
+        // i18n-exempt: served to the asking agent, which reads English
+        refused: `there is no ${INTEGRATION_KIND_NAMES[binding.kind]} connection of that name for this work`,
+      };
+    const target = await binding.keyField?.target(row?.connection.id, settings);
+    // i18n-exempt: served to the asking agent, which reads English
+    if (!target) return { refused: "it takes no key now" };
+    if ("refused" in target) return target;
+    return {
+      ...target,
+      ...(row ? { name: this.names.rowName(row) } : {}),
+      give: async (key) => {
+        // Held from before the service is asked, so an addition that overlaps
+        // this one cannot take the id.
+        const by = Symbol(binding.kind);
+        try {
+          await target.give(key, (candidate) => {
+            if (this.names.holder(candidate) || !integrationIdSchema.safeParse(candidate).success)
+              return false;
+            this.names.claim(candidate, binding.kind, by);
+            return true;
+          });
+        } finally {
+          this.names.release(by);
+        }
+        this.host.changed();
+      },
+    };
   }
 
   private adding(name: string, runs: string): KeyTarget | KeyTargetRefused {

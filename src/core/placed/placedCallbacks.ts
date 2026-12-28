@@ -2,7 +2,6 @@ import { mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path";
 import { HERE } from "@shared/deviceNames";
 import type { InvokeRequest, WorkInvokeChannel } from "@shared/ipc";
-import { withAppToolWords } from "../axi/appToolWords";
 import { type FilePiece, writePiece } from "../files/pieces";
 import { isIntegrationAnswer } from "../integrations";
 import { cardMutationText } from "../orchestrator/cardMutationText";
@@ -46,18 +45,7 @@ export type CallingTask = {
   live(): Promise<PlacedSession>;
 };
 
-/** Its refusals speak in the words the task's conversation names the app's tools in. */
-export function answerCall(
-  reach: CallbackReach,
-  placed: CallingTask,
-  channel: WorkInvokeChannel,
-  request: Record<string, unknown>,
-): Promise<unknown> {
-  const words = reach.host()?.appToolWordsOf?.(placed.task) ?? "tools";
-  return withAppToolWords(words, () => answerInWords(reach, placed, channel, request));
-}
-
-async function answerInWords(
+export async function answerCall(
   reach: CallbackReach,
   placed: CallingTask,
   channel: WorkInvokeChannel,
@@ -199,6 +187,14 @@ async function answerInWords(
       callbacks?.onImageUsage?.({ accountId, model, usage });
       return { ok: true };
     }
+    // The switch as it stands; a session served no video tool here hears it off.
+    case "inf:work:video-choice":
+      return callbacks?.videoChoice?.() ?? { grok: false, model: "full" };
+    case "inf:work:video-usage": {
+      const { accountId, model, usage } = request as InvokeRequest<"inf:work:video-usage">[0];
+      callbacks?.onVideoUsage?.({ accountId, model, usage });
+      return { ok: true };
+    }
     case "inf:work:check-change": {
       if (!reach.takesCheckDeclarations(placed.deviceId))
         return {
@@ -223,6 +219,7 @@ async function answerInWords(
         input.input,
         undefined,
         input.reason,
+        input.replaces,
       );
     }
     case "inf:work:ask-integrations-ahead": {
@@ -268,10 +265,15 @@ async function answerInWords(
 }
 
 /** A report a turn gave before this Mac restarted, given to the turn this Mac follows now. */
-export async function replayReport(session: PlacedSession, line: CallLine): Promise<void> {
+export async function replayReport(
+  session: PlacedSession,
+  line: CallLine,
+  task: string,
+  host: Pick<PlacedHost, "reportReplayed"> | undefined,
+): Promise<void> {
   if (!line.report) return;
   session.followReport();
-  const { text, summary, declared } = line.report;
+  const { text, summary, declared, heard } = line.report;
   try {
     await session.callbacks?.onReport?.(
       text,
@@ -280,7 +282,10 @@ export async function replayReport(session: PlacedSession, line: CallLine): Prom
     );
   } catch {
     // Refused again now: it was refused or answered then, and the crewmate read that.
+    return;
   }
+  // Taken again, the report read the verdict known now, which may be one written after it.
+  host?.reportReplayed?.(task, heard ?? undefined);
 }
 
 /**

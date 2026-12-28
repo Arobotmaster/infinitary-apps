@@ -119,6 +119,13 @@ export type MergeReview = {
    * at `headSha`, on github.com only; absent when it carried none.
    */
   authorRecord?: AuthorCarefulRecord;
+  /**
+   * The author's own Infinitary story its description held when it was read,
+   * on someone else's pull request only (docs/forge.md, "Someone else's own
+   * story"): the kept file that holds it (`TheirStories`) and the version it
+   * is about. For the card alone; no model is told its words.
+   */
+  authorStory?: { file: string; head: string };
   method: MergeReviewMethod;
   title: string;
   absentChecks?: AbsentChecksDeclaration;

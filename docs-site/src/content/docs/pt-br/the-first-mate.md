@@ -95,6 +95,8 @@ Um cartão que você pede pelo título vem para a frente onde quer que esteja, m
 Você não precisa dizer o título exato: diga o cartão com suas próprias palavras, pela tarefa, pela chave da tarefa ou por onde ele está.
 Se as suas palavras servirem para mais de um cartão, ele pergunta qual você quer, e se nenhum servir, ele avisa e diz o mais próximo.
 Em uma chamada pelo computador, peça para ver os cartões em lista ou em pilha, ou para ver a conversa. Se as visualizações estiverem lado a lado, o foco do teclado vai para a coluna que você pedir.
+Em uma chamada pelo computador, peça também para ver uma parte do cartão à sua frente, como um título, uma seção recolhida, uma pergunta ou uma figura: essa parte vai para o topo do cartão e se abre se estava recolhida.
+Diga também palavras dessa parte, e seu imediato as destaca. Ele só move o cartão quando você pede para ver algo, e pergunta qual parte você quer quando duas servem.
 Isso funciona com todo modelo de voz ao vivo, menos o GPT-Live, que só conversa.
 
 Primeiro escolha um modelo de voz ao vivo em Ajustes → **Inteligência** → **Voz ao vivo**.
@@ -118,6 +120,9 @@ Abaixo da voz que você escolheu, **Como soa** define como as ligações soam:
 - **Voz**: uma das vozes próprias desse modelo. A primeira é a que as ligações usavam antes.
 - **Ritmo**: Mais lento, Padrão ou Mais rápido.
 - **Espera antes de responder**: Padrão, ou Mais longa se você faz pausas no meio de um pensamento.
+
+**Ouvir**, ao lado de **Voz**, toca alguns segundos dessa voz no ritmo que você escolheu.
+A primeira vez de cada voz e ritmo usa alguns segundos de uma ligação; a amostra fica guardada no computador onde o seu imediato vive, então ouvir de novo não custa nada.
 
 No Padrão, as ligações soam como sempre soaram.
 Uma voz que não tem um ajuste para a sua velocidade recebe nas instruções o pedido de manter o ritmo, e uma voz sem ajuste para quanto tempo espera avisa isso abaixo da sua linha.

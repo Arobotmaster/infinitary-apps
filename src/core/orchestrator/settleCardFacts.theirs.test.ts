@@ -145,4 +145,19 @@ describe("someone else's pull request on a merge card", () => {
       request: "pull",
     });
   });
+
+  // Part 2 of the same plan: their own story is on a card that merges their pull request, and no other.
+  it("draws the author's own story only on a card that merges it", () => {
+    const story = { file: `t1-${"a".repeat(32)}.json`, head: EARLIER };
+    const { facts } = setup({ checkTarget: target({ authorStory: story }) });
+    const merge = [
+      { id: "merge", label: "Merge", effect: { kind: "merge" as const, after: "close" as const } },
+    ];
+    expect(facts.theirStory({ taskId: "t1", actions: merge })).toEqual({
+      handle: "octo-crew",
+      file: story.file,
+      earlier: true,
+    });
+    expect(facts.theirStory({ taskId: "t1", actions: [] })).toBeUndefined();
+  });
 });

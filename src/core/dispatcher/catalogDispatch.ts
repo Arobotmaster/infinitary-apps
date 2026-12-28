@@ -12,6 +12,7 @@ import { ambientMusicTrailValue } from "@shared/ambientActions";
 import type { PastCard } from "@shared/cards";
 import { projectCostChange } from "@shared/costLimit";
 import { CREATE_PANEL_SLOT_ID } from "@shared/createPanelSlot";
+import { hostOfSignInKey } from "@shared/forgeAccounts";
 import { englishOf, said } from "@shared/i18n/said";
 import {
   type CoreInvokeChannel,
@@ -636,7 +637,11 @@ export function createCatalogDispatch({
         trail(name, integrationSignInValue(channel, args), actor);
       } else if (name === "forge-sign-out") {
         // Names the host, and the computer when it was not this Mac's sign-in.
-        trail(name, { host: args[0], ...(whereThere ? { where: whereThere } : {}) }, actor);
+        trail(
+          name,
+          { host: hostOfSignInKey(String(args[0])), ...(whereThere ? { where: whereThere } : {}) },
+          actor,
+        );
       } else if (name === "private-site-allow") {
         trail(name, { site: addedPrivateSite(before.get(name), after) }, actor);
       } else if (name === "direction") {

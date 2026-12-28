@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CARD_SECTION_KINDS, SECTION_NAME_CHARS } from "./cardSectionName";
 import { shellBrowserSchema } from "./cards";
 import * as m from "./i18n/messages.generated";
 import { GROK_PROVIDER_ID } from "./providers";
@@ -127,6 +128,21 @@ export function liveVoiceMoves(pick: LiveVoicePick): LiveVoiceMoves {
 }
 
 /**
+ * Why Google's list of voices could not be read with the kept key, while no
+ * list read earlier is held (`src/shared/contract-changes/live-voice-gemini-list.md`):
+ * - `list-region`: Google does not offer Gemini on the network the first mate's computer uses;
+ * - `list-limited`: the key's request limit is reached;
+ * - `list-unreachable`: Google could not be reached, or did not answer in time;
+ * - `list-failed`: any other failure.
+ */
+export const LIVE_VOICE_LIST_LOCKS = [
+  "list-region",
+  "list-limited",
+  "list-unreachable",
+  "list-failed",
+] as const;
+
+/**
  * Why a source offers no voice, read only from typed facts the first mate's
  * computer holds about its sign-ins and keys:
  * - `no-account`: nothing signed in for it;
@@ -141,7 +157,8 @@ export function liveVoiceMoves(pick: LiveVoicePick): LiveVoiceMoves {
  * - `region`: an AWS region Nova Sonic is not served from;
  * - `custom-address`: an organization's own Bedrock address, or a connection
  *   to OpenAI at an address other than `https://api.openai.com/v1`;
- * - `key-command`: an OpenAI connection whose key comes from a command.
+ * - `key-command`: an OpenAI connection whose key comes from a command;
+ * - `LIVE_VOICE_LIST_LOCKS`: Google's list could not be read with the kept key.
  */
 export const LIVE_VOICE_LOCKS = [
   "no-account",
@@ -156,9 +173,14 @@ export const LIVE_VOICE_LOCKS = [
   "region",
   "custom-address",
   "key-command",
+  ...LIVE_VOICE_LIST_LOCKS,
 ] as const;
 export const liveVoiceLockSchema = z.enum(LIVE_VOICE_LOCKS);
 export type LiveVoiceLock = z.infer<typeof liveVoiceLockSchema>;
+
+/** Whether a source is locked only because its provider's list could not be read, its key kept all the same. */
+export const liveVoiceListUnread = (reason: LiveVoiceLock): boolean =>
+  (LIVE_VOICE_LIST_LOCKS as readonly LiveVoiceLock[]).includes(reason);
 
 /** One voice a source offers, or would offer once unlocked. */
 export const liveVoiceCatalogVoiceSchema = z.strictObject({
@@ -290,6 +312,12 @@ export const liveVoiceStyleViewSchema = z.strictObject({
       pace: z.enum(["field", "words"]),
       wait: z.boolean(),
       refused: z.array(z.enum(LIVE_VOICE_STYLE_SETTINGS)).optional(),
+      /**
+       * The first mate's computer answers Hear it. A home from before it sends
+       * none, and a view then shows no Hear it
+       * (`src/shared/contract-changes/live-voice-sample.md`).
+       */
+      sample: z.literal(true).optional(),
     })
     .optional(),
 });
@@ -316,6 +344,19 @@ export const liveVoiceViewSchema = z.strictObject({
    * `models` (`src/shared/contract-changes/live-voice-catalog.md`).
    */
   sources: z.array(liveVoiceCatalogSchema).optional(),
+  /**
+   * The live voices Google's list held for the kept key, by Google's own
+   * names, when Live voice leaves out every one, beside every Gemini voice it
+   * supports for calls. Absent when the list held none, offered one or was
+   * never read, and from a home from before it
+   * (`src/shared/contract-changes/live-voice-gemini-list.md`).
+   */
+  geminiLeftOut: z
+    .strictObject({
+      names: z.array(z.string().min(1).max(200)).min(1),
+      supported: z.array(z.string().min(1).max(200)).min(1),
+    })
+    .optional(),
   /**
    * How it sounds. A home from before it sends none, and a view then shows
    * no How it sounds (`src/shared/contract-changes/live-voice-style.md`).
@@ -520,13 +561,34 @@ export const callTurnSchema = z.strictObject({
 });
 export type CallTurn = z.infer<typeof callTurnSchema>;
 
+/** The longest phrase a call's voice may ask to light in a section, in characters. */
+export const SECTION_WORDS_CHARS = 300;
+
+/**
+ * A section of a card as a call names it to the window
+ * (docs/live-voice/sections.md): the card and the version the voice read it
+ * on, and the section as `cardSections` names it, so the window moves only
+ * while it still shows that version with that section.
+ */
+export const callSectionSchema = z.strictObject({
+  cardId: z.string().min(1).max(128),
+  /** As `cardVersionOf` writes it; absent for a card with no version. */
+  version: z.string().max(400).optional(),
+  kind: z.enum(CARD_SECTION_KINDS),
+  name: z.string().min(1).max(SECTION_NAME_CHARS),
+  nth: z.number().int().positive(),
+  of: z.number().int().positive(),
+});
+export type CallSection = z.infer<typeof callSectionSchema>;
+
 /**
  * A move the voice made on the card stack, which the window runs as its
  * command and answers on `inf:call:moved` (docs/live-voice.md, "Moving
  * through the cards"). For Go to a card, `cardId` is the card to bring
  * forward, sent only to a window or phone whose connection lists
  * `call-voice-card-ids`, and `card` its exact title, which an older one
- * matches by its title words. Only a window whose connection lists
+ * matches by its title words. For Show a section, `section` names it and
+ * `words` a phrase to light inside it. Only a window whose connection lists
  * `call-voice-moves` hears a move.
  */
 export const callMoveSchema = z.strictObject({
@@ -537,6 +599,8 @@ export const callMoveSchema = z.strictObject({
   value: voiceViewSchema.optional(),
   card: z.string().max(200).optional(),
   cardId: z.string().min(1).max(128).optional(),
+  section: callSectionSchema.optional(),
+  words: z.string().min(1).max(SECTION_WORDS_CHARS).optional(),
 });
 
 /**
@@ -624,6 +688,8 @@ export const callMovedSchema = z.discriminatedUnion("ran", [
     from: z.enum(VOICE_MOVE_PLACES).optional(),
     view: voiceViewSchema.optional(),
     column: voiceViewSchema.optional(),
+    /** Whether the phrase a section was shown with was lit in it, or was not found there. */
+    words: z.enum(["lit", "missing"]).optional(),
   }),
   z.strictObject({ ran: z.literal(false), refusal: z.string().min(1).max(300) }),
 ]);

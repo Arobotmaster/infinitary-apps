@@ -9,12 +9,13 @@
  * ATTEMPT. Plain Node type stripping, no install.
  */
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
-import { GENERATED_CONTRACT, phoneDecision } from "./affected-phone.ts";
+import { phoneDecision } from "./affected-phone.ts";
+import { HOST_MODULES } from "./phone-card-modules.ts";
 import { dealtPhoneJobs, wholeDeal } from "./phone-release-passed.ts";
 
 export type Run = {
@@ -105,13 +106,16 @@ export function chooseDay(source: string, last: Checked | undefined, released: C
 
 const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
 
+// A commit holds no generated phone file (docs/testing/phone-files.md), so the sources they are written from count.
+const PHONE_SOURCE_FOLDERS = ["src/shared/i18n/", ".claude/skills/infinitary-design/tokens/"];
+const CARD_MODULES = JSON.parse(readFileSync(new URL(`../${HOST_MODULES}`, import.meta.url), "utf8")) as { [host: string]: string[] };
+const PHONE_SOURCE_FILES = new Set(["docs/contract.json", ...Object.values(CARD_MODULES).flat()]);
+
 /** The phone inputs that differ between two versions. An edit to comments alone counts here, unlike on a branch. */
 export function phoneInputs(from: string, to: string): string[] {
   const paths = git(["diff", "--name-only", "--no-renames", "-z", from, to]).split("\0").filter(Boolean);
-  let contract: string | undefined;
-  // The workflows' clone holds no old file contents, so this fetches two. Unread, the contract counts as changed.
-  if (paths.includes(GENERATED_CONTRACT)) try { contract = git(["diff", "-U0", "--no-renames", from, to, "--", GENERATED_CONTRACT]); } catch { /* Counted. */ }
-  return phoneDecision(paths, contract).reasons;
+  const inputs = new Set(phoneDecision(paths).reasons);
+  return paths.filter((path) => inputs.has(path) || PHONE_SOURCE_FILES.has(path) || PHONE_SOURCE_FOLDERS.some((folder) => path.startsWith(folder)));
 }
 
 /** Each change merged after `from`, up to `to`, newest first. */

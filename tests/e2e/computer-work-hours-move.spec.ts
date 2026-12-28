@@ -17,7 +17,7 @@ import { seedAccountAuth, seedAccountRegistry, seedAccountStore } from "./accoun
 import { waitForFirstmateIdle } from "./crew";
 import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
 import { type HelperRun, startHelper } from "./helperRun";
-import { type LaunchedApp, launchApp } from "./launch";
+import { type LaunchedApp, launchApp, SHORT_TICK } from "./launch";
 import { MOCK_PROVIDER_ID, mockModelsJson } from "./mockModels";
 import {
   computerReading,
@@ -123,7 +123,7 @@ async function homeAndNightBox() {
     userDataDir,
     withMockProvider: true,
     modelsJson: grokModels,
-    env: { INFINITARY_QUOTA_FIXTURE_DIR: quota },
+    env: { ...SHORT_TICK, INFINITARY_QUOTA_FIXTURE_DIR: quota },
   });
   apps.push(app);
   const { page } = app;

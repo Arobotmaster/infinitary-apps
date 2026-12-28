@@ -556,7 +556,7 @@ import Testing
         let use = try #require(secrets.use(card: card))
         let choice = secrets.choice("allow-give:4d1c", for: use)
         #expect(choice == .allowGive)
-        #expect(choice.question(use) == "Allow the connection shown in Infinitary to keep this secret and use it at every start.")
+        #expect(choice.question(use) == "Allow the connection or service shown in Infinitary to keep this secret and use it with no further question.")
         #expect(choice.notice(computer: "Mac mini") == nil)
         #expect(try await secrets.decide(choice, use, card: card, pass: "allow-give:4d1c", answers: []) == .accepted)
         let sent = try #require(home.decided.last)

@@ -31,13 +31,9 @@ test.afterEach(async () => {
   standIn = undefined;
 });
 
-/** The `session.update` each session of a call opened with, newest last. */
+/** The setup each session of a call opened with, newest last. */
 const setups = () =>
-  (standIn?.received ?? [])
-    .filter((message) => message.type === "session.update")
-    .map(
-      (message) => message.session as { voice?: string; audio?: { output?: { speed?: number } } },
-    );
+  (standIn?.setups ?? []) as { voice?: string; audio?: { output?: { speed?: number } } }[];
 
 test("How it sounds sets Grok Voice's speaker and pace, reaching a call under way and falling back to Standard when refused", async () => {
   standIn = new VoiceStandIn();

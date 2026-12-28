@@ -16,7 +16,7 @@ import {
 } from "../secrets/asks";
 import type { SecretBringCommand } from "../secrets/bring";
 import type { TaskPageKeys } from "../secrets/bringSource";
-import { SECRET_BRING_WORDS } from "../secrets/commandWords";
+import { SECRET_BRING_WORDS, SECRET_GIVE_COMMAND_WORDS } from "../secrets/commandWords";
 import { canonical } from "../secrets/custody";
 import {
   type SecretGiveAnswer,
@@ -213,8 +213,8 @@ export class SecretUsesThere implements SecretsCommand {
       : undefined;
   }
 
-  /** The home hands kept secrets to its connections for a task here, or does not (`secret-gives-elsewhere.md`). */
-  offerGives(home: SecretAsksHome | undefined): void {
+  /** The home hands kept secrets to its connections for a task here, or does not (`secret-gives-elsewhere.md`); `takesPlaces`: to its other key fields too (`secret-give-places.md`). */
+  offerGives(home: SecretAsksHome | undefined, takesPlaces = false): void {
     if (!home) {
       this.give = undefined;
       this.giveStatus = undefined;
@@ -225,6 +225,13 @@ export class SecretUsesThere implements SecretsCommand {
     this.give = async (input) => {
       const copied = structuredClone(input);
       if (!validSecretGive(copied)) throw new Error("Invalid give request.");
+      if ("place" in copied.to && !takesPlaces)
+        return {
+          give: copied.id,
+          state: "unavailable",
+          refused: "not-offered",
+          help: SECRET_GIVE_COMMAND_WORDS.placesNotThere,
+        };
       const answer = await home({ op: "give", ...copied });
       if (!("give" in answer)) throw other();
       return answer.give as SecretGiveAnswer;

@@ -346,7 +346,8 @@ import PhoneTestIdentity
         func allowed() async -> Bool { true }
         func start(hear: @escaping @MainActor ([Float]) -> Void, lost: @escaping @MainActor () -> Void,
                    played: @escaping @MainActor (PhoneCallOutput) -> Void) async throws { self.hear = hear }
-        func play(_ pcm: Data) {}
+        func play(_ pcm: Data, reply: String?) {}
+        func played(_ reply: String) -> PhoneCallPlayed? { nil }
         func cut() {}
         func stop() { hear = nil }
         var speaking: Bool { false }

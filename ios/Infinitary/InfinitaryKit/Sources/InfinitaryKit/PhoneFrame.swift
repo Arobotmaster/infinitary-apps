@@ -31,6 +31,12 @@ struct PhoneFrame: Sendable {
 
     var frame: [String: Any] { object }
 
+    var pushChannel: String? { object["t"] as? String == "push" ? object["channel"] as? String ?? "" : nil }
+    /// The card whose thread this push brings.
+    var threadCard: String? {
+        pushChannel == "inf:cards:thread" ? (object["payload"] as? [String: Any])?["cardId"] as? String : nil
+    }
+
     /// Parses `text` and decodes the payload its channel names; `reads` maps each read the session is waiting for to
     /// its channel, as the session's own `pending` held it when the frame arrived.
     /// `home` is the Mac's name, for the lines in its own words (`PhoneWords.line`).

@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { GOOGLE_DATA_KEPT } from "@shared/integrations";
 import { fencedAnswer, GOOGLE_DATA_FENCE } from "@shared/outsideData";
 import { expect, it, vi } from "vitest";
+import { outsidePlaces } from "../../../tests/helpers/outsidePlaces";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { appPathsFor, crewmateSessionsDir, crewmateTempDir } from "../paths";
 import { openInMemoryDatabase } from "../storage/db";
@@ -149,6 +150,7 @@ class Walk {
       reads: this.reads,
       task: (id) => (id === TASK ? this.record : undefined),
       tasks: () => [this.record],
+      openTasks: () => (this.closed ? [] : [TASK]),
       tasksWithLeftCopies: () => (this.leftOn().length > 0 ? [TASK] : []),
       kept: () => [{ label: GOOGLE_DATA_FENCE, ...GOOGLE_DATA_KEPT }],
       legacy: () => [],
@@ -171,8 +173,7 @@ class Walk {
         if (computer === this.on) await replace(this.sessions());
         return there > 0 ? "changed" : "unchanged";
       },
-      runs: { rewrite: () => 0 },
-      inbox: { rewrite: () => 0 },
+      places: outsidePlaces(),
       now: () => this.now,
       log: () => {},
     });
@@ -203,7 +204,7 @@ class Walk {
     mkdirSync(this.handover(this.on), { recursive: true });
     writeFileSync(join(this.handover(this.on), `${name}.pdf`), "made-up bytes");
     const { reads } = this;
-    reads.note(TASK, at);
+    reads.note(TASK, at, GOOGLE_DATA_FENCE);
     reads.saved(TASK, `${name}.pdf`, GOOGLE_DATA_FENCE, at);
   }
 

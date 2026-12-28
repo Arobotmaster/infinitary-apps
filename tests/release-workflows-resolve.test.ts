@@ -250,7 +250,9 @@ describe("signed release workflow", () => {
     // Notarizing, stapling and validating the ticket are the workflow's own
     // scripts/notarize.ts's (tests/installer-notarize.test.ts).
     expect(workflow).toContain("node .release-tooling/scripts/notarize.ts ");
-    expect(workflow).toContain("gh release download");
+    // Every published copy is downloaded again and checked by the workflow's
+    // own scripts/fetch-back-copies.sh (tests/release-workflows-fetch-back.test.ts).
+    expect(workflow).toContain("run: .release-tooling/scripts/fetch-back-copies.sh $PLACES");
     expect(workflow).toContain("shasum -a 256 -c");
   });
 

@@ -304,12 +304,14 @@ export function homeCopyKeeper(
   paths: WorkspacePaths,
   knownHosts: () => readonly KnownForgeHost[],
   workingBranch?: (repoDir: string, taskId?: string) => string | null | undefined,
+  ownClone?: (taskId: string) => boolean,
 ): WorkspaceService {
   return copyKeeper(paths, {
     knownHosts,
     pool: {},
     fetchTimeoutMs: REMOTE_TIMEOUT_MS,
     ...(workingBranch ? { workingBranch } : {}),
+    ...(ownClone ? { ownClone } : {}),
   });
 }
 

@@ -1,20 +1,33 @@
-import { SECRET_USE_CARD } from "@shared/secrets";
-import type { KeyHandOver, KeyTarget } from "../integrations/keyHandOver";
+import { SECRET_USE_CARD, type SecretConsumer } from "@shared/secrets";
+import type { KeyHandOver } from "../integrations/keyHandOver";
 import { secretAllowsWhere } from "./approvalCard";
 import type { AppServicesHost, HiddenEntryInput } from "./appServices";
-import { type GiveFacts, NothingChanged, type PreparedBroker, type SecretBroker } from "./brokers";
+import {
+  type BrokerInput,
+  type GiveFacts,
+  NothingChanged,
+  type PreparedBroker,
+  type SecretBroker,
+} from "./brokers";
 import { SECRET_GIVE_COMMAND_WORDS as WORDS } from "./commandWords";
 import { canonical, sha256 } from "./custody";
+import {
+  type KeyPlaceNamed,
+  KeyPlaces,
+  type KeyPlaceTarget,
+  placeStands,
+  validKeyPlaceNamed,
+} from "./keyPlaces";
 import { giveIntent, intentGive, type UseRequesters } from "./requesters";
 import { type EndedUseReceipt, mayHoldKey, type UseReceipt } from "./requests";
 import type { SecretSource } from "./vault";
 
 /**
  * Handing a kept secret to a connection (docs/secrets.md, "Handing a kept
- * secret to a connection"): an agent names a kept secret, a connection that
- * runs a program and the variable the program reads it from, and never a
- * value. Infinitary raises its own card, and one Allow copies the secret into
- * a hidden entry of the connection's own.
+ * secret to a connection"): an agent names a kept secret and where it goes, a
+ * connection's program and the variable it reads or a key field
+ * (`KeyPlace`), and never a value. Infinitary raises its own card, and one
+ * Allow copies the secret into a hidden entry of that place's own.
  */
 export type SecretGiveRequest = {
   /** The asker's own id: asking again with it answers how the first ask stands. */
@@ -22,9 +35,11 @@ export type SecretGiveRequest = {
   reason: string;
   /** The kept secret's reference. */
   secret: string;
-  /** `runs`, the program and its arguments, adds the connection with the same press. */
-  to: { connection: string; variable: string; runs?: string };
+  to: ProgramNamed | KeyPlaceNamed;
 };
+
+/** A program connection's variable; `runs`, the program and its arguments, adds the connection with the same press. */
+type ProgramNamed = { connection: string; variable: string; runs?: string };
 
 export type SecretGiveRefusal =
   | "secret"
@@ -34,6 +49,7 @@ export type SecretGiveRefusal =
   | "policy"
   | "name"
   | "runs"
+  | "place"
   | "never"
   | "id"
   | "cannot-confirm"
@@ -46,6 +62,8 @@ export type SecretGiveEnded = {
   state: "given" | "not-given" | "failed" | "changed" | "withdrawn" | "unknown";
   /** The secret's reference, and the connection and variable it was for; absent when a restart ended it. */
   secret?: string;
+  /** The place's id, for a give to a key field: `connection` and `variable` are then its name and the field's. */
+  place?: string;
   connection?: string;
   variable?: string;
 };
@@ -71,6 +89,8 @@ export type SecretGiveCommand = {
 };
 
 const BROKER = "secret-give";
+/** The one credential a key field's give opens, as its facts name it. */
+const KEY = "key";
 const REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 export function validSecretGive(input: SecretGiveRequest): boolean {
@@ -80,7 +100,9 @@ export function validSecretGive(input: SecretGiveRequest): boolean {
   if (typeof id !== "string" || !REFERENCE.test(id)) return false;
   if (typeof reason !== "string" || !reason.trim()) return false;
   if (typeof secret !== "string" || !REFERENCE.test(secret)) return false;
-  if (!to || typeof to !== "object" || !only(to, ["connection", "variable", "runs"])) return false;
+  if (!to || typeof to !== "object") return false;
+  if ("place" in to) return validKeyPlaceNamed(to);
+  if (!only(to, ["connection", "variable", "runs"])) return false;
   return filled(to.connection) && filled(to.variable) && (to.runs === undefined || filled(to.runs));
 }
 
@@ -91,11 +113,34 @@ const filled = (value: unknown) => typeof value === "string" && value.trim().len
 /** The prepared input: closed strings, so the use's digest binds each. */
 type Input = {
   secret: string;
-  connection: string;
-  variable: string;
-  runs: string | null;
   task: string | null;
+  to:
+    | { connection: string; variable: string; runs: string | null }
+    | { place: string; name: string | null; field: string | null; with: Record<string, string> };
 };
+
+/** Where a give goes, as its card shows it and its press reaches it: a program's variable or a key field. */
+type Target = {
+  facts: GiveFacts;
+  /** What gets the key, by name, and what the key is there. */
+  named: { place?: string; connection: string; variable: string };
+  /** The address or program shown as the use's destination. */
+  destination: string;
+  /** What the use's digest binds beside the facts. */
+  bound: BrokerInput;
+  stands(): boolean;
+  give(value: Buffer, keep: Keep): Promise<void>;
+  /** Whether what was saved names this copy. */
+  holds(copy: string): boolean;
+  /** The copy was replaced while the give ran: what uses it takes the new value. */
+  replaced(copy: string): void;
+};
+
+type Keep = (copy: {
+  label: string;
+  forProgram?: true;
+  consumer?: SecretConsumer;
+}) => Promise<string | undefined>;
 
 type Kept = {
   request: string;
@@ -126,8 +171,9 @@ type Owner = NonNullable<Awaited<ReturnType<AppServicesHost["ready"]>>>;
 /**
  * Gives for Settings' controller (`SecretsSettings`): each is a brokered use
  * whose adapter hands the opened secret to the integrations side
- * (`KeyHandOver`), so custody, the card, the confirmation and the history are
- * those of every other use. A waiting give ends at a restart, as uses do.
+ * (`KeyHandOver`) or to a registered place (`KeyPlaces`), so custody, the
+ * card, the confirmation and the history are those of every other use. A
+ * waiting give ends at a restart, as uses do.
  */
 export class SecretGives {
   private readonly gives = new Map<string, Kept>();
@@ -138,13 +184,17 @@ export class SecretGives {
         connections?: () => GiveConnections | undefined;
         listening?: (connection: string) => string[];
         gave?: (task: string | null, ended: SecretGiveEnded) => void;
-        notGiven?: (secret: string, connection: string) => void;
+        notGiven?: (secret: string, connection: string, place?: string) => void;
         taskOpen?: (task: string) => boolean;
       };
       keepHidden: (input: HiddenEntryInput) => Promise<string | undefined>;
+      forgetHidden: (ref: string) => Promise<boolean>;
       requesters: UseRequesters;
     },
   ) {}
+
+  /** The other places that take a key; each service registers its own (`KeyPlace`). */
+  readonly places = new KeyPlaces();
 
   private get connections(): GiveConnections | undefined {
     return this.host.options.connections?.();
@@ -156,74 +206,153 @@ export class SecretGives {
       id: BROKER,
       handsOver: true,
       prepare: async (input) => {
-        const connections = this.connections;
         const asked = input as Input;
-        const target = connections?.target(placeOf(asked), callerOf(asked.task));
-        if (!connections || !target || "refused" in target) return undefined;
-        return this.prepared(connections, target, asked);
+        const target = await this.target(asked);
+        return "refused" in target ? undefined : this.prepared(target, asked.secret);
       },
     };
   }
 
-  private prepared(
-    connections: GiveConnections,
-    target: KeyTarget,
-    { secret, variable }: Input,
-  ): PreparedBroker {
+  /** Where a give points, for its asker, or why no key can go there. */
+  private async target({
+    to,
+    task,
+  }: Input): Promise<Target | { refused: SecretGiveRefusal; help?: string }> {
+    const caller = callerOf(task);
+    if (!("place" in to)) return this.programTarget(to, caller);
+    const { place, name, field, with: settings } = to;
+    const found = await this.places.find(
+      {
+        place,
+        ...(name === null ? {} : { name }),
+        ...(field === null ? {} : { field }),
+        ...(Object.keys(settings).length === 0 ? {} : { with: settings }),
+      },
+      caller,
+    );
+    return "refused" in found
+      ? { refused: "place", help: found.refused }
+      : this.placeTarget(place, found);
+  }
+
+  private programTarget(
+    { connection, variable, runs }: Exclude<Input["to"], { place: string }>,
+    caller: ReturnType<typeof callerOf>,
+  ): Target | { refused: SecretGiveRefusal } {
+    const connections = this.connections;
+    if (!connections) return { refused: "not-offered" };
+    if (!mayHoldKey(variable)) return { refused: "variable" };
+    const target = connections.target({ connection, ...(runs === null ? {} : { runs }) }, caller);
+    if ("refused" in target) return target;
     const listens = () =>
       "ref" in target.at ? (this.host.options.listening?.(target.at.ref) ?? []) : [];
     const events = listens();
-    const give: GiveFacts = {
-      connection: target.name,
-      program: target.program,
-      variable,
-      adds: "runs" in target.at,
-      replaces: target.keyed.includes(variable),
-      keeps: { ...target.keeps, events },
+    return {
+      facts: {
+        connection: target.name,
+        program: target.program,
+        variable,
+        adds: "runs" in target.at,
+        replaces: target.keyed.includes(variable),
+        keeps: { ...target.keeps, events },
+      },
+      named: { connection: target.name, variable },
+      destination: target.program,
+      bound: { ...target, at: { ...target.at }, variable },
+      stands: () => connections.stands(target) && listens().every((rule) => events.includes(rule)),
+      give: (_value, keep) =>
+        connections.give(target, { variable, keep: (label) => keep({ label, forProgram: true }) }),
+      holds: (copy) => connections.holding([copy]).length > 0,
+      replaced: (copy) => void connections.restart([copy]).catch(() => undefined),
     };
+  }
+
+  private placeTarget(place: string, target: KeyPlaceTarget): Target {
+    const { name, field, sentTo, adds, replaces, details = [] } = target;
+    const facts = { place, connection: name, field, sentTo, adds, replaces, details };
+    const stands = placeStands(target);
+    // The place tried the key with its service first, which takes time: a target
+    // changed meanwhile is another one, and keeps the key it has.
+    const unchanged = () => {
+      if (!stands()) throw new NothingChanged();
+    };
+    return {
+      facts,
+      named: { place, connection: name, variable: field },
+      destination: sentTo.join(", "),
+      bound: { place, name, field, sentTo: [...sentTo], adds, replaces, at: target.at() },
+      stands,
+      give: (value, keep) =>
+        target.give({
+          value,
+          keep: async (label, consumer) => {
+            unchanged();
+            const ref = await keep({ label, ...(consumer ? { consumer } : {}) });
+            if (!ref) throw new NothingChanged();
+            unchanged();
+            return ref;
+          },
+        }),
+      holds: (copy) => this.places.holding([copy]).length > 0,
+      replaced: (copy) => this.places.replaced([copy]),
+    };
+  }
+
+  private prepared(target: Target, secret: string): PreparedBroker {
+    const slot = target.facts.place ? KEY : target.named.variable;
     return {
       facts: {
         broker: BROKER,
-        label: target.name,
-        destination: target.program,
-        operation: variable,
-        inputDigest: sha256(canonical({ target, variable })),
+        label: target.named.connection,
+        destination: target.destination,
+        operation: target.named.variable,
+        inputDigest: sha256(canonical(target.bound)),
         read: false,
         result: "none",
-        secrets: { [variable]: secret },
-        give,
+        secrets: { [slot]: secret },
+        give: target.facts,
       },
-      stands: () => connections.stands(target) && listens().every((rule) => events.includes(rule)),
+      stands: target.stands,
       run: async (values, versions) => {
-        const value = values[variable];
+        const value = values[slot];
         const version = versions?.[secret];
         if (!value || version === undefined) throw new NothingChanged();
         const source: SecretSource = { ref: secret, version };
-        let copy: string | undefined;
-        try {
-          await connections.give(target, {
-            variable,
-            keep: async (label) => {
-              copy = await this.host.keepHidden({
-                label,
-                value: Buffer.from(value),
-                forProgram: true,
-                source,
-              });
-              return copy;
-            },
-          });
-        } catch {
-          // A stop of the earlier program can fail once the new line is saved:
-          // the saved line, never the error, says whether the connection has it.
-          if (!copy || connections.holding([copy]).length === 0) throw new NothingChanged();
-        }
-        // Replaced between this opening and the save: the program started on the earlier value.
-        if (copy && (await this.versionOf(copy)) !== version)
-          void connections.restart([copy]).catch(() => undefined);
+        const copies: string[] = [];
+        // What was saved, never an error or its absence, says whether the place
+        // has it: a stop of the earlier program can fail once the new line is
+        // saved, and a place can go while its key is on the way.
+        await target
+          .give(value, async (copy) => {
+            const ref = await this.host.keepHidden({ ...copy, value: Buffer.from(value), source });
+            if (ref) copies.push(ref);
+            return ref;
+          })
+          .catch(() => undefined);
+        const held = copies.filter((copy) => target.holds(copy));
+        for (const copy of copies)
+          if (!held.includes(copy)) await this.host.forgetHidden(copy).catch(() => false);
+        if (held.length === 0) throw new NothingChanged();
+        // Replaced between this opening and the save: what got it holds the earlier value.
+        for (const copy of held)
+          if ((await this.versionOf(copy)) !== version) target.replaced(copy);
         return null;
       },
     };
+  }
+
+  /** What holds any of these copies, by name. */
+  holding(refs: readonly string[]): string[] {
+    return [
+      ...(this.connections?.holding(refs) ?? []).map((one) => one.name),
+      ...this.places.holding(refs),
+    ];
+  }
+
+  /** A Replace wrote these copies: each holder takes the new value. */
+  copiesReplaced(refs: readonly string[]): void {
+    void this.connections?.restart(refs).catch(() => undefined);
+    this.places.replaced(refs);
   }
 
   private async versionOf(copy: string): Promise<number | undefined> {
@@ -234,33 +363,39 @@ export class SecretGives {
   async ask(task: string | null, input: SecretGiveRequest): Promise<SecretGiveAnswer> {
     const copied = structuredClone(input);
     if (!validSecretGive(copied)) throw new Error("Invalid give request.");
-    const refuse = (refused: SecretGiveRefusal) => ({
+    const refuse = (refused: SecretGiveRefusal, help: string = WORDS.refused[refused]) => ({
       give: copied.id,
       state: "unavailable" as const,
       refused,
-      help: WORDS.refused[refused],
+      help,
     });
     const digest = sha256(canonical(copied));
     const earlier = this.gives.get(giveIntent(task, copied.id));
     if (earlier) return earlier.digest === digest ? this.standing(earlier) : refuse("id");
-    const connections = this.connections;
-    if (!connections) return refuse("not-offered");
+    if (!this.connections) return refuse("not-offered");
     const owner = await this.host.ready().catch(() => undefined);
     if (!owner || (await owner.protected.status()) !== "available") return refuse("unavailable");
     const kept = (await owner.protected.metadata()).find((entry) => entry.ref === copied.secret);
     if (!kept?.discoverable) return refuse("secret");
-    if (!mayHoldKey(copied.to.variable)) return refuse("variable");
+    const { to } = copied;
     const asked: Input = {
       secret: copied.secret,
-      connection: copied.to.connection,
-      variable: copied.to.variable,
-      runs: copied.to.runs ?? null,
       task,
+      to:
+        "place" in to
+          ? {
+              place: to.place,
+              name: to.name ?? null,
+              field: to.field ?? null,
+              with: { ...to.with },
+            }
+          : { connection: to.connection, variable: to.variable, runs: to.runs ?? null },
     };
-    const target = connections.target(placeOf(asked), callerOf(task));
-    if ("refused" in target) return refuse(target.refused);
+    const target = await this.target(asked);
+    if ("refused" in target)
+      return refuse(target.refused, "help" in target ? target.help : undefined);
     if ((await secretAllowsWhere(owner.protected)) === "nowhere") return refuse("cannot-confirm");
-    return this.submit(owner, task, copied, asked, target.name, digest, refuse);
+    return this.submit(owner, task, copied, asked, target.named, digest, refuse);
   }
 
   private async submit(
@@ -268,7 +403,7 @@ export class SecretGives {
     task: string | null,
     { id, reason }: SecretGiveRequest,
     asked: Input,
-    connection: string,
+    where: Target["named"],
     digest: string,
     refuse: (refused: SecretGiveRefusal) => SecretGiveAnswer,
   ): Promise<SecretGiveAnswer> {
@@ -287,7 +422,7 @@ export class SecretGives {
       request: receipt.request,
       digest,
       task,
-      named: { give: id, secret: asked.secret, connection, variable: asked.variable },
+      named: { give: id, secret: asked.secret, ...where },
     };
     if (receipt.state === "waiting" || receipt.state === "executing") {
       this.gives.set(intent, kept);
@@ -333,7 +468,7 @@ export class SecretGives {
     if (!kept || kept.ended) return;
     kept.ended = { ...kept.named, state: ENDED[receipt.state] };
     if (kept.ended.state === "failed" && kept.named.secret && kept.named.connection)
-      this.host.options.notGiven?.(kept.named.secret, kept.named.connection);
+      this.host.options.notGiven?.(kept.named.secret, kept.named.connection, kept.named.place);
     if (!kept.left) this.tell(kept.task, kept.ended);
   }
 
@@ -353,8 +488,4 @@ export class SecretGives {
   private standing(kept: Kept): SecretGiveStatus {
     return kept.ended ?? { give: kept.named.give, state: "waiting" };
   }
-}
-
-function placeOf({ connection, runs }: Input) {
-  return { connection, ...(runs === null ? {} : { runs }) };
 }

@@ -7,6 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { type FileHandle, open } from "node:fs/promises";
 import { join } from "node:path";
 import { HOME } from "@shared/deviceNames";
 import { type InvokeRequest, invokeContract, type WorkInvokeChannel } from "@shared/ipc";
@@ -26,12 +27,12 @@ import { AwayFile } from "../storage/awayFile";
  * - `begun.jsonl`, each non-repeatable change's call id, synced to disk
  *   before the change, so a cut answer never repeats its effect;
  * - `state.json`, the newest event kept for good and the newest turn's end,
- *   saved at every model turn's end.
+ *   saved at every model turn's end and synced, after what it covers.
  *
  * A line a quit cut short in either log was never answered or begun: it is
- * read as absent (`AppendLog`). All three are written off the main thread, and
- * both logs synced there, so a change waits for its mark, an answer for its
- * line and a turn's end for its place, and the window waits for none of them.
+ * read as absent (`AppendLog`). All three are written and synced off the main
+ * thread, so a change waits for its mark, an answer for its line and what a
+ * computer is told is kept for its place, and the window waits for none of them.
  */
 
 /** One callback answered, as `calls.jsonl` keeps it. */
@@ -42,8 +43,12 @@ export type CallLine = {
   after: number;
   answer?: unknown;
   error?: string;
-  /** A report's words, which a restart here gives its turn again. */
-  report?: { text: string; summary?: string; declared?: unknown };
+  /**
+   * A report's words, which a restart here gives its turn again, and the review verdict its
+   * crewmate knew when it made it (`TaskRuntime.explicitHeard`): null for none. A line kept
+   * before `heard` was kept has none, and is replayed as knowing none.
+   */
+  report?: { text: string; summary?: string; declared?: unknown; heard?: number | null };
 };
 
 const keptStateSchema = z.object({
@@ -51,6 +56,15 @@ const keptStateSchema = z.object({
   ended: z.number().int().nonnegative(),
 });
 type Place = z.infer<typeof keptStateSchema>;
+
+/** The place `read` finds; none kept before the first, or where the file holds no whole one. */
+function placeOf(read: () => string): Place {
+  try {
+    return keptStateSchema.parse(JSON.parse(read()));
+  } catch {
+    return { kept: 0, ended: 0 };
+  }
+}
 
 /** Longer than any place two whole numbers make, and shorter than a disk's sector. */
 const PLACE_BYTES = 64;
@@ -61,14 +75,67 @@ const PLACE_BYTES = 64;
  * sector whole. The file grows no longer, so the save seldom waits for a sync
  * under way on that disk; making a new file and renaming it waits for each
  * one, and a crash during that wait finds the older place.
+ *
+ * What a place covers is on the disk before the place is written: one that
+ * outlived a power cut its events did not would have them skipped for good.
  */
 class PlaceFile extends AwayFile {
-  save({ kept, ended }: Place): Promise<void> {
-    const place = `${JSON.stringify({ kept, ended }).padEnd(PLACE_BYTES - 1)}\n`;
+  /** The place asked last, which every save waiting for its turn then writes. */
+  private asked: Place | undefined;
+  /** The `kept` of the newest place on the disk; undefined until this run has synced one. */
+  private kept: number | undefined;
+
+  constructor(
+    file: string,
+    mode: number,
+    /** Resolves once everything taken in before it is asked is on the disk. */
+    private readonly covered: () => Promise<void>,
+  ) {
+    super(file, mode);
+  }
+
+  /** Resolves once this place, or one asked after it, is on the disk. */
+  save(place: Place): Promise<void> {
+    this.asked = place;
     return this.inTurn(async () => {
+      const { asked } = this;
+      // A save whose turn came before this one's wrote it.
+      if (!asked) return;
+      await this.covered();
+      const { kept, ended } = asked;
       const handle = await this.openAway(constants.O_WRONLY | constants.O_CREAT);
       try {
-        await handle.writeFile(place);
+        await handle.writeFile(`${JSON.stringify({ kept, ended }).padEnd(PLACE_BYTES - 1)}\n`);
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      this.kept = kept;
+      if (this.asked === asked) this.asked = undefined;
+    });
+  }
+
+  /**
+   * The `kept` of the newest place on the disk. The one an earlier run left is
+   * synced first, after what it covers: that run may have crashed with either
+   * only written.
+   */
+  keptOnDisk(): Promise<number> {
+    return this.inTurn(async () => {
+      if (this.kept !== undefined) return this.kept;
+      let handle: FileHandle;
+      try {
+        handle = await open(this.file, "r+");
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
+        throw error;
+      }
+      try {
+        await this.covered();
+        await handle.sync();
+        const place = await handle.readFile("utf8");
+        this.kept = placeOf(() => place).kept;
+        return this.kept;
       } finally {
         await handle.close();
       }
@@ -83,7 +150,12 @@ const callLineSchema = z.object({
   answer: z.unknown().optional(),
   error: z.string().optional(),
   report: z
-    .object({ text: z.string(), summary: z.string().optional(), declared: z.unknown().optional() })
+    .object({
+      text: z.string(),
+      summary: z.string().optional(),
+      declared: z.unknown().optional(),
+      heard: z.number().nullable().optional(),
+    })
     .optional(),
 });
 
@@ -128,11 +200,18 @@ export class PlacedLedger {
   /** Every request asked to begin so far, which the next begins after (`begin`). */
   private beginning: Promise<unknown> = Promise.resolve();
 
-  /** `dir` is the task's `crewmates/<task>/placed/` folder. */
-  constructor(private readonly dir: string) {
+  constructor(
+    /** The task's `crewmates/<task>/placed/` folder. */
+    private readonly dir: string,
+    /**
+     * Resolves once everything the home took in before it is asked is on the
+     * disk (`OnDisk`), which a place waits for; absent, nothing is waited for.
+     */
+    private readonly onDisk: () => Promise<void> = async () => {},
+  ) {
     this.callLog = logIn(dir, "calls.jsonl");
     this.begunLog = logIn(dir, "begun.jsonl");
-    this.placeFile = placeIn(dir);
+    this.placeFile = placeIn(dir, onDisk);
     this.unread.add(this.callLog);
   }
 
@@ -153,21 +232,26 @@ export class PlacedLedger {
 
   /** The newest event kept for good and the newest turn's end kept; none before the first. */
   place(): Place {
-    try {
-      return keptStateSchema.parse(JSON.parse(readFileSync(join(this.dir, "state.json"), "utf8")));
-    } catch {
-      return { kept: 0, ended: 0 };
-    }
+    return placeOf(() => readFileSync(join(this.dir, "state.json"), "utf8"));
   }
 
   /**
    * Saves the place at a model turn's end, whole or not at all, after every
-   * place asked before it. It resolves once the place is in the file, which
-   * telling that computer its events are kept waits for: it lets go of them
-   * then. Rejects when the place cannot be saved.
+   * place asked before it. It resolves once the place, or a newer one asked
+   * while it waited, is on the disk after everything it covers. Rejects when
+   * the place cannot be saved.
    */
   keepPlace(kept: number, ended: number): Promise<void> {
     return this.placeFile.save({ kept, ended });
+  }
+
+  /**
+   * The newest event whose place is on the disk, once every place asked before
+   * is saved or failed: what that computer can be told is kept, since it lets
+   * go of those events then. Rejects when the disk does not say.
+   */
+  keptOnDisk(): Promise<number> {
+    return this.placeFile.keptOnDisk();
   }
 
   /**
@@ -190,7 +274,7 @@ export class PlacedLedger {
     }
     this.callLog = logIn(this.dir, "calls.jsonl");
     this.begunLog = logIn(this.dir, "begun.jsonl");
-    this.placeFile = placeIn(this.dir);
+    this.placeFile = placeIn(this.dir, this.onDisk);
     // A rewrite of the earlier answers under way may still look at this place,
     // and a quit asks only the files written now (`written`).
     void this.callLog.inTurn(() => callLog.written());
@@ -293,20 +377,6 @@ export class PlacedLedger {
   /** Whether the place was taken up from that computer's count, with nothing taken since (`keepCounted`). */
   counted(): boolean {
     return this.hasMark("counted");
-  }
-
-  /**
-   * Marks, or clears, that the completions counted before the place was
-   * taken up from that computer's count were lost (`PlacedSessions.takeCount`):
-   * kept across this Mac's restarts until the next completion is taken.
-   */
-  keepObservationsLost(lost: boolean): void {
-    this.keepMark("observations-lost", lost ? "" : undefined);
-  }
-
-  /** Whether completions were lost before the next one taken (`keepObservationsLost`). */
-  observationsLost(): boolean {
-    return this.hasMark("observations-lost");
   }
 
   /** A confirmed fresh shell sent without a browser; invalidated before dispatch can replace its grant. */
@@ -494,8 +564,8 @@ function logIn(dir: string, name: "calls.jsonl" | "begun.jsonl"): AppendLog {
   return new AppendLog(join(dir, name), 0o644);
 }
 
-function placeIn(dir: string): PlaceFile {
-  return new PlaceFile(join(dir, "state.json"), 0o644);
+function placeIn(dir: string, onDisk: () => Promise<void>): PlaceFile {
+  return new PlaceFile(join(dir, "state.json"), 0o644, onDisk);
 }
 
 function keptCall(log: AppendLog, spot: LineSpot, line: CallLine): KeptCall {
@@ -507,10 +577,14 @@ async function callLineAt(kept: KeptCall): Promise<CallLine | undefined> {
   return callLineOf(await lineAt(kept.in.file, kept));
 }
 
-/** The words of a report, kept with its answer so a restart here gives its turn them again. */
+/**
+ * The words of a report, kept with its answer so a restart here gives its turn them again, with
+ * the verdict its crewmate knew as it made them (`heard`, read once the report was taken).
+ */
 export function reportOf(
   channel: WorkInvokeChannel,
   request: unknown,
+  heard: () => number | undefined,
 ): Pick<CallLine, "report"> | Record<string, never> {
   if (channel !== "inf:work:report") return {};
   const { text, summary, declared } = request as InvokeRequest<"inf:work:report">[0];
@@ -519,6 +593,7 @@ export function reportOf(
       text,
       ...(summary !== undefined ? { summary } : {}),
       ...(declared !== undefined ? { declared } : {}),
+      heard: heard() ?? null,
     },
   };
 }

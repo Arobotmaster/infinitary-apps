@@ -193,9 +193,13 @@ export function standInProviders() {
 /**
  * GitHub's device flow and its "who is this", as the computer asks them,
  * answered here: one pending answer, then the computer's own sign-in. The
- * test may make GitHub refuse it, as GitHub does once it no longer accepts one.
+ * test may make GitHub refuse it, as GitHub does once it no longer accepts one,
+ * and approve the next code as another account, whose number GitHub then names.
  */
 export function standInGitHub(options: { hold?: boolean } = {}) {
+  // Every sign-in is the one account's until a test approves another's.
+  const accounts = new Map<string, { login: string; id: number }>();
+  let signsIn = GITHUB_SIGN_IN;
   let hold = options.hold === true;
   const asked: { url: string; auth?: string }[] = [];
   let pending = 1;
@@ -220,14 +224,22 @@ export function standInGitHub(options: { hold?: boolean } = {}) {
     if (url === "https://github.com/login/oauth/access_token")
       return hold || pending-- > 0
         ? json(200, { error: "authorization_pending" })
-        : json(200, { access_token: GITHUB_SIGN_IN, token_type: "bearer", scope: "repo,workflow" });
-    if (url === "https://api.github.com/user")
-      return refuse ? json(401, { message: "Bad credentials" }) : json(200, { login: "octo-mini" });
+        : json(200, { access_token: signsIn, token_type: "bearer", scope: "repo,workflow" });
+    if (url === "https://api.github.com/user") {
+      const account = accounts.get(auth?.replace(/^Bearer /, "") ?? "");
+      return refuse
+        ? json(401, { message: "Bad credentials" })
+        : json(200, account ?? { login: "octo-mini" });
+    }
     return json(404, {});
   });
   return {
     asked,
-    approve: () => {
+    approve: (as?: { token: string; login: string; id: number }) => {
+      if (as) {
+        accounts.set(as.token, { login: as.login, id: as.id });
+        signsIn = as.token;
+      }
       hold = false;
       pending = 0;
     },

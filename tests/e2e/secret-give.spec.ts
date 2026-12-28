@@ -1,17 +1,8 @@
-import { execFile } from "node:child_process";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { expect, type Page, test } from "@playwright/test";
-import { decode } from "@toon-format/toon";
-import { hostEnv } from "../../src/core/hostEnv";
 import { hostPlatform } from "../../src/core/platform";
 import { SECRET_GIVE_COMMAND_WORDS } from "../../src/core/secrets/commandWords";
-import { SECRETS_COMMAND } from "../../src/core/secrets/requests";
-import { openDatabase } from "../../src/core/storage/db";
-import { seedTask } from "../../src/core/tasks/seedTask";
-import { TaskService } from "../../src/core/tasks/taskService";
 import { SECRET_GIVE_WORDS } from "../../src/shared/secretGive";
 import {
   SECRET_DEVICE_WORDS,
@@ -28,9 +19,11 @@ import {
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import type { LaunchedApp } from "./launch";
+import { joinByLink } from "./replacedPage";
 import { readSavedData } from "./savedData";
 import { savedText } from "./savedText";
 import { GIVE_GOAL, GIVE_REPORT, giveElsewhere } from "./scenarios/giveElsewhere";
+import { asker, homeWithAsker } from "./secretGiveHome";
 import { launchSecrets, type SecretsJourneyGlobal } from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { showCard, shownCard } from "./stack";
@@ -78,98 +71,41 @@ async function launch(options: Parameters<typeof launchSecrets>[0] = {}) {
   return app;
 }
 
-/**
- * An app whose asking crewmate rests with a conversation to hear in: the app
- * drops its own notice to a task that has none, as no real asker does.
- */
-async function launchWithAsker() {
-  const userDataDir = scratchDir("infinitary-secret-give-home-");
-  const worktreeDir = join(userDataDir, "worktrees", TASK.id);
-  mkdirSync(worktreeDir, { recursive: true });
-  const db = openDatabase(userDataDir);
-  try {
-    seedTask(new TaskService({ db }), {
-      ...TASK,
-      status: "idle",
-      worktreeDir,
-      sessionFile: `${TASK.id}.jsonl`,
-    });
-  } finally {
-    db.close();
-  }
-  return launch({ userDataDir });
-}
-
 async function home({ connected, at }: { connected: boolean; at?: LaunchedApp }) {
-  const { app, page, userDataDir } = at ?? (await launchWithAsker());
+  const { app, page, userDataDir } = at ?? (await launch({ userDataDir: homeWithAsker(TASK) }));
   const book = join(scratchDir("secret-give-notes-"), "notes.json");
   const serveNotes = (key?: string) =>
     publishNotes(book, { notes: [...SAMPLE_NOTES], ...(key ? { key } : {}) });
   serveNotes();
   const standIn = join(process.cwd(), "tests", "helpers", "mcpStandIn.ts");
   const program = `'${process.execPath}' '${standIn}' stdio modern '${book}'`;
-  const { shell, ref } = await app.evaluate(
-    async (_electron, { task, secret, add }) => {
-      const { services } = (globalThis as SecretsJourneyGlobal).secretsJourney.core;
-      if (!services.taskCommands) throw new Error("No task channel in the isolated app.");
-      const { entries } = await services.secrets.put({
-        label: secret.label,
-        environment: "",
-        value: secret.value,
-        expectedVersion: 0,
-        expectedRevision: null,
-      });
-      const ref = entries[0]?.ref;
-      if (!ref) throw new Error("The secret was not kept.");
-      if (add) {
-        const { id } = await services.integrations.add("mcp", { name: add.name, runs: add.runs });
-        const row = services.integrations.view().integrations.find((one) => one.id === id);
-        services.integrations.setRule(id, add.allowed, true, row?.runsRevision);
-      }
-      if (!services.tasks.get(task.id))
-        services.tasks.create({ ...task, prompt: task.title, repoId: null });
-      const shell = services.taskCommands.grant("secret-give-proof", {
-        secrets: services.secrets.commandFor({ task: task.id }),
-      });
-      return { shell, ref };
-    },
-    {
-      task: TASK,
-      secret: SECRET,
-      add: connected ? { name: NAME, runs: program, allowed: NOTES_ADD_TOOL } : null,
-    },
-  );
-  const [bin] = shell.path;
-  if (!bin) throw new Error("The task channel supplied no command folder.");
-  const said: string[] = [];
-  const run = async (...args: string[]) => {
-    const { stdout } = await promisify(execFile)(join(bin, SECRETS_COMMAND), args, {
-      env: { ...hostEnv(), ...shell.env, PATH: [...shell.path, hostEnv().PATH].join(":") },
-      encoding: "utf8",
-    });
-    said.push(stdout);
-    return decode(stdout);
-  };
+  const kept = await asker({ app, userDataDir }, TASK, SECRET);
+  if (connected)
+    await app.evaluate(
+      (_electron, add) =>
+        (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async ({ services }) => {
+          const { id } = await services.integrations.add("mcp", { name: add.name, runs: add.runs });
+          const row = services.integrations.view().integrations.find((one) => one.id === id);
+          services.integrations.setRule(id, add.allowed, true, row?.runsRevision);
+        }),
+      { name: NAME, runs: program, allowed: NOTES_ADD_TOOL },
+    );
   const give = async (id: string, runs?: string) => {
     const to = { connection: NAME, variable: NOTES_KEY_VARIABLE, ...(runs ? { runs } : {}) };
-    expect(
-      await run("give", ref, "--to", JSON.stringify(to), "--reason", REASON, "--id", id),
-    ).toEqual({ give: { give: id, state: "waiting" }, help: SECRET_GIVE_COMMAND_WORDS.waiting });
+    expect(await kept.give(to, REASON, id)).toEqual({
+      give: { give: id, state: "waiting" },
+      help: SECRET_GIVE_COMMAND_WORDS.waiting,
+    });
     await expect(shownCard(page, TITLE)).toBeVisible();
   };
   return {
     app,
     page,
     userDataDir,
-    ref,
+    ...kept,
     program,
     serveNotes,
-    run,
     give,
-    ended: (id: string, state: string) =>
-      expect
-        .poll(async () => ((await run("status", id)) as { give?: { state: string } }).give?.state)
-        .toBe(state),
     /** The connection's own row, as the integrations page reads it. */
     row: async () =>
       (await page.evaluate(() => window.infinitary.integrations.list())).integrations.find(
@@ -178,41 +114,20 @@ async function home({ connected, at }: { connected: boolean; at?: LaunchedApp })
     /** What the program answers a crewmate's call of the action set to Always allow. */
     addNote: () =>
       app.evaluate(
-        async (_electron, { taskId, name, action }) => {
-          const { services } = (globalThis as SecretsJourneyGlobal).secretsJourney.core;
-          const answer = await services.integrations.call(
-            { kind: "task", taskId },
-            name,
-            action,
-            { text: "Book the van" },
-            "Add the note.",
-          );
-          return answer.text;
-        },
+        (_electron, { taskId, name, action }) =>
+          (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async ({ services }) => {
+            const answer = await services.integrations.call(
+              { kind: "task", taskId },
+              name,
+              action,
+              { text: "Book the van" },
+              "Add the note.",
+            );
+            return answer.text;
+          }),
         { taskId: TASK.id, name: NAME, action: NOTES_ADD_TOOL },
       ),
-    /** How many sealed values Secrets holds, a connection's hidden copy among them. */
-    copies: () => savedText(join(userDataDir, "secrets", "values")).length,
-    heard: (id: string) =>
-      readSavedData(
-        userDataDir,
-        (db) =>
-          db
-            .prepare("SELECT payload FROM inbox WHERE recipient = ? AND payload LIKE ?")
-            .all(TASK.id, `%secrets-give-ended%"give":"${id}"%`).length,
-      ),
-    /** No command answer and no saved file holds a value, sealed ones aside. */
-    leaksNothing: () => {
-      const kept = [
-        ...savedText(userDataDir),
-        { file: "the command's answers", text: said.join("\n") },
-      ];
-      for (const { file, text } of kept)
-        for (const value of [SECRET.value, RENEWED]) {
-          expect(text, file).not.toContain(value);
-          expect(text, file).not.toContain(Buffer.from(value).toString("base64"));
-        }
-    },
+    leaksNothing: () => kept.leaksNothing([SECRET.value, RENEWED]),
   };
 }
 
@@ -339,10 +254,7 @@ test("an approving window on another computer gives it with its own one confirma
     approver: Buffer.from(JSON.stringify(own)),
     env: { INFINITARY_DEVICE_NAME: computer },
   });
-  // Joining starts the window over as the home's, so the call is not awaited in it.
-  await there.page.evaluate((link) => {
-    void window.infinitary.devices.join(link);
-  }, invite.link);
+  await joinByLink(there.page, invite.link);
   await expect(there.page.locator("[data-remote-control]")).toHaveAttribute(
     "data-remote-control",
     "in-reach",

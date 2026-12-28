@@ -695,10 +695,12 @@ export const signInOrders = {
    * Reads every account's allowance there now, rather than at its next
    * tick (`computer-account-settings`); the reading reaches the home as
    * that computer's sign-ins, whole, and this answers once it is read.
+   * `recheck` says the person pressed for it, which also ends a refusal held
+   * on an account that keeps going on credits (`opencode-go-credits`).
    */
   "inf:sign-ins:read-allowance": {
     effect: "change",
-    request: z.tuple([]),
+    request: z.union([z.tuple([]), z.tuple([z.object({ recheck: z.literal(true) })])]),
     response: okSchema,
   },
 } as const satisfies Record<
@@ -751,6 +753,11 @@ export const deviceSignInFlowSchema = z
     providerId: z.string(),
     accountId: z.string().optional(),
     target: z.enum(["account", "forge"]),
+    /**
+     * The further account a code host's sign-in makes again, by its key
+     * (`@shared/forgeAccounts`); absent for one that names no account.
+     */
+    signInKey: z.string().max(300).optional(),
     notice: authNoticeSchema.optional(),
     link: z.string().optional(),
   })
@@ -810,6 +817,12 @@ export const deviceSignInsSchema = z.object({
    */
   keepGoing: z.boolean().optional(),
   /**
+   * It takes that switch for its OpenCode Go accounts too (the contract
+   * change `opencode-go-credits`). Absent means it does not, so the item
+   * stays dim on those.
+   */
+  learnedCredits: z.boolean().optional(),
+  /**
    * It runs an allowance reader for its own accounts (the contract change
    * `allowance-reader`). Absent means it does not, so the item stays dim.
    */
@@ -820,6 +833,12 @@ export const deviceSignInsSchema = z.object({
    * means it does not, so those items stay dim.
    */
   accountSettings: z.boolean().optional(),
+  /**
+   * It keeps several accounts on one code host (the contract change
+   * `forge-accounts`), and its home signs each in and out by its key.
+   * Absent means one of them does not, so no further account is offered.
+   */
+  forgeAccounts: z.boolean().optional(),
   /**
    * It uses its own Codex accounts' saved resets there (the contract change
    * `use-saved-reset`). Absent means it does not, so the item is not offered.

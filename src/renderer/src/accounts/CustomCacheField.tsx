@@ -1,4 +1,5 @@
 import {
+  CUSTOM_PROTOCOL_NAMES,
   type CustomApiView,
   type CustomCacheReason,
   type CustomCapabilityProfile,
@@ -12,20 +13,10 @@ import { Button } from "../design";
 
 type Retention = "none" | "short" | "long";
 
-/** The API protocols' own names, as the form's protocol field shows them. */
-const PROTOCOL_NAMES: Record<CustomApiView["protocol"], string> = {
-  // i18n-exempt: the API protocols' own names
-  "openai-completions": "Chat Completions",
-  // i18n-exempt: the API protocols' own names
-  "openai-responses": "Responses",
-  // i18n-exempt: the API protocols' own names
-  "anthropic-messages": "Anthropic Messages",
-};
-
 function reasonWords(reason: CustomCacheReason, protocol: CustomApiView["protocol"]): string {
   switch (reason.kind) {
     case "needs-caching-profile":
-      return m.accountsCustomApiCacheNeedsProfile({ protocol: PROTOCOL_NAMES[protocol] });
+      return m.accountsCustomApiCacheNeedsProfile({ protocol: CUSTOM_PROTOCOL_NAMES[protocol] });
     case "short-marks":
       return m.accountsCustomApiCacheShortMarks();
     case "needs-long-profile":

@@ -34,6 +34,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   const open = holding("open", async (...given: Parameters<typeof real.open>) => {
     const handle = await real.open(...given);
     handle.writeFile = holding("write", handle.writeFile.bind(handle));
+    handle.sync = holding("sync", handle.sync.bind(handle));
     handle.close = holding("close", handle.close.bind(handle));
     return handle;
   });
@@ -159,5 +160,5 @@ it("reads back a whole place of the conversation held there now, wherever a stop
     }
   }
   // Each step of a save was one the check held, so a stop fell before and after it.
-  expect([...calls.ran].sort()).toEqual(["close", "mkdir", "open", "write"]);
+  expect([...calls.ran].sort()).toEqual(["close", "mkdir", "open", "sync", "write"]);
 }, 60_000);

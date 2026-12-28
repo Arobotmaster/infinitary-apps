@@ -112,10 +112,10 @@ const MB = 1024 * 1024;
 
 // docs/view.md, "What this app is": the pictures and project fonts it has shown are kept in
 // memory for the run, up to 64 MB, by their name.
-it("asks the first mate's computer once for a picture and a project font it keeps, and each time for a recording's piece", async () => {
+it("asks the first mate's computer once for a picture and a project font it keeps, and each time for a recording's or a code library's piece", async () => {
   const bytes = Buffer.from([137, 80, 78, 71]);
   const { view, asked } = windowOfPro((channel) =>
-    channel === "inf:cards:media"
+    channel === "inf:cards:media" || channel === "inf:cards:library"
       ? { data: bytes.toString("base64"), size: 9_000_000 }
       : { contentType: "image/png", data: bytes.toString("base64") },
   );
@@ -124,12 +124,16 @@ it("asks the first mate's computer once for a picture and a project font it keep
     expect(Buffer.from(await view.pictures.typeface("brand.woff2"))).toEqual(bytes);
     const piece = await view.pictures.recordingPiece("demo.mp4", 4_000_000, 4);
     expect({ ...piece, data: Buffer.from(piece.data) }).toEqual({ data: bytes, size: 9_000_000 });
+    const code = await view.pictures.libraryPiece("tracker.js", 1_048_576, 4);
+    expect({ ...code, data: Buffer.from(code.data) }).toEqual({ data: bytes, size: 9_000_000 });
   }
   expect(asked).toEqual([
     { channel: "inf:cards:picture", args: ["report.png"] },
     { channel: "inf:cards:typeface", args: ["brand.woff2"] },
     { channel: "inf:cards:media", args: ["demo.mp4", 4_000_000, 4] },
+    { channel: "inf:cards:library", args: ["tracker.js", 1_048_576, 4] },
     { channel: "inf:cards:media", args: ["demo.mp4", 4_000_000, 4] },
+    { channel: "inf:cards:library", args: ["tracker.js", 1_048_576, 4] },
   ]);
 });
 

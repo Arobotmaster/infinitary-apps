@@ -43,8 +43,8 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
         }
 
     /**
-     * The computer's line on a card its author ended (INF-3071), in the app's language from the fact saved beside it, as
-     * the Mac's `endedLineWords` and the iPhone's `endedLine`; the English as saved on a card ended before that fact.
+     * The computer's line on a card its author or its task's close ended, in the app's language from the fact saved
+     * beside it, as the Mac's `endedLineWords` and the iPhone's `endedLine`; the English as saved on a card ended before that fact.
      * Null on a card not ended.
      */
     val endedLine: String?
@@ -72,16 +72,22 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
     val awaiting: String? get() = value["awaiting"].text
     val sentBackAt: Double? get() = value["sentBackAt"].numeric
     /**
-     * A plan card away for its critique, which its task names as `awayCardId`: off the stack, yet the computer's bring
+     * A plan card away for its critique, which its task names as `awayCardId`, or a Review finding card away for its
+     * advice, which the task it asks about names even once its review closed: off the stack, yet the computer's bring
      * forward (`PhoneSession.bringForward`) puts it on the stack now. Only that card, as on the Mac: another card held for
      * its close-out stays held.
      */
     fun comesForward(board: PhoneBoard?): Boolean {
-        val task = taskId ?: return false
-        if (isPast || !value["ended"].isNull) return false
-        return board?.tasks?.any { it.id == task && it.awayCardId == id } == true
+        if (taskId == null || isPast || !value["ended"].isNull) return false
+        return board?.tasks?.any { it.awayCardId == id } == true
     }
     val offerId: String? get() = value["offerId"].text
+    /**
+     * The card's face, as the iPhone's `PhoneCard.faceID`: its offer, or its body when it has none, and the author's own
+     * story the computer folds into someone else's merge card, which can join or change under the same offer. The fact
+     * strip's own changes are not one.
+     */
+    val faceId: String get() = (offerId ?: body).let { offer -> value["theirs"]["story"].text?.let { "$offer:$it" } ?: offer }
     val lifecycleId: String? get() = value["lifecycleId"].text
     val currentUpdateId: String? get() = value["currentUpdateId"].text
     val currentUpdateSeen: Boolean get() = value["currentUpdateSeen"].flag
@@ -131,6 +137,13 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
     /** A copy with one field the intent layer folded in, never one the computer sent. */
     fun with(key: String, field: JsonElement): PhoneCard =
         PhoneCard(JsonObject(value + (key to field)), if (key == "body") PhoneCardWorded() else worded)
+
+    /**
+     * The host's status line, which the body's page split off a merge card, as a card of its own that draws only it and
+     * takes no answers: the iPhone's `factsStrip`.
+     */
+    fun factsStrip(facts: String): PhoneCard =
+        with("body", JsonPrimitive(facts)).with("actions", JsonArray(emptyList())).with("changes", JsonNull)
 
     /** A copy without one field the intent layer folded away. */
     internal fun without(key: String): PhoneCard = PhoneCard(JsonObject(value - key), worded)
@@ -227,7 +240,7 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
 
     /**
      * The lines the card's back shows, as the iPhone's `messages`: a past card's own, or else the computer's [thread]. A card
-     * its author ended carries the computer's app line among them by when it ended (INF-3071), so a line written after it,
+     * its author or its task's close ended carries the computer's app line among them by when it ended, so a line written after it,
      * naming the work a reply started, reads under it.
      */
     fun messages(thread: JsonElement?): List<JsonElement> {
@@ -307,10 +320,11 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
             text.length <= PhoneLimits.reply && (text.isNotBlank() || carriesMore)
 
         /**
-         * A plan card's Critique (#426): its press starts a critique and sends the card off the stage until the
-         * critique is in, as the Mac does, so it is never a throw's answer and Decide automatically never presses it.
+         * A plan card's Critique (#426) or a Review finding card's Advise: its press starts a second read and sends the
+         * card off the stage until that read is in, as the Mac does (`asksSecondRead`, src/shared/reviewAdvice.ts), so
+         * it is never a throw's answer and Decide automatically never presses it.
          */
-        fun isCritique(action: JsonElement): Boolean = action["critique"].flag
+        fun asksSecondRead(action: JsonElement): Boolean = action["critique"].flag || action["advise"].flag
     }
 }
 

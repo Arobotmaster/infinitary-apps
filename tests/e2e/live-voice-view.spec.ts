@@ -10,6 +10,7 @@ import { DICTATION_KEY, holdPastTheHold, voiceSettled } from "./dictation";
 import { type LaunchedApp, launchApp } from "./launch";
 import { startMockProvider } from "./mockProvider";
 import { promptInput } from "./prompt";
+import { joinByLink } from "./replacedPage";
 import { provideSpeech, waitForSpeechCapture } from "./speech";
 import { cardReply, shownCard } from "./stack";
 import { focusOn, pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
@@ -74,9 +75,7 @@ async function press(control: Locator): Promise<void> {
 /** Joins `view` to `home`, as a link pasted in Devices does; joining starts the window over. */
 async function joinTo(view: Page, home: Page): Promise<void> {
   const invite = await home.evaluate(() => window.infinitary.devices.invite({ kind: "mac" }));
-  await view.evaluate((link) => {
-    void window.infinitary.devices.join(link);
-  }, invite.link);
+  await joinByLink(view, invite.link);
   await expect(contactOf(view)).toHaveAttribute("data-remote-control", "in-reach");
 }
 const contactOf = (view: Page) => view.locator("[data-remote-control]");

@@ -10,6 +10,7 @@ import {
   stripControlChars,
 } from "@shared/attachments";
 import { cutText, cutTextEnd } from "@shared/textCut";
+import { removePastRefusals } from "./removePastRefusals";
 
 /**
  * The shared message-length ceiling (captain decision, 2026-09-04, following
@@ -140,10 +141,7 @@ export async function removeOverflowFiles(): Promise<unknown[]> {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") refusals.push(error);
   }
-  for (const name of names)
-    await rm(join(dir, name), { recursive: true, force: true }).catch((error: unknown) =>
-      refusals.push(error),
-    );
+  for (const name of names) refusals.push(...(await removePastRefusals(join(dir, name))));
   return refusals;
 }
 

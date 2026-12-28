@@ -6,7 +6,15 @@ It also provides native custody and fresh system authentication for macOS, Linux
 The app supplies that custody and confirmation as its Secrets host capability on the person's own data folder on macOS, Linux and Windows ("In the app"), so the core builds the protected owner, Settings → Secrets and the task command.
 A run on an isolated or chosen data folder, and every other platform, gets no capability and offers no Secrets beyond Signed-in sites ("A build without protected storage").
 The explicit host seam lets disposable checks exercise the real controller, trusted cards, secure entry and sealed files without opening a native credential store.
-The Google integration's sign-in, the keys and sign-ins of MCP servers a person adds in Integrations, the sign-ins where projects live (GitHub, GitLab and Bitbucket), the headers of the reporting connection, the keys of the search services a person adds to Web search and the keys a person gives native decision models are the consumers migrated so far ("App services"); every other consumer in the register keeps its own store.
+These consumers are migrated so far ("App services"); every other consumer in the register keeps its own store:
+
+- the Google integration's sign-in
+- the keys and sign-ins of MCP servers a person adds in Integrations
+- the sign-ins where projects live: GitHub, GitLab and Bitbucket
+- the headers of the reporting connection
+- the keys of the search services a person adds to Web search
+- the keys a person gives native decision models
+- the keys and secret headers given to custom APIs from Secrets
 
 ## Threat model and the accepted boundary
 
@@ -167,6 +175,15 @@ On 250–255 it requires read/write access to `/dev/tpmrm0` and runs `systemd-cr
 Programs running as the person can open Secrets from boot; on 250–255 other members of `tss` can also open the seals if they get the files.
 The disk or backup alone lacks the TPM, but someone holding the whole computer can open Secrets unless disk encryption protects it.
 Approval still mediates uses through Infinitary, not a same-user program reading the store itself.
+
+On 250–255 a locked start without device access can offer `sudo usermod -aG tss <account>` on the restart card.
+`linuxTpmSetup.ts` checks that the local account matches the running user and the `tss` group owns read and write access to the TPM device.
+Membership grants access to the whole TPM, not just Infinitary's seals.
+A controlling computer can run the line over SSH through the administrator step; the home checks the same lock, account and device again at the grant.
+**Copy line** and **I ran it myself** leave execution to the person and confirm nothing about the machine.
+Once the command succeeds, restart the computer for its new groups and unlock the keyring once to let the move finish.
+If `systemd-creds has-tpm2` reports missing libraries instead, the card names the packages for the distribution where known, not a group command.
+Neither path prompts for administrator access or replaces the ordinary keyring unlock.
 
 A cleared chip, a new motherboard or changed machine identity can prevent opening; on 256–257 a Secure Boot change can also break the PCR 7 binding.
 When a probe still works, the restart card and Settings → Secrets offer **Recover Secrets** for a GNOME Keyring copy.
@@ -436,6 +453,7 @@ A password that leaves the keyring locked answers that it was wrong, and one sen
 For any other store the window shows Unlock off, with a line saying only that computer's own screen opens it.
 
 If the first silent open on Linux finds Secrets locked or a seal that cannot open, `inf:secrets:shown` carries `restartLock`: one id for that start, the computer's name and whether GNOME Keyring can take the password.
+The lock can also carry `seal` (the TPM store's state) and `setup` (the `tss` group step, a pending restart or the missing library package names); see [Linux TPM custody](#linux-tpm-custody).
 A missing store with no TPM access or libraries is not a lock.
 Both the restart card and Settings show seal recovery only to the local window or a controlling computer that understands it.
 Every controlling window and the first mate's own window show one card explaining that the crew's secrets, sign-ins made in Integrations, Google and MCP keys are unavailable.
@@ -747,6 +765,49 @@ behind the contract change `secret-gives-elsewhere`;
 with an older home the command says a give is not offered from there and asks nothing.
 `give.rule.test.ts` checks that a secret reaches only the connection and variable on the card whose Allow was pressed.
 
+### The other places a key goes
+
+Nine more places take a key, as the table below lists them.
+Each still takes one typed in Settings.
+The same command and tool hand a kept secret to any of them, with `--to '{"place":"<place>", ...}'` in place of a connection and its variable (INF-17634).
+`name` says which one, `field` which of its keys, and `with` the settings the key needs beside it, none of them secret.
+
+`KeyPlaces` (`src/core/secrets/keyPlaces.ts`) holds the one list.
+Each service registers its own `KeyPlace` beside its broker with `registerPlace`; an integration declares a `keyField` on its binding instead.
+A place says what it takes, in words a refusal repeats to the asker, and finds the target.
+A target is its name in Settings, the key's name there, each address the key is sent to and the settings saved with it.
+It also says whether the press adds the service or replaces a key.
+`SecretGives` asks, draws the card, confirms, copies and refuses the same way for every place, so a new key field joins with a place of its own and no new card.
+
+| Place | `name`, `field` and `with` | Tried with |
+| --- | --- | --- |
+| `web-search` | `name`: the service | one search |
+| `decision-model` | `name`: the model | one test question |
+| `live-voice` | none | Google's list of live models |
+| `usage-report` | `field`: the header; `with.address`, `format` and `protocol` add the connection | one empty report |
+| `discord` | `name`: a bot whose token changes, or none to add one | the bot's own facts, as Connect reads them |
+| `google-client` | `with.client`: the client ID; `name`: an account whose client changes, or none for the next one | a code trade Google refuses for its code, never its client |
+| `mcp-app` | `name`: a saved server, or `with.address`; `with.client`: the app's client ID | the same code trade at the server's token address |
+| `code-host` | `with.address` and `kind`; `name`: the account whose key it replaces | the host's own answer to who holds the key |
+| `custom-api` | `name`: a saved connection, or `with.address`, `protocol`, `models`, `label`, and `context` and `output` where the server's list states no token limits; `field`: a secret header | the check of every model that Save runs |
+
+The card names the secret, what gets it, the key's name there, every address it is sent to and the reason, and says the place keeps it and uses it with no further question.
+Allow tries the key with the service first.
+A service that refuses it, or cannot be reached, leaves the place as it was with no copy kept, and the give answers `failed`.
+One that takes it gets a hidden copy marked with its own `consumer`, which only that service's broker opens, and its uses ask nothing, as a typed key's do ("App services").
+While the card waits, a place that changed ends the give with nothing given: `at()` says what the target is, and a different answer means the card no longer tells the truth.
+Replace on the kept secret writes the new value into these copies too, and `replaced` lets a place forget a value it holds in memory; Forget names each place that keeps a copy.
+Typing another key there, or removing the service, forgets the copy.
+
+The browser sign-in at Google and at an MCP server stays the person's own.
+The give keeps the client's secret, and their next sign-in there uses it with nothing typed.
+GitHub's own github.com takes no key, since it signs in with a code.
+A computer that runs work asks behind the contract change `secret-give-places`, as a give to a connection does behind `secret-gives-elsewhere`.
+The place is always one of the first mate's computer's own.
+`give.places.rule.test.ts` checks that a value arrives only where the card whose Allow was pressed says.
+Its 490 cases use two of the nine places, with two secrets and four key fields.
+One first give of each place waits beside each of the seven others, over five events and seven ways of answering.
+
 ### Saved decisions
 
 The approval card's answers are Only this time, Allow for this task (for a task's ask), Always allow (Allow for 10 minutes for an eligible read instead) and Not now, drawn as Not now, the lasting allow, Allow for this task, then Only this time, so the refusal stands apart from the allows.
@@ -1026,6 +1087,11 @@ A key the person gives a native decision model, Jev or Gemini Decision 1, when t
 Its hidden entry carries the typed `consumer` `decision-models`, so its row says Infinitary keeps it for a decision model and offers Manage in Intelligence, which opens Decisions on the first kept key's menu, and the broker's `keeps` names the entries the saved `decision-keys` setting still uses.
 The Gemini key a person adds for calls in Settings → Intelligence → Models → Live voice is the same consent: its `live-voice` broker declares `signIn` and sends only to Google, for the live model list and a one-session token for each session of a call, and Remove the Gemini key forgets the entry ([Live voice](live-voice.md#the-gemini-key)).
 Its hidden entry carries the typed `consumer` `live-voice`, so its row says Infinitary keeps it for Gemini live voice models and offers Manage in Intelligence, which opens the menu on Google's row in Live voice.
+A key or secret header given to a custom API from Secrets is the same consent.
+Its `custom-api` broker declares `signIn`, and the connection sends the value only to its own address.
+Removing the connection, or typing another value there, forgets the entry.
+Its hidden entry carries the typed `consumer` `custom-api`, and the broker's `keeps` names the entries the saved connections still use.
+A key or header typed in Settings stays in the connection's own file ([Custom APIs](custom-api.md#a-key-from-secrets)).
 
 ### Programs that keep running
 
@@ -1485,7 +1551,7 @@ Public certificates, host pins, fingerprints, token counts and non-secret metada
 | Web search services (migrated) | `src/core/search/{searchKeys,keyedSearch}.ts` | Each added service's API key is a hidden entry the saved Web search list names by reference, sent with each search through the `web-search` broker ("App sign-ins"); Remove and a key added again forget theirs, and a computer without Secrets offers no service to add. |
 | Pi accounts | `src/core/pi/{accountVault,piAccountBackend,piAuth,modelRuntime}.ts` | Inject a Secrets-backed CredentialStore for account and base auth stores; retain serialized refresh and account lifecycle. |
 | Usage, Copilot and models | `src/core/quota/{auth,fetchQuota,http}.ts`; `src/core/pi/copilotMeter.ts`; model/account readers | Use the same account adapter; remove direct-file routes without confusing unavailable with signed out or adding renewal. |
-| Custom APIs | `src/core/pi/{customApiAccounts,customApiTransport,customApiPi}.ts` | Keys and secret headers in custody; credential-free Pi configuration and existing destination policy; Settings-approved Custom connection shell token commands retain their renewal and output isolation, outside the protected-recipient boundary. |
+| Custom APIs (given values migrated) | `src/core/pi/{customApiAccounts,customApiKeys,customApiTransport,customApiPi}.ts` | A key or secret header given from Secrets is a hidden entry the connection's file names by reference, read through the `custom-api` broker ("App sign-ins"); a typed one stays in that file until it moves into custody; credential-free Pi configuration and existing destination policy; Settings-approved Custom connection shell token commands retain their renewal and output isolation, outside the protected-recipient boundary. |
 | Decision model keys (migrated) | `src/core/decisions/{decisionKeys,decisionModel}.ts`; `jev/jevKeyStore.ts` | Each native decision model's key is a hidden entry the saved `decision-keys` setting names by reference, sent with each decision through the `decision-models` broker ("App sign-ins"); a key an earlier version kept in its 0600 file moves once at launch and answers from that file until Secrets takes it, a replaced or removed key forgets its entry, and a computer without Secrets keeps the key in that file. A provider's decision model answers on the person's Pi account (`providerDecisionModel.ts`), which the Pi accounts row covers. |
 | Claude | `src/core/claude/{claudeAuth,claudeQuota,claudeStoreLease,session}.ts`; `src/main/host/{darwinKeychain,claudeKeychainTool}.ts` | Delegated vendor custody through one access adapter; installed client and renewal remain vendor-owned, with no copied permanent token store. |
 | Forge and Git (migrated) | `src/core/forge/{signIns,signInStore,signInValues}.ts`; `providers/`; `src/core/workspace/forgeAuth.ts`; `src/core/forge/gitEndpoint/` | One per-host credential route for APIs, attachments and Git: git reaches a host only through the app's git endpoint, which adds the sign-in in the app's process, and a child holds only its own key (`docs/forge.md`, "Crew git through the app"). Each sign-in's lasting value - its refresh token, or its token where nothing renews it - is one hidden entry per sign-in, not per host, which the sign-in's file names by reference beside the sign-in's own id, used through the `forge-sign-in` broker ("App sign-ins"); the access token stays in memory, one renewer per host replaces the entry in place, sign-out forgets it, and an earlier version's file moves once at launch and loses its token fields (`docs/forge.md`, "Where a sign-in is kept"). A computer that runs work seals its own under a key in its native store's `forge-sign-ins` slot; a computer without a native store keeps the token in its file as before. GitHub CLI's way keeps no token. |

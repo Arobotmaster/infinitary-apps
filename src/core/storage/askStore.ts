@@ -551,10 +551,10 @@ export class AskStore {
   }
 
   /** The Firstmate's reply line beside the message (docs/composer.md "The last turn"). */
-  setReply(id: string, reply: LastTurnReply): void {
+  setReply(id: string, reply: LastTurnReply | null): void {
     this.db
       .prepare("UPDATE captain_asks SET reply = ? WHERE id = ?")
-      .run(JSON.stringify(reply), id);
+      .run(reply && JSON.stringify(reply), id);
   }
 
   latestId(): string | undefined {

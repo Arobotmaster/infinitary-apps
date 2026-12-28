@@ -40,6 +40,24 @@ export const SECRET_GIVE_WORDS = {
   get stays() {
     return m.secretsGiveStays();
   },
+  /** What gets the key, on a give to a key field rather than a program. */
+  get goesTo() {
+    return m.secretsGiveGoesTo();
+  },
+  /** The key field's own name, such as a header's. */
+  get setTo() {
+    return m.secretsGiveSetTo();
+  },
+  get sentTo() {
+    return m.secretsGiveSentTo();
+  },
+  placeReplacesValue: (field: string) => m.secretsGivePlaceReplacesValue({ field }),
+  get placeUsedValue() {
+    return m.secretsGivePlaceUsedValue();
+  },
+  get placeKeep() {
+    return m.secretsGivePlaceKeep();
+  },
   /** What the press keeps, one line each; none when nothing is allowed for good on the connection. */
   staysLines: (keeps: {
     readonly actions: readonly string[];
@@ -66,7 +84,7 @@ export const SECRET_GIVE_WORDS = {
   /** For a window from before this Allow: where to press it, by whether the first mate's computer can confirm. */
   noAllow: (confirmsHere: boolean) =>
     confirmsHere ? m.secretsGiveNoAllow() : m.secretsGiveNoAllowUpdate(),
-  /** The system's own confirmation, which names what the one Allow covers. */
+  /** The system's own confirmation, worded for a program and a service alike, since a phone holds one, which names what the one Allow covers. */
   get confirm() {
     return m.secretsGiveConfirm();
   },

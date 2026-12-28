@@ -6,6 +6,8 @@ import { CHANGE_REQUEST_HOSTS, changeHostOf, changeRequestKind } from "@shared/f
 import { softHoldWords } from "@shared/holds";
 import { servedNumber } from "@shared/i18n/format";
 import { INTEGRATION_KIND_NAMES, type IntegrationApprovalChoice } from "@shared/integrations";
+import type { ShareAskFacts } from "@shared/listingShare";
+import { shareCall } from "@shared/listingShare";
 import type { ValidationForgeWrite } from "@shared/liveValidation";
 import { fencedAnswer } from "@shared/outsideData";
 import type {
@@ -42,6 +44,8 @@ import { apiDialectAt, fromPlace, heldFrom, PlaceholderPathError, rawApiKind } f
 import { guardApiWrite } from "../forge/apiWriteGuard";
 import { IntegrationOutcomeUnknown } from "../integrations";
 import type { StandingDirections } from "../knowledge/directions";
+import { ShareGitHub } from "../listings/shareGitHub";
+import { publishShare, ShareChanged } from "../listings/sharePublish";
 import { ANSWER_WHOLE_MAX_CHARACTERS } from "../session/answerFiles";
 import { fitsWhole } from "../session/answerPages";
 import { progressCounter } from "../session/requestLimit";
@@ -196,6 +200,8 @@ export type WriteAskSent = {
   outcome: WriteAskOutcome;
   /** The host's answer as github_write renders it, when it answered. */
   answer?: string;
+  /** The answer holds words kept only for some days (`IntegrationAskSent`), so no file may keep it. */
+  dated?: true;
   /** The captain's Allow for the rest of this task the click kept (INF-2993). */
   allowance?: IntegrationAllowance;
   /**
@@ -839,12 +845,13 @@ export class GithubGatewayService {
       return {
         ok: outcome.kind === "answered" && outcome.status < 300,
         ask,
-        call: `${ask.method} ${ask.path}`,
+        call: ask.share ? shareCall(ask.share) : `${ask.method} ${ask.path}`,
         place: ask.place,
         outcome,
         ...(answer !== undefined ? { answer } : {}),
       };
     };
+    if (ask.share) return this.sendShare(ask, ask.share, choice, done);
     if (choice === "deny")
       // i18n-exempt: served to the crewmate as a tool answer or write-answered outcome
       return done({ kind: "refused", why: "The captain chose Not now. Nothing was sent." });
@@ -1234,6 +1241,99 @@ export class GithubGatewayService {
     };
     this.options.tasks.delivery.keepWriteAsk(taskId, ask);
     return ask.id;
+  }
+
+  /**
+   * A panel or runbook the captain shares (docs/listing-share.md): always
+   * kept for their click, through the github.com sign-in it was drafted
+   * under, whatever the task's own project is.
+   */
+  keepShare(taskId: string, share: ShareAskFacts): string {
+    const target = this.accountTarget(GITHUB_HOST);
+    const ask: ForgeWriteAsk = {
+      id: `wa${randomUUID().replace(/-/g, "").slice(0, 12)}`,
+      kind: "github",
+      host: target.forge.host ?? GITHUB_HOST,
+      place: target.api.place,
+      via: "account",
+      ...accountField(this.accountOf(target)),
+      method: "POST",
+      path: `/repos/${share.registry}/pulls`,
+      share,
+      at: this.options.now(),
+    };
+    this.options.tasks.delivery.keepWriteAsk(taskId, ask);
+    return ask.id;
+  }
+
+  /** Shares being published now, so one is never run twice at once. */
+  private readonly publishing = new Set<string>();
+
+  /** Every step of a share the captain's click took, by the app's own reads and writes (`publishShare`). */
+  private async sendShare(
+    ask: ForgeWriteAsk,
+    share: ShareAskFacts,
+    choice: IntegrationApprovalChoice,
+    done: (outcome: WriteAskOutcome, answer?: string) => WriteAskSent,
+  ): Promise<WriteAskSent> {
+    // i18n-exempt: served to the crewmate as a write-answered outcome
+    if (choice !== "once") return done({ kind: "refused", why: "the captain did not send it" });
+    this.publishing.add(ask.id);
+    let github: ShareGitHub | undefined;
+    try {
+      const target = this.accountTarget(ask.signIn ?? ask.host);
+      if (!sameAskTarget(ask, target, this.accountOf(target)))
+        // i18n-exempt: served to the crewmate as a write-answered outcome
+        throw new ShareChanged("the GitHub account changed since it was asked");
+      github = new ShareGitHub(target.api);
+      const pull = await publishShare(share, {
+        github,
+        at: ask.at,
+        sleep: this.options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
+      });
+      return done({ kind: "answered", status: 201, requestId: null }, JSON.stringify(pull));
+    } catch (caught) {
+      const why = messageOf(caught);
+      if (ask.outcome?.kind !== "unknown")
+        return done({ kind: github?.wrote ? "unknown" : "refused", why });
+      // Going on with a share that stopped: part of it may already be public,
+      // so it stays stopped until it ends, unless what changed needs a new card.
+      return caught instanceof ShareChanged
+        ? done({
+            kind: "refused",
+            // i18n-exempt: served to the crewmate as the share command's answer
+            why: `${why}. What it already published stays on GitHub, and a new draft carries on from it.`,
+          })
+        : done({ kind: "unknown", why });
+    } finally {
+      this.publishing.delete(ask.id);
+    }
+  }
+
+  /** The task's newest share, and whether it runs now, stopped partway, or was never sent. */
+  shareOf(taskId: string): { ask: ForgeWriteAsk; stopped: boolean; running: boolean } | undefined {
+    const ask = this.options.tasks
+      .get(taskId)
+      ?.delivery?.writeAsks?.filter((one): one is ForgeWriteAsk => "share" in one && !!one.share)
+      .sort((a, b) => a.at - b.at)
+      .at(-1);
+    if (!ask) return undefined;
+    const running = this.publishing.has(ask.id);
+    const open = ask.outcome === undefined || ask.outcome.kind === "unknown";
+    return { ask, running, stopped: ask.sentAt !== undefined && open && !running };
+  }
+
+  /**
+   * Finishes a share that stopped after the captain's click: the same files
+   * and listing they said yes to, so it needs no second click, and every step
+   * first reads whether it already happened.
+   */
+  async finishShare(taskId: string): Promise<WriteAskSent | undefined> {
+    const held = this.shareOf(taskId);
+    if (!held?.stopped) return undefined;
+    // Marked before anything is awaited, so a second finish beside this one finds it running.
+    this.publishing.add(held.ask.id);
+    return this.sendTaken(taskId, { ask: held.ask });
   }
 
   /** The exact call a write keeps, named by a fresh ask id, and the yes it was sent on. */

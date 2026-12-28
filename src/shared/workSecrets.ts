@@ -218,18 +218,27 @@ export const placedSecretAskInputSchema = z.discriminatedUnion("op", [
    * Hands a kept secret to one of the home's connections (docs/secrets.md,
    * "Handing a kept secret to a connection"), by references and names, its
    * status read and its withdrawal, from a computer whose home lists
-   * `secret-gives-elsewhere`.
+   * `secret-gives-elsewhere`; to a key field by its place, only while the
+   * home lists `secret-give-places`.
    */
   z.strictObject({
     op: z.literal("give"),
     id: z.string().min(1),
     reason: z.string().min(1),
     secret: z.string().min(1),
-    to: z.strictObject({
-      connection: z.string().min(1),
-      variable: z.string().min(1),
-      runs: z.string().min(1).optional(),
-    }),
+    to: z.union([
+      z.strictObject({
+        connection: z.string().min(1),
+        variable: z.string().min(1),
+        runs: z.string().min(1).optional(),
+      }),
+      z.strictObject({
+        place: z.string().min(1),
+        name: z.string().min(1).optional(),
+        field: z.string().min(1).optional(),
+        with: z.record(z.string(), z.string()).optional(),
+      }),
+    ]),
   }),
   z.strictObject({ op: z.literal("give-status"), id: z.string().min(1) }),
   z.strictObject({ op: z.literal("give-cancel"), id: z.string().min(1) }),
@@ -239,6 +248,7 @@ const placedSecretGiveStatusSchema = z.strictObject({
   give: z.string(),
   state: z.enum(["waiting", "given", "not-given", "failed", "changed", "withdrawn", "unknown"]),
   secret: z.string().optional(),
+  place: z.string().optional(),
   connection: z.string().optional(),
   variable: z.string().optional(),
 });

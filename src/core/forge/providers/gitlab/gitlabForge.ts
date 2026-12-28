@@ -224,6 +224,9 @@ export class GitLabForge implements Forge {
         readProject: () => this.read(this.projectPath()),
         fetch: options.fetch,
         unauthorized: () => this.client.unauthorized(),
+        readFile: (path, maxBytes) =>
+          // i18n-exempt: names what a refusal is about, read by no person: the picture shows as its words
+          this.client.download(`${this.projectPath()}${path}`, maxBytes, "The picture"),
       });
     }
   }

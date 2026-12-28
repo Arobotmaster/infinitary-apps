@@ -1,4 +1,4 @@
-import { git, isGitRepo } from "./git";
+import { git, gitFailure, isGitRepo } from "./git";
 import { readBranchHead } from "./reviewRevision";
 import { pathExists, repositoryOf, worktreeAdmin } from "./worktreeLink";
 import { copyToTakeBack, detachedOnBranch } from "./worktreePool";
@@ -12,7 +12,7 @@ import { copyToTakeBack, detachedOnBranch } from "./worktreePool";
  * again by `attach`), whose branch and files go to `moveTo`, `at`'s commit,
  * when it is still idle at `previousHead`; `take` with a copy a quit left at the task's `own`
  * path before its branch switch, which switches losing nothing
- * (`copyToTakeBack`); else `refused`: the copy has
+ * (`copyToTakeBack`), its index written first when it has none; else `refused`: the copy has
  * `edits` or other `commits`, the folder holds `other` work, or it is a
  * working copy whose repository is no longer where the copy says (`stranded`,
  * with that repository's git folder), as one is after its project's folder
@@ -27,7 +27,7 @@ export async function worktreePlace(
 ): Promise<
   | { place: "free" | "clear"; refused?: undefined }
   | { place: "reuse"; attach?: boolean; moveTo?: string; refused?: undefined }
-  | { place: "take"; source: "pool" | "new"; refused?: undefined }
+  | { place: "take"; source: "pool" | "new"; unindexed: boolean; refused?: undefined }
   | { refused: "edits" | "commits" | "other"; place?: undefined }
   | { refused: "stranded"; repository: string; place?: undefined }
 > {
@@ -44,8 +44,8 @@ export async function worktreePlace(
   const admin = await worktreeAdmin(cwd);
   if (admin && !(await pathExists(repositoryOf(admin))))
     return { refused: "stranded", repository: repositoryOf(admin) };
-  const source = own ? await copyToTakeBack(cwd, repo) : null;
-  if (source) return { place: "take", source };
+  const taken = own ? await copyToTakeBack(cwd, repo) : null;
+  if (taken) return { place: "take", ...taken };
   if (at || (await isGitRepo(cwd))) return { refused: "other" };
   return { place: "clear" };
 }
@@ -57,4 +57,12 @@ export async function isMatchingWorktree(cwd: string, branch: string): Promise<b
   } catch {
     return false;
   }
+}
+
+/** Drops git's notes on worktrees whose folders are gone; a failure is only logged, since it must not hold up a removal. */
+export async function pruneWorktrees(repoDir: string): Promise<void> {
+  await git(repoDir, ["worktree", "prune"]).catch((error: unknown) => {
+    // i18n-exempt: a log line
+    console.warn("[workspace] worktree metadata cleanup was unavailable:", gitFailure(error));
+  });
 }

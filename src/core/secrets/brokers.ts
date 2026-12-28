@@ -1,5 +1,6 @@
 import type { SecretConsumer } from "@shared/secrets";
 import { canonical, sha256 } from "./custody";
+import type { KeyPlaceTarget } from "./keyPlaces";
 
 /** JSON inputs only. The trusted adapter owns validation, transport and result handling. */
 export type BrokerInput =
@@ -31,7 +32,20 @@ export type BrokerFacts = {
 };
 
 /** What a give's card shows and its Allow covers (docs/secrets.md, "Handing a kept secret to a connection"). */
-export type GiveFacts = {
+export type GiveFacts = ProgramGiveFacts | PlaceGiveFacts;
+
+/** A give to a service that keeps the key and sends it itself (`KeyPlaceTarget`). */
+export type PlaceGiveFacts = Pick<KeyPlaceTarget, "field" | "adds" | "replaces"> & {
+  place: string;
+  /** What gets the key, by its name in Settings. */
+  connection: string;
+  sentTo: readonly string[];
+  details: readonly { name: string; value: string }[];
+};
+
+/** A give to a program connection's variable. */
+export type ProgramGiveFacts = {
+  place?: undefined;
   connection: string;
   /** The program and its arguments, as the connection's line has them, with the PATH word that decides which program it is. */
   program: string;

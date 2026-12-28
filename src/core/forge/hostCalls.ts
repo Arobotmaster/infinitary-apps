@@ -1,13 +1,18 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { ChangeRequestKind } from "@shared/forgeKinds";
 import { servedNumber } from "@shared/i18n/format";
 import { ForgeError } from "./forge";
+import { isReplayed } from "./providers/github/conditionalGets";
 
 /**
  * How many calls each sign-in has left where projects live, as the host's
  * own answers count them, and how the tasks calling share them (INF-18529,
  * `docs/forge.md`, "Sharing the calls that are left"). The one owner of
  * that count: every request a home forge sends is heard here (`hearing`),
- * and the gateway asks here before a call (`HostCallShare.admit`).
+ * and the gateway asks here before a call (`HostCallShare.admit`). The
+ * watches' rounds are paced by it too (`WatchGate.joinsRound`, INF-18530):
+ * what a round reads runs in `forRound`, so its calls are told apart from
+ * everything else on the account.
  *
  * A count is kept by sign-in, resource and reset time. GitHub keeps two REST
  * counts and names both `core`, so only their reset times tell them apart,
@@ -28,6 +33,8 @@ const RATE_LEAST_MS = 60 * 1000;
 /** Counts heard closer together than this are one reading. */
 const READING_MS = 5000;
 const HOUR_MS = 60 * 60 * 1000;
+/** The most of a GitHub limit a watch round counts on: `gh` on the same account stops at 5,000 where the app may go on. */
+const ROUND_LIMIT = 5000;
 /** Path shapes remembered per sign-in; the oldest goes first, and a forgotten one is learned again. */
 const SHAPES_KEPT = 500;
 
@@ -43,6 +50,8 @@ type Said = {
   near?: boolean;
   /** The host's windows are an hour long, so each is logged as its own hour. */
   hourly: boolean;
+  /** The most of the limit a watch round counts on; absent, all of it. */
+  most?: number;
 };
 
 function numberIn(headers: Headers, name: string): number | undefined {
@@ -105,6 +114,7 @@ const SAID: Record<ChangeRequestKind, (headers: Headers) => Said | undefined> = 
         ...resetIn(headers, "x-ratelimit-reset"),
         resource,
         hourly: !GITHUB_MINUTES.has(resource),
+        most: Math.min(count.limit, ROUND_LIMIT),
       }
     );
   },
@@ -142,15 +152,22 @@ const SAID: Record<ChangeRequestKind, (headers: Headers) => Said | undefined> = 
 /** One caller in a window: when it last asked, and what it sent since the sharing began. */
 type Caller = { last: number; sent: number };
 
+type Reading = { at: number; used: number; rounds: number };
+
 type Window = {
   resource: string;
   limit: number;
+  most: number;
   resetAt: number;
   hourly: boolean;
   /** The highest count heard: GitHub's servers answer up to about 50 apart, so a later answer may name fewer. */
   used: number;
+  /** What the watches' rounds spent of it. */
+  rounds: number;
+  /** `rounds` when the newest round began, and what the round before it cost. */
+  round: { from: number; before: number };
   /** The count over time, oldest first, from the last reading before `RATE_MS` ago. */
-  readings: { at: number; used: number }[];
+  readings: Reading[];
   /** Calls let go and not answered yet, which no count holds. */
   going: number;
   callers: Map<string, Caller>;
@@ -165,6 +182,52 @@ type SignInCalls = {
   /** The highest count of windows shorter than an hour, until their hour ends. */
   hours: Map<string, { endsAt: number; used: number; limit: number }>;
 };
+
+/** One limit the watches' rounds spend, as `WatchGate` paces them by it. */
+export type RoundLimit = {
+  limit: number;
+  /** The most of the limit a round counts on, which the pace aims under. */
+  most: number;
+  /** The host's count, with the calls not answered yet. */
+  used: number;
+  /** The dearer of the two newest rounds: the newest may still be reading. */
+  cost: number;
+  /** What everything else on the account spends a millisecond, over the last ten minutes. */
+  othersRate: number;
+  resetAt: number;
+};
+
+/** The calls of one read a watch round makes; closed once the read settles. */
+type RoundCalls = { open: boolean; points?: Window };
+const roundCalls = new AsyncLocalStorage<RoundCalls>();
+
+/** Runs one of a watch round's reads: each call it makes until it settles is the round's. */
+export async function forRound<T>(read: () => Promise<T>): Promise<T> {
+  const calls: RoundCalls = { open: true };
+  try {
+    return await roundCalls.run(calls, read);
+  } finally {
+    calls.open = false;
+  }
+}
+
+/** Runs what a round's read sets off, such as a woken crewmate's turn, whose calls are its own. */
+export function besideRound<T>(run: () => T): T {
+  return roundCalls.exit(run);
+}
+
+/** The points the round's GraphQL answer cost, as the query's own `rateLimit` names them. */
+export function roundPoints(cost: number): void {
+  const window = roundCalls.getStore()?.points;
+  // The answer itself was counted as one when it was heard.
+  if (window) spentByRound(window, cost - 1);
+}
+
+function spentByRound(window: Window, calls: number): void {
+  window.rounds += calls;
+  const latest = window.readings.at(-1);
+  if (latest) latest.rounds = window.rounds;
+}
 
 /** One sign-in's calls, as the gateway asks for them. */
 export type HostCallShare = {
@@ -212,7 +275,13 @@ export class HostCalls {
       if (said && key) {
         const address = input instanceof Request ? input.url : String(input);
         const path = address.startsWith(base) ? address.slice(base.length) : pathOf(address);
-        this.note(key, shapeOf(init?.method ?? "GET", path), said);
+        const window = this.note(key, shapeOf(init?.method ?? "GET", path), said);
+        const round = roundCalls.getStore();
+        // GitHub names its count on a 304 and spends nothing for it.
+        if (window && round?.open && response.status !== 304 && !isReplayed(response)) {
+          spentByRound(window, 1);
+          if (window.resource === "graphql") round.points = window;
+        }
       }
       return response;
     };
@@ -230,20 +299,50 @@ export class HostCalls {
     };
   }
 
-  private note(signIn: string, shape: string, said: Said): void {
+  /** A round of watches begins on this sign-in; what its reads spend from here is its cost. */
+  roundStarted(signIn: string): void {
+    for (const window of this.current(signIn, this.now()).windows.values())
+      window.round = { from: window.rounds, before: window.rounds - window.round.from };
+  }
+
+  /** The limits the newest rounds spent something of; none where the host names no limit. */
+  roundLimits(signIn: string): RoundLimit[] {
+    const now = this.now();
+    return [...this.current(signIn, now).windows.values()].flatMap((window) => {
+      const cost = Math.max(window.round.before, window.rounds - window.round.from);
+      if (cost === 0) return [];
+      const { base, over } = rateBase(window, now);
+      const others = window.used - base.used - (window.rounds - base.rounds);
+      return [
+        {
+          limit: window.limit,
+          most: window.most,
+          used: window.used + window.going,
+          cost,
+          othersRate: Math.max(0, others) / over,
+          resetAt: window.resetAt,
+        },
+      ];
+    });
+  }
+
+  private note(signIn: string, shape: string, said: Said): Window | undefined {
     const now = this.now();
     const calls = this.current(signIn, now);
     // An answer that names a window already over says nothing of the one now.
-    if (said.resetAt !== undefined && said.resetAt <= now) return;
+    if (said.resetAt !== undefined && said.resetAt <= now) return undefined;
     const key = said.resetAt === undefined ? said.resource : `${said.resource} ${said.resetAt}`;
     let window = calls.windows.get(key);
     if (!window) {
       window = {
         resource: said.resource,
         limit: said.limit,
+        most: said.most ?? said.limit,
         resetAt: said.resetAt ?? now + HOUR_MS,
         hourly: said.hourly,
         used: 0,
+        rounds: 0,
+        round: { from: 0, before: 0 },
         readings: [],
         going: 0,
         callers: new Map(),
@@ -252,13 +351,14 @@ export class HostCalls {
       calls.windows.set(key, window);
     }
     window.limit = said.limit;
+    window.most = said.most ?? said.limit;
     const counted = said.used ?? window.used + 1;
     const near = said.near ? Math.ceil(said.limit * 0.8) : 0;
     window.used = Math.max(window.used, counted, near);
     const latest = window.readings.at(-1);
     if (latest && window.readings.length > 1 && now - latest.at < READING_MS)
       latest.used = window.used;
-    else window.readings.push({ at: now, used: window.used });
+    else window.readings.push({ at: now, used: window.used, rounds: window.rounds });
     // The last reading before the rate's reach stays: the count the rate starts from.
     while ((window.readings[1]?.at ?? now) <= now - RATE_MS) window.readings.shift();
     calls.shapes.delete(shape);
@@ -268,6 +368,7 @@ export class HostCalls {
         calls.shapes.delete(oldest);
         break;
       }
+    return window;
   }
 
   private admit(
@@ -361,18 +462,23 @@ function callerIn(window: Window, name: string, now: number): Caller {
 
 const ceilingOf = (window: Window) => Math.floor(window.limit * CALLS_CEILING);
 
-/** Whether the window is headed to its ceiling: the use so far, and the last ten minutes' rate until the reset. */
-function headedPast(window: Window, now: number): boolean {
+/** The reading the last ten minutes' rate counts from, and the time it is read over. */
+function rateBase(window: Window, now: number): { base: Reading; over: number } {
   const from = now - RATE_MS;
   const startedAt = window.resetAt - HOUR_MS;
   const first = window.readings.findLast((reading) => reading.at <= from) ??
-    window.readings[0] ?? { at: now, used: window.used };
+    window.readings[0] ?? { at: now, used: window.used, rounds: window.rounds };
   // An hour that began within the reach began at no calls, whenever the app first heard of it.
   const base =
     window.hourly && first.at > from && startedAt >= from && startedAt < first.at
-      ? { at: startedAt, used: 0 }
+      ? { at: startedAt, used: 0, rounds: 0 }
       : first;
-  const over = Math.min(RATE_MS, Math.max(RATE_LEAST_MS, now - base.at));
+  return { base, over: Math.min(RATE_MS, Math.max(RATE_LEAST_MS, now - base.at)) };
+}
+
+/** Whether the window is headed to its ceiling: the use so far, and the last ten minutes' rate until the reset. */
+function headedPast(window: Window, now: number): boolean {
+  const { base, over } = rateBase(window, now);
   const rate = (window.used - base.used) / over;
   const projected = window.used + window.going + rate * (window.resetAt - now);
   return projected >= ceilingOf(window);

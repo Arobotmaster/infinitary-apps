@@ -28,6 +28,12 @@ Programs running as you can read them from then on.
 Encrypt the disk to protect them if someone takes the computer.
 systemd 250–255: Other members of the tss group can also open them.
 
+On Ubuntu 24.04, for example, the restart card can offer `sudo usermod -aG tss` followed by your account name.
+This gives your account access to the entire TPM.
+Choose **Run over SSH** from a computer that controls your first mate, or choose **Copy line**, run the command yourself and choose **I ran it myself**.
+Once it succeeds, restart the Linux computer and unlock the keyring once so the TPM can open Secrets on later restarts.
+If the card names missing packages instead, install them first.
+
 Secrets stay on the computer where your first mate lives.
 On a computer that controls your first mate from elsewhere, **Settings**, then **Secrets** shows the same secrets.
 There you can add, replace and forget a secret, end access, review or cancel a waiting request, and export or delete **Use history**.
@@ -142,6 +148,21 @@ Ask your first mate to give it: Infinitary puts up a card naming the secret, the
 What you had set to Always allow there stays, and you can add a new server with the same press.
 If the program does not start with the key, nothing changes.
 The connection keeps its own copy: **Replace** updates it there too, while **Forget** leaves it there until you remove the connection.
+
+### When another service needs one
+
+Your first mate can also give a kept secret to anything else in Settings that takes a key, so you never paste it there:
+
+- a **Web search** service, Gemini under **Live voice**, a decision model and **Usage reporting**
+- the Discord bot, your own Google client and your own app for an MCP server
+- a code host, such as GitLab, and a custom API
+
+The card names the secret, what gets it and each address the key is sent to.
+**Allow** asks you to confirm once; Infinitary then tries the key there and keeps a copy only if it works.
+The copy is used with no further question until you remove it in Settings.
+Google and an MCP server still ask you to sign in in your browser afterward.
+**Replace** updates the copy there too, while **Forget** leaves it there and names where.
+You can still type a key in Settings yourself.
 
 ## Saved decisions
 

@@ -321,7 +321,7 @@ async function requestedCheck(h: Awaited<ReturnType<typeof startedTask>>, reques
   });
 }
 
-/** A step only the captain can do, and its card (cardActions.settle.test.ts `withRequiredAction`). */
+/** A step only the captain can do, and its card (cardActions.thread.test.ts `withRequiredAction`). */
 function withRequiredAction(terminal = false) {
   const h = setup(fakeCrewmate());
   seedTask(h.tasks, {

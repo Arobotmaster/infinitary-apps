@@ -5,9 +5,11 @@ import {
   callOutputSchema,
   callStartedSchema,
   callStartSchema,
+  liveVoicePickSchema,
   liveVoiceSetSchema,
   liveVoiceViewSchema,
 } from "../liveVoice";
+import { liveVoiceSampleSchema } from "../liveVoiceSample";
 import { liveVoiceStyleSetSchema } from "../liveVoiceStyle";
 import { type ChannelDeclaration, okSchema } from "./common";
 
@@ -46,6 +48,19 @@ export const callChannels = {
     reach: "views",
     request: z.tuple([liveVoiceStyleSetSchema]),
     response: liveVoiceViewSchema,
+  },
+  /**
+   * Hear it: the voice reading the app's own line at the voice and pace saved
+   * for it, whole, to the window that asked
+   * (`src/shared/contract-changes/live-voice-sample.md`). The first press of a
+   * voice and pace opens a paid session, and later ones play the kept copy.
+   */
+  "inf:live-voice:sample": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([liveVoicePickSchema]),
+    response: liveVoiceSampleSchema,
   },
   /** The person's own Gemini key, write-only: the answer is the list as it now stands. */
   "inf:live-voice:key:set": {

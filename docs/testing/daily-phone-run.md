@@ -19,6 +19,13 @@ A run that is still going when the next day's starts holds it until it ends.
 
 An unreadable record skips nothing.
 
+The run compares commits, which hold no generated phone file (`docs/testing/phone-files.md`).
+So beside the phone check's own inputs it counts what those files are written from:
+the files `scripts/phone-card-modules.generated.json` lists,
+`src/shared/i18n/`,
+`docs/contract.json` and `.claude/skills/infinitary-design/tokens/`.
+The same list decides which changes a break names.
+
 ## A failure
 
 The run's last job starts `phone-daily-result.yml`, since a run can rerun its failed jobs only after it ended.

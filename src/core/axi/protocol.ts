@@ -7,11 +7,11 @@ import type {
   BrowserNavigateInput,
 } from "../browser/crewmateCommands";
 import type { AppToolOp, AppToolReply, BridgeToolSpec } from "./appToolCommands";
-import type { AppToolWordsMode } from "./appToolWords";
 import type { FeedbackOp, FeedbackReply } from "./feedbackCommands";
 import type { FilesOp, FilesReply } from "./fileCommands";
 import type { LoadOp } from "./loadCommands";
 import type { SecretsOp, SecretsReply } from "./secretsCommands";
+import type { ShareOp, ShareReply } from "./shareCommands";
 import type { StopsOp, StopsReply } from "./stopCommands";
 
 /**
@@ -61,7 +61,13 @@ export type IntegrationOp =
 export type IntegrationOpInput = {
   "integrations.list": Record<string, never>;
   "integrations.show": { name: string };
-  "integrations.call": { name: string; action: string; input: unknown; reason?: string };
+  "integrations.call": {
+    name: string;
+    action: string;
+    input: unknown;
+    reason?: string;
+    replaces?: string;
+  };
   /** Ask ahead (docs/integrations.md, "Asking ahead"): the rows as the crewmate gave them. */
   "integrations.ahead": { rows: unknown };
 };
@@ -101,9 +107,9 @@ export type IntegrationChannelAnswer = {
 /**
  * How the app answered one operation. Within the shell's own limit it is
  * the answer. Past it, the operation keeps running and its answer is kept
- * for the task's next command (`running`), which then gets it instead of
+ * for a later command of that tool (`running`), which then gets it instead of
  * running (`earlier`), or hears that it still runs (`busy`): an action is
- * never sent twice.
+ * never sent twice, and each kept answer is read back once.
  */
 export type ChannelReply<Answer> =
   | { kind: "answer"; answer: Answer }
@@ -130,8 +136,6 @@ export type AxiRunMessage = {
   version: string;
   /** Bound tool specs for bridged app-tool commands (`infinitary-task-axi`, etc.). */
   toolSpecs?: readonly BridgeToolSpec[];
-  /** How served app-tool mentions render inside the command process (`"tools"` when omitted). */
-  appToolWords?: AppToolWordsMode;
 };
 
 export type AxiCallMessage = {
@@ -149,6 +153,7 @@ export type AxiCallMessage = {
     | FilesOp
     | StopsOp
     | FeedbackOp
+    | ShareOp
     | AppToolOp;
   input: unknown;
 };
@@ -163,6 +168,7 @@ export type AxiResultMessage = {
     | FilesReply
     | StopsReply
     | FeedbackReply
+    | ShareReply
     | AppToolReply;
 };
 

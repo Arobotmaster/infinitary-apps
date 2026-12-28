@@ -12,6 +12,7 @@ import {
   type AccountSelectorOptions,
 } from "../routing/accountRouter";
 import type { PoolChoice } from "../routing/computerPool";
+import type { CrewPick } from "../routing/preferredSwitches";
 import { type AccountFacts, readingNow } from "./accountFacts";
 
 /**
@@ -177,6 +178,8 @@ export type AccountSelectorsOptions = {
   marks: SelectionMarks;
   /** The work running on each account, from the home's record, for every computer's picks. */
   placedWork?: AccountSelectorOptions["placedWork"];
+  /** Hears each crew pick bound on a computer, null the home (`PreferredSwitches.heard`). */
+  onCrewPick?: (deviceId: string | null, pick: CrewPick) => void;
   /** The first mate's account to protect, which lives only on the home. */
   flagshipAccountId?: () => string | null;
   now: () => number;
@@ -239,7 +242,7 @@ export class AccountSelectors {
       this.options.marks,
       this.options.now,
     );
-    const placedWork = this.options.placedWork;
+    const { placedWork, onCrewPick } = this.options;
     return new AccountSelector({
       pool,
       quota,
@@ -252,6 +255,7 @@ export class AccountSelectors {
       flagshipAccountId:
         deviceId === null ? (this.options.flagshipAccountId ?? (() => null)) : () => null,
       decisions: this.options.decisions,
+      ...(onCrewPick ? { onCrewPick: (pick: CrewPick) => onCrewPick(deviceId, pick) } : {}),
       projectOf: this.options.projectOf,
       now: this.options.now,
       ...(deviceId !== null

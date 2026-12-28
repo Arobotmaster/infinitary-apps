@@ -91,6 +91,10 @@ export type ComputerAccounts = {
    * reading.
    */
   setKeepGoingOnCredits: (accountId: string, on: boolean) => void;
+  /** The captain's own Recheck: ends refusals held where the switch is on (`OwnAllowance.recheckCredits`). */
+  recheckCredits?: () => void;
+  /** A paid request a provider served a session here (`OwnAllowance.noteServedPaid`); the home hears a change. */
+  noteServedPaid?: (accountId: string, startedAt: number) => void;
   /**
    * Records a typed cut-off a turn here met on its account
    * (`OwnAllowance.noteCutOff`), against this computer's latest reading.
@@ -288,8 +292,7 @@ export async function startComputerAccounts(
   // Keep going on credits (docs/quota.md), saved on this computer's own
   // accounts: laid over each reading as the home lays its own, so the home
   // routes a spent account here on credits while the switch serves.
-  const stamped = (): QuotaSnapshotView | null =>
-    latest && stampSnapshot(latest, (accountId) => vault.servesOnCredits(accountId));
+  const stamped = (): QuotaSnapshotView | null => latest && stampSnapshot(latest, vault);
   let reading: Promise<QuotaSnapshotView | null> | undefined;
   const readAllowance = (reason: string): Promise<QuotaSnapshotView | null> => {
     // Each account's own model list is read here when it is first seen and
@@ -386,6 +389,12 @@ export async function startComputerAccounts(
     checkModels: own.checkAccount,
     setKeepGoingOnCredits: (accountId, on) =>
       sensor.setKeepGoingOnCredits(accountId, on, stamped()),
+    recheckCredits: () => sensor.recheckCredits(),
+    noteServedPaid: (accountId, startedAt) => {
+      if (!sensor.noteServedPaid(accountId, startedAt, stamped())) return;
+      const view = stamped();
+      if (view) options.onAllowance(view);
+    },
     noteCutOff,
     recordClaudeRateLimit: (accountId, reading) =>
       words.rateLimit(accountId, reading, () => void readAllowance("pushed")),

@@ -119,6 +119,29 @@ describe("INF-640 Mac update consent and channel ownership", () => {
     },
   );
 
+  // Intent: the approved plan for outside request #679. The first mate's facts
+  // carry the channel and its offer every turn, "with no network read per turn".
+  it("tells the followed channel and its found offer without asking the release source", async () => {
+    const f = fixture("0.5.0-alpha.9");
+    expect(f.checker.known()).toEqual({ channel: "alpha", offered: null });
+    expect(f.driver.check).not.toHaveBeenCalled();
+    await f.checker.getStatus();
+    expect(f.checker.known()).toEqual({ channel: "alpha", offered: "0.5.0-alpha.10" });
+    // The window beside a first mate that a command started saves the choice from its own process.
+    writeFileSync(
+      join(f.dataRoot, UPDATE_CHANNEL_MARKER),
+      JSON.stringify({ schemaVersion: 1, channel: "stable" }),
+    );
+    expect(f.checker.known()).toEqual({ channel: "stable", offered: null });
+    expect(f.driver.check).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no version that is not newer than the running one", async () => {
+    const f = fixture("0.5.0-alpha.10");
+    await f.checker.getStatus();
+    expect(f.checker.known()).toEqual({ channel: "alpha", offered: null });
+  });
+
   it("keeps the explicit channel and saved work during the old-cask handover", async () => {
     const root = scratchDir("inf-mac-old-cask-");
     writeFileSync(
@@ -959,6 +982,7 @@ describe("a Mac copy whose organization locks the update channel", () => {
     });
     expect((await f.checker.getStatus()).channelLock).toBeUndefined();
     admin.lock("stable");
+    expect(f.checker.known()).toEqual({ channel: "stable", offered: null });
     expect(await f.checker.getStatus()).toMatchObject({
       channel: "stable",
       latestVersion: "0.4.1",

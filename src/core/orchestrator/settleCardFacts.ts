@@ -92,7 +92,7 @@ import {
   rigorReferenceSaid,
 } from "@shared/vocabulary";
 import { goesIntoOwnBranch } from "@shared/workingBranch";
-import { changeLineBatchBases } from "../batches/line";
+import { changeCountFrom } from "../batches/countFrom";
 import { recordSections } from "../forge/recordSections";
 import type { EmittedCardInput } from "../session/tools";
 import { currentChange, currentReceipt, mergingClose } from "../storage/changeProjection";
@@ -106,7 +106,7 @@ import { currentHandoff } from "./draftHandoff";
 import { ownChangeLines } from "./ownChangeLines";
 import { offeredDraftReview, offeredPullReview } from "./pullReviews";
 import { reviewCoversHead, reviewPassesUnpushed, reviewSameFilesAt } from "./reviewCarry";
-import { reviewSlot, type TheirChange, theirChangeOf } from "./theirChange";
+import { reviewSlot, type TheirChange, type TheirStory, theirChangeOf } from "./theirChange";
 
 /**
  * What a settle card carries from the record rather than its author's words
@@ -1008,13 +1008,7 @@ export class SettleFacts {
    * the task's current change, the run card included.
    */
   theirMark(card: Pick<Card, "taskId" | "actions">): Card["theirs"] {
-    if (!card.taskId) return undefined;
-    const reviewId = card.actions.map(mergeEffectOf).find((effect) => effect?.review)?.review;
-    const delivery = this.options.tasks.get(card.taskId)?.delivery;
-    // The version on offer is the delivery's while the card is about the
-    // task's current change, as the strip reads it; else the review's own.
-    const current = !reviewId || delivery?.checkTarget?.id === reviewId;
-    const their = this.theirChange(delivery, reviewId, current ? delivery?.headSha : undefined);
+    const their = this.theirsOf(card);
     if (!their) return undefined;
     return {
       handle: their.author.handle,
@@ -1022,6 +1016,27 @@ export class SettleFacts {
       request: their.review.kind === "gitlab" ? "merge" : "pull",
       ...(their.record?.covers ? { careful: true as const } : {}),
     };
+  }
+
+  /**
+   * The author's own story a merge card about someone else's pull request
+   * draws (`TheirStories.draw`): only a card that merges it, never the
+   * task's other cards.
+   */
+  theirStory(card: Pick<Card, "taskId" | "actions">): TheirStory | undefined {
+    if (!card.actions.some((action) => mergeEffectOf(action))) return undefined;
+    return this.theirsOf(card)?.story;
+  }
+
+  /** Someone else's pull request a card is about, read at the version on offer. */
+  private theirsOf(card: Pick<Card, "taskId" | "actions">): TheirChange | undefined {
+    if (!card.taskId) return undefined;
+    const reviewId = card.actions.map(mergeEffectOf).find((effect) => effect?.review)?.review;
+    const delivery = this.options.tasks.get(card.taskId)?.delivery;
+    // The version on offer is the delivery's while the card is about the
+    // task's current change, as the strip reads it; else the review's own.
+    const current = !reviewId || delivery?.checkTarget?.id === reviewId;
+    return this.theirChange(delivery, reviewId, current ? delivery?.headSha : undefined);
   }
 
   /**
@@ -1197,20 +1212,31 @@ export class SettleFacts {
     void (async () => {
       const workspace = this.options.workspace;
       const batch = record.repoId ? this.options.repos.get(record.repoId)?.batch : undefined;
-      const batchBases = batch
-        ? changeLineBatchBases(batch, record.id, record.delivery?.headSha)
-        : [];
+      const { bases: batchBases, ownEarlier } = batch
+        ? changeCountFrom(batch, record.id, record.delivery?.headSha)
+        : { bases: [], ownEarlier: [] };
       const { deviceId } = record;
-      const there = deviceId
-        ? await this.options.machines
-            ?.revision(
-              deviceId,
+      const machines = this.options.machines;
+      const startedOn = this.options.tasks.graph.startedOn(record)?.head;
+      const offered = record.delivery?.headSha;
+      const ask = (machine: string) =>
+        ownEarlier.length
+          ? machines?.revision(
+              machine,
               record.id,
-              record.delivery?.headSha,
-              this.options.tasks.graph.startedOn(record)?.head,
-              ...(batchBases.length ? [batchBases] : []),
+              offered,
+              startedOn,
+              batchBases,
+              undefined,
+              undefined,
+              undefined,
+              ownEarlier,
             )
-            .then((reading) => ({ machine: deviceId, reading }))
+          : batchBases.length
+            ? machines?.revision(machine, record.id, offered, startedOn, batchBases)
+            : machines?.revision(machine, record.id, offered, startedOn);
+      const there = deviceId
+        ? await ask(deviceId)?.then((reading) => ({ machine: deviceId, reading }))
         : undefined;
       const head = record.deviceId
         ? there?.reading.headSha
@@ -1220,6 +1246,7 @@ export class SettleFacts {
       const reading = await ownChangeLines(this.options, record, {
         head,
         batchBases,
+        ownEarlier,
         ...(there
           ? { there }
           : {
@@ -1336,21 +1363,19 @@ export class SettleFacts {
   /**
    * Where a crew filing stands with the first mate, as its Backlog wait
    * reads it (`crewFilingStateOf`): its verdict, or that it has none yet.
-   * Undefined for a row with no filing state, such as work a crewmate is on.
+   * Undefined for a normal filing the first mate owes no reading, and for a
+   * row with no filing state, such as work a crewmate is on.
    */
   private filingSentence(followUp: TaskRecord): string | undefined {
     const { tasks } = this.options;
-    const filing = crewFilingStateOf(
-      followUp,
-      tasks.crewFilingOrigin(followUp.id) !== undefined,
-      () => tasks.starts.stoppedByCaptain(followUp),
+    const filing = crewFilingStateOf(followUp, tasks.crewFilingOrigin(followUp.id), () =>
+      tasks.starts.stoppedByCaptain(followUp),
     );
     if (filing === "unread") return `${englishOf(said("taskQueueWaitFilingUnread"))}.`;
-    if (filing === "yours")
-      return englishOf(
-        said("settleFollowupFilingVerdict", { verdict: followUp.verdict?.trim() ?? "" }),
-      );
-    return undefined;
+    const verdict = followUp.verdict?.trim();
+    return filing === "yours" && verdict
+      ? englishOf(said("settleFollowupFilingVerdict", { verdict }))
+      : undefined;
   }
 }
 

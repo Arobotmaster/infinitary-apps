@@ -25,8 +25,8 @@ import XCTest
     /// INF-5183: the test home presses `key` once, as an attached keyboard does and naming no display
     /// (scripts/phone-hinge.ts), and answers where BackBoard sent it; the key must reach Infinitary before the journey
     /// reads what the app did with it. On the open Duo, typeKey's key reaches no app, and on any device XCTest's typist
-    /// sends no event at all for Escape. Only the Duo's parts and a part marked `keys` (scripts/phone-test-plan.ts)
-    /// have the route.
+    /// sends no event at all for Escape, and an open UIKit menu ignores the arrows and Return it types. Only the Duo's
+    /// parts and a part marked `keys` (scripts/phone-test-plan.ts) have the route.
     func pressKeyThroughHome(_ key: String) async throws {
         let result = try await home("key-\(key)")
         XCTAssertEqual(result["outcome"] as? String, "delivered", "The \(key) key must reach Infinitary: \(result)")
@@ -764,7 +764,7 @@ import XCTest
         // holds still. The touch owner records delivery but is forbidden to repeat this press.
         waitForSteadyTarget(setUp)
         picture("secrets-settings")
-        tapOnPhone(setUp, repeatDiscarded: false)
+        toggleOnPhone(setUp, repeatDiscarded: false)
         let code = app.staticTexts["approval-code"]
         XCTAssertTrue(code.waitForPresence(timeout: 20), app.debugDescription)
         let shown = code.label.replacingOccurrences(of: "Code ", with: "")

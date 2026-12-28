@@ -32,13 +32,44 @@ and a card on screen draws again only when it changes.
   and a removal is never followed by an older save.
   A push's message is held open until its facts are kept, since Android may end the process once it returns.
 
+While a card moves, from the touch that takes it until the next card is in place, the deck (`CardDeck.kt`) keeps the frames for it:
+
+- The card's travel is read only as the card and the bookmark are placed and drawn, never as they are composed;
+  what the finger's drag means (`DeckDrag`) changes only with the side, the outcome or the words.
+- `PhoneSession.cardsMove` holds what changes a card (`PhonePushHold`),
+  in order and for 0.9 s at most,
+  and shows it once the frame that brought the deck to rest was drawn.
+  An answer to the phone's own request never waits,
+  and a whole read of the cards or the board first takes in what waits before it.
+- The card underneath and the shown card are one list keyed by card,
+  so the card that comes up keeps the page and the WebView it had underneath.
+- The page after it is made once the deck has lain still for 450 ms,
+  in two frames,
+  its body last (`DeckBuilt`);
+  until then its edge is drawn.
+  A throw that comes sooner makes the page at its touch.
+
 `PhoneArrivalDrawsTest` counts the draws of the workspace and of each card's page (`LocalDrawn`) in the row and in Swipe to decide's deck:
 a task update,
 an activity line and a message on another card draw neither,
 a new card draws the workspace and not the page on screen,
 and a message on the card on screen or a change to it draws its page.
+`PhoneBoardTest` works out each main screen's list on a record of 1,715 tasks and 25 open cards and counts each card's body reads:
+the cards' words and the widget's record read a body once for each word they show,
+Tasks reads each card put aside once, for its own task, also after a task update,
+and Home's stack and project filter read none.
+`PhoneSwipeDrawsTest` counts a swipe:
+one page and one body made for it,
+both at rest,
+nothing drawn by a finger's step past the decide line,
+and no card change applied while the card moves;
+and in every order of three swipes,
+swipes as a card arrives and Undos the choice goes to the card that was swiped.
+`PhonePushHoldTest` runs every order of up to six steps through the hold.
 `PhoneGlanceSavesTest` runs every order of up to four changes to the widget's record against the record the same changes made at once would leave.
-The timed run on request is the `cardArrives` and `choiceSent` journeys of `android/benchmark`,
+The timed run on request is the `cardArrives`,
+`choiceSent`,
+`cardSwiped` and `cardArrivesMidSwipe` journeys of `android/benchmark`,
 on a list of 46 open cards,
 0.93 MB (`docs/android-build.md`,
 "Frame timing");

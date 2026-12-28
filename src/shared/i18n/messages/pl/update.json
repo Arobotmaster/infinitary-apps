@@ -99,7 +99,7 @@
   },
   "updateSourceUpToDate": "Aktualna względem gałęzi {branch}.",
   "updateStartReturned": "wróciło do kolejki – Infinitary na komputerze {name} trzeba zaktualizować, zanim będzie mogło się uruchomić; uruchomi się samo, gdy tylko to nastąpi",
-  "updateStartWaits": "{handle} czeka na aktualizację Infinitary na komputerze {name}. Uruchomi się samo, gdy tylko to nastąpi, i nigdy nie uruchomi się zamiast tego na komputerze {here}.",
+  "updateStartWaits": "{handle} czeka na aktualizację Infinitary na komputerze {name}. Uruchomi się samo, gdy tylko to nastąpi, a {here} nigdy go nie przejmie.",
   "updateStillAvailable": "Wersja {version} jest nadal dostępna.",
   "updateUnconfirmed": "Nie udało się potwierdzić aktualizacji. Zanim spróbujesz ponownie, sprawdź wiersz „Wersja” w Ustawieniach.",
   "updateUnknownInstallation": "Infinitary nie udało się ustalić, jak zainstalowano tę kopię. Zainstaluj ją ponownie ze strony wydań; twoja zapisana praca pozostanie.",

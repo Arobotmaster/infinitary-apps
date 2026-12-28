@@ -2,7 +2,7 @@ import InfinitaryKit
 import SwiftUI
 
 /// What the card pane does on a press: secret fields, choosing, replying, notes, putting aside and connecting the host.
-/// Split from PhoneCards.swift; the pane's state stays there.
+/// The pane's state stays in PhoneCardPane.swift.
 
 extension PhoneCardPane {
     /// INF-4239 piece 4: one masked field per secret an ask names, as the Mac's SecretAskFields draws them: each under
@@ -237,6 +237,13 @@ extension PhoneCardPane {
         if picked.note["span"] != .null { host.annotate(mode: pointAt && shown, queued: queue, current: nil, clearsSelection: true) }
         if send { sendReply() }
     }
+    /// The editor's Cancel, or Escape on an empty comment: a text note's words leave the selection too. Kept selected,
+    /// they stayed tinted under the next note's editor, and a long press beside them opened no menu (INF-19379).
+    func cancelNote() {
+        guard let picked = pick else { return }
+        pick = nil
+        if picked.note["span"] != .null { host.annotate(mode: pointAt && shown, queued: notes, current: nil, clearsSelection: true) }
+    }
     /// A queued note's Edit: the body shows its part again and its editor opens under it, with its comment.
     func editNote(_ note: PhoneJSON) {
         Task {
@@ -323,9 +330,11 @@ extension PhoneCardPane {
             if !words.isEmpty { answers.append(PhoneCardHeld.written(words)) }
             // INF-5608 piece 2: the field's photos and queued notes go in the same press to a computer that takes them.
             let held = carry.holds ? PhoneCardHeld() : PhoneCardHeld(photos: photos, notes: notes)
+            var value = held.value(answers: answers)
+            if let picked = reviewPick(action) { value["reviewModel"] = picked.sent }
             let args: [PhoneJSON] = [
                 .string(card.id), action["id"], .string("chrome"),
-                .object(held.value(answers: answers)),
+                .object(value),
                 card.submission(reading: reading, fresh: snapshot.fresh),
             ]
             return PhoneSwipePreparedSend(

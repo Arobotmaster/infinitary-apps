@@ -15,6 +15,17 @@ export type TheirChange = {
   author: PullAuthor;
   /** The author's record and whether it covers the version on offer; absent when it carried none. */
   record?: { record: AuthorCarefulRecord; covers: boolean };
+  /** The author's own Infinitary story; absent when the description held none. */
+  story?: TheirStory;
+};
+
+/** The author's own story as a card draws it (`TheirStories.draw`). */
+export type TheirStory = {
+  handle: string;
+  /** The kept story file (`MergeReview.authorStory`). */
+  file: string;
+  /** Whether it is about an earlier version than the one on offer. */
+  earlier: boolean;
 };
 
 /**
@@ -64,6 +75,8 @@ export function theirChangeOf(
   const author = review?.author;
   if (!review || !author || !pullIsTheirs(author, review.host, held(review.host))) return undefined;
   const record = review.authorRecord;
+  const version = offered ?? review.headSha;
+  const story = storyOf(delivery, review);
   return {
     review,
     author,
@@ -71,11 +84,43 @@ export function theirChangeOf(
       ? {
           record: {
             record,
-            covers: authorRecordCovers(delivery, record, offered ?? review.headSha),
+            covers: authorRecordCovers(delivery, record, version),
+          },
+        }
+      : {}),
+    ...(story
+      ? {
+          story: {
+            handle: author.handle,
+            file: story.file,
+            earlier: !authorRecordCovers(delivery, { head: story.head }, version),
           },
         }
       : {}),
   };
+}
+
+/**
+ * The author's story a review carries. A review past the branch rules reads
+ * no description, so it shows the one the newest ordinary review of the same
+ * pull request read.
+ */
+function storyOf(
+  delivery: TaskDelivery | null | undefined,
+  review: MergeReview,
+): MergeReview["authorStory"] {
+  if (!review.skips) return review.authorStory;
+  return (delivery?.mergeReviews ?? [])
+    .filter((other) => !other.skips && samePull(other, review))
+    .sort((a, b) => b.at - a.at)[0]?.authorStory;
+}
+
+/** Whether two reviews are of one pull request, whatever version each read. */
+export function samePull(
+  a: Pick<MergeReview, "host" | "owner" | "name" | "number">,
+  b: Pick<MergeReview, "host" | "owner" | "name" | "number">,
+): boolean {
+  return a.host === b.host && a.owner === b.owner && a.name === b.name && a.number === b.number;
 }
 
 /** How the crew's own review stands at the version on offer, as the strip reads it. */

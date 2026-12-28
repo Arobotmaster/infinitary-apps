@@ -109,6 +109,38 @@ Pour arrêter, ouvrez Réglages → **Appareils** sur cet ordinateur et appuyez 
 Pour couper un ordinateur de l’ordinateur où vit votre second, ouvrez son menu, les trois points sur sa ligne, et choisissez **Retirer**.
 Un ordinateur qui ne fait que piloter votre second a besoin d’un nouveau lien pour revenir.
 
+## Contrôler depuis un navigateur web {#control-from-a-web-browser}
+
+Un navigateur que vous associez affiche la même fenêtre qu’Infinitary, avec vos cartes, vos tâches et votre conversation.
+Il pilote votre second comme le fait un autre ordinateur.
+
+1. Sur l’ordinateur où vit votre second, ouvrez Réglages → **Appareils**.
+2. Sous **Navigateurs**, appuyez sur **Contrôler depuis un navigateur web**.
+3. Sur cet ordinateur, appuyez sur **Ouvrir**, ou copiez le lien dans une version récente de Chrome, Edge, Firefox ou Safari qui s’y trouve.
+   Sur un autre appareil de votre réseau Tailscale, scannez le code ou ouvrez le deuxième lien.
+
+Chaque lien fonctionne une fois, pendant dix minutes.
+Le navigateur garde une clé qui ne le quitte jamais, il n’a donc plus besoin de lien.
+
+Pour l’ouvrir depuis un autre appareil, activez **Tailscale intégré** dans Réglages → **Appareils** sur l’ordinateur où vit votre second, ou lancez-y l’app Tailscale, et activez MagicDNS et HTTPS dans les réglages DNS de Tailscale.
+Appuyez ensuite sur **Obtenir le certificat**.
+Le certificat de Tailscale inscrit le nom de cet ordinateur dans des journaux publics de certificats, que tout le monde peut lire.
+Tant que Tailscale intégré est activé, le second lien utilise son propre nom, qui commence par `infinitary-`.
+
+Sur un téléphone, ou dans toute fenêtre de navigateur de moins de 960 pixels de large, vous retrouvez les écrans d’Infinitary sur iPhone : **Accueil**, **Tâches**, **Activité** et **Panneaux**, avec Réglages en haut.
+Balayez une carte pour voir la suivante.
+
+Un navigateur n’a ni dictée, ni raccourci qui affiche les cartes par-dessus les autres apps, ni mises à jour propres.
+
+Un navigateur peut vous avertir des nouvelles cartes et des réponses à vos messages, même quand sa page est fermée.
+Dans ce navigateur, ouvrez Réglages → **Appareils**, appuyez sur **Activer les notifications** et autorisez-les quand le navigateur le demande.
+Sur un téléphone, ce bouton se trouve dans Réglages → **Ce téléphone** → **Notifications**.
+La ligne de chaque navigateur indique si ses notifications sont activées et quand la dernière s’est affichée.
+Rien n’est envoyé tant que vous êtes devant un ordinateur ou une page qui montre votre second.
+Sur un iPhone ou un iPad, ajoutez d’abord la page à votre écran d’accueil depuis le menu **Partager** de Safari, puis associez-la là avec un nouveau lien de **Contrôler depuis un navigateur web**.
+
+Pour couper un navigateur, appuyez sur **Retirer** sur sa ligne ; tout onglet qu’il a ouvert s’arrête aussitôt.
+
 ## Garder plusieurs seconds {#keep-several-first-mates}
 
 Un ordinateur peut garder plusieurs seconds, comme le sien et un autre sur un autre ordinateur, et sa fenêtre en montre un à la fois.
@@ -354,7 +386,8 @@ Vous y trouvez **Prendre le relais** pour chaque ordinateur qui peut faire tourn
 
 Quand l’ordinateur perdu revient, il cesse de faire tourner votre second et garde une copie à la place.
 Sous **Relayé**, ses Réglages → **Appareils** listent ce qu’il a enregistré après la copie, qui n’a jamais atteint votre second.
-Il garde cette fiche de côté, et rien ne l’ouvre de nouveau.
+Il a mis cette fiche de côté, et rien ne l’ouvre de nouveau.
+Pour libérer son espace, retirez-la sous **Anciennes copies d’un déplacement** dans Réglages → **Général**.
 
 Si deux ordinateurs disent tous deux faire tourner votre second, Réglages → **Appareils** demande sous **Deux seconds** : **Garder celui-ci**, ou garder l’autre.
 Dans une autre fenêtre, chaque bouton indique le nom de l’ordinateur que vous garderez.

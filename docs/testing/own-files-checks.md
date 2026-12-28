@@ -1,6 +1,9 @@
 # Checks that run for their own files
 
-Linux Secrets (`linux-secrets.yml`), the shared card page (`share-page.yml`) and the docs site (`docs-site.yml`) each keep one list of their files, the workflow's `on.pull_request.paths`.
+Linux Secrets (`linux-secrets.yml`),
+the shared card page (`share-page.yml`),
+the docs site (`docs-site.yml`) and the worker environments kit and journey (`worker-environments.yml`) each keep one list of their files,
+the workflow's `on.pull_request.paths`.
 A pull request starts each by GitHub's own filter on that list.
 A pushed branch starts them through `ci.yml`:
 its `journeys-list` job compares the branch's own changes,

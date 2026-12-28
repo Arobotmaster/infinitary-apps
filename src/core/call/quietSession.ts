@@ -240,10 +240,11 @@ export async function openQuietVoice(input: {
         writing.set(item, text);
         events.hearing?.(text, item);
       },
-      said: (text) => {
+      said: (text, opens) => {
         if (!live()) return;
         addSaid(said, "ASSISTANT", text);
-        events.said(text);
+        if (opens) events.said(text, opens);
+        else events.said(text);
       },
       work: (call) => {
         if (!live()) return;

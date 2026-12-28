@@ -19,7 +19,7 @@ import {
   type WorkOrderResponse,
   workOrders,
 } from "@shared/work";
-import type { CheckedOut, Unpushed } from "@shared/workCopies";
+import type { CheckedOut, OwnEarlierAt, Unpushed } from "@shared/workCopies";
 import { ANTIGRAVITY_ON_COMPUTERS } from "../antigravity/placedContract";
 import type { WorkDeviceContact } from "../connection/connection";
 import {
@@ -63,7 +63,7 @@ import { PlacedCloses } from "./placedCloses";
 import { PlacedCopies, type PlacedCopiesOptions, type PlacedCopy } from "./placedCopies";
 import type { PlacedLedger } from "./placedLedger";
 import { PlacedOpens } from "./placedOpens";
-import { deleteOutside, type OutsideReach } from "./placedOutside";
+import { computersCleaningOutputs, deleteOutside, type OutsideReach } from "./placedOutside";
 import type { MoveCheckInput } from "./placedRehearsal";
 import { PlacedRequests } from "./placedRequests";
 import { type PlacedSession, working } from "./placedSession";
@@ -141,6 +141,12 @@ export type PlacedSessionsOptions = {
    * forgets (docs/devices.md, "Before an act that cannot be undone").
    */
   beforeKept?: () => Promise<void>;
+  /**
+   * Resolves once everything the home saved before it is asked is on the disk
+   * (`OnDisk`): a callback's answer, and what a computer is told is kept, wait
+   * for it. Absent, nothing is waited for.
+   */
+  onDisk?: () => Promise<void>;
   tasks: TaskService;
   paths: AppPaths;
   devices: WorkDevices;
@@ -238,6 +244,8 @@ export type PlacedSessionsOptions = {
    * home's and its own (docs/managed-policy.md); absent, nothing is off.
    */
   policyOf?: (deviceId: string) => import("@shared/managedPolicy").EffectivePolicy;
+  /** Whether a computer reported its policy in this contact (`PersonalSync`). */
+  policyReported?: (deviceId: string) => boolean;
 } & Pick<PlacedAccountsOptions, "signIns" | "saidSignIns" | "catalogModels" | "selectors">;
 
 const rosterSchema = workOrders["inf:session:roster"].response;
@@ -333,6 +341,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
           personal: options.personal,
           log: this.log,
           ...(options.policyOf ? { policy: options.policyOf } : {}),
+          ...(options.policyReported ? { policyReported: options.policyReported } : {}),
         })
       : undefined;
     options.personal?.onChange(() => void this.bringPersonal());
@@ -346,6 +355,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     this.outsideReach = {
       devices: options.devices,
       now: () => this.options.now(),
+      log: this.log,
       computers: () => this.computers(),
       knowsComputers: () => this.options.knowsComputers?.() ?? true,
       nameOf: (deviceId) => this.nameOf(deviceId),
@@ -683,6 +693,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     freshReading?: boolean,
     since?: string,
     countFrom?: readonly ApprovedVersion[],
+    ownEarlier?: readonly OwnEarlierAt[],
   ): Promise<WorkOrderResponse<"inf:working-copy:revision">> {
     return this.copies.revision(
       machine,
@@ -694,6 +705,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       since,
       undefined,
       countFrom,
+      ownEarlier,
     );
   }
 
@@ -959,7 +971,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     };
   }
 
-  /** Called on this object, so a test may hold an open before it asks there (`placedRestartRecovery.test.ts`). */
+  /** Called on this object, so a test may hold an open before it asks there (`placedOutside.reopen.test.ts`). */
   private open(
     deviceId: string,
     backend: SessionBackend,
@@ -978,6 +990,16 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       .filter((device) => device.roster && this.options.devices.inReach(device.id))
       .map((device) => this.personal?.bring(device.id));
     return Promise.all(sends).then(() => undefined);
+  }
+
+  /**
+   * A computer reported its policy, or reported a new one: it is sent the
+   * set it waited for, once its roster is read in this contact.
+   */
+  policyHeard(deviceId: string): void {
+    const device = this.devices.get(deviceId);
+    if (!device?.roster || !this.options.devices.inReach(deviceId)) return;
+    void this.personal?.bring(deviceId);
   }
 
   private contact(contact: WorkDeviceContact): void {
@@ -1064,6 +1086,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       const placed = this.load(entry.task, device.id);
       const earlier = this.rosterFindsEarlier(placed, entry.seq);
       if (earlier) adopting.push(this.takeCount(placed, entry.seq, entry.seq));
+      this.passLetGo(placed, entry);
       // Its row names the account that computer holds now, newer than one a let-go left here.
       placed.letGoAccount = undefined;
       const session = heldSession(placed);
@@ -1236,8 +1259,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     placed.replays = [];
     placed.openCalls.clear();
     placed.endedCalls.clear();
-    placed.observationsLost = true;
-    placed.ledger.keepObservationsLost(true);
+    placed.resumeObservations = true;
     this.log(
       // i18n-exempt: a line of this Mac's log, read by developers, never shown in the window
       `${placed.task}'s place here, ${was}, was an earlier conversation's: ${this.nameOf(placed.deviceId)} has counted ${counted} of the one it holds, so this Mac takes its events after ${through}`,
@@ -1269,6 +1291,36 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     placed.kept = Math.min(placed.kept, placed.through);
     placed.ended = Math.min(placed.ended, placed.through);
     await placed.ledger.keepPlace(placed.kept, placed.ended);
+  }
+
+  /**
+   * That computer has let go of every event up to its row's `kept`, and this
+   * place is before it: a home from before its place was synced said they were
+   * kept and lost the save, or this Mac's drive lost what it said it held. None
+   * of them can come again, so the place moves past them and what follows is
+   * heard (docs/helper/place-the-home-lost.md).
+   */
+  private passLetGo(placed: Placed, entry: PlacedRosterTask): void {
+    const { kept } = entry;
+    if (kept === undefined || kept <= placed.through) return;
+    this.log(
+      // i18n-exempt: a line of this Mac's log, read by developers, never shown in the window
+      `${placed.task}'s place here, ${placed.through}, is behind what ${this.nameOf(placed.deviceId)} has let go of: this Mac takes its events after ${kept}`,
+    );
+    placed.through = kept;
+    placed.kept = kept;
+    // Nothing runs there with nothing left to send, so each report given before was an ended
+    // turn's: given again it would open a turn whose end never comes, and the next message
+    // would wait behind it. Otherwise one may be the running turn's: given again, never lost.
+    if (!working(entry) && entry.seq === kept) {
+      placed.ended = kept;
+      placed.replays = [];
+    }
+    // A save that fails leaves the older place, which the next start here moves on again.
+    placed.ledger.keepPlace(placed.kept, placed.ended).catch((caught: unknown) =>
+      // i18n-exempt: a line of this Mac's log, read by developers, never shown in the window
+      this.log(`could not keep ${placed.task}'s place: ${errorText(caught)}`),
+    );
   }
 
   /**
@@ -1374,7 +1426,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     return this.closes.removeClosedTaskFiles(record, keep);
   }
 
-  /** Removes only the provisioned temporary folder there (`PlacedCloses`). */
+  /** Removes the provisioned temporary folder and the Antigravity program's own folder there (`PlacedCloses`). */
   removeClosedTaskTemp(
     record: TaskRetentionFields,
     keep?: KeptFilesKeep,
@@ -1385,11 +1437,16 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
   /** The words from outside a task's conversation there holds, once due (`placedOutside.ts`). */
   deleteOutside(
     record: TaskRecord,
-    due: OutsideDue,
+    due: OutsideDue & { store?: boolean },
     files: readonly string[] = [],
     filesOnly = false,
   ): Promise<PlacedOutsideVisit> {
     return deleteOutside(this.outsideReach, record, due, files, filesOnly);
+  }
+
+  /** The computers in reach that clean saved outputs with it (`outside-words-in-outputs.md`). */
+  cleaningOutputs(): readonly string[] {
+    return computersCleaningOutputs(this.outsideReach);
   }
 
   /**

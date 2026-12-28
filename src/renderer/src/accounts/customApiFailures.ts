@@ -9,7 +9,6 @@ import {
   type CustomNetworkMode,
   customNetworkLabel,
 } from "@shared/customApi";
-import { HERE } from "@shared/deviceNames";
 import { formatList, formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { reasoningWord } from "@shared/reasoning";
@@ -127,7 +126,7 @@ export function destinationWords(
     return reserved
       ? m.accountsCustomApiDestinationReserved({ answered })
       : m.accountsCustomApiDestinationMixed({ answered });
-  const here = context.who ?? HERE.this;
+  const here = context.who ?? m.placeThisComputer();
   return reserved
     ? m.accountsCustomApiDestinationReservedNever({ answered, here })
     : m.accountsCustomApiDestinationMixedNever({ answered, here });

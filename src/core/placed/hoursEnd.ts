@@ -1,6 +1,7 @@
 import { PLACE_SAID } from "@shared/deviceNames";
-import { englishOf, type Said, said } from "@shared/i18n/said";
+import { englishOf, type Said, type SaidPart, said, saidPart } from "@shared/i18n/said";
 import { directionQuote, type HoursWatch } from "@shared/placement";
+import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import type { WorkHours } from "@shared/workHours";
 import type { TaskRecord } from "../storage/taskRecords";
 import { quarterHourOf } from "./computerChoice";
@@ -194,6 +195,17 @@ export class HoursEnd {
 
 /** A computer as a saved fact's blank takes it: its name, or this computer's catalog part. */
 export type ComputerSaid = string | typeof PLACE_SAID.this;
+
+/**
+ * A computer as the lines that name a move's two ends fill their blanks with
+ * it: this computer as its catalog part, or another by its name with the
+ * noun some languages put before one.
+ */
+export function movePlace(id: string, name: string): SaidPart {
+  return id === RUNS_ON_THIS_MAC
+    ? PLACE_SAID.this
+    : saidPart("recordMoveNamedComputer", { computer: name });
+}
 
 /** A move the app asks because a computer's own work hours ended, as Activity and the feed say it. */
 export function hoursMoveAskedLine(

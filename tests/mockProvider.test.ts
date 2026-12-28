@@ -1,6 +1,7 @@
 import { frameServedInput, type ServedSegmentInput, servedTextBlocks } from "@shared/servedFrame";
 import { encode } from "@toon-format/toon";
 import { afterEach, describe, expect, it } from "vitest";
+import { heldCommandTool } from "../src/core/axi/crewCommandTool";
 import { SEAT_COMMAND_TOOL_NAME, seatCommandTool } from "../src/core/axi/seatCommands";
 import { BROWSER_COMMAND } from "../src/core/browser/commandWords";
 import { DELIVERY_CHANGES, DELIVERY_COMPLETE } from "../src/core/orchestrator/contextDelivery";
@@ -11,6 +12,7 @@ import {
 import { messageBesideSourcesRefusal } from "../src/core/orchestrator/turnSources";
 import { captainTurn, renderWake } from "../src/core/orchestrator/wakes";
 import { createEventBashTool } from "../src/core/pi/bashTool";
+import { CREWMATE_TOOLS } from "../src/core/pi/crewmateTaskTools";
 import { FIRSTMATE_PERSONA } from "../src/core/pi/piResources";
 import type { BoundTool } from "../src/core/session/tools";
 import {
@@ -695,6 +697,74 @@ describe("the mock Firstmate sends a scripted call the way the request offers it
       offered,
     );
     expect(close).toEqual({ calls: [], text: MOCK_FM_DONE_TEXT });
+  });
+});
+
+// Intent: INF-15557's goal: "give the scripted stand-in model one translation that writes each
+// scripted typed call as the command line the session is served". A journey's scenario scripts a
+// crewmate's tools by name, and the call has to reach the same tool with the same arguments
+// whichever of its shell or its command tool carries it.
+describe("the mock crewmate sends a scripted call as the command its session is served", () => {
+  const PROMPT = "count the keel bolts";
+  const CARD = {
+    id: "keel-bolts",
+    title: "Which bolts don't fit?",
+    body: '<p>It\'s 3 of "40" bolts: `M8`, $HOME and C:\\keel.</p>\n<p>\u6771\u4eac</p>',
+    actions: [
+      { id: "swap", label: "Swap them", default: true },
+      { id: "keep", label: "Keep them" },
+    ],
+    asking: true,
+  };
+  const scenario: Scenario = () => (request) =>
+    request.body.includes(PROMPT) ? { calls: [{ name: "emit_card", args: CARD }] } : undefined;
+  const ask = [{ role: "user", content: [{ type: "text", text: PROMPT }] }];
+
+  async function sent(offered: string[]): Promise<{ name: string; input: { command?: string } }> {
+    server = await startMockProvider({ scenarios: [scenario] });
+    const events = (await (await anthropicRequest(offered, ask)).text())
+      .split("\n")
+      .filter((line) => line.startsWith("data: {"))
+      .map((line) => JSON.parse(line.slice(6)));
+    return {
+      name: events.find((event) => event.content_block?.type === "tool_use").content_block.name,
+      input: JSON.parse(events.map((event) => event.delta?.partial_json ?? "").join("")),
+    };
+  }
+
+  /** The calls the app runs for a line, read by the commands' own code. */
+  async function runs(command: unknown): Promise<unknown[]> {
+    const ran: unknown[] = [];
+    const emit = CREWMATE_TOOLS.find((tool) => tool.name === "emit_card");
+    if (!emit) throw new Error("a crewmate holds no emit_card");
+    const held: BoundTool = {
+      name: emit.name,
+      label: emit.label,
+      description: emit.description,
+      parameters: emit.parameters,
+      run: async (params) => {
+        ran.push(params);
+        return { text: "Shown." };
+      },
+    };
+    await heldCommandTool({ tools: [held], files: false, shell: true }, "/nowhere").run(command);
+    return ran;
+  }
+
+  it("in Pi's shell and in Claude's, where no command tool is offered", async () => {
+    for (const shell of ["bash", "Bash"]) {
+      const call = await sent(["Read", shell]);
+      expect(call.name).toBe(shell);
+      expect(await runs(call.input)).toEqual([CARD]);
+      await server?.close();
+    }
+  });
+
+  it("through the command tool where the request offers one beside the shell", async () => {
+    const tool = `mcp__infinitary__${SEAT_COMMAND_TOOL_NAME}`;
+    const call = await sent(["Bash", tool]);
+    expect(call.name).toBe(tool);
+    expect(await runs(call.input)).toEqual([CARD]);
   });
 });
 

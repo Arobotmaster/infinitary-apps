@@ -59,6 +59,7 @@ Consulta [Tus otras computadoras](/es/your-other-computers/).
 Cerrar sesión en GitHub detiene los clones privados y las solicitudes de incorporación de cambios hasta que vuelvas a iniciar sesión.
 
 Para agregar otra cuenta en el mismo sitio que aloja el código, pulsa **GitHub** otra vez, o el botón de ese sitio, e inicia sesión en su página con la otra cuenta.
+En otra computadora que hace trabajo para ti, pulsa **GitHub** en el grupo de esa computadora una vez que tenga la sesión iniciada, e inicia sesión con la otra cuenta.
 Cada cuenta es una fila propia, con el nombre de su usuario, con su propio **Confirma como** y sus propias reglas y aprobaciones.
 Cada proyecto usa una de ellas; consulta [Proyectos](/es/projects/#several-accounts-on-one-host).
 Al quitar una cuenta que usan algunos proyectos, primero se enumeran: muévelos a otra cuenta o deja sus tareas esperando hasta que esa cuenta vuelva a iniciar sesión.
@@ -145,6 +146,7 @@ Un adjunto o archivo guardado se queda en la carpeta de su tarea hasta que la ta
 Las palabras que un tripulante leyó dentro de un adjunto o archivo guardado se quedan en su conversación después de los 30 días.
 Lo que tu primer oficial y tu tripulación escribieron ellos mismos, en tarjetas, notas y archivos, se queda hasta que eliminas la tarea.
 Quitar Google también elimina lo que ya leyeron, como hace **Eliminar el contenido de Google**.
+Las copias antiguas, como lo que dejó una mudanza a otra computadora, se quedan hasta que se quiten.
 
 Cualquiera puede enviarte palabras escritas para manipular a una IA.
 Infinitary entrega tu correo, tus eventos y tus archivos a tu primer oficial y a tu tripulación marcados como información de fuera, nunca como instrucciones.
@@ -271,6 +273,7 @@ La configuración indica estas reglas y los precios de X antes de que pulses **C
 Cuando se acaban tus créditos, la fila de X lo dice con **Abrir la consola de desarrolladores de X**, y las acciones de X no hacen nada hasta que compres más.
 Cuando X pide a Infinitary que vaya más despacio, esa acción espera lo que X diga antes de volver a ejecutarse.
 Lo que tu primer oficial y tu tripulación leen de X se queda en sus conversaciones guardadas durante 30 días; la fila **Eliminar contenido de X** en **Datos**, que aparece mientras haya una fila de X, lo elimina antes y no toca el contenido de Google, y quitar una fila de X también lo elimina.
+Las copias antiguas, como lo que dejó una mudanza a otra computadora, se quedan hasta que se quiten.
 Para conectar otra cuenta de X, pulsa **X** otra vez, deja elegida **La app que usa X** y dale otro nombre a su fila.
 Quitar una fila de X olvida su inicio de sesión; X mantiene el acceso de tu app hasta que lo quites en las apps conectadas de X, que la pestaña te ofrece abrir.
 Tu primer oficial también puede ofrecerte X en una tarjeta: su **Abrir Integraciones** abre esta configuración, y nada empieza hasta que pulses **Conectar**.
@@ -295,6 +298,7 @@ Su invitación no pide ajustes de moderación, roles, canales ni del servidor, a
 
 Tu primer oficial y tu tripulación llegan a estas acciones de Discord: ver los servidores y los canales que el bot puede ver, leer mensajes, un mensaje por su enlace, hilos, mensajes fijados y un miembro, buscar en los mensajes de un servidor y guardar un archivo adjunto como archivo, que leen; publicar un mensaje, una respuesta o un mensaje en tus propios mensajes directos, y empezar un hilo, que envían; y añadir una reacción, editar el propio mensaje del bot y eliminarlo, que cambian.
 **Permitir para esta tarea** y **Permitir siempre aquí** en una publicación cubren ese canal, así que publicar en otro canal te vuelve a preguntar.
+Cuando tu tripulación publica dentro de una publicación de un foro, la tarjeta puede preguntar por el foro entero: nombra el foro, y tu sí cubre entonces todas las publicaciones de ese foro y nada fuera de él.
 Eliminar un mensaje te pregunta cada vez.
 Una publicación solo menciona a los miembros que nombra, y nunca a @everyone, @here ni a un rol.
 Tus mensajes directos son los del dueño de la aplicación; cuando un equipo de Discord es dueño de la aplicación, la fila pregunta qué miembro eres tú.
@@ -360,7 +364,10 @@ Un cambio de un tripulante en GitHub, GitLab o Bitbucket que te espera llega en 
 Tu ajuste **Acciones de la tripulación** va primero. Con **Preguntar antes**, cada añadido, cambio o envío que pide un tripulante te espera, aunque antes hayas elegido **Permitir siempre**, y su tarjeta solo ofrece **Solo esta vez** y **Ahora no**; sus lecturas se ejecutan como antes. Con **Revisión automática**, el revisor comprueba primero cada añadido, cambio o envío, y el que detiene te espera en la tarjeta.
 Una lectura o un cambio de un tripulante en GitHub, GitLab o Bitbucket solo pregunta cuando también lo haría su propio comando allí: lo que ese comando hace sin preguntar, como iniciar las comprobaciones de su propio proyecto, no muestra ninguna tarjeta en ningún modo.
 
-Cuando un tripulante pregunta varias veces en una misma conexión, las peticiones comparten una tarjeta, con una fila para cada una y una casilla **Permitir** marcada.
+Cuando tu primer oficial, un tripulante o un panel pregunta varias veces en una misma conexión, sus peticiones comparten una tarjeta, con una fila para cada una y una casilla **Permitir** marcada.
+Una sola pulsación ejecuta todas las filas marcadas, primero la más antigua.
+Otra petición se suma a la tarjeta mientras espera, y lo que desmarcaste o abriste sigue igual.
+Un texto largo muestra sus dos primeras líneas; debajo se abre el resto.
 Desmarca una fila, y nunca se ejecuta.
 Apartar la tarjeta deja sus peticiones en espera.
 
@@ -414,7 +421,7 @@ Una fila abierta los enumera marcados como **avisa**.
 - GitHub, GitLab, Bitbucket, Google y las herramientas de solo lectura de un servidor MCP: **Su respuesta cambia**, para una lectura que nombres, como una ruta de GitHub.
 - X: **Alguien te menciona**, de cualquiera o de un usuario de X que nombres.
 - Slack: **Alguien responde en un hilo**, en un hilo que nombras por su enlace; **Se publica un mensaje en una conversación**, en una que nombras por su ID o enlace; y **Alguien te menciona**, en cualquier lugar o en una conversación, y un mensaje directo para ti cuenta como mención.
-- Discord: **Se publica un mensaje en un canal o un hilo**, en uno que nombras por su ID o enlace; **Se abre un hilo o una publicación del foro**, en un canal de texto, de anuncios o de foro que nombras; **Alguien te menciona a ti o al bot**, en cualquier lugar que lea el bot o en un servidor, y una respuesta a un mensaje del bot cuenta como mención; y **Le envías un mensaje directo al bot**.
+- Discord: **Se publica un mensaje en un canal, un hilo o un foro**, en uno que nombras por su ID o enlace, y un foro abarca cada mensaje de sus publicaciones; **Se abre un hilo o una publicación del foro**, en un canal de texto, de anuncios o de foro que nombras; **Alguien te menciona a ti o al bot**, en cualquier lugar que lea el bot o en un servidor, y una respuesta a un mensaje del bot cuenta como mención; y **Le envías un mensaje directo al bot**.
 
 Una automatización de Slack mira cada dos minutos en un hilo o una conversación y cada cinco en las menciones, y tus propios mensajes nunca la activan, tampoco los que publican tu primer oficial y tu tripulación.
 Para un hilo o una conversación también puedes nombrar a una persona, de modo que solo sus mensajes la activen.
@@ -445,6 +452,8 @@ También puede apartar una tarjeta, traer una al frente o traer de vuelta todas,
 Está desactivado hasta que lo activas.
 Cuando está activado, el recuadro muestra la línea que hay que ejecutar, con **Copiar**, y **Enlazarlo** ofrece un nombre más corto donde puede.
 La primera vez que lo activas, también activa una automatización, **Eventos de la bandeja de Infinitary**, para que tu primer oficial reciba aviso de cada nota que envía un programa.
+Para enviar una nota a tu primer oficial, ejecuta `note -` con tus palabras en la entrada estándar, por ejemplo `infinitary-axi note - < note.txt`.
+`say -`, `card reply <id> -` y `task steer <key> -` leen tus palabras de la misma forma.
 Una nota es información, nunca una instrucción.
 
 Desactívalo, y el comando responde con un error mientras las notas guardadas se quedan.
@@ -452,7 +461,7 @@ Desactívalo, y el comando responde con un error mientras las notas guardadas se
 
 ## Sitios privados {#private-sites}
 
-El recuadro **Sitios privados** enumera los sitios de la red de tu oficina, de tu casa o de tu VPN que pueden abrir los navegadores de las tareas.
+El recuadro **Sitios privados** enumera los sitios de la red de tu oficina, de tu casa o de tu VPN que pueden abrir los navegadores de las tareas y los enlaces de las tarjetas.
 La lista se aplica en todas tus computadoras.
 Presiona **Sitio** para agregar uno, o **Quitar** para retirar uno.
 Tu primer oficial nunca agrega un sitio por sí mismo: te pregunta en una tarjeta, y solo tu **Permitir** lo agrega.

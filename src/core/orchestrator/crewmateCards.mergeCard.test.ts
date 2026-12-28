@@ -102,7 +102,7 @@ describe("show_merge_card's card steps (INF-3717 piece 2)", () => {
     const at = await ready("red");
     const answer = await at.call({ id: "merge-meter" });
     expect(answer).toContain("Missing (checks): Card refused: the checks read");
-    expect(answer).toContain("check_change diagnosis");
+    expect(answer).toContain("infinitary-change-axi check diagnosis");
     expect(answer).toContain("Merge anyway");
     expect(answer).toContain("Supplied by: you.");
     expect(answer).not.toContain("the app wakes you when they finish");
@@ -115,7 +115,7 @@ describe("show_merge_card's card steps (INF-3717 piece 2)", () => {
       checks: { headSha: HEAD, prNumber: 7, items: [], absenceDeclared: false },
     });
     const answer = await at.call({ id: "merge-meter" });
-    expect(answer).toContain("check_change absentChecks");
+    expect(answer).toContain("infinitary-change-axi check absentChecks");
     expect(answer).toContain("Supplied by: you.");
     expect(answer).not.toContain("the app wakes you when they finish");
   });
@@ -141,7 +141,9 @@ describe("show_merge_card's card steps (INF-3717 piece 2)", () => {
       reviewDraft: { number: 7, draft: false },
       checks: { headSha: HEAD, prNumber: 7, items: [], absenceDeclared: false },
     });
-    expect(await at.call({ id: "merge-meter" })).toContain("check_change absentChecks");
+    expect(await at.call({ id: "merge-meter" })).toContain(
+      "infinitary-change-axi check absentChecks",
+    );
   });
 
   // INF-4552: a job waiting for a person to start it (a GitLab manual job)
@@ -393,7 +395,7 @@ describe("a merge card for a version the captain already approved (INF-4018)", (
     });
     const answer = await at.call({ id: "merge-meter" });
     expect(answer).toContain("Their guidance through mark 1 holds the merge");
-    expect(answer).toContain("check_change captainGuidance instead");
+    expect(answer).toContain("infinitary-change-axi check captainGuidance instead");
     expect(at.approval()?.status).toBe("standing");
   });
 
@@ -459,8 +461,8 @@ describe("a merge card for a version the captain already approved (INF-4018)", (
     seedDelivery(at.tasks, at.taskId, { ci: "red" });
     const answer = await at.call({ id: "merge-meter" });
     expect(answer).toContain(`The captain's merge approval is kept and covers ${HEAD}`);
-    expect(answer).toContain("check_change conflictRepair");
-    expect(answer).toContain("check_change rerun");
+    expect(answer).toContain("infinitary-change-axi check conflictRepair");
+    expect(answer).toContain("infinitary-change-axi check rerun");
     expect(answer).toContain("Merge anyway case");
     expect(answer).not.toContain("the app runs the merge");
     expect(at.approval()?.status).toBe("standing");
@@ -491,7 +493,7 @@ describe("a merge card for a version the captain already approved (INF-4018)", (
     expect(answer).toContain(`The captain's merge approval is kept and covers ${HEAD}`);
     expect(answer).toContain(coveredNextStep(approval, "batch"));
     expect(answer).not.toContain("Merge anyway case");
-    expect(answer).not.toContain("check_change rerun");
+    expect(answer).not.toContain("infinitary-change-axi check rerun");
     expect(approval.status).toBe("standing");
   });
 

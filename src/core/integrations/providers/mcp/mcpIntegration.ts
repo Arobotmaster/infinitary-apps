@@ -17,6 +17,7 @@ import {
   INTEGRATION_KIND_NAMES,
   integrationMcpAddSchema,
   MCP_OWN_APP_PORT,
+  mcpOwnAppReturn,
 } from "@shared/integrations";
 import {
   allowedWords,
@@ -47,6 +48,7 @@ import { mcpCommandSwap } from "./commandSwap";
 import {
   followsLoopbackRule,
   guardedMcpFetch,
+  guardedSignInFetch,
   holdMcpDestination,
   type McpFetch,
   readMcpDestination,
@@ -66,6 +68,7 @@ import type { McpIntegrationOptions } from "./mcpIntegrationOptions";
 import { mcpProgramKeys, namedRefs } from "./mcpProgramKeys";
 import { McpConnectError, McpSignedOutError, unavailableWords, wordsOf } from "./mcpRefusals";
 import { isAddress, mcpSignIns, type PendingSignIn } from "./mcpSignIns";
+import { mcpOwnAppPlace } from "./ownAppPlace";
 import { findProgram } from "./program";
 import {
   factsOf,
@@ -78,7 +81,7 @@ import {
   serverFacts,
 } from "./runs";
 import { serviceEventLooks, serviceOf } from "./serviceEvents";
-import type { McpChallenge } from "./signIn";
+import { appDestinationOf, type McpChallenge, SIGN_IN_REQUEST_MS } from "./signIn";
 import { rateWaits, SLACK_ABOUT } from "./slack";
 import { type McpSavedServer, McpServerStore } from "./store";
 import {
@@ -457,6 +460,8 @@ export function mcpIntegration(
     noteWho,
     signInFor,
     dropPending,
+    givenApps,
+    stillNamed,
   } = mcpSignIns(options, {
     servers: () => servers,
     nameOf,
@@ -764,6 +769,35 @@ export function mcpIntegration(
     },
   });
 
+  /** Where a server's own app sends its secret, asked of the server as a sign-in again asks. */
+  const appDestination = async ({
+    id,
+    name,
+    address,
+    network,
+  }: Parameters<Parameters<typeof mcpOwnAppPlace>[0]["destination"]>[0]) => {
+    const server = reachOf(address);
+    const under = network ?? (await readMcpDestination(server, options.resolve, restrict())).mode;
+    // An id no server has: what this probe hears is never taken for a saved server's.
+    const probing = randomUUID();
+    let challenge: McpChallenge | undefined;
+    const probe = await connect({ id: probing, name, runs: address, network: under }, (heard) => {
+      challenge = heard;
+    }).catch(() => undefined);
+    challenges.delete(probing);
+    await probe?.client.close().catch(() => undefined);
+    const to = await appDestinationOf({
+      name,
+      server,
+      network: under,
+      challenge: challenge ?? (id === undefined ? undefined : challenges.get(id)) ?? {},
+      signal: AbortSignal.timeout(SIGN_IN_REQUEST_MS),
+      restrictLoopback: restrict(),
+      ...(options.resolve ? { resolve: options.resolve } : {}),
+    });
+    return { ...to, network: under };
+  };
+
   const binding: IntegrationBinding & {
     moveKeys: () => Promise<void>;
     policyChanged: () => Promise<void>;
@@ -934,6 +968,33 @@ export function mcpIntegration(
       await editLine(before, line, commit);
     },
 
+    keyField: mcpOwnAppPlace({
+      servers: () => servers,
+      signIns,
+      saveSignIns,
+      given: givenApps,
+      destination: appDestination,
+      addressOf: (runs) => {
+        try {
+          const parsed = parseRuns(runs);
+          return parsed.kind === "address" ? new URL(parsed.url).href : undefined;
+        } catch {
+          return undefined;
+        }
+      },
+      held: (runs, saved) => {
+        const held = saved && heldByPolicy(saved);
+        return held ? heldWords(saved, held) : policyRefusal(runs);
+      },
+      fetchUnder: (network) => guardedSignInFetch(network, options.resolve, restrict()),
+      returnTo: mcpOwnAppReturn(ownAppPort),
+      forget: async (ref) => {
+        if (!stillNamed(ref)) await options.keys?.forgetHidden(ref).catch(() => false);
+      },
+      keptIn: () => signInsReadWhole && options.keys?.shown() === true,
+      now,
+      changed: options.changed,
+    }),
     giveKey,
     keyPlace,
     heldKeys: (id) => [...(namedRefs([serverOf(id)]) ?? [])],
@@ -1013,6 +1074,7 @@ export function mcpIntegration(
       }
       // Its keys go with it, unless another line names them.
       const keys = options.keys;
+      if (launched !== undefined) await givenApps.sweep(servers, now());
       if (!removed || !keys) return;
       // A line this build cannot read names none it can be sure of.
       const named = namedRefs([removed]);
@@ -1092,9 +1154,9 @@ export function mcpIntegration(
         const why = error instanceof Error ? error.message : String(error);
         if (refusedUnrun)
           // i18n-exempt: words served to the crew, which stay English
-          throw new McpConnectError(`it refused the headers, so nothing ran: ${why}`);
+          throw new McpConnectError(`it refused the headers, so nothing ran: ${why}`, why);
         // The call left for the server: whether its tool acted is not known.
-        throw new IntegrationOutcomeUnknown(why);
+        throw new IntegrationOutcomeUnknown(why, why);
       }
       // X passes its API's 402 on in the tool's own failed answer.
       return service === "x"
@@ -1147,7 +1209,10 @@ export function mcpIntegration(
       await Promise.all([...links.keys()].map((id) => stop(id)));
     },
 
-    moveKeys,
+    moveKeys: async () => {
+      await moveKeys();
+      if (launched !== undefined) await givenApps.sweep(servers, now());
+    },
 
     /** The policy changed: a server it now holds stops at once, and every row says where it stands. */
     policyChanged: async () => {

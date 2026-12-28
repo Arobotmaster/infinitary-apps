@@ -236,7 +236,8 @@ class PhoneWeakLinkTest {
         var hear: ((FloatArray) -> Unit)? = null
         override suspend fun allowed() = true
         override suspend fun start(hear: (FloatArray) -> Unit, lost: () -> Unit, played: (PhoneCallOutput) -> Unit) { this.hear = hear }
-        override fun play(pcm: ByteArray) {}
+        override fun play(pcm: ByteArray, reply: String?) {}
+        override fun played(reply: String): PhoneCallPlayed? = null
         override fun cut() {}
         override fun stop() { hear = null }
         override val speaking = false

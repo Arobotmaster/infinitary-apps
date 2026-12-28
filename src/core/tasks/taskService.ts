@@ -27,7 +27,8 @@ import { recordsCopy } from "../computers/recordsCopy";
 import type { BriefPart, SpawnIntent } from "../orchestrator/intentBrief";
 import { isHostRaisedShape } from "../storage/changeStore";
 import type { AppDatabase } from "../storage/db";
-import type { GuardNoteKey } from "../storage/guardNotes";
+import type { KeptKeyOf, KeptNoteKey } from "../storage/keptLines";
+import type { RowScrub } from "../storage/outsideDataScrub";
 import { withPresentationReads } from "../storage/presentationReads";
 import type { HeldRecords } from "../storage/projectedRecords";
 import type { ProjectRecord, ProjectStore } from "../storage/projectStore";
@@ -59,13 +60,16 @@ import {
   type TaskReferenceKind,
 } from "../storage/taskReferenceStore";
 import { TaskRepetitionStore } from "../storage/taskRepetitionStore";
+import { openTaskSearchIndex, type TaskSearchIndex } from "../storage/taskSearchIndex";
 import {
   type ClosedTaskSearch,
   type ClosedTaskSearchInput,
+  matchTasks,
   selectClosedTasks,
   selectTasks,
   type TaskSelectionInput,
 } from "../storage/taskSelection";
+import type { Parts } from "../turnParts";
 import { isLean, wholeRows } from "./boardRecords";
 import { compactBrief, expandBrief, reportHash } from "./briefReceipt";
 import { admitUnderParent, type ContainerLoop, reopenHeldContainers } from "./containerParents";
@@ -94,6 +98,7 @@ import { StayHolder } from "./stayHolder";
 import { TaskArchive } from "./taskArchive";
 import { TaskCapture } from "./taskCapture";
 import { type TaskCardClick, taskCardClicksSince } from "./taskCardClicks";
+import { isCloseLine } from "./taskCloses";
 import { TaskDeliveries } from "./taskDeliveries";
 import { recordReference, updateTaskFields } from "./taskFieldEdits";
 import { TaskGraph, TaskGraphRefusal } from "./taskGraph";
@@ -305,7 +310,9 @@ export type TaskServiceOptions = {
   readFacts?<T>(read: () => T): T;
   /** Delivery posture lookup for delivery facts; absent means local-only. */
   repos?: {
-    get(id: string): (PolicyRepo & Partial<Pick<RepoView, "name" | "origin">>) | undefined;
+    get(
+      id: string,
+    ): (PolicyRepo & Partial<Pick<RepoView, "name" | "origin" | "kind" | "runsIn">>) | undefined;
   };
   now?: () => number;
   /**
@@ -363,6 +370,12 @@ export class TaskService {
   /** A crewmate's own progress lines and follow-ups (crewFilings.ts). */
   private readonly filings: CrewFilings;
   readonly projects: ProjectStore;
+  /**
+   * The record's word index (docs/task-record.md, "Searching the record by
+   * its words"), the one writer of it; absent on a record from before it and
+   * while its file cannot be opened.
+   */
+  readonly searchIndex: TaskSearchIndex | undefined;
   private readonly writer: TaskWriter;
   private readonly moves: ProjectMoveContext;
   /** What `keepTimeAtClose` set to read a close's time ahead. */
@@ -383,6 +396,7 @@ export class TaskService {
     this.archive = new TaskArchive(this.writer, this);
     this.closes = new RecordCloses(this.writer, this);
     this.filings = new CrewFilings(this.writer, this);
+    this.searchIndex = openTaskSearchIndex(options.db, { remake: true });
     // Boot: a turn a dead process left streaming is interrupted, not
     // resurrected; an open row keeps waiting. The starts then return a
     // dispatch claimed before its worktree existed to the ready query.
@@ -420,7 +434,7 @@ export class TaskService {
     new TaskRepetitionStore(this.writer.db).consume(id, event, enqueue);
   }
 
-  /** A stream's completions before `sequence` were lost on their way here (`TaskRepetitionStore.resume`). */
+  /** A stream's next completion is taken from `sequence`, whatever was counted of it here (`TaskRepetitionStore.resume`). */
   resumeObservations(id: string, stream: string, sequence: number): void {
     new TaskRepetitionStore(this.writer.db).resume(id, stream, sequence);
   }
@@ -564,8 +578,19 @@ export class TaskService {
     return this.writer.store.getManyByKey(keys);
   }
 
+  /**
+   * The selection read in this process, on a host with no record process;
+   * there the index is written here too, so a search catches it up first.
+   */
   select(input: TaskSelectionInput) {
+    if (input.text?.trim()) this.searchIndex?.catchUpForSearch();
     return selectTasks(this.options.db, input);
+  }
+
+  /** Where a later page of a kept text search's rows matched. */
+  matches(input: { ids: string[]; text: string }) {
+    this.searchIndex?.catchUpForSearch();
+    return matchTasks(this.options.db, input);
   }
 
   list(): TaskRecord[] {
@@ -683,6 +708,13 @@ export class TaskService {
     return this.writer.store.listWithRequirementFrom(source, sharedIds);
   }
 
+  /** The operations, a release among them, done since a moment, newest first. */
+  operationsDoneSince(since: number, limit: number): TaskRecord[] {
+    return this.writer.store.shapes
+      .operationsDoneSince(since, limit)
+      .flatMap((id) => this.get(id) ?? []);
+  }
+
   /** The ids of the live set and of every row closed at or after `since`, oldest first. */
   liveOrClosedSinceIds(since: number): string[] {
     return this.writer.store.liveOrClosedSinceIds(since);
@@ -695,9 +727,10 @@ export class TaskService {
 
   /**
    * The window's search of earlier work in this process, for a host with no
-   * record process (`TaskProtocol.search`); it returns only the matches' ids.
+   * record process (`TaskProtocol.search`), which also writes the index here.
    */
   searchClosed(input: ClosedTaskSearchInput): ClosedTaskSearch {
+    this.searchIndex?.catchUpForSearch();
     return selectClosedTasks(this.options.db, input);
   }
 
@@ -799,10 +832,25 @@ export class TaskService {
 
   /** Whether the task closed at or after `since`, read from its history: opening it again clears `closedAt`. */
   closedSince(id: string, since: number): boolean {
-    return this.timeline(id).some(
-      ({ at, data }) =>
-        at >= since && (data?.status === "done" || data?.status === "dropped") && !!data.reason,
+    const lines = this.timeline(id);
+    const closes = lines.filter(isCloseLine);
+    if (closes.length > 0) return closes.some(({ at }) => at >= since);
+    // An earlier version could fold a close away. The task's policy snapshot
+    // still says it closed once, and the fold how late that can have been. A
+    // close takes no snapshot of a required action, an answer, a review or
+    // work in the personal workspace (`effectiveTaskPolicies`), so such a
+    // task whose close folded reads as never closed.
+    const lastFolded = lines.findLast(({ kind }) => kind === "compacted")?.data?.lastAt;
+    return (
+      typeof lastFolded === "number" &&
+      lastFolded >= since &&
+      this.get(id)?.delivery?.closedPolicies !== undefined
     );
+  }
+
+  /** The same events, read a page at a time with a rest between pages. */
+  timelineParts(id: string): Parts<TaskEvent[]> {
+    return this.writer.events.listForParts(id);
   }
 
   /** The task's events of `kind` dated inside [since, until], decoding no other. */
@@ -816,22 +864,26 @@ export class TaskService {
   }
 
   /** The task's oldest event of `kind` holding an object under `key` (and text under `textKey`), decoding no other. */
-  firstWithObject(
+  firstWithObject<K extends TaskEvent["kind"]>(
     id: string,
-    kind: TaskEvent["kind"],
-    key: string,
-    textKey?: string,
+    kind: K,
+    key: KeptKeyOf<K>,
+    textKey?: KeptKeyOf<K>,
   ): TaskEvent | undefined {
     return this.writer.events.firstWithObject(id, kind, key, textKey);
   }
 
   /** The task's newest event of `kind` holding an object under `key`, decoding no other. */
-  latestWithObject(id: string, kind: TaskEvent["kind"], key: string): TaskEvent | undefined {
+  latestWithObject<K extends TaskEvent["kind"]>(
+    id: string,
+    kind: K,
+    key: KeptKeyOf<K>,
+  ): TaskEvent | undefined {
     return this.writer.events.latestWithObject(id, kind, key);
   }
 
   /** Whether one of the task's notes holds `value` under `key` in its data, decoding none of its history. */
-  hasNoteWith(id: string, key: GuardNoteKey, value: string | number): boolean {
+  hasNoteWith(id: string, key: KeptNoteKey, value: string | number): boolean {
     return this.writer.events.hasNoteWith(id, key, value);
   }
 
@@ -843,6 +895,20 @@ export class TaskService {
   /** Marks a close report resolved: later pressure notices stop naming it (docs/leftover-programs.md). */
   resolveLeftoverNote(eventId: number): void {
     this.writer.events.resolveLeftovers(eventId);
+  }
+
+  /**
+   * The timelines' words from outside written again through `scrub`
+   * (`TaskEventStore.rewriteOutside`), answering the tasks whose lines
+   * changed, whose updated time stays, or undefined while they cannot be
+   * read yet.
+   */
+  rewriteOutsideEvents(scrub: RowScrub): Set<string> | undefined {
+    return this.writer.write(() => {
+      const changed = this.writer.events.rewriteOutside(scrub);
+      for (const id of changed ?? []) this.writer.touch(id);
+      return changed;
+    })();
   }
 
   /** Latest host-observed recovery fact; no session is opened by this read. */
@@ -1172,6 +1238,7 @@ export class TaskService {
           key,
           kind: record.kind,
           status,
+          startPolicy: record.startPolicy,
           ...(parent ? { parentId: parent.id, parentKey: parent.key } : {}),
         },
         feed: false,

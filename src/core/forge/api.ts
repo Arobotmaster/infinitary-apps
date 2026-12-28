@@ -5,6 +5,7 @@ import {
   type ServerApi,
   serverFactsAt,
 } from "@shared/forgeKinds";
+import { sentForgePath } from "@shared/liveValidation";
 import { ForgeError } from "./forge";
 import type { HostCallShare } from "./hostCalls";
 
@@ -536,7 +537,7 @@ export function apiShapeOf(
   // without its leading slash. Each host's policy rebuilds the path it sends
   // from the segments after that slash, and a client sends its API base
   // followed by that path, so the request stays on the API's host.
-  const raw = given.startsWith("/") ? given : `/${given}`;
+  const raw = sentForgePath(given);
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this refuses
   if (/[\u0000- \u007f\\#]/.test(raw))
     refuse("The path holds a space, control character, backslash or fragment.");

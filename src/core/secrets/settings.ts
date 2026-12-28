@@ -72,10 +72,12 @@ import {
 } from "./give";
 import { type HistoryItem, lastUseOf } from "./journal";
 import { allowedKept, withoutKept } from "./keptDecisions";
+import type { KeyPlace } from "./keyPlaces";
 import {
   failedSeal,
   keyringPasswordHere,
   lockedCopy,
+  restartDetails,
   sealReading,
   unlockStorage,
 } from "./keyringFromAWindow";
@@ -175,7 +177,7 @@ export type SecretsSettingsOptions = {
    */
   gave?: (task: string | null, ended: SecretGiveEnded) => void;
   /** An allowed give that left the connection as it was, which the feed says by name. */
-  notGiven?: (secret: string, connection: string) => void;
+  notGiven?: (secret: string, connection: string, place?: string) => void;
   /** Whether an asking task is still open: a closed task's ask keeps nothing. */
   taskOpen?: (task: string) => boolean;
   /** Whether the task closed at or after `since`, even if it is open again (`TaskService.closedSince`). */
@@ -294,11 +296,12 @@ export class SecretsSettings {
     this.gives = new SecretGives({
       options: {
         ...this.options,
-        notGiven: (secret, connection) => void this.notGiven(secret, connection),
+        notGiven: (secret, connection, place) => void this.notGiven(secret, connection, place),
       },
       ready: () => this.ready(),
       offerUse: (owner, request) => this.useOffers.offerUse(owner, request),
       keepHidden: (input) => this.appServices.keepHidden(input),
+      forgetHidden: (ref) => this.appServices.forgetHidden(ref),
       requesters: this.requesters,
     });
     this.appServices.registerBroker(this.gives.broker());
@@ -524,27 +527,26 @@ export class SecretsSettings {
    * A window's startup and reconnect read needs neither the list nor history.
    * Like `resumeUses`, it opens silently through `ready`, which rereads a locked store.
    */
-  async windowStatus(): Promise<{ crewOff: boolean; restartLock?: RestartLock }> {
+  async windowStatus(verifyTpm = false): Promise<{ crewOff: boolean; restartLock?: RestartLock }> {
     const owner = await this.ready().catch(() => undefined);
     const availability = (await owner?.protected.status().catch(() => null)) ?? "unavailable";
     const crewOff = owner
       ? secretsCrewOff({ availability, allows: await secretAllowsWhere(owner.protected) })
       : false;
     if (this.lockedStart && (availability === "locked" || availability === "unavailable")) {
-      const { homeName } = this.options;
-      const seal = sealReading(this.options);
-      const takesPassword =
-        seal === "recover" || (await keyringPasswordHere(this.options, availability, undefined));
-      // Another window may have opened Secrets during the bus read.
-      if (this.lockedStart) {
-        const computer = homeName?.() ?? HOME.the;
-        return {
-          crewOff,
-          restartLock: { id: this.lockedStart, computer, takesPassword, ...(seal ? { seal } : {}) },
-        };
-      }
+      const details = await restartDetails(this.options, availability, verifyTpm);
+      // Another window may have opened Secrets during the bus or device read.
+      if (this.lockedStart) return { crewOff, restartLock: { id: this.lockedStart, ...details } };
     }
     return { crewOff };
+  }
+
+  tpmLockCurrent(id: string): boolean {
+    return (
+      this.lockedStart === id &&
+      this.owner?.protected.availability === "locked" &&
+      sealReading(this.options) === "access"
+    );
   }
 
   async view(): Promise<SecretsView> {
@@ -843,7 +845,7 @@ export class SecretsSettings {
     return SECRET_GIVE_WORDS.saved(updated, held, SECRETS_WORDS.saved);
   }
 
-  /** The connections holding a copy of this secret, by name, by whether the copy is of this version. */
+  /** The connections and services holding a copy of this secret, by name, by whether the copy is of this version. */
   private holders(
     entries: readonly VaultEntry[],
     ref: string,
@@ -854,7 +856,7 @@ export class SecretsSettings {
       const refs = copies
         .filter((copy) => (copy.source.version === version) === current)
         .map((copy) => copy.ref);
-      return (this.options.connections?.()?.holding(refs) ?? []).map((one) => one.name);
+      return this.gives.holding(refs);
     };
     return { updated: named(true), held: named(false) };
   }
@@ -1170,9 +1172,9 @@ export class SecretsSettings {
     return m.settingsSecretsOnlyThere({ mac: this.options.homeName?.() ?? HOME.the });
   }
 
-  private async notGiven(secret: string, connection: string): Promise<void> {
+  private async notGiven(secret: string, connection: string, place?: string): Promise<void> {
     const owner = await this.ready().catch(() => undefined);
-    if (owner) this.options.notGiven?.(await this.namesOf(owner, [secret]), connection);
+    if (owner) this.options.notGiven?.(await this.namesOf(owner, [secret]), connection, place);
   }
 
   /** The names Settings shows for these secrets, as one list for a feed line. */
@@ -1406,6 +1408,16 @@ export class SecretsSettings {
 
   registerBroker(broker: SecretBroker): void {
     this.appServices.registerBroker(broker);
+  }
+
+  /** A service's own key field a kept secret can be given to (docs/secrets.md, "The other places a key goes"). */
+  registerPlace(place: KeyPlace): void {
+    this.gives.places.register(place);
+  }
+
+  /** A Replace wrote these copies of a kept secret: what holds each takes the new value. */
+  copiesReplaced(refs: readonly string[]): void {
+    this.gives.copiesReplaced(refs);
   }
 
   broker(input: BrokeredUse, task?: string): Promise<UseReceipt> {

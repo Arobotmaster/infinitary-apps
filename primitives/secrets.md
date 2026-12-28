@@ -78,6 +78,9 @@ A named JSON read only returns selected string fields to the protected owner; a 
 a brokered use whose one Allow keeps a hidden copy for that connection and variable,
 tried by starting the program before anything is saved ([`../docs/secrets.md`](../docs/secrets.md),
 "Handing a kept secret to a connection").
+It hands one to a service's key field the same way ([`../docs/secrets.md`](../docs/secrets.md), "The other places a key goes").
+A service that takes a key registers a `KeyPlace` ([`../src/core/secrets/keyPlaces.ts`](../src/core/secrets/keyPlaces.ts)) with its own check that the key works.
+The ask, the card, the confirmation, the copy, Replace and Forget come with it.
 Only a trusted controller can call `approve`; AXI has no approval, value getter, policy writer or global export.
 The optional [`../src/core/axi/secretsCommands.ts`](../src/core/axi/secretsCommands.ts) table uses the existing launcher, isolated command process and task channel independently of a browser.
 The channel organizes replies, not security principals.

@@ -109,6 +109,38 @@ To stop, open Settings → **Devices** on that computer and press **Leave**.
 To cut a computer off from the computer where your first mate lives, open its menu, the three dots on its row, and choose **Remove**.
 A computer that only controls your first mate needs a new link to come back.
 
+## Control from a web browser
+
+A browser you pair shows the same window as Infinitary does, with your cards, tasks and conversation.
+It controls your first mate as another computer does.
+
+1. On the computer where your first mate lives, open Settings → **Devices**.
+2. Under **Browsers**, press **Control from a web browser**.
+3. On that computer, press **Open**, or copy the link into a current Chrome, Edge, Firefox or Safari there.
+   On another device in your Tailscale network, scan the code or open the second link.
+
+Each link works once, for ten minutes.
+The browser keeps a key that never leaves it, so it needs no link again.
+
+To open it from another device, turn on **Built-in Tailscale** in Settings → **Devices** on the computer where your first mate lives, or run the Tailscale app there, and turn on MagicDNS and HTTPS in Tailscale's DNS settings.
+Then press **Get the certificate**.
+Tailscale's certificate puts that computer's name in public certificate logs, which anyone can read.
+While built-in Tailscale is on, the second link uses its own name, which starts with `infinitary-`.
+
+On a phone, or in any browser window narrower than 960 pixels, you get the screens of Infinitary on iPhone: **Home**, **Tasks**, **Activity** and **Panels**, with Settings at the top.
+Swipe a card to see the next one.
+
+A browser has no dictation, card overlay key or updates of its own.
+
+A browser can notify you of new cards, and of answers to your replies, even while its page is closed.
+In that browser, open Settings → **Devices**, press **Turn on notifications** and allow them when the browser asks.
+On a phone, that button is in Settings → **This phone** → **Notifications**.
+Each browser's row says whether its notifications are on and when one last showed.
+Nothing is sent while you are at a computer or page that shows your first mate.
+On an iPhone or iPad, first add the page to your Home Screen from Safari's **Share** menu, then pair it there with a new link from **Control from a web browser**.
+
+To cut a browser off, press **Remove** on its row; any tab it has open stops at once.
+
 ## Keep several first mates
 
 A computer can keep several first mates, such as its own and one on another computer, and its window shows one at a time.
@@ -354,7 +386,8 @@ It offers **Take over** for each computer that can run your first mate, then ask
 
 When the computer that was lost comes back, it stops running your first mate and keeps a copy instead.
 Under **Stepped down**, its Settings → **Devices** lists what it saved after the copy, which never reached your first mate.
-It keeps that record set aside, and nothing opens it again.
+It set that record aside, and nothing opens it again.
+To free its space, remove it under **Old copies from a move** in Settings → **General**.
 
 If two computers both say they run your first mate, Settings → **Devices** asks under **Two first mates**: **Keep this one**, or keep the other.
 In another window, both buttons name the computer you would keep.

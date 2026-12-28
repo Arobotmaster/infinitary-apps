@@ -16,7 +16,7 @@
  * quiet stretch before its first request.
  */
 
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,9 +26,11 @@ import type { Calls } from "../src/core/call/calls.ts";
 import type { LiveVoiceKeys, liveVoiceKeys } from "../src/core/call/liveVoiceKeys.ts";
 import type { LiveVoiceModels, LiveVoiceModelsOptions } from "../src/core/call/liveVoiceModels.ts";
 import type { VoiceCardHost } from "../src/core/call/voiceCardActs.ts";
+import type { VoiceSamples } from "../src/core/call/voiceSamples.ts";
 import type { Socket, VoicePressArgs } from "../src/core/call/voiceSession.ts";
 import type { BedrockVoicePlace, ConnectNova, NovaEvent } from "../src/core/pi/bedrockVoice.ts";
 import type { OpenAiVoice } from "../src/core/pi/openAiVoiceSocket.ts";
+import type { CardSection } from "../src/shared/cardSectionName.ts";
 import type { CardPlaces, OwnCardPlace } from "../src/shared/cardPlace.ts";
 import type { SecretBroker } from "../src/core/secrets/brokers.ts";
 import type { CardDraft } from "../src/shared/cardDrafts.ts";
@@ -74,6 +76,8 @@ const TURN_MS = 2_500;
 const REQUEST_MS = 25_000;
 /** How long after a result the voice may take to say it. */
 const RESULT_MS = 10_000;
+/** The longest a heard sample's session stays open for its tokens (`SampleTimes`). */
+const SAMPLE_CLOSE_MS = 9_000;
 
 // Plain node cannot load the app's own modules, which import without file
 // extensions, so every value from them comes through the module runner.
@@ -153,16 +157,18 @@ delete process.env.GEMINI_API_KEY;
 /** Every key and sign-in token the run holds, so none is written out. */
 const secrets = new Set(Object.values(keys).filter((key): key is string => Boolean(key)));
 const claudeModel = text("judge-claude");
+/** A run that holds no call, so nothing it does needs a judge. */
+const noCalls = flag("test-call") || flag("accounts") || flag("hear");
 const claudeJudge =
-  flag("test-call") || flag("accounts") || !claudeModel
+  noCalls || !claudeModel
     ? undefined
     : await claudeAsk(runner, claudeModel);
-const judge: Judge | undefined = flag("test-call") || flag("accounts")
+const judge: Judge | undefined = noCalls
   ? undefined
   : claudeJudge
     ? modelJudge(claudeJudge.ask)
     : chatJudge(keys, text("judge-model"));
-if (!flag("test-call") && !flag("accounts") && !judge) {
+if (!noCalls && !judge) {
   console.error(
     "Name --judge-claude <model> for the computer's own Claude sign-in, or --judge-model with OPENROUTER_API_KEY or OPENAI_API_KEY set, for the words judge",
   );
@@ -206,6 +212,9 @@ if (flag("accounts")) {
 const { LiveVoiceModels: Models } = await runner.import<{
   LiveVoiceModels: typeof LiveVoiceModels;
 }>("/src/core/call/liveVoiceModels.ts");
+const { VoiceSamples: Samples } = await runner.import<{ VoiceSamples: typeof VoiceSamples }>(
+  "/src/core/call/voiceSamples.ts",
+);
 const { Calls: CallService } = await runner.import<{ Calls: typeof Calls }>(
   "/src/core/call/calls.ts",
 );
@@ -243,6 +252,15 @@ const { cardSchema } = await runner.import<{ cardSchema: typeof CardSchema }>(
 );
 const { VOICE_MOVE_REFUSALS } = await runner.import<{ VOICE_MOVE_REFUSALS: typeof MoveRefusals }>(
   "/src/shared/voiceMoves.ts",
+);
+const { cardSectionWords } = await runner.import<
+  typeof import("../src/shared/cardBodySections.ts")
+>("/src/shared/cardBodySections.ts");
+const { findMatches } = await runner.import<typeof import("../src/shared/cardFind.ts")>(
+  "/src/shared/cardFind.ts",
+);
+const { sameSection } = await runner.import<typeof import("../src/shared/cardSectionName.ts")>(
+  "/src/shared/cardSectionName.ts",
 );
 // Window modules are named by their shapes here: the scripts' typecheck holds no window code.
 const { runVoiceMove } = await runner.import<{
@@ -680,6 +698,31 @@ class Desk {
     return { moved, ...(moved.ran && moved.cardId ? { found: moved.cardId } : {}) };
   }
 
+  /**
+   * Brings a section of the card in front into view, as the window's
+   * `showCardSection` answers it: the desk draws no page, so it reads the
+   * section and the phrase to light from the card's body. A heading's section
+   * runs on to the next heading, whatever its level: no replay card nests them.
+   */
+  showSection(wanted: CardSection, phrase?: string): { moved: CallMoved; shown?: string } {
+    const { sections, runs } = cardSectionWords(CARDS[this.front ?? ""]?.body ?? "");
+    const at = sections.findIndex((section) => sameSection(section, wanted));
+    if (at < 0) return { moved: { ran: false, refusal: VOICE_MOVE_REFUSALS.sectionNotDrawn(wanted.name) } };
+    const next = sections.findIndex((section, index) => index > at && section.kind === "heading");
+    const end = wanted.kind !== "heading" ? at + 1 : next < 0 ? sections.length : next;
+    const words = [
+      ...sections.slice(at, end).map((section) => section.name),
+      ...runs.filter((run) => run.section >= at && run.section < end).map((run) => run.words),
+    ]
+      .join(" ")
+      .replace(/\s+/g, " ");
+    const lit = phrase ? (findMatches(words, phrase).length > 0 ? "lit" : "missing") : undefined;
+    return {
+      moved: { ran: true, cardId: this.front ?? null, ...(lit ? { words: lit } : {}) },
+      shown: wanted.name,
+    };
+  }
+
   private step(move: string, view?: "list" | "stack" | "conversation"): CallMoved {
     if (move === "cards.view") {
       return { ran: true, view, cardId: view === "conversation" ? null : this.front ?? null };
@@ -782,10 +825,11 @@ class Desk {
 
 /**
  * The route a request must take with this voice: a voice that calls no tool
- * answers card asks through work, and one that names no turns leaves a held
- * button to the click.
+ * answers card asks through work, questions its short card note leaves out
+ * among them, and one that names no turns leaves a held button to the click.
  */
 function routeFor(voice: Voice, request: SpokenRequest): Route {
+  if (voice.marks && request.section) return "work";
   if (request.route !== "press") return request.route;
   if (voice.marks) return "work";
   return voice.turnless && request.press?.held ? "neither" : "press";
@@ -807,6 +851,7 @@ async function holdCall(
   judged: Verdicts,
   turnsLog: { lines: string[]; startedAt: number },
   first: boolean,
+  notes: { card: string; chars: number }[],
 ): Promise<RequestRecord[]> {
   const records: Spoken[] = [];
   const said = new VoiceWords(records);
@@ -843,6 +888,7 @@ async function holdCall(
       ...(desk.front ? { front: desk.front } : {}),
       ...(button ? { button: button.id } : {}),
       ...(press.move === "cards.go-to" && press.card ? { words: press.card } : {}),
+      ...(press.move === "cards.show-section" && press.words ? { words: press.words } : {}),
       at: Date.now(),
     };
     if (press.move === "card.confirm" && arming)
@@ -880,6 +926,11 @@ async function holdCall(
           line("  pressed:", result);
         }
         sendResult(id, result, speak);
+      };
+      const setCard = opened.session.setCard.bind(opened.session);
+      opened.session.setCard = (note, list) => {
+        if (note !== undefined && desk.front) notes.push({ card: desk.front, chars: note.length });
+        setCard(note, list);
       };
       return opened;
     },
@@ -944,6 +995,7 @@ async function holdCall(
       held: true,
       turns: true,
       ids: true,
+      sections: !flag("no-sections"),
       hear: (live) => {
         const t = ((Date.now() - turnsLog.startedAt) / 1_000).toFixed(2);
         if (live.kind === "turn") turnsLog.lines.push(JSON.stringify({ t, turn: live.turn }));
@@ -951,6 +1003,17 @@ async function holdCall(
           turnsLog.lines.push(JSON.stringify({ t, audio: live.reply ?? null, pcm: live.pcm.length }));
         if (live.kind === "move") {
           const press = presses.get(live.moveId);
+          if (live.section) {
+            const { moved, shown } = desk.showSection(live.section, live.words);
+            if (press) {
+              press.ran = moved.ran;
+              if (shown !== undefined) press.section = shown;
+              if (moved.ran && moved.words) press.lit = moved.words === "lit";
+            }
+            // The window answers after this push, once its page did.
+            setTimeout(() => service.moved(live.callId, live.moveId, moved), 0);
+            return;
+          }
           void desk
             .move(
               live.move,
@@ -962,6 +1025,7 @@ async function holdCall(
             )
             .then(({ moved, found }) => {
               if (press) {
+                press.ran = moved.ran;
                 press.landed = desk.front;
                 if (found !== undefined) press.found = found;
               }
@@ -1030,6 +1094,7 @@ async function holdCall(
         route: routeFor(voice, request),
         ...(request.press && routeFor(voice, request) === "press" ? { press: request.press } : {}),
         ...(request.lookup ? { lookup: request.lookup } : {}),
+        ...(request.section && !voice.marks ? { section: request.section } : {}),
         ...(desk.front ? { front: desk.front } : {}),
         recalls: request.recalls,
         saidAgain: request.saidAgain,
@@ -1079,6 +1144,107 @@ async function holdCall(
   return records;
 }
 
+/** 24 kHz 16-bit mono speech as a WAV file. */
+function wav(pcm: Buffer): Buffer {
+  const head = Buffer.alloc(44);
+  head.write("RIFF", 0);
+  head.writeUInt32LE(36 + pcm.length, 4);
+  head.write("WAVEfmt ", 8);
+  head.writeUInt32LE(16, 16);
+  head.writeUInt16LE(1, 20);
+  head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(24_000, 24);
+  head.writeUInt32LE(48_000, 28);
+  head.writeUInt16LE(2, 32);
+  head.writeUInt16LE(16, 34);
+  head.write("data", 36);
+  head.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([head, pcm]);
+}
+
+/** Presses Hear it twice on one voice, as the window does (docs/live-voice/replay-hear-it.md). */
+async function hear(name: string): Promise<void> {
+  const voice = VOICES[name] as Voice;
+  const log = new ProtocolLog();
+  const usage: unknown[] = [];
+  const problems: string[] = [];
+  const models = modelsFor(voice, log, usage, problems);
+  const dir = mkdtempSync(join(tmpdir(), "live-voice-replay-samples-"));
+  let sessions = 0;
+  let said = "";
+  const samples = new Samples({
+    voices: {
+      sampleStyle: (pick) => models.sampleStyle(pick),
+      refresh: () => models.refresh(),
+      openSample: (pick, style, setup, events) => {
+        sessions += 1;
+        return models.openSample(pick, style, setup, {
+          ...events,
+          said: (words, ...rest) => {
+            said += words;
+            events.said(words, ...rest);
+          },
+        });
+      },
+    },
+    dir,
+    recordUsage: (used) => usage.push(used),
+  });
+  const press = async () => {
+    const before = sessions;
+    const pressedAt = Date.now();
+    const sample = await samples.hear(voice.pick);
+    return { sample, ms: Date.now() - pressedAt, sessions: sessions - before };
+  };
+  try {
+    // Approves the voice's source, as its approval screen does.
+    const view = await models.set({ pick: voice.pick, approve: 1 });
+    if (view.check?.outcome !== "passed")
+      problems.push(`its test call came to ${JSON.stringify(view.check)}`);
+    const first = await press();
+    const second = await press();
+    const audio = first.sample.outcome === "heard" ? first.sample.audio : undefined;
+    const pcm = audio === undefined ? undefined : Buffer.from(audio, "base64");
+    if (!pcm) problems.push(`the first press came to ${JSON.stringify(first.sample)}`);
+    else {
+      writeFileSync(join(out, `${name}.sample.wav`), wav(pcm));
+      if (first.sessions === 0) problems.push("the first press opened no session");
+      if (second.sessions > 0) problems.push("the second press opened a session");
+      if (second.sample.outcome !== "heard" || second.sample.audio !== audio)
+        problems.push("the second press played something else");
+    }
+    // A sample answers before its session closes, and its tokens come as it does.
+    await wait(SAMPLE_CLOSE_MS);
+    const did = ({ ms, sessions: opened, sample }: typeof first) => ({
+      outcome: sample.outcome,
+      ms,
+      sessions: opened,
+    });
+    const score = {
+      voice: name,
+      style: styleName,
+      speaker: speaker ?? null,
+      seconds: pcm ? pcm.length / 48_000 : 0,
+      said,
+      first: did(first),
+      second: did(second),
+      usage,
+      problems,
+    };
+    writeFileSync(
+      join(out, `${name}.sample.json`),
+      withoutKeys(`${JSON.stringify(score, null, 2)}\n`),
+    );
+  } finally {
+    writeFileSync(join(out, `${name}.protocol.log`), withoutKeys(`${log.lines.join("\n")}\n`));
+    rmSync(dir, { recursive: true, force: true });
+  }
+  console.log(
+    `${name}: ${problems.length === 0 ? "passes" : withoutKeys(`does not pass: ${problems.join("; ")}`)}`,
+  );
+  if (problems.length > 0) process.exitCode = 1;
+}
+
 async function replay(name: string): Promise<void> {
   const voice = VOICES[name] as Voice;
   const log = new ProtocolLog();
@@ -1088,6 +1254,7 @@ async function replay(name: string): Promise<void> {
   const records: RequestRecord[] = [];
   const judged = new Verdicts();
   const problems: string[] = [];
+  const notes: { card: string; chars: number }[] = [];
   const models = modelsFor(voice, log, usage, problems);
   let testCall: unknown;
   try {
@@ -1098,7 +1265,7 @@ async function replay(name: string): Promise<void> {
         transcript.push(`\n== ${script.name}`);
         try {
           records.push(
-            ...(await holdCall(voice, models, script, transcript, usage, judged, turnsLog, script === calls[0])),
+            ...(await holdCall(voice, models, script, transcript, usage, judged, turnsLog, script === calls[0], notes)),
           );
         } catch (error) {
           problems.push(`${script.name}: ${error instanceof Error ? error.message : "failed"}`);
@@ -1108,7 +1275,7 @@ async function replay(name: string): Promise<void> {
     problems.push(error instanceof Error ? error.message : "failed");
   }
   const scored = scoreReplay(records, judged);
-  const score = { voice: name, style: styleName, speaker: speaker ?? null, testCall, problems, ...scored, usage, records };
+  const score = { voice: name, style: styleName, speaker: speaker ?? null, testCall, problems, sectionMoves: !flag("no-sections"), ...scored, notes, usage, records };
   const write = (kind: string, text: string) =>
     writeFileSync(join(out, `${name}.${kind}`), withoutKeys(text));
   write("score.json", `${JSON.stringify(score, null, 2)}\n`);
@@ -1124,6 +1291,13 @@ async function replay(name: string): Promise<void> {
       `${name}: card lookups ${found.asks}, precision ${share(found.precision)}, recall ${share(found.recall)}, F1 ${share(found.f1)}, accuracy ${share(found.accuracy)}, wrong cards ${found.wrongCards}`,
     );
   }
+  const shown = scored.sections;
+  if (shown.asks > 0) {
+    const share = (value: number | undefined) => value?.toFixed(2) ?? "none";
+    console.log(
+      `${name}: section asks ${shown.asks}, precision ${share(shown.precision)}, recall ${share(shown.recall)}, F1 ${share(shown.f1)}, accuracy ${share(shown.accuracy)}, wrongSection ${shown.wrongSection.length}, moves nobody asked for ${shown.unaskedMoves.length}, median to first words ${shown.medianAnswerMs ?? "none"} ms`,
+    );
+  }
   // A voice listed for calls must pass: every call held, and the score's bar met.
   const failed = [...problems, ...scored.failed];
   console.log(`${name}: ${failed.length === 0 ? "passes" : `does not pass: ${failed.join("; ")}`}`);
@@ -1131,7 +1305,7 @@ async function replay(name: string): Promise<void> {
 }
 
 mkdirSync(out, { recursive: true });
-for (const call of calls)
+for (const call of flag("hear") ? [] : calls)
   for (const request of call.requests)
     for (const words of [request.say, request.rest]) if (words) speech(words, speechFolder);
 try {
@@ -1145,7 +1319,7 @@ try {
     if (!score.meetsFloor) process.exitCode = 1;
   }
   if (!process.exitCode) {
-    const ran = await Promise.allSettled(names.map(replay));
+    const ran = await Promise.allSettled(names.map(flag("hear") ? hear : replay));
     for (const [index, result] of ran.entries())
       if (result.status === "rejected") {
         console.error(`${names[index]}: ${withoutKeys(String(result.reason))}`);

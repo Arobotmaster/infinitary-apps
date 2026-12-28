@@ -225,6 +225,7 @@ async function sendBack(h: Awaited<ReturnType<typeof storyTask>>, head: string, 
     presentations: {
       batchRegion: async () => ({ story: { projectText: "" } as never, region: "" }),
       batchSubject: () => undefined,
+      confirmedOnBranch: () => undefined,
     },
     inbox: h.inbox,
     late: () => ({

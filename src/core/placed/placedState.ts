@@ -77,11 +77,13 @@ export type Placed = {
    */
   placeFrom: "disk" | "count" | "events";
   /**
-   * Completions that conversation counted before the place was taken up from
-   * its count were lost with their events: the next one is taken as its
-   * stream's next (`PlacedLedger.keepObservationsLost`).
+   * The next completion is taken as its stream's next, whatever this Mac has
+   * counted of the stream: with nothing taken since a start here, a power cut
+   * may have lost that count, and since the place was taken up from that
+   * computer's (`PlacedSessions.takeCount`), the ones before it never came.
+   * Without it, one gap would refuse every later event of the conversation.
    */
-  observationsLost: boolean;
+  resumeObservations: boolean;
   /** The newest event kept for good, at a model turn's end. */
   kept: number;
   /** The newest turn's end kept. */
@@ -210,6 +212,8 @@ export function awaitRoster(device: Device): void {
 /** What a task's state reads of the home: its folders, and how its record copy reaches that computer. */
 export type PlacedHome = Pick<RecordCopyOptions, "devices" | "now" | "schedule"> & {
   readonly paths: AppPaths;
+  /** Resolves once everything the home saved before it is asked is on the disk (`OnDisk`). */
+  readonly onDisk?: () => Promise<void>;
 };
 
 /**
@@ -225,12 +229,12 @@ export type PlacedHome = Pick<RecordCopyOptions, "devices" | "now" | "schedule">
 export function ledgerOfStay(
   task: string,
   stay: number,
-  home: Pick<PlacedHome, "paths" | "now">,
+  home: Pick<PlacedHome, "paths" | "now" | "onDisk">,
   log: (line: string) => void,
   held: PlacedLedger | undefined,
 ): PlacedLedger {
   const dir = crewmatePlacedDir(home.paths, task);
-  const ledger = new PlacedLedger(dir);
+  const ledger = new PlacedLedger(dir, home.onDisk);
   if (stay === 0 || ledger.stay() === stay) return ledger;
   const ended = ledger.stay();
   const aside = `${dir}-before-${home.now()}`;
@@ -242,7 +246,7 @@ export function ledgerOfStay(
   held?.left(aside);
   // i18n-exempt: a log line, never shown to a person
   log(`${task}'s place here was its stay ${ended}'s; set aside for stay ${stay}`);
-  const fresh = new PlacedLedger(dir);
+  const fresh = new PlacedLedger(dir, home.onDisk);
   try {
     fresh.keepStay(stay);
   } catch (caught) {
@@ -277,7 +281,7 @@ export function loadPlaced(
     stay,
     through: kept.kept,
     placeFrom: ledger.counted() ? "count" : "disk",
-    observationsLost: ledger.observationsLost(),
+    resumeObservations: true,
     kept: kept.kept,
     ended: kept.ended,
     session: undefined,

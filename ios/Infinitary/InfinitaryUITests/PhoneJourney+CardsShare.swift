@@ -4,12 +4,13 @@ import XCTest
 extension PhoneJourney {
     /// INF-14427, the captain's ask that the iPhone and iPad share a card and read what came in from its link as the Mac
     /// does (docs/card-links.md, "Sharing from the app").
-    /// Data: a first mate's decision whose body names a file path and asks how often a reading group meets
-    /// (tests/helpers/phoneShareCard.ts); the test home's share service stand-in takes the copy, and a viewer, Ana, votes
-    /// Every week and leaves a note through the link page's own protocol.
+    /// Data: a first mate's decision whose body names a file path and a door password and asks how often a reading
+    /// group meets (tests/helpers/phoneShareCard.ts); the test home's share service stand-in takes the copy, and a
+    /// viewer, Ana, votes Every week and leaves a note through the link page's own protocol.
     /// INF-15953, the captain's answer that a sharer's first week keeps 7 days and lists 14 and 30 days unavailable with
     /// when they open: the test home has made no link yet, so its week has not started.
-    /// Completion: the card's menu opens Share, whose sheet shows the finished page and the path among the private details;
+    /// Completion: the card's menu opens Share, whose sheet shows the finished page and the path among the private
+    /// details, and the password by the name before it, with its words and a switch to show them;
     /// a word typed in Hide words is listed as hidden; Link lasts lists 14 and 30 days, held off, as opening after the
     /// first week; Create link hands the link to the system's share sheet and the computer holds one open link; after the
     /// vote the card's count reads "1 vote · 1 note" and its body draws 1 beside Every week; From the link names Ana as
@@ -21,6 +22,7 @@ extension PhoneJourney {
         let fixture = try await home("share-card")
         let title = try XCTUnwrap(fixture["title"] as? String)
         let path = try XCTUnwrap(fixture["path"] as? String)
+        let named = try XCTUnwrap(fixture["named"] as? String)
         let note = try XCTUnwrap(fixture["note"] as? String)
         showCard(title)
         waitForShownBodyRevealed()
@@ -35,6 +37,10 @@ extension PhoneJourney {
         let detail = app.staticTexts.matching(identifier: "share-detail").firstMatch
         XCTAssertTrue(detail.waitForPresence(timeout: 30), "The Share sheet lists no private detail\n\(app.debugDescription)")
         XCTAssertEqual(detail.label, path)
+        XCTAssertTrue(app.staticTexts["Possible password or key · 1 time"].exists, app.debugDescription)
+        XCTAssertTrue(app.staticTexts.matching(identifier: "share-detail").matching(NSPredicate(format: "label == %@", named)).firstMatch.exists,
+                      app.debugDescription)
+        XCTAssertTrue(app.switches["Show \(named) on the page"].exists, app.debugDescription)
         XCTAssertTrue(app.descendants(matching: .any)["share-preview"].firstMatch.waitForPresence(timeout: 10), app.debugDescription)
         try await appearances("share-sheet", showing: detail)
 

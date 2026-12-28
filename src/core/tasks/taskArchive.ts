@@ -131,9 +131,14 @@ export class TaskArchive {
       this.writer.conversations.deleteAll();
       this.writer.references.deleteAll();
       this.writer.pending.reset = true;
-      return this.writer.store.deleteAll();
+      const removed = this.writer.store.deleteAll();
+      // The word index starts over in the same write; its words go right after.
+      this.tasks.searchIndex?.startOver();
+      return removed;
     });
-    return run();
+    const removed = run();
+    this.tasks.searchIndex?.clear();
+    return removed;
   }
 
   /**

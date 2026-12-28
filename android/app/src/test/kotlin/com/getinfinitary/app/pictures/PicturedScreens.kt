@@ -26,6 +26,7 @@ val PICTURED_SCREENS: List<PicturedScreen> = listOf(
     PicturedScreen("task-timeline") { TaskTimelinePicture() },
     PicturedScreen("record-tabs") { RecordTabsPicture() },
     PicturedScreen("card-files") { CardFilesPicture() },
+    PicturedScreen("card-file-reading") { CardFileReadingPicture() },
     PicturedScreen("task-files") { TaskFilesPicture() },
     PicturedScreen("sent-files") { SentFilesPicture() },
     PicturedScreen("address-typing") { AddressTypingPicture() },
@@ -41,4 +42,5 @@ val PICTURED_SCREENS: List<PicturedScreen> = listOf(
     PicturedScreen("shortcut-problem") { ShortcutProblemPicture() },
     PicturedScreen("shortcut-checking") { ShortcutCheckingPicture() },
     PicturedScreen("shortcut-check-answer") { ShortcutCheckAnswerPicture() },
+    PicturedScreen("tab-strip") { TabStripPicture() },
 )

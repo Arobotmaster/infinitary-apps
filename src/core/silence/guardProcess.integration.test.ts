@@ -126,12 +126,12 @@ describe.runIf(canPause())("a server the system pauses", () => {
     const speed = 4;
     const server = await guarded(undefined, speed);
     const pauses = server.pauses();
-    pauses.held();
+    pauses.heldUntilLetGo();
     await vi.waitFor(() => expect(server.noted()).toContain("is woken (5)"), {
       timeout: 180_000,
       interval: 50,
     });
-    expect(pauses.letGo()).toBe(true);
+    expect(pauses.letGo(), `let go while its guard had noted:\n${server.noted()}`).toBe(true);
     await server.answers();
     await sleep(6 * silenceTimesAt(speed).every);
     expect(server.noted()).not.toMatch(/is ended/);

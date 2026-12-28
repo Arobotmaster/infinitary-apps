@@ -38,7 +38,7 @@ extension EnvironmentValues {
     var recordShown: RecordShown?
 
     /// Shows a card on Home: one on the stage comes forward, one put aside comes back first, one held off the stack (a
-    /// plan card away for its critique) is brought forward on the computer first, and an ended one opens as a past card.
+    /// card away for its critique or advice) is brought forward on the computer first, and an ended one opens as a past card.
     func openCard(_ id: String, in session: ReadOnlySession, beforeShow: (@MainActor () -> Void)? = nil) {
         if let held = session.cards.first(where: { $0.id == id }), held.comesForward(on: session.board) {
             guard session.canChange else { return }
@@ -148,6 +148,9 @@ extension EnvironmentValues {
     /// Home's width and the stage pager's own width, which decide whether the pill and the box share one row.
     var homeWidth: CGFloat = 0 { didSet { fitRow() } }
     var pagerWidth: CGFloat = 0 { didSet { fitRow() } }
+    /// The pager's width before Undo took its place, and the most the pager may take beside the box (`PhoneCards.undoInPill`).
+    @ObservationIgnored var restingPagerWidth: CGFloat = 0
+    func pillRoom(call: Bool) -> CGFloat { PhoneLayout.pillRoom(width: homeWidth, call: call) }
     /// Whether they do, with no call and during one. The workspace reads only this answer: the pager's width changes as
     /// "N new" comes with a new card, and a workspace reading the width drew all of Home again for it (docs/ios.md,
     /// "What may run on the main thread").
@@ -609,7 +612,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
             if let probe = PhoneMenuTapProbe.shared { PhoneMenuTapProbeReading(probe: probe).id(probe.redraws) }
         }
         .task { PhoneMenuTapProbe.shared?.install(session) }
-        .task(id: session.servesPanels) { await panels.run() }
+        .task(id: PhonePanelsRun(session: ObjectIdentifier(session), serves: session.servesPanels)) { await panels.run(on: session) }
         // A panel that decides for itself whether it shows runs out of sight until it says so.
         .background { PhonePanelsOutOfSight(model: panels) }
         // A folded or hidden panel keeps running; one on the screen is told so, and the tab leaves once none is left.
@@ -632,11 +635,11 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         .sheet(item: Binding(get: { messageContext.linkInput }, set: { messageContext.linkInput = $0 })) { opening in
             PhoneLinkInputSheet(session: session, opening: opening).environment(messageContext)
         }
-        .modifier(PhoneCardMenus(session: session, messageContext: messageContext))
+        .modifier(PhoneCardMenus(home: PhoneHomeMenus(session: session, context: messageContext)))
         // The first reading is the layout the workspace opens in, so the bar starts there.
         .onChange(of: paged, initial: true) { old, paged in if old == paged { wideBar = paged } else { settle(paged) } }
         .onChange(of: shown == .home, initial: true) { _, visible in messageContext.cardsVisible = visible; panels.homeVisible = visible }
-        .modifier(PhoneCallInWorkspace(call: session.call, card: messageContext.cardInFront, offered: session.offersCall && !callCovered))
+        .modifier(PhoneCallInWorkspace(call: session.call, context: messageContext, offered: session.offersCall && !callCovered))
         .onChange(of: session.projectFocus, initial: true) { _, focus in messageContext.projectFocus = focus; panels.focus = focus }
         // The message box is Home's alone, so a keyboard typing into it closes with the tab it leaves.
         .onChange(of: shown) { _, tab in if tab != .home { dismissPhoneKeyboard() } }
@@ -646,6 +649,11 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
                                      panelsReadable: shown == .panels && !wideBar && (horizontalSize == .compact || phoneOnItsSide(verticalSize)),
                                      viewport: viewport))
         .onChange(of: messageContext.restoring) { _, id in if id != nil { selection = .home } }
+        .onChange(of: session.raisedCardID) { _, id in
+            guard let id else { return }
+            session.raisedCardID = nil
+            messageContext.restoring = id
+        }
         .onChange(of: messageContext.showOnHome) { _, id in if id != nil { selection = .home } }
         // A panel's draft starts the message on Home, whose message box takes the words once it shows.
         .onChange(of: messageContext.draft) { _, draft in if draft != nil { selection = .home } }
@@ -975,57 +983,6 @@ private struct PhoneNoticed: ViewModifier {
     }
 }
 
-/// What the View menu's Report and Share reach on Home.
-private struct PhoneCardMenus: ViewModifier {
-    let session: ReadOnlySession
-    let messageContext: PhoneMessageContext
-
-    func body(content: Content) -> some View {
-        content
-            .focusedSceneValue(\.phoneReport, reportActions)
-            .focusedSceneValue(\.phoneShare, shareActions)
-    }
-
-    /// Report from the keyboard reaches what Home shows: the shown card when a model wrote it, and the newest reply on the
-    /// strip once it holds a model's words, as the flag and the long press do.
-    private var reportActions: PhoneReportActions? {
-        guard messageContext.cardsVisible else { return nil }
-        let card: PhoneCard? = switch messageContext.card {
-        case .current(let id): session.cards.first { $0.id == id }
-        case .past(let id): session.pastCards.first { $0.id == id }
-        case nil: nil
-        }
-        let context = messageContext
-        var onCard: (@MainActor () -> Void)?
-        if let card, let opening = PhoneReportOpening.card(card) { onCard = { context.report = opening } }
-        var onReply: (@MainActor () -> Void)?
-        if !session.messageSending, PhoneReportWriter.wrote(session.lastTurn?.reply.map(PhoneConversationRound.Reply.init)) {
-            onReply = { context.report = .reply }
-        }
-        return PhoneReportActions(card: onCard, reply: onReply)
-    }
-
-    /// Share and From the link from the keyboard reach the card Home shows, as its menu and count do: From the link
-    /// whenever the card has a count, Share while the computer shares cards. Share opens the Share sheet, which says why
-    /// when the card offers no Share or the share service takes no links, as the Mac's shortcut opens the menu that says why.
-    private var shareActions: PhoneShareActions? {
-        guard messageContext.cardsVisible else { return nil }
-        let card: PhoneCard? = switch messageContext.card {
-        case .current(let id): session.cards.first { $0.id == id }
-        case .past(let id): session.pastCards.first { $0.id == id }
-        case nil: nil
-        }
-        guard let card, card.panelEntryID == nil else { return nil }
-        let context = messageContext
-        var onShare: (@MainActor () -> Void)?
-        if session.offersCardShare { onShare = { context.share = PhoneShareOpening(card) } }
-        var onInput: (@MainActor () -> Void)?
-        if session.cardLinkCounts[card.id] != nil { onInput = { context.linkInput = PhoneShareOpening(card) } }
-        if onShare == nil && onInput == nil { return nil }
-        return PhoneShareActions(share: onShare, linkInput: onInput)
-    }
-}
-
 /// INF-1590: how many of the window's size changes, such as rotations, are still animating, and what runs once the
 /// last has ended. A plain class, so a change draws nothing.
 @MainActor final class PhoneResizing {
@@ -1183,7 +1140,7 @@ struct PhoneActivityFeed: View {
 }
 
 /// INF-1845, the captain's plan B: Activity as the Mac's panel draws it, with the Mac's own words. The newest line is
-/// at the bottom, and each line is one row: its dot, its key inside the words, the words cut with "…", and its age.
+/// at the bottom, and each line is one row: its dot, its key, its words on two lines at most, and its age.
 /// The list opens at its newest line and follows each new one while the reader is at the bottom, as a chat does; once
 /// they scroll up it stays where they read until they come back down. A tap on a line shows the Mac's line summary
 /// (INF-1761); a tap on its key opens the task's record, as a click on a key does on the Mac.
@@ -1248,7 +1205,7 @@ struct PhoneActivity: View {
                 }
             }
             Text(line.text).font(PhoneFont.callout).foregroundStyle(PhoneTheme.secondary)
-                .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
+                .lineLimit(2).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("activity-text")
             Text(Self.age(line.at, now: now)).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
                 .fixedSize().accessibilityLabel(Self.exactTime(line.at))

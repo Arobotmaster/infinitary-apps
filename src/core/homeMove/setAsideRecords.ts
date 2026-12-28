@@ -58,6 +58,12 @@ export async function recordPanelReads(dir: string): Promise<string | undefined>
   return (await kindAt(file)) === "file" ? file : undefined;
 }
 
+/** Where a set-aside record holds the files its panels kept; absent when none did. */
+export async function recordPanelFiles(dir: string): Promise<string | undefined> {
+  const folder = appPathsFor(dir).panelFilesDir;
+  return (await kindAt(folder)) === "folder" ? folder : undefined;
+}
+
 /** The Claude sessions a set-aside record holds copies of. */
 export function recordSessions(dir: string): string[] {
   return sessionIdsIn(appPathsFor(dir).firstmateClaudeDir);

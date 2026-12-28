@@ -191,6 +191,35 @@ describe("the daily phone run's two commands", () => {
     expect(reruns).toHaveLength(1);
   });
 
+  // The ask (the approved plan INF-16784, part 1): git holds no generated phone file, and "scripts/affected-phone.ts and
+  // scripts/affected-android.ts compare the generators' output" so a change still reaches the phone. This run reads
+  // commits alone, so it counts the sources the phone files are written from.
+  it("counts a change to what the phone files are written from, and names it in a break", async () => {
+    const passed = merge("ios/Infinitary/App.swift", "feat(ios): draw a card");
+    releases = [{ id: RELEASE, sha: passed, attempts: [deal("Requested TestFlight", 10)] }];
+    const sources = [
+      ["src/shared/i18n/messages/en/ui.json", "fix(words): rename the pause button"],
+      ["src/renderer/src/cards/cardGeometry.ts", "fix(cards): keep a card in its column"],
+      ["docs/contract.json", "feat(contract): add a view"],
+      [".claude/skills/infinitary-design/tokens/colors.css", "fix(design): darken the accent"],
+    ];
+    let sha = passed;
+    for (const [path, subject] of sources) {
+      const before = sha;
+      releases[0]!.sha = before;
+      sha = merge(path!, subject!);
+      expect(await choose(sha), path).toBe("run=true");
+    }
+    releases[0]!.sha = passed;
+    const gate =
+      "2026-12-24T11:58:00.0000000Z Error: The phone gate failed: ipad cards-share; see its results in /x\n";
+    logs = { 21: gate, 41: gate };
+    daily = [{ id: RUN, sha, attempts: [deal("Daily", 20, true), deal("Daily", 40, true)] }];
+    const broke = await result(2);
+    expect(broke.code).toBe(1);
+    for (const [, subject] of sources) expect(broke.words).toContain(subject);
+  });
+
   it("calls a job GitHub never gave a Mac neither a pass nor a break", async () => {
     const sha = merge("ios/Infinitary/App.swift", "feat(ios): draw a card");
     const jobs = deal("Daily", 20);

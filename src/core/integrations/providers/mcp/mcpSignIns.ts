@@ -12,6 +12,7 @@ import { isXAddress, X_SCOPES } from "@shared/x";
 import { type HttpCredential, httpSecretBroker } from "../../../secrets/httpBroker";
 import type { IntegrationSignInHandle } from "../../binding";
 import type { IntegrationKeys } from "../../secrets";
+import { givenSignIn, McpGivenApps } from "./givenApps";
 import { guardedSignInFetch } from "./guardedFetch";
 import type { McpIntegrationOptions } from "./mcpIntegrationOptions";
 import { McpConnectError, McpSignedOutError, unavailableWords } from "./mcpRefusals";
@@ -71,6 +72,7 @@ export function mcpSignIns(
   const launchedSignIns = signInStore.read();
   let signIns = launchedSignIns ?? [];
   let leftUnreadable = false;
+  const givenApps = new McpGivenApps(options.root, () => options.keys);
   /** A sign-in just made, before its server is saved or it replaces the one before it. */
   const pendingSignIns = new Map<string, McpSavedSignIn>();
   /** Each signed-in server's access key, in the app's memory only. */
@@ -97,6 +99,7 @@ export function mcpSignIns(
     signIns = next;
     if (launchedSignIns !== undefined) {
       signInStore.write(signIns);
+      givenApps.signedIn(signIns);
       return;
     }
     // A sign-in made this run stays in memory. Writing it would replace
@@ -419,6 +422,7 @@ export function mcpSignIns(
    * it replaces.
    */
   const stillNamed = (ref: string) =>
+    givenApps.names(ref) ||
     [...signIns, ...pendingSignIns.values()].some(
       (entry) => entry.key === ref || entry.clientKey === ref,
     );
@@ -468,7 +472,14 @@ export function mcpSignIns(
     // binding keeps for a server at the same address, whose saved token
     // address alone then receives the app's secret (`exchangeRequest`).
     const reused = choice && "keptFrom" in choice ? keptAppAt(choice.keptFrom, url) : undefined;
-    const again = reused ?? (earlier?.ownApp ? earlier : undefined);
+    const given = choice
+      ? undefined
+      : givenApps.of(
+          servers().some((entry) => entry.id === id) ? id : undefined,
+          new URL(url).href,
+        );
+    const again =
+      reused ?? (given ? givenSignIn(id, given) : earlier?.ownApp ? earlier : undefined);
     const app = ownAppOf(
       choice && "clientId" in choice ? choice : undefined,
       again,
@@ -523,6 +534,7 @@ export function mcpSignIns(
       ...(key ? { key } : {}),
       signedInAt: now(),
       ...(app ? { ownApp: true as const } : {}),
+      ...(app?.kept && again?.rawKey ? { rawKey: true as const } : {}),
     };
     if ((issued.refreshToken && !key) || (issued.clientSecret && !clientKey)) {
       for (const ref of kept) await keys.forgetHidden(ref).catch(() => false);
@@ -580,5 +592,7 @@ export function mcpSignIns(
     noteWho,
     signInFor,
     dropPending,
+    givenApps,
+    stillNamed,
   };
 }

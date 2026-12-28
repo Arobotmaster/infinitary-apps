@@ -14,6 +14,7 @@ Under the picked voice's row, **How it sounds** (`src/renderer/src/settings/Live
 - **Pace**: Slower, Standard or Faster.
 - **Wait before answering**: Standard or Longer, for someone who pauses mid-thought.
 
+Beside Voice, **Hear it** plays the chosen voice at the chosen pace (`docs/live-voice/hear-it.md`).
 Each voice keeps its own speaker; pace and wait are shared by every voice.
 At Standard every setup carries exactly the fields it did before these settings existed, and its instructions carry no pace words.
 Each adapter puts a setting in its provider's own field where one exists (`SessionFields`, `src/core/call/voiceSession.ts`):

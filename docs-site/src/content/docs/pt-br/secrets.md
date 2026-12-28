@@ -28,6 +28,12 @@ A partir daí, os programas executados na sua conta podem lê-los.
 Criptografe o disco para protegê-los em caso de roubo do computador.
 systemd 250–255: Outros membros do grupo tss também podem abri-los.
 
+No Ubuntu 24.04, por exemplo, o cartão de reinicialização pode oferecer o comando `sudo usermod -aG tss` seguido do nome da sua conta.
+Isso dá à sua conta acesso a todo o TPM.
+Escolha **Executar via SSH** em um computador que controla seu imediato ou escolha **Copiar linha**, execute o comando e escolha **Executei por conta própria**.
+Se o comando for concluído com sucesso, reinicie o computador Linux e desbloqueie o chaveiro uma vez para que o TPM possa abrir os segredos nas próximas reinicializações.
+Se o cartão indicar pacotes ausentes em vez do comando, instale-os primeiro.
+
 Os segredos ficam no computador onde seu imediato mora.
 Em um computador que controla seu imediato de outro lugar, **Ajustes** e depois **Segredos** mostra os mesmos segredos.
 Ali você pode adicionar, substituir e esquecer um segredo, encerrar um acesso, revisar ou cancelar um pedido em espera, e exportar ou excluir o **Histórico de uso**.
@@ -142,6 +148,21 @@ Peça ao seu imediato para dá-la: o Infinitary mostra um cartão com o segredo,
 O que você tinha ali em Sempre permitir continua, e você pode adicionar um novo servidor com o mesmo toque.
 Se o programa não iniciar com a chave, nada muda.
 A conexão guarda a própria cópia: **Substituir** a atualiza ali também, enquanto **Esquecer** a deixa ali até você remover a conexão.
+
+### Quando outro serviço precisa de um {#when-another-service-needs-one}
+
+Seu imediato também pode dar um segredo guardado a qualquer outra coisa em Ajustes que peça uma chave, para que você nunca precise colá-la ali:
+
+- um serviço de **Pesquisa na web**, o Gemini em **Voz ao vivo**, um modelo de decisão e os **Relatórios de uso**
+- o bot do Discord, seu próprio cliente do Google e seu próprio app para um servidor MCP
+- um host de código, como o GitLab, e uma API personalizada
+
+O cartão mostra o segredo, o que o recebe e cada endereço para onde a chave é enviada.
+**Permitir** pede que você confirme uma vez; depois o Infinitary testa a chave ali e só guarda uma cópia se funcionar.
+A cópia é usada sem mais perguntas até você removê-la em Ajustes.
+O Google e um servidor MCP ainda pedem que você faça login no navegador depois.
+**Substituir** atualiza a cópia ali também, enquanto **Esquecer** a deixa ali e diz onde.
+Você ainda pode digitar uma chave em Ajustes.
 
 ## Decisões salvas {#saved-decisions}
 

@@ -109,6 +109,38 @@ Para dejar de hacerlo, abre Configuración → **Dispositivos** en esa computado
 Para desconectar una computadora de la computadora donde vive tu primer oficial, abre su menú, los tres puntos de su fila, y elige **Quitar**.
 Una computadora que solo controla a tu primer oficial necesita un enlace nuevo para volver.
 
+## Controlar desde un navegador web {#control-from-a-web-browser}
+
+Un navegador que vinculas muestra la misma ventana que Infinitary, con tus tarjetas, tareas y conversación.
+Controla a tu primer oficial como lo hace otra computadora.
+
+1. En la computadora donde vive tu primer oficial, abre Configuración → **Dispositivos**.
+2. En **Navegadores**, presiona **Controlar desde un navegador web**.
+3. En esa computadora, presiona **Abrir**, o copia el enlace en una versión actual de Chrome, Edge, Firefox o Safari ahí.
+   En otro dispositivo de tu red de Tailscale, escanea el código o abre el segundo enlace.
+
+Cada enlace funciona una vez, durante diez minutos.
+El navegador guarda una clave que nunca sale de él, así que no vuelve a necesitar un enlace.
+
+Para abrirlo desde otro dispositivo, activa **Tailscale integrado** en Configuración → **Dispositivos** en la computadora donde vive tu primer oficial, o ejecuta allí la app de Tailscale, y activa MagicDNS y HTTPS en los ajustes de DNS de Tailscale.
+Luego presiona **Obtener el certificado**.
+El certificado de Tailscale pone el nombre de esa computadora en registros públicos de certificados, que cualquiera puede leer.
+Mientras Tailscale integrado está activado, el segundo enlace usa su propio nombre, que empieza por `infinitary-`.
+
+En un teléfono, o en cualquier ventana de navegador de menos de 960 píxeles de ancho, ves las pantallas de Infinitary en el iPhone: **Inicio**, **Tareas**, **Actividad** y **Paneles**, con Configuración arriba.
+Desliza una tarjeta para ver la siguiente.
+
+Un navegador no tiene dictado, tecla que muestre tarjetas sobre otras apps ni actualizaciones propias.
+
+Un navegador puede avisarte de tarjetas nuevas y de respuestas a tus mensajes, incluso con su página cerrada.
+En ese navegador, abre Configuración → **Dispositivos**, presiona **Activar notificaciones** y permítelas cuando el navegador pregunte.
+En un teléfono, ese botón está en Configuración → **Este teléfono** → **Notificaciones**.
+La fila de cada navegador dice si sus notificaciones están activadas y cuándo se mostró la última.
+No se envía nada mientras estás en una computadora o página que muestra a tu primer oficial.
+En un iPhone o iPad, primero agrega la página a tu pantalla de inicio desde el menú **Compartir** de Safari y luego vincúlala ahí con un enlace nuevo de **Controlar desde un navegador web**.
+
+Para desconectar un navegador, presiona **Quitar** en su fila; cualquier pestaña que tenga abierta se detiene de inmediato.
+
 ## Mantener varios primeros oficiales {#keep-several-first-mates}
 
 Una computadora puede mantener varios primeros oficiales, como el suyo y uno en otra computadora, y su ventana muestra uno a la vez.
@@ -354,7 +386,8 @@ Ahí se ofrece **Tomar el relevo** para cada computadora que puede ejecutar a tu
 
 Cuando la computadora que se perdió vuelve, deja de ejecutar a tu primer oficial y guarda una copia en su lugar.
 En **Relevado**, su Configuración → **Dispositivos** enumera lo que guardó después de la copia, que nunca llegó a tu primer oficial.
-Guarda ese registro aparte, y nada vuelve a abrirlo.
+Apartó ese registro, y nada vuelve a abrirlo.
+Para liberar su espacio, elimínalo en **Copias antiguas de una mudanza**, en Configuración → **General**.
 
 Si dos computadoras dicen que ejecutan a tu primer oficial, Configuración → **Dispositivos** pregunta en **Dos primeros oficiales**: **Conservar este**, o conservar el otro.
 En otra ventana, cada botón indica el nombre de la computadora que conservarás.

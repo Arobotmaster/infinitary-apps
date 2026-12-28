@@ -148,7 +148,7 @@ describe("what the first mate and panels read of Settings, driven through the co
       expect(actions).toEqual(ACTION_NAMES.filter((name) => ACTIONS[name].area === area));
     expect(index.areas.flatMap(({ actions }) => actions).sort()).toEqual([...ACTION_NAMES].sort());
     expect(index.next).toBe(
-      "area <area> answers an area's actions in full, action <name> one action; area reads lists the reads.",
+      "--area <area> answers an area's actions in full, --action <name> one action; --area reads lists the reads.",
     );
     expect(bare).not.toContain("valueSchema");
     const general = (await state.run({ area: "general" })).text;
@@ -181,7 +181,7 @@ describe("what the first mate and panels read of Settings, driven through the co
       `No such app action "no-such-action". ${index.next}`,
     );
     const pointer =
-      "action <name> answers one action's value format, current value and who may act.";
+      "--action <name> answers one action's value format, current value and who may act.";
     expect((await state.run({ read: "no-such-read" })).text.endsWith(` ${pointer}`)).toBe(true);
     const refusedArea = validateToolArgs(state, { area: "settings" });
     expect(refusedArea.ok).toBe(false);
@@ -269,7 +269,7 @@ describe("what the first mate and panels read of Settings, driven through the co
       expect(
         editLine.current.rules.find((entry: { id: string }) => entry.id === rule.id),
       ).toMatchObject({ lastFired: dueAt });
-      expect(editLine.line).toContain("app_state read automation.history");
+      expect(editLine.line).toContain("infinitary-app-axi state --read automation.history");
       // No automation line's current value carries a rule's prompt (the
       // captain's follow-up on INF-17684); automation.rule answers it.
       expect(JSON.stringify(automationLines)).not.toContain("Review what waits on me.");

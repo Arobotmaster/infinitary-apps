@@ -99,7 +99,7 @@
   },
   "updateSourceUpToDate": "Aktuální stav větve {branch}.",
   "updateStartReturned": "vráceno do fronty – nejdřív je potřeba aktualizovat Infinitary na počítači {name}; pak se spustí samo",
-  "updateStartWaits": "{handle} čeká na aktualizaci Infinitary na počítači {name}. Potom se spustí sám a nikdy místo toho nepoběží na {here}.",
+  "updateStartWaits": "{handle} čeká na aktualizaci Infinitary na počítači {name}. Potom se spustí sám a {here} ho nikdy nepřevezme.",
   "updateStillAvailable": "Verze {version} je stále k dispozici.",
   "updateUnconfirmed": "Aktualizaci se nepodařilo potvrdit. Než to zkusíte znovu, podívejte se v Nastavení na řádek „Verze“.",
   "updateUnknownInstallation": "Aplikaci Infinitary se nepodařilo zjistit, jak byla tato kopie nainstalována. Nainstalujte ji znovu ze stránky s vydáními; vaše uložená práce zůstane zachována.",

@@ -55,6 +55,7 @@ Dans l’onglet de cet ordinateur dans **Réglages → Intelligence**, appuyez s
 Chaque compte garde sa connexion dans un dossier qui lui est propre sur cet ordinateur, si bien que la connexion Claude d’un terminal sur cet ordinateur reste telle quelle.
 Pour y ajouter un autre abonnement Claude, appuyez sur **Ajouter un autre compte Claude** et connectez-vous de la même façon.
 Le travail qui s’exécute sur cet ordinateur utilise ses propres comptes Claude : d’abord le compte réglé sur **Privilégier pour le travail de l’équipage**, puis celui qui a le plus d’allocation à dépenser.
+Là aussi, un compte préféré auquel il reste 10 % ou moins laisse la place à un compte qui a davantage.
 Le travail là-bas n’utilise que les comptes de cet ordinateur dont le réglage **Utiliser pour** inclut son projet.
 Quand un compte là-bas épuise son quota en cours de tâche, ses tâches passent d’elles-mêmes, entre deux tours, à un autre compte Claude de cet ordinateur qui a encore du quota et que leur projet peut utiliser, et le travail reste sur cet ordinateur.
 **Déconnecter** déconnecte le dossier de ce compte sur cet ordinateur.
@@ -145,6 +146,13 @@ Chaque fenêtre a besoin d’un `id` et d’un `left_percent` de 0 à 100 ; `res
 Les id `five_hour`, `seven_day`, `seven_day_opus`, `seven_day_sonnet` et `monthly` gardent leur sens habituel, et tout autre id compte pour le compte entier.
 Quand la commande échoue ou affiche autre chose, la ligne garde sa dernière lecture avec son âge, jamais un zéro.
 
+### Claude Code derrière un proxy d’entreprise {#claude-code-behind-a-company-proxy}
+
+Quand votre propre fichier de réglages de Claude Code, `~/.claude/settings.json`, définit un proxy ou une autorité de certification sous `env`, le travail qu’Infinitary exécute avec Claude les utilise aussi.
+Infinitary lit `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` et `NODE_EXTRA_CA_CERTS`, et un changement s’applique au prochain démarrage de Claude.
+Chaque ordinateur qui exécute du travail utilise le fichier de réglages présent sur cet ordinateur.
+Les requêtes d’Infinitary lui-même, comme certaines lectures de l’allocation, ne passent pas par ce proxy.
+
 ## Amazon Bedrock via votre organisation {#amazon-bedrock-through-your-organization}
 
 Quand vous ajoutez Amazon Bedrock, Infinitary demande où ses requêtes doivent aller : **Directement à AWS** ou **L’adresse de mon organisation**.
@@ -162,6 +170,7 @@ Ouvrez le menu d’un compte, les trois points sur sa ligne, pour ces choix.
 Ses réglages viennent en premier, chacun avec un interrupteur qui montre s’il est activé ; en choisir un l’active ou le désactive, et le menu reste ouvert.
 
 - **Privilégier pour le travail de l’équipage** fait utiliser ce compte en premier par votre équipage.
+  Quand il lui reste 10 % ou moins et qu’un autre compte de votre équipage chez ce fournisseur a davantage, le nouveau travail de l’équipage utilise l’autre, et Activité le signale une fois.
   Un ✱ le signale.
 - **En pause** arrête tout travail sur ce compte tant que son interrupteur est activé.
 - **Utiliser pour** fixe les projets qui peuvent utiliser ce compte : **Tous les projets**, par défaut, ou **Projets choisis**, que vous cochez dans une liste qui s’ouvre sous la ligne.
@@ -246,9 +255,12 @@ Sur la carte, vous pouvez choisir **Revérifier l’allocation**, faire passer v
 Si la revérification ne trouve aucun changement, la carte propose aussi de réessayer votre fournisseur, par exemple **Try Claude again**, pour le cas où votre second l’atteint avec une autre connexion ; si l’allocation est toujours épuisée, il se met de nouveau en pause.
 
 Certains fournisseurs peuvent continuer à répondre avec des crédits que vous avez configurés chez eux.
-Pour un compte Claude ou Codex, le menu propose **Continuer avec les crédits**.
+Pour un compte Claude, Codex ou OpenCode Go, le menu propose **Continuer avec les crédits**.
 Votre équipage ne dépense alors des crédits qu’après toutes les allocations incluses.
 Infinitary n’achète jamais de crédits et ne fixe pas leur limite ; c’est le site du fournisseur qui le fait.
+OpenCode Go dépense votre solde OpenCode, dès lors que **Use balance** est activé sur opencode.ai.
+OpenCode n’indique pas s’il est activé, Infinitary l’apprend donc de sa réponse : s’il est désactivé, ou si votre solde ou votre budget est épuisé, OpenCode refuse et votre équipage cesse d’utiliser ce compte jusqu’à la réinitialisation de son allocation.
+Une fois ce réglage modifié sur opencode.ai, appuyez sur **Actualiser** dans Réglages → **Intelligence** pour réessayer.
 
 ### Réinitialisations enregistrées de Codex {#saved-codex-resets}
 
@@ -406,6 +418,7 @@ Tab atteint chaque interrupteur, et Espace l’active ou le désactive.
 Sous la liste, **Ajouter un service de recherche** propose **Brave Search** et **Exa avec votre clé**, pour un service de recherche que vous payez avec votre propre clé d’API.
 Choisissez-en un, collez sa clé d’API et choisissez **Ajouter** ; le champ n’affiche jamais la clé, et Échap annule.
 Infinitary garde la clé dans [Secrets](/fr/secrets/) et ne l’envoie qu’à ce service, avec chaque recherche.
+Si la clé est déjà dans Secrets, demandez plutôt à votre second de [la donner au service](/fr/secrets/#when-another-service-needs-one).
 Le service apparaît alors dans la liste après vos forfaits et avant Exa Free, avec son propre interrupteur.
 Si le service refuse votre clé, sa ligne le dit : retirez le service, puis ajoutez-le de nouveau avec une clé qui fonctionne.
 Pour retirer un service, choisissez **Retirer** sur sa ligne, puis **Retirer le service** ; Infinitary oublie sa clé.
@@ -426,6 +439,21 @@ Les forfaits Free de Codex ne créent pas d’images, et une fois l’allocation
 Votre équipage ne crée des images Grok que tant que la jauge Grok affiche des crédits partagés restants.
 Désactivez un interrupteur et votre équipage ne crée plus d’images avec lui.
 Tab atteint chaque interrupteur, et Espace l’active ou le désactive.
+
+## Génération de vidéos {#video-generation}
+
+Sous **Intelligence**, après **Génération d’images**, **Génération de vidéos** permet à votre équipage de créer de courtes vidéos avec Grok Imagine de xAI grâce à votre abonnement Grok.
+Elle s’affiche tant qu’un abonnement Grok est connecté, sur l’ordinateur où vit votre second ou sur un ordinateur qui exécute votre travail ; une clé d’API Grok ne crée jamais de vidéos.
+
+Elle est activée au départ.
+Un équipier ne crée une vidéo que quand son travail en demande une, comme un clip de lancement ou un arrière-plan animé, et l’enregistre comme un nouveau MP4 dans sa copie de travail ou le dossier de sa tâche, jamais par-dessus un fichier.
+Une vidéo dure de 1 à 15 secondes : 6 secondes en 720p sans son, sauf si le travail demande autre chose.
+**Modèle** choisit avec quoi chaque vidéo est créée, et chaque choix affiche le prix de xAI par seconde.
+Les vidéos comptent sur votre allocation Grok et en consomment bien plus que les images.
+Votre équipage ne commence une vidéo que tant que la jauge Grok affiche au moins 10 % restants, et n’en crée qu’une à la fois par abonnement.
+Un équipier qui travaille sur un autre de vos ordinateurs y crée ses vidéos, avec l’abonnement Grok connecté sur cet ordinateur.
+Désactivez l’interrupteur et votre équipage ne crée plus de vidéos.
+Tab atteint l’interrupteur et le modèle, et Espace active ou désactive l’interrupteur.
 
 ## Longues conversations {#long-conversations}
 

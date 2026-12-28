@@ -1,7 +1,15 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { type DeviceList, deviceLists } from "../scripts/android-adb-link.ts";
-import { failureLines, linkDrop, linkLines, runUnfinished } from "../scripts/android-journeys.ts";
+import {
+  failureLines,
+  gradle,
+  linkDrop,
+  linkLines,
+  runUnfinished,
+} from "../scripts/android-journeys.ts";
+import { scratchDir } from "./helpers/scratchDirs";
 
 // The ask: a failed Android journey's words stay in its job's log after its reports' three-day artifact expires, since a
 // PanelsTabJourney failure could not be read back once its artifact had gone. The reports are real ones from the Android
@@ -147,5 +155,20 @@ describe("the adb link while a journey runs", () => {
     ]);
     expect(linkDrop(held)).toBeUndefined();
     expect(linkLines(cardsShare, { lists: held }, false, "CardsShareJourney")).toEqual([]);
+  });
+});
+
+describe("the build beside a running emulator", () => {
+  it("asks Gradle for no daemon and passes on what the build ended with", async () => {
+    const folder = scratchDir("android-gradle-");
+    writeFileSync(join(folder, "gradlew"), '#!/bin/sh\necho "$@" > asked\nexit 3\n', {
+      mode: 0o755,
+    });
+
+    expect(await gradle([":kit:test"], process.env, folder)).toBe(3);
+
+    const asked = readFileSync(join(folder, "asked"), "utf8").trim().split(" ");
+    expect(asked).toContain("--no-daemon");
+    expect(asked.at(-1)).toBe(":kit:test");
   });
 });

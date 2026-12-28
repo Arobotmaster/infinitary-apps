@@ -27,7 +27,7 @@ import type { ProjectView } from "@shared/tasks";
 import { isWindowChannel, WINDOW_ONLY_CHANNELS } from "@shared/windowAsks";
 import { parseWithZodRefusal } from "@shared/zodRefusal";
 import { Type } from "typebox";
-import { seatTool, seatWords } from "../axi/appToolWords";
+import { inSeatCommands, seatTool } from "../axi/appToolWords";
 import { LOCAL_CLIENT } from "../connection/connection";
 import type { CoreDispatch } from "../dispatcher";
 import { renderSignInRefusal, SignInRequiredError } from "../forge";
@@ -409,13 +409,13 @@ export function createAppTools(delegate: AppToolsDelegate) {
             );
           if (!APP_READ_NAMES.includes(params.read as AppReadName))
             return {
-              text: `${seatWords(await runAppRead(delegate.dispatch, params.read, undefined))} ${oneActionPointer()}`,
+              text: `${inSeatCommands(await runAppRead(delegate.dispatch, params.read, undefined))} ${oneActionPointer()}`,
             };
           return {
             text: await runAppRead(delegate.dispatch, params.read, params.args, delegate),
           };
         }
-        if (params.area === "reads") return { text: seatWords(appReadList()) };
+        if (params.area === "reads") return { text: inSeatCommands(appReadList()) };
         const named = params.action as string | undefined;
         if (named !== undefined && !ACTION_NAMES.includes(named as ActionName))
           return { text: `No such app action "${named}". ${actionIndexNext()}` };
@@ -429,7 +429,7 @@ export function createAppTools(delegate: AppToolsDelegate) {
                 : undefined;
             return { text: JSON.stringify(await actionReading(named as ActionName, namedWindow)) };
           } catch (error) {
-            return { text: seatWords(error instanceof Error ? error.message : String(error)) };
+            return { text: inSeatCommands(error instanceof Error ? error.message : String(error)) };
           }
         }
         try {
@@ -447,7 +447,7 @@ export function createAppTools(delegate: AppToolsDelegate) {
                   action,
                   area: line.area,
                   tier: line.tier,
-                  line: seatWords(line.lineOn?.(delegate.platform ?? "darwin") ?? line.line),
+                  line: inSeatCommands(line.lineOn?.(delegate.platform ?? "darwin") ?? line.line),
                   ...reading,
                 };
               },
@@ -455,7 +455,7 @@ export function createAppTools(delegate: AppToolsDelegate) {
           );
           return { text: JSON.stringify(lines) };
         } catch (error) {
-          return { text: seatWords(error instanceof Error ? error.message : String(error)) };
+          return { text: inSeatCommands(error instanceof Error ? error.message : String(error)) };
         }
       },
     }),
@@ -488,7 +488,7 @@ export function createAppTools(delegate: AppToolsDelegate) {
             return {
               text: delegate.propose
                 ? await delegate.propose(action, params.value)
-                : seatWords(ACTIONS[action].line),
+                : inSeatCommands(ACTIONS[action].line),
             };
           const named = (params.value as { surface?: unknown } | undefined)?.surface;
           const window = await windowOf(
@@ -524,8 +524,8 @@ export function createAppTools(delegate: AppToolsDelegate) {
               if (!delegate.handover)
                 return {
                   text: isMultiMachineLine(line)
-                    ? seatWords(line.line)
-                    : `${seatWords(line.line)} Use ${seatTool("emit_card")} with an open ${line.handover} button.`,
+                    ? inSeatCommands(line.line)
+                    : `${inSeatCommands(line.line)} Use ${seatTool("emit_card")} with an open ${line.handover} button.`,
                 };
               const offer = await handoverOffer(
                 delegate.dispatch,
@@ -535,10 +535,10 @@ export function createAppTools(delegate: AppToolsDelegate) {
               );
               return { text: delegate.handover(line.handover, offer) };
             }
-            return { text: seatWords(`${refusal} ${line.line}`) };
+            return { text: inSeatCommands(`${refusal} ${line.line}`) };
           }
           const line: ActionLine = ACTIONS[action];
-          if (!line.change || !line.current) return { text: seatWords(line.line) };
+          if (!line.change || !line.current) return { text: inSeatCommands(line.line) };
           // A window's request is built from one reading of its value, which
           // the change carries so the window changes only what it changes.
           const read = window ? await asked(line.current as CoreInvokeChannel, []) : undefined;
@@ -594,7 +594,7 @@ export function createAppTools(delegate: AppToolsDelegate) {
         } catch (error) {
           if (error instanceof SignInRequiredError)
             return { text: renderSignInRefusal(error.refusal) };
-          return { text: seatWords(error instanceof Error ? error.message : String(error)) };
+          return { text: inSeatCommands(error instanceof Error ? error.message : String(error)) };
         }
       },
     }),

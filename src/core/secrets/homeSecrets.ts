@@ -96,6 +96,7 @@ export function startHomeSecrets({
         .map((rule) => rule.name?.trim() || rule.prompt.trim().slice(0, RULE_NAME_SHOWN)),
     note: (line) => broadcastEvent({ type: "firstmate_note", ...saidLine(line), tone: "info" }),
   });
+  for (const place of integrations.keyHandOver.places()) secrets.registerPlace(place);
   workDevices.onViewDevice(() => emit("inf:secrets:changed", {}));
   return { secrets, secretBrings };
 }

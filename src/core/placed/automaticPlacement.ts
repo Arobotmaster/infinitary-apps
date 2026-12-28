@@ -1,14 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { speaksSince } from "@shared/contractFeatures";
-import { chipWords, HERE, SYSTEM_WORDS } from "@shared/deviceNames";
+import { HERE } from "@shared/deviceNames";
 import { type ComputerReach, type DeviceView, deviceLabel, deviceTakesWork } from "@shared/devices";
 import { forgeOf, forgePlace, type KnownForgeHost, withoutSignIn } from "@shared/forge";
-import type { Said } from "@shared/i18n/said";
+import type { SaidPart } from "@shared/i18n/said";
 import type { ComputerLoadReading } from "@shared/load";
 import { namesOffering, offeringKey } from "@shared/modelSlots";
 import {
   directionQuote,
+  ONE_TASK_ROOM_WAIT,
   PLACEMENT_FACT_MAX_AGE_MS,
   PLACEMENT_FACTS_ORDER,
   PLACEMENT_FACTS_SINCE,
@@ -47,6 +48,7 @@ import {
 } from "../routing/placementEngine";
 import type { RouteResult, Router } from "../routing/router";
 import type { TaskRecord } from "../storage/taskRecords";
+import { runsInOf } from "../tasks/taskRunsIn";
 import type { TaskService } from "../tasks/taskService";
 import {
   type ComputerAnswer,
@@ -56,6 +58,14 @@ import {
   quarterHourOf,
 } from "./computerChoice";
 import type { ComputerResourceFeed } from "./computerResourceFeed";
+import {
+  missingPrograms,
+  notSignedIn,
+  otherChip,
+  otherSystem,
+  platformUnread,
+  signInUnread,
+} from "./moveReasons";
 import { readPlacementFacts } from "./placementFacts";
 import { resourceCapacity } from "./resourceCapacity";
 import type { WorkDevices } from "./workDevices";
@@ -76,10 +86,10 @@ const DECIDING_SAMPLE_MS = 1_000;
 
 /**
  * Why a started task cannot move to a computer: the words, the fact they were
- * worded from where one is kept, and whether that computer did not answer
+ * worded from, absent only for words that came from outside the app, and whether that computer did not answer
  * while it was asked, which says nothing of the task.
  */
-export type MoveRefusal = { text: string; said?: Said; unanswered?: true };
+export type MoveRefusal = { text: string; said?: SaidPart; unanswered?: true };
 
 export type AutomaticChoice = {
   computerId: string | null;
@@ -155,6 +165,14 @@ export class AutomaticPlacement {
    * placement chooses among the others for that task while this run lasts.
    */
   private readonly notNow = new Map<string, Set<string>>();
+  /** Each computer's physical identity as it last answered it, this one under "". */
+  private readonly physicalIds = new Map<string, string>();
+  /**
+   * The physical computer of each start on the runtime default, by task,
+   * until that start has run (`startRan`): it commits no reservation, so
+   * another comparison between its choice and its first turn reads it here.
+   */
+  private readonly defaultStarts = new Map<string, string>();
   private readonly stop: (() => void)[];
 
   constructor(
@@ -257,6 +275,59 @@ export class AutomaticPlacement {
     this.picks.clear();
     this.moveAnswers.clear();
     this.notNow.clear();
+    this.physicalIds.clear();
+    this.defaultStarts.clear();
+  }
+
+  /** The task's start has run, whatever came of it: from here its turn, if any, says it is at work. */
+  startRan(taskId: string): void {
+    this.defaultStarts.delete(taskId);
+  }
+
+  /**
+   * The physical computers with a crewmate's turn starting or running now,
+   * tasks a person sent to a computer included, and those of starts on the
+   * runtime default. A computer in reach that has not said which physical
+   * computer it is reads null, since it may be another user of one compared;
+   * one that last said it runs another system than macOS, or that is out of
+   * reach and never said, is left out.
+   */
+  private atWork(taskId: string): (string | null)[] {
+    const devices = this.options.devices();
+    return [
+      ...this.options.tasks.workingDevices().flatMap((id) => {
+        const known = this.physicalIds.get(id ?? "");
+        if (known) return [known];
+        const system = devices.find((device) => device.id === id)?.system;
+        return id === null || (this.options.work.inReach(id) && (!system || system === "macos"))
+          ? [null]
+          : [];
+      }),
+      ...[...this.defaultStarts].flatMap(([id, physical]) => (id === taskId ? [] : [physical])),
+    ];
+  }
+
+  /**
+   * Reads who each computer at work is when no comparison of this task will:
+   * one whose Can take work is off, or whose person said Not now, may be
+   * another user of a Mac that is compared.
+   */
+  private async identifyAtWork(
+    compared: readonly { computerId: string | null }[],
+    cwd: string,
+  ): Promise<void> {
+    const unread = new Set(
+      this.options.tasks
+        .workingDevices()
+        .filter(
+          (id) =>
+            id !== null &&
+            !this.physicalIds.has(id) &&
+            this.options.work.inReach(id) &&
+            !compared.some((computer) => computer.computerId === id),
+        ),
+    );
+    await Promise.all([...unread].map((id) => this.facts(id, cwd, [])));
   }
 
   /** The person at a computer said Not now to this task's start: the task is placed elsewhere. */
@@ -372,6 +443,7 @@ export class AutomaticPlacement {
       task: shape.placement_requirements,
       home,
       workingCopy: true,
+      runsIn: runsInOf(record, repo),
     });
     // The same round that views use, finished before the probes below start: a
     // quiet feed's first window is a quarter second, which the processes those
@@ -412,13 +484,16 @@ export class AutomaticPlacement {
         })),
     ];
     const origin = repo.origin ? withoutSignIn(repo.origin) : undefined;
-    const facts = await Promise.all(
-      computers.map((computer) =>
-        computer.inReach
-          ? this.facts(computer.computerId, repo.path, requirements.tools, origin)
-          : null,
+    const [facts] = await Promise.all([
+      Promise.all(
+        computers.map((computer) =>
+          computer.inReach
+            ? this.facts(computer.computerId, repo.path, requirements.tools, origin)
+            : null,
+        ),
       ),
-    );
+      this.identifyAtWork(computers, repo.path),
+    ]);
     if (existing) {
       const bound =
         facts[
@@ -545,7 +620,7 @@ export class AutomaticPlacement {
       }
       let routed: RouteResult | undefined;
       let wait: AutomaticWait | undefined;
-      let onDefault: { computerId: string | null; name: string } | undefined;
+      let onDefault: { computerId: string | null; name: string; oneTask?: true } | undefined;
       let leftOut: NamedLeftOut[] = [];
       const committed = this.options.tasks.placement.commitPlacement(record.id, (pending) => {
         now = this.now();
@@ -571,10 +646,12 @@ export class AutomaticPlacement {
         const basis = continued?.task;
         const basisComputer = continued ? { computerId: continued.computerId } : undefined;
         const approvedBaseReaders = this.approvedBaseReaders(current);
+        const atWork = this.atWork(record.id);
         const evaluate = (compared: PlacementCandidate[]) =>
           evaluatePlacement({
             requirements,
             candidates: compared,
+            atWork,
             ...(basisComputer ? { basisComputer } : {}),
             ...(approvedBaseReaders ? { approvedBaseReaders } : {}),
             reservations: pending.flatMap((task) =>
@@ -593,10 +670,15 @@ export class AutomaticPlacement {
           });
         let decision = evaluate(candidates);
         // A captain's Start now starts at once: inside its computer's hours
-        // when one can take it, else on one outside them.
-        if (!decision.chosen && reading.captainStart && closed.size > 0) {
-          candidates = candidates.map(({ outsideHours: _closed, ...open }) => open);
-          decision = evaluate(candidates);
+        // when one has room, else on one outside them, and on a Mac short on
+        // memory that takes one task only when neither has.
+        if ((!decision.chosen || decision.oneTask) && reading.captainStart && closed.size > 0) {
+          const opened = candidates.map(({ outsideHours: _closed, ...open }) => open);
+          const anyHour = evaluate(opened);
+          if (!decision.chosen || (anyHour.chosen && !anyHour.oneTask)) {
+            candidates = opened;
+            decision = anyHour;
+          }
         }
         const chosen = decision.chosen;
         const nameOf = (id: string | null) =>
@@ -616,11 +698,17 @@ export class AutomaticPlacement {
             !this.options.work.inReach(pick.computerId ?? "") && pick.computerId !== null;
           const direction = saved?.direction;
           const waitingFor = pick.computerId === null ? null : nameOf(pick.computerId);
+          const oneTaskTaken = decision.candidates.some(
+            (row) => row.computerId === pick.computerId && row.oneTaskTaken,
+          );
           wait = {
             wait:
               pick.mode === "hold"
                 ? placementDirectedHoldWait(waitingFor, direction)
-                : placementPickedWait(waitingFor, away, direction),
+                : // A direction that decided is the reason it waits for this one computer.
+                  oneTaskTaken && !direction
+                  ? ONE_TASK_ROOM_WAIT
+                  : placementPickedWait(waitingFor, away, direction),
             ...(leftOut.length ? { leftOut } : {}),
           };
           return undefined;
@@ -650,6 +738,7 @@ export class AutomaticPlacement {
               ...(this.updating(row.computerId) ? { updating: true as const } : {}),
               ...(this.restarting(row.computerId) ? { restarting: true as const } : {}),
               capacity: row.capacity,
+              ...(row.oneTaskTaken ? { oneTaskTaken: true as const } : {}),
               opensAt: closed.get(row.computerId) ?? undefined,
             })),
             requirements.demand,
@@ -675,7 +764,12 @@ export class AutomaticPlacement {
         // start takes the existing unrouted start there, the way it would with
         // routing off, and holds no reservation.
         if (!model) {
-          onDefault = { computerId: chosen.computerId, name: nameOf(chosen.computerId) };
+          onDefault = {
+            computerId: chosen.computerId,
+            name: nameOf(chosen.computerId),
+            ...(decision.oneTask ? { oneTask: true as const } : {}),
+          };
+          this.defaultStarts.set(record.id, chosen.physicalComputerId);
           return undefined;
         }
         // The chosen candidate is retained even for a fleet exceeding the explanation cap.
@@ -713,6 +807,7 @@ export class AutomaticPlacement {
                 },
               }
             : {}),
+          ...(decision.oneTask ? { oneTask: true as const } : {}),
           demand: requirements.demand,
           model,
           acceptedFallback: options.ignoreAsk === true,
@@ -758,6 +853,7 @@ export class AutomaticPlacement {
         const reason = placementReasonNote({
           computerId: onDefault.computerId,
           computerName: onDefault.name,
+          ...(onDefault.oneTask ? { oneTask: true as const } : {}),
         });
         this.options.tasks.note(record.id, reason.text, {
           news: true,
@@ -1000,7 +1096,15 @@ export class AutomaticPlacement {
           latest.origin,
           latest.runsOn,
           latest.placementRequirements,
-        ]) === JSON.stringify([repo.path, repo.origin, repo.runsOn, repo.placementRequirements]),
+          latest.runsIn,
+        ]) ===
+          JSON.stringify([
+            repo.path,
+            repo.origin,
+            repo.runsOn,
+            repo.placementRequirements,
+            repo.runsIn,
+          ]),
     );
   }
 
@@ -1082,7 +1186,11 @@ export class AutomaticPlacement {
     this.reads.set(key, held);
     void reading
       .then(
-        (value) => done(value),
+        (value) => {
+          const physical = value.facts.physicalComputerId;
+          if (physical) this.physicalIds.set(id ?? "", physical);
+          done(value);
+        },
         () => done(null),
       )
       .finally(() => {
@@ -1093,15 +1201,15 @@ export class AutomaticPlacement {
   }
 
   /**
-   * Why a started task cannot run on `computerId` (null is this Mac) once
-   * moved there, read from the facts a start reads (docs/helper.md, "Moving
+   * Why a started task cannot run on `computerId` (null is this Mac), called
+   * `name`, once moved there, read from the facts a start reads (docs/helper.md, "Moving
    * a started task"): the system and chip the project and task allow, the
    * programs they require, and, for a project that lives on a forge, that
    * computer's own sign-in there. A fact that cannot be read refuses too.
    * Undefined when nothing stops it.
    */
   async moveRefusal(
-    record: Pick<TaskRecord, "shape">,
+    record: Pick<TaskRecord, "shape" | "startedAt" | "runsIn">,
     repo: RepoView | undefined,
     computerId: string | null,
     name: string,
@@ -1113,7 +1221,9 @@ export class AutomaticPlacement {
         : {}),
       home: this.options.home?.() ?? thisDeviceSystem(),
       workingCopy: true,
+      runsIn: runsInOf(record, repo),
     });
+    const there = computerId === null ? null : name;
     const origin = repo?.origin ? withoutSignIn(repo.origin) : undefined;
     const read = await this.facts(computerId, repo?.path ?? tmpdir(), requirements.tools, origin);
     if (!read) {
@@ -1122,23 +1232,15 @@ export class AutomaticPlacement {
       const version = computerId === null ? undefined : this.options.work.version(computerId);
       const silent =
         computerId !== null && (!version || speaksSince(version.contract, PLACEMENT_FACTS_SINCE));
-      return {
-        text: `Infinitary could not read what ${name} runs.`,
-        ...(silent ? { unanswered: true as const } : {}),
-      };
+      return platformUnread(there, silent);
     }
     const { system, chip, tools } = read.facts;
     if (!system || !requirements.systems.includes(system))
-      return {
-        text: `${name} runs ${system ? SYSTEM_WORDS[system] : "a system Infinitary cannot read"}, and this task runs on ${requirements.systems.map((each) => SYSTEM_WORDS[each]).join(" or ")}.`,
-      };
+      return otherSystem(there, system, requirements.systems);
     if (!chip || !requirements.chips.includes(chip))
-      return {
-        text: `${name} has ${chip ? chipWords(chip, system) : "a chip Infinitary cannot read"}, and this task runs on ${requirements.chips.map((each) => chipWords(each, system)).join(" or ")}.`,
-      };
+      return otherChip(there, chip, system, requirements.chips);
     const missing = requirements.tools.filter((tool) => tools[tool] !== "available");
-    if (missing.length)
-      return { text: `${name} does not have ${missing.join(", ")}, which this task needs.` };
+    if (missing.length) return missingPrograms(there, missing);
     // Only a forge's sign-in refuses (INF-1772 R8, the captain: "except for when the project
     // is on a forge that isn't signed in on the destination machine"), read from that
     // computer's own sign-ins, never from whether the project answered; a project in a
@@ -1152,12 +1254,9 @@ export class AutomaticPlacement {
     const signIns =
       computerId === null ? this.options.forgeSignIns?.() : read.signIns?.forges?.signIns;
     const signIn = signIns?.find((each) => each.host === host);
-    if (!signIns || signIn?.state === "unknown")
-      return { text: `Infinitary could not read whether ${name} is signed in to ${host}.` };
-    if (!signIn || signIn.state === "needs_reauth")
-      return {
-        text: `${name} is not signed in to ${host}, where ${repo?.name ?? "its project"} lives.`,
-      };
+    if (!signIns || signIn?.state === "unknown") return signInUnread(there, host);
+    if (repo && (!signIn || signIn.state === "needs_reauth"))
+      return notSignedIn(there, host, repo.name);
     return undefined;
   }
 

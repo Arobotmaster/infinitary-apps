@@ -95,6 +95,8 @@ Una tarjeta que pides por su título pasa al frente esté donde esté, aunque la
 No hace falta que digas el título exacto: nombra la tarjeta con tus propias palabras, por su tarea, la clave de su tarea o dónde está.
 Si tus palabras encajan con más de una tarjeta, te pregunta cuál quieres, y si no encaja ninguna, te lo dice y nombra la más parecida.
 En una llamada desde el ordenador, pide ver las tarjetas en una lista o en una pila, o ver la conversación. Si las vistas están una al lado de la otra, el foco del teclado pasa a la columna que pidas.
+En una llamada desde el ordenador, pide también ver una parte de la tarjeta que tienes delante, como un encabezado, una sección plegada, una pregunta o una figura: esa parte sube al principio de la tarjeta y se abre si estaba plegada.
+Di también palabras de esa parte y tu primer oficial las marca. Solo mueve la tarjeta cuando pides ver algo, y pregunta qué parte quieres cuando encajan dos.
 Funciona con todos los modelos de voz en directo salvo GPT-Live, que solo habla.
 
 Primero elige un modelo de voz en vivo en Configuración → **Inteligencia** → **Voz en vivo**.
@@ -118,6 +120,9 @@ Debajo de la voz que elegiste, **Cómo suena** define cómo suenan las llamadas:
 - **Voz**: una de las voces propias de ese modelo. La primera es la que usaban las llamadas hasta ahora.
 - **Ritmo**: Más lento, Estándar o Más rápido.
 - **Espera antes de responder**: Estándar, o Más larga si haces pausas a mitad de una idea.
+
+**Escuchar**, junto a **Voz**, reproduce unos segundos de esa voz al ritmo que elegiste.
+La primera vez con cada voz y ritmo usa unos segundos de una llamada; la muestra se guarda en la computadora donde vive tu primer oficial, así que volver a oírla no cuesta nada.
 
 En Estándar, las llamadas suenan como siempre.
 A una voz que no tiene ajuste para su velocidad se le pide en sus instrucciones que mantenga el ritmo, y una voz sin ajuste para cuánto espera lo indica debajo de su fila.

@@ -9,8 +9,8 @@ import { scratchDir } from "./helpers/scratchDirs";
 
 /**
  * INF-18127's daily development review, the approved part "three checks run
- * only for their own files" (docs/testing/own-files-checks.md): on a pushed branch, Linux Secrets, the shared card page and the docs
- * site start only when the branch's own files, from the change's base, are on
+ * only for their own files" (docs/testing/own-files-checks.md): on a pushed branch, Linux Secrets, the shared card page, the docs
+ * site and the worker environments kit start only when the branch's own files, from the change's base, are on
  * their lists; a rebase that brings main's files in starts none of them.
  */
 
@@ -53,12 +53,11 @@ function repository() {
   return { root, git, commit, started };
 }
 
-// One file under each shape of pattern the lists use: a plain path, and `**`
-// with a folder whose name starts with a dot.
 const TOUCHED = {
   "linux-secrets": "src/core/secrets/store/vault.ts",
   "share-page": "tests/share-page/cards/decision.html",
   "docs-site": ".claude/skills/infinitary-design/assets/fonts/mono.woff2",
+  "worker-environments": "src/core/environments/driverHost.ts",
 };
 
 describe("which checks a pushed branch starts", () => {
@@ -104,16 +103,34 @@ describe("which checks a pushed branch starts", () => {
 
   // The rule, over every entry of every list and each way a branch can touch a
   // file: a check starts when, and only when, the branch changes a file on its
-  // list. The expected answer comes from the two shapes the lists use, a whole
-  // path or a folder's `/**`, never from git's matching.
+  // list. INF-19179 adds single-segment wildcards for the page's shared code and catalog areas.
+  // The expected answer uses path components rather than git's glob matcher.
   it("starts exactly the checks whose list holds the file, for every list entry", () => {
     const { root, git, commit } = repository();
     const entries = [...new Set([...lists.values()].flat())];
-    const holds = (entry: string, path: string) =>
-      entry.endsWith("/**") ? path.startsWith(entry.slice(0, -2)) : path === entry;
-    const on = entries.map((entry) => entry.replace("/**", "/deep/file.ts"));
-    const beside = entries.map((entry) =>
-      entry.endsWith("/**") ? entry.replace("/**", "-beside/file.ts") : `${entry}x`,
+    const holds = (entry: string, path: string) => {
+      if (entry.endsWith("/**")) return path.startsWith(entry.slice(0, -2));
+      const parts = path.split("/");
+      const pattern = entry.split("/");
+      return (
+        parts.length === pattern.length &&
+        pattern.every((part, i) => {
+          const star = part.indexOf("*");
+          const actual = parts[i] ?? "";
+          if (star === -1) return part === actual;
+          return (
+            actual.length >= part.length - 1 &&
+            actual.startsWith(part.slice(0, star)) &&
+            actual.endsWith(part.slice(star + 1))
+          );
+        })
+      );
+    };
+    const on = entries.map((entry) =>
+      entry.replace("/**", "/deep/file.ts").replace("/*/", "/en/").replace("/*.ts", "/current.ts"),
+    );
+    const beside = entries.map((entry, i) =>
+      entry.endsWith("/**") ? entry.replace("/**", "-beside/file.ts") : `${on[i]}x`,
     );
     const isList = (path: string) =>
       OWN_FILES_CHECKS.some((check) => path === `.github/workflows/${check}.yml`);
@@ -159,7 +176,9 @@ describe("which checks a pushed branch starts", () => {
         wrong.push(`${way} ${touched.join(" -> ")}: started [${started}], listed [${expected}]`);
       }
     }
-    expect(entries.filter((entry) => /[*?[]/.test(entry.replace(/\/\*\*$/, "")))).toEqual([]);
+    expect(
+      entries.filter((entry) => /[*?[]/.test(entry.replace(/\/\*\*$|\/\*\/|\/\*\.ts$/g, ""))),
+    ).toEqual([]);
     expect(cases.length).toBeGreaterThan(entries.length * 4);
     expect(wrong).toEqual([]);
   }, 240_000);

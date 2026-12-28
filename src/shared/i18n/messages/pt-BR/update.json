@@ -97,7 +97,7 @@
   },
   "updateSourceUpToDate": "Em dia com o {branch}.",
   "updateStartReturned": "voltou para a fila - o Infinitary em {name} precisa ser atualizado antes que ela possa começar; ela começa sozinha assim que ele for atualizado",
-  "updateStartWaits": "{handle} espera o Infinitary em {name} ser atualizado. Ela começa sozinha assim que ele for atualizado e nunca roda em {here} no lugar.",
+  "updateStartWaits": "{handle} espera o Infinitary em {name} ser atualizado. Ela começa sozinha assim que ele for atualizado, e {here} nunca a roda no lugar.",
   "updateStillAvailable": "A versão {version} continua disponível.",
   "updateUnconfirmed": "Não foi possível confirmar a atualização. Veja “Versão” em Ajustes antes de tentar de novo.",
   "updateUnknownInstallation": "O Infinitary não conseguiu confirmar como esta cópia foi instalada. Reinstale-a pela página de versões; seu trabalho salvo é mantido.",

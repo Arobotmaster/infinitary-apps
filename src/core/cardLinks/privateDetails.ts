@@ -9,8 +9,8 @@ import { plainQuotes } from "@shared/searchText";
 
 /**
  * The private details the Share panel finds in a card's words (docs/card-links.md, "The Share panel"), every kind
- * the one list holds (`@shared/privateDetails`). Each is hidden in the copy until the author shows it; a key is never
- * shown, nor is the part of a path that reads as one.
+ * the one list holds (`@shared/privateDetails`). Each is hidden in the copy until the author shows it; a key in a known
+ * format is never shown, nor is the part of another detail that reads as one.
  */
 
 /** What a hidden detail or word reads as in the copy. */
@@ -37,15 +37,35 @@ function showable(found: FoundDetail): string {
   return out + found.text.slice(at);
 }
 
+/** A key in a known format, which no one shows; one found by its name alone may be ordinary words. */
+const neverShown = (found: FoundDetail) => found.kind === "key" && !found.named;
+
+/**
+ * A `data:` picture inside a longer text, as in a style's `url()`. Its base64 is never text to search or hide: the
+ * finder reads paths inside it, and hiding one breaks the picture.
+ */
+export const DATA_PICTURE = /data:image\/[a-z0-9.+-]+(?:;[^,;"')\s]*)*;base64,[A-Za-z0-9+/=]*/gi;
+
+/** An attribute's words or a style's, which may hold a `data:` picture; a plain string holds none. */
+export type CardText = string | { text: string; style: boolean };
+
+/** What the finder reads in `text`, every letter in its own place: each `data:` picture is blank. */
+function searched(text: CardText): { read: string; style: boolean } {
+  if (typeof text === "string") return { read: text, style: false };
+  const read = text.text.replace(DATA_PICTURE, (picture) => " ".repeat(picture.length));
+  return { read, style: text.style };
+}
+
 /** The details found across texts, one entry per `detailId`, with how often each appears. */
 export function detailsIn(
   finder: PrivateDetailFinder,
-  texts: Iterable<string>,
+  texts: Iterable<CardText>,
   shown: ReadonlySet<string>,
 ): PrivateDetail[] {
   const byId = new Map<string, PrivateDetail>();
-  for (const text of texts)
-    for (const found of finder.find(text)) {
+  for (const text of texts) {
+    const { read, style } = searched(text);
+    for (const found of finder.find(read, style)) {
       const words = showable(found);
       const id = detailId(found.kind, words);
       const known = byId.get(id);
@@ -54,11 +74,12 @@ export function detailsIn(
         byId.set(id, {
           id,
           kind: found.kind,
-          ...(found.kind === "key" ? {} : { text: words.slice(0, 400) }),
+          ...(neverShown(found) ? {} : { text: words.slice(0, 400) }),
           count: 1,
-          shown: found.kind !== "key" && shown.has(id),
+          shown: !neverShown(found) && shown.has(id),
         });
     }
+  }
   return [...byId.values()];
 }
 
@@ -68,25 +89,32 @@ export function detailsIn(
  */
 export function hideIn(
   finder: PrivateDetailFinder,
-  text: string,
+  text: CardText,
   shown: ReadonlySet<string>,
   words: readonly string[],
 ): string {
+  const { read, style } = searched(text);
+  const written = typeof text === "string" ? text : text.text;
   let out = "";
+  // `out` as the finder reads it, so a word to hide is never found inside a picture.
+  let outRead = "";
   let at = 0;
-  for (const found of finder.find(text)) {
+  for (const found of finder.find(read, style)) {
     const words = showable(found);
-    const show = found.kind !== "key" && shown.has(detailId(found.kind, words));
-    out += text.slice(at, found.start) + (show ? words : HIDDEN_MARK);
+    const show = !neverShown(found) && shown.has(detailId(found.kind, words));
+    const said = show ? words : HIDDEN_MARK;
+    out += written.slice(at, found.start) + said;
+    outRead += read.slice(at, found.start) + said;
     at = found.end;
   }
-  out += text.slice(at);
+  out += written.slice(at);
+  outRead += read.slice(at);
   const hidden = words.map((word) => word.trim()).filter(Boolean);
   if (hidden.length === 0) return out;
   // Found in the plain form and cut from `out` by place, so the words around each keep the card's own apostrophes.
   let copy = "";
   let from = 0;
-  for (const match of plainQuotes(out).matchAll(new RegExp(writtenEitherWay(hidden), "giu"))) {
+  for (const match of plainQuotes(outRead).matchAll(new RegExp(writtenEitherWay(hidden), "giu"))) {
     copy += out.slice(from, match.index) + HIDDEN_MARK;
     from = match.index + match[0].length;
   }

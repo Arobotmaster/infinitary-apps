@@ -7,7 +7,7 @@ import type { PresentationDestination } from "@shared/presentationDestination";
 import type { ForgeApi } from "./api";
 import type { ForgeAttachments } from "./attachments";
 import type { ForgeContributions } from "./contributions";
-import type { ForgeWorkflows } from "./workflows";
+import type { ForgeWorkflows, WorkflowJobList, WorkflowRun } from "./workflows";
 
 /**
  * The forge seam (git integration PR 1.1, `docs/forge.md`): what the app
@@ -130,8 +130,9 @@ export type ForgeCheck = {
   expected?: boolean;
   /**
    * A `neutral` check that failed or was cancelled where its project allows
-   * it to fail, such as a GitLab job with `allow_failure`: it holds nothing,
-   * as the host's own pipeline passes with it (`@shared/checkSnapshot`).
+   * it to fail, such as a GitLab job with `allow_failure` or a GitHub job
+   * with `continue-on-error`: it holds nothing, as the host's own pipeline
+   * passes with it (`@shared/checkSnapshot`).
    */
   failureAllowed?: boolean;
   /**
@@ -150,6 +151,12 @@ export type ForgeCheck = {
    * its jobs are the checks, so nothing re-runs it by its name.
    */
   summary?: boolean;
+  /**
+   * A `pending` row for a workflow the version is expected to run and has no
+   * run of yet (`awaitedWorkflows.ts`): the app's own marker, never a check
+   * that ran.
+   */
+  awaited?: true;
   ref?: string;
   /** A commit status's description, as the host keeps it; the batch check's words. */
   detail?: string;
@@ -169,6 +176,12 @@ export function checkTimes(
     ...(Number.isFinite(finishedAt) ? { finishedAt } : {}),
   };
 }
+
+/** One run of a batched watch read. */
+export type WatchedRun = { run: WorkflowRun; list: WorkflowJobList };
+
+/** One version of a batched watch read: a change's checks there, or nothing when `checks` must read them. */
+export type WatchedChecks = (change: ForgeChange) => Promise<ForgeChecks | undefined>;
 
 export type ForgeOverall = "green" | "red" | "pending";
 
@@ -768,6 +781,16 @@ export interface Forge {
    * watch"). Absent on a host whose runs the app cannot list.
    */
   runsRunning?(): Promise<{ id: number; head: string }[]>;
+  /**
+   * The runs of the project by their numbers, read together for a round
+   * of watches (docs/forge.md, "Batched watch reads"): each with its latest
+   * attempt's jobs, a failed one naming no step. A run the host leaves out
+   * is not in the answer and is read by `workflows`; a rate limit throws.
+   * Absent on a host that answers one run at a time.
+   */
+  watchedRuns?(ids: readonly number[]): Promise<Map<number, WatchedRun>>;
+  /** The same for pushed versions: each one's checks, as `checks` reads them. */
+  watchedChecks?(versions: readonly string[]): Promise<Map<string, WatchedChecks>>;
   /** Close a change with a note saying where its work went. */
   closeWithNote?(change: ForgeChange, note: string): Promise<void>;
   /**
@@ -843,13 +866,18 @@ export function isFullCommitId(sha: string): boolean {
 
 /** A check state in a tool's words: `completed / <conclusion>`, or still running. */
 export function describeCheckState(
-  check: Pick<ForgeCheck, "state" | "manual" | "expected" | "failureAllowed" | "status">,
+  check: Pick<
+    ForgeCheck,
+    "state" | "manual" | "expected" | "failureAllowed" | "status" | "conclusion"
+  >,
 ): string {
   // i18n-exempt: a tool's words, served to the crew
   if (check.expected) return "expected / required by a rule on the base branch, not reported";
   if (check.manual) return "manual / waiting for a person to start it";
   if (check.failureAllowed) {
-    const ended = check.status ? `${check.status}, ` : "";
+    // GitHub says how a check ended in its conclusion, GitLab in its status.
+    const how = check.conclusion ?? check.status;
+    const ended = how ? `${how}, ` : "";
     return `completed / ${ended}allowed to fail, so it holds nothing`;
   }
   return check.state === "pending" ? "in_progress / -" : `completed / ${check.state}`;

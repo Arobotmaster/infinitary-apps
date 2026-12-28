@@ -18,17 +18,11 @@ const LINE = `<p>${"The harbour log and the tide table agree on this reading. ".
 /** The card list of the timed run on request (docs/ios.md, "What may run on the main thread"), and what arrives on it. */
 export function phoneFullList(core: Core) {
   const cards = core.services.supervisor.cards;
-  let raised: { task: string; card: string }[] = [];
+  let raised: { task: string; title: string; n: number; card: string }[] = [];
   // The home's own cards, put aside while the list is up: other checks share the home and read them after this one.
   let own: string[] = [];
   let count = 0;
-  const raise = (body: string) => {
-    const n = ++count;
-    const task = seedTask(core.services.tasks, {
-      id: `full-list-${n}`,
-      title: `Chart harbour approach ${n} before the storm season`,
-      status: "idle",
-    });
+  const write = (task: { id: string; title: string }, n: number, body: string) => {
     const card = cards.emitCrewmateCard(
       task.id,
       {
@@ -46,8 +40,18 @@ export function phoneFullList(core: Core) {
       "on Mac mini",
     );
     cards.closeOut({ kind: "crewmate", taskId: task.id }, "idle");
+    return card;
+  };
+  const raise = (body: string) => {
+    const n = ++count;
+    const task = seedTask(core.services.tasks, {
+      id: `full-list-${n}`,
+      title: `Chart harbour approach ${n} before the storm season`,
+      status: "idle",
+    });
+    const card = write(task, n, body);
     cards.flushBroadcast();
-    raised.push({ task: task.id, card });
+    raised.push({ task: task.id, title: task.title, n, card });
     return card;
   };
   /** Leaves the home as the list found it: its cards back, and no task of the list's in its crew. */
@@ -115,6 +119,18 @@ export function phoneFullList(core: Core) {
         }
         case "POST full-list-card":
           return { card: raise(front()) };
+        case "POST full-list-again": {
+          // The whole list once more: a card put aside is revised, which nothing on the phone's screen shows.
+          const { task, title, n } = behind();
+          const card = write(
+            { id: task, title },
+            n,
+            `<p>Reading ${++count}.</p>\n${LINE.repeat(6)}`,
+          );
+          cards.setMinimized(card, true);
+          cards.flushBroadcast();
+          return { card };
+        }
         case "POST full-list-line":
           core.services.tasks.turns.recordReport(behind().task, {
             text: "Read the pier's own copy of the tide table and compared it line by line.",

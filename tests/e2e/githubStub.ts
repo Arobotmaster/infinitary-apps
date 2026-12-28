@@ -91,6 +91,7 @@ export async function startGitHubStub(
 ): Promise<GitHubStub> {
   const webHost = options.host ?? "github.com";
   const log: string[] = [];
+  const writes: string[] = [];
   const openedIssues: Array<{ path: string; body: string }> = [];
   /** The open issue's state, which a PATCH closes or opens again. */
   let openIssueState: "open" | "closed" = "open";
@@ -166,6 +167,7 @@ export async function startGitHubStub(
   let evidenceHead: string | undefined;
   let workflowReadFailure: { status: number; message: string } | undefined;
   const pullReadFailures = new Map<number, { status: number; message: string }>();
+  const pullReadHolds = new Map<number, { asked: number; released: Promise<void> }>();
   const measurementZip = readFileSync("tests/fixtures/forge/measurement.zip");
   let rejected = false;
   let device: {
@@ -219,6 +221,8 @@ export async function startGitHubStub(
   let onBranchDelete: (branch: string) => void = () => {};
   const deletedBranches: string[] = [];
   let openedChecks: StubCheckRun[] | undefined;
+  /** A pushed branch's own checks, by the commit they run at. */
+  const commitChecks = new Map<string, StubCheckRun[]>();
   let openedReview: StubReview | undefined;
   let openedFiles: string[] | undefined;
   const readied: number[] = [];
@@ -297,6 +301,15 @@ export async function startGitHubStub(
 
   const server: Server = createServer((req, res) => {
     void read(req)
+      .then(async (bytes) => {
+        const numbered = /\/pulls\/(\d+)$/.exec(req.url ?? "")?.[1];
+        const hold = req.method === "GET" && numbered && pullReadHolds.get(Number(numbered));
+        if (hold) {
+          hold.asked += 1;
+          await hold.released;
+        }
+        return bytes;
+      })
       .then((bytes) => {
         const raw = bytes.toString("utf8");
         const url = new URL(req.url ?? "/", "http://stub");
@@ -307,6 +320,8 @@ export async function startGitHubStub(
         const enterprise = /^\/api\/v3(?=\/)/.test(url.pathname);
         const method = req.method ?? "GET";
         log.push(`${method} ${url.pathname}`);
+        if (method !== "GET" && !(path === "/graphql" && isGraphqlRead(raw)))
+          writes.push(`${method} ${url.pathname}`);
         const send = (status: number, json: unknown) => {
           res.writeHead(status, { "content-type": "application/json" });
           res.end(JSON.stringify(json));
@@ -1071,7 +1086,8 @@ export async function startGitHubStub(
           });
           // Checks that finished on an earlier head say nothing of this one: its own start again.
           const moved = own?.checksHead !== undefined && own.checksHead !== sha;
-          const runs = own ? (moved ? (openedChecks ?? checkRuns) : own.checks) : checkRuns;
+          const pushed = own ? openedChecks : commitChecks.get(sha);
+          const runs = own && !moved ? own.checks : pushed;
           const listed = (runs ?? checkRuns).map(({ run, ...check }) =>
             run === undefined ? check : { ...check, check_suite: { id: run } },
           );
@@ -1422,6 +1438,7 @@ export async function startGitHubStub(
       INFINITARY_GITHUB_ENTERPRISE_API_URL: `${base}/api/v3`,
     },
     requests: () => [...log],
+    writes: () => [...writes],
     openedIssues: () => [...openedIssues],
     commentsOn: (number) => (issueComments.get(number) ?? []).map((row) => row.body),
     openIssueState: () => openIssueState,
@@ -1482,6 +1499,9 @@ export async function startGitHubStub(
     serveNext: (pull) => {
       queued.push({ ...pull });
     },
+    serveAttachment: (address, { bytes, type }) => {
+      evidence.set(address.split("/").at(-1) as string, { bytes, mediaType: type });
+    },
     serveNumbered(pull: {
       number: number;
       branch: string;
@@ -1522,6 +1542,18 @@ export async function startGitHubStub(
     setPullReadFailure: (number, failure) => {
       if (failure) pullReadFailures.set(number, failure);
       else pullReadFailures.delete(number);
+    },
+    holdPullReads: (number) => {
+      let release = () => {};
+      const hold = { asked: 0, released: new Promise<void>((resolve) => (release = resolve)) };
+      pullReadHolds.set(number, hold);
+      return {
+        waiting: () => hold.asked,
+        release: () => {
+          pullReadHolds.delete(number);
+          release();
+        },
+      };
     },
     reruns: () => [...reruns],
     cancelledCheckRuns: () => [...cancelledCheckRuns],
@@ -1597,6 +1629,9 @@ export async function startGitHubStub(
         closed: pull.closed === true,
         draft: pull.draft === true,
       })),
+    setCommitChecks: (sha, runs) => {
+      commitChecks.set(sha, runs);
+    },
     setOpenedChecks: (runs) => {
       openedChecks = runs;
     },
@@ -1627,6 +1662,18 @@ export async function startGitHubStub(
     },
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
+}
+
+/** Whether a GraphQL request only asks: its operation is a query, named or not. Anything unread counts as a write. */
+function isGraphqlRead(body: string): boolean {
+  try {
+    const { query } = JSON.parse(body) as { query?: unknown };
+    return (
+      typeof query === "string" && /^\s*(?:query\b|\{)/.test(query) && !/\bmutation\b/.test(query)
+    );
+  } catch {
+    return false;
+  }
 }
 
 /**

@@ -150,9 +150,7 @@ class HomeBenchmarks {
             iterations = 5,
             setupBlock = {
                 fullList(swipe = true)
-                val y = device.displayHeight / 3
-                device.swipe(device.displayWidth / 4, y, device.displayWidth * 9 / 10, y, 12)
-                check(device.wait(Until.hasObject(By.res("swipe-undo")), 5_000)) { "The throw never held its choice" }
+                throwCard(steps = 12)
             },
         ) {
             // The choice goes once its 4 seconds for Undo are over, which the measuring starts within.
@@ -161,6 +159,39 @@ class HomeBenchmarks {
             check(TestHome.post("full-list-choices").contains("start")) { "The computer never had the choice" }
         }
     }
+
+    /** Throws the shown card toward its main choice, over `steps` of 5 ms each, until its choice is held for Undo. */
+    private fun MacrobenchmarkScope.throwCard(steps: Int) {
+        val y = device.displayHeight / 3
+        device.swipe(device.displayWidth / 4, y, device.displayWidth * 9 / 10, y, steps)
+        check(device.wait(Until.hasObject(By.res("swipe-undo")), 5_000)) { "The throw never held its choice" }
+    }
+
+    /**
+     * INF-17652's approved plan: "a timed decided swipe and a card arriving mid-swipe", from the touch until the next card is
+     * in place and the one after it is prepared, inside the 4 seconds the choice is held.
+     */
+    private fun swiped(arrives: Boolean) {
+        TestHome.require()
+        rule.measureRepeated(
+            packageName = TestHome.PACKAGE,
+            metrics = holds,
+            compilationMode = CompilationMode.Partial(),
+            startupMode = StartupMode.WARM,
+            iterations = 5,
+            setupBlock = { fullList(swipe = true) },
+        ) {
+            // The arrival is asked for as the finger comes down, which then stays on the card for 0.8 s.
+            val arrival = if (arrives) Thread { TestHome.post("full-list-card") }.apply { start() } else null
+            throwCard(steps = if (arrives) 160 else 12)
+            arrival?.join()
+            Thread.sleep(SETTLE_MILLIS)
+        }
+    }
+
+    @Test fun cardSwiped() = swiped(arrives = false)
+
+    @Test fun cardArrivesMidSwipe() = swiped(arrives = true)
 
     companion object {
         private const val SETTLE_MILLIS = 2_000L

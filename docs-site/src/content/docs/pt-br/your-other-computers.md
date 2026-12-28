@@ -109,6 +109,38 @@ Para parar, abra Ajustes → **Dispositivos** nesse computador e pressione **Sai
 Para desligar um computador do computador onde seu imediato mora, abra o menu dele, os três pontos na linha dele, e escolha **Remover**.
 Um computador que só controla seu imediato precisa de um novo link para voltar.
 
+## Controlar por um navegador web {#control-from-a-web-browser}
+
+Um navegador que você pareia mostra a mesma janela que o Infinitary, com seus cartões, tarefas e conversa.
+Ele controla seu imediato como outro computador faz.
+
+1. No computador onde seu imediato mora, abra Ajustes → **Dispositivos**.
+2. Em **Navegadores**, pressione **Controlar por um navegador web**.
+3. Nesse computador, pressione **Abrir**, ou copie o link para uma versão atual do Chrome, Edge, Firefox ou Safari nele.
+   Em outro dispositivo da sua rede Tailscale, leia o código ou abra o segundo link.
+
+Cada link funciona uma vez, por dez minutos.
+O navegador guarda uma chave que nunca sai dele, então não precisa de link de novo.
+
+Para abrir de outro dispositivo, ative o **Tailscale integrado** em Ajustes → **Dispositivos** no computador onde seu imediato mora, ou rode o app do Tailscale nele, e ative MagicDNS e HTTPS nos ajustes de DNS do Tailscale.
+Depois pressione **Obter o certificado**.
+O certificado do Tailscale coloca o nome desse computador em registros públicos de certificados, que qualquer pessoa pode ler.
+Enquanto o Tailscale integrado está ativado, o segundo link usa o nome próprio dele, que começa com `infinitary-`.
+
+Em um celular, ou em qualquer janela de navegador com menos de 960 pixels de largura, você vê as telas do Infinitary no iPhone: **Início**, **Tarefas**, **Atividade** e **Painéis**, com Ajustes no topo.
+Deslize um cartão para ver o próximo.
+
+Um navegador não tem ditado, tecla que mostra cartões sobre outros apps nem atualizações próprias.
+
+Um navegador pode avisar você de cartões novos e de respostas às suas mensagens, mesmo com a página dele fechada.
+Nesse navegador, abra Ajustes → **Dispositivos**, pressione **Ativar notificações** e permita quando o navegador perguntar.
+No celular, esse botão fica em Ajustes → **Este celular** → **Notificações**.
+A linha de cada navegador diz se as notificações dele estão ativadas e quando a última foi exibida.
+Nada é enviado enquanto você está em um computador ou página que mostra seu imediato.
+Em um iPhone ou iPad, primeiro adicione a página à Tela de Início pelo menu **Compartilhar** do Safari e depois pareie-a ali com um link novo de **Controlar por um navegador web**.
+
+Para desligar um navegador, pressione **Remover** na linha dele; qualquer aba que ele tenha aberta para na hora.
+
 ## Manter vários imediatos {#keep-several-first-mates}
 
 Um computador pode manter vários imediatos, como o seu e um em outro computador, e a janela mostra um de cada vez.
@@ -354,7 +386,8 @@ Ali aparece **Assumir** para cada computador que pode executar seu imediato, e d
 
 Quando o computador que se perdeu volta, ele deixa de executar seu imediato e passa a manter uma cópia.
 Em **Passou o posto**, os Ajustes → **Dispositivos** dele listam o que ele salvou depois da cópia, que nunca chegou ao seu imediato.
-Ele guarda esse registro à parte, e nada o abre de novo.
+Ele pôs esse registro de lado, e nada o abre de novo.
+Para liberar o espaço dele, remova-o em **Cópias antigas de uma mudança**, em Ajustes → **Geral**.
 
 Se dois computadores disserem que executam seu imediato, Ajustes → **Dispositivos** pergunta em **Dois imediatos**: **Manter este**, ou manter o outro.
 Em outra janela, cada botão mostra o nome do computador que você vai manter.

@@ -13,6 +13,7 @@
 
 import { EMPTY_BATCH_RECORD } from "@shared/batches";
 import { describe, expect, it, vi } from "vitest";
+import { run } from "../../../tests/helpers/combineHost";
 import { fakeCrewTimersEachTest } from "../../../tests/helpers/crewHarness";
 import {
   APPROVED,
@@ -76,10 +77,17 @@ async function declared(
     changeFor: async () => ({ ...(change as ForgeChange), headSha: REPAIRED, base: "main" }),
     branchHead: async () => (sits === "the default branch" ? NEW_BASE : "mainmovedon004"),
   });
+  // Other work the project's folder holds, on its main branch. The checkout names the project's
+  // own address, which this computer's git reads from the folder itself.
+  const dir = h.repos.get(record.repoId as string)?.path as string;
+  run(dir, "config", `url.${dir}.insteadOf`, run(dir, "config", "remote.origin.url"));
+  const author = ["-c", "user.name=Ada Crew", "-c", "user.email=ada@example.com"];
+  const written = ["commit-tree", "main^{tree}", "-p", "main", "-m", "feat: add an export"];
+  const theirs = run(dir, ...author, ...written);
   if (sits === "an ended batch")
     h.repos.recordBatch(record.repoId as string, {
       ...EMPTY_BATCH_RECORD,
-      endedVersions: [{ head: NEW_BASE, at: Date.now(), tasks: [] }],
+      endedVersions: [{ head: theirs, at: Date.now(), tasks: [] }],
     });
   if (sits === "another task's version") {
     const other = seedTask(h.tasks, {
@@ -91,7 +99,7 @@ async function declared(
     });
     const approval = standingApproval();
     seedDelivery(h.tasks, other.id, {
-      headSha: NEW_BASE,
+      headSha: theirs,
       prNumber: 31,
       prBase: "main",
       mergeAuthorization: {
@@ -107,7 +115,7 @@ async function declared(
         lineage: [
           {
             fromHead: "exportfirst05",
-            toHead: NEW_BASE,
+            toHead: theirs,
             newBase: "batchversion6",
             impact: "none",
             changedPaths: [],
@@ -124,7 +132,8 @@ async function declared(
   let deferred = false;
   await repairTurn(h, async () => {
     h.forge.headSha = REPAIRED;
-    said = await h.declare(repair("none"));
+    const base = sits === "the default branch" ? NEW_BASE : theirs;
+    said = await h.declare(repair("none", APPROVED, [], base));
     const now = h.tasks.get(h.taskId);
     deferred = Boolean(now && routineRepairReviewDeferred(now, REPAIRED));
   });
@@ -154,6 +163,7 @@ describe("an approved Careful repair declared where the checks name the record",
     expect(d.said).toContain(
       "could not verify the repaired head and its base at the approved destination",
     );
+    expect(d.said).toContain("is not approved to go into main");
     expect(d.approval?.repair).toBeUndefined();
   });
 

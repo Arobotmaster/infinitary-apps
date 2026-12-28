@@ -326,14 +326,18 @@ export const SECRET_ASK_WORDS = {
 export const SECRET_GIVE_COMMAND_WORDS = {
   // i18n-exempt: served to the asking agent, which reads English
   waiting:
-    "Infinitary's own card asks the captain to allow it. End the turn: whether the connection got it reaches this task once through its inbox. You never receive the value.",
+    "Infinitary's own card asks the captain to allow it. End the turn: whether it was given reaches this task once through its inbox. You never receive the value.",
   // i18n-exempt: served to the asking agent, which reads English
   waitingFirstMate:
-    "Infinitary's own card asks the captain to allow it; emit none. You hear once whether the connection got it, never the value.",
+    "Infinitary's own card asks the captain to allow it; emit none. You hear once whether it was given, never the value.",
   /** A computer that runs work whose app or home carries no give (no `secret-gives-elsewhere`). */
   // i18n-exempt: served to the asking agent, which reads English
   notHere:
     "Giving a kept secret to a connection is not offered from this computer: an Infinitary here or on the computer that keeps Secrets is on an older version. Nothing was asked. Name the secret, the connection and the variable in your report so the first mate can ask.",
+  /** A home that hands secrets to program connections alone (no `secret-give-places`). */
+  // i18n-exempt: served to the asking agent, which reads English
+  placesNotThere:
+    "The computer that keeps Secrets is on an older version that gives a secret only to a connection that runs a program. Nothing was asked. Say in your report that the captain must update it before a key can go to that place.",
   // i18n-exempt: served to the asking agent, which reads English
   refused: {
     secret: `That reference names no secret the captain added. Run \`${SECRETS_COMMAND}\` to list them, then ask with a new id.`,
@@ -347,6 +351,8 @@ export const SECRET_GIVE_COMMAND_WORDS = {
       "The organization's policy does not allow that program, so nothing was asked. Name one it allows with a new id, or say so in your report.",
     name: "The new connection cannot take that name, which is in use or kept by the app. Choose another, or leave runs off to give the secret to the connection that has it, then ask with a new id.",
     runs: "That program line cannot take a key, so nothing was asked. For a new connection, runs is its program and arguments on one line that no shell reads, with no NAME=value word but PATH: the secret goes in by its variable. A saved connection's line still holds a value beside its program, which moves to Secrets once Secrets is unlocked. Then ask with a new id.",
+    // The place's own words say what it takes; these stand only when it gives none.
+    place: "That place takes no key as asked, so nothing was asked. Name another with a new id.",
     never:
       "A saved decision never gives this secret, so nothing was asked. Say so in your report when the work needs it.",
     id: "This id was already used for another give. Ask with a new id.",

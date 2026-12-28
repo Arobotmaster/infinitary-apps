@@ -1,6 +1,12 @@
 import type { CardPlace, CardPlaces, OwnCardPlace } from "@shared/cardPlace";
 import type { Card } from "@shared/cards";
-import { type CardsListEntry, cardsListText } from "../prompts/liveVoiceCall";
+import {
+  type CardsListEntry,
+  cardsListLine,
+  cardsListText,
+  GO_TO_REFUSALS,
+  moveRefusedResult,
+} from "../prompts/liveVoiceCall";
 
 /**
  * The cards a call's voice can bring up (docs/live-voice/cards-list.md):
@@ -75,19 +81,19 @@ export function callCardsText(cards: readonly CallCard[], handles: CallCardHandl
   const listed = listedCards(cards);
   // Every card's handle comes before any row names its holder's.
   for (const card of listed) handles.of(card.id);
-  return cardsListText(
-    listed.map((card): CardsListEntry => {
-      const place = card.place;
-      const task = card.task && card.task.trim() !== card.title.trim() ? card.task : undefined;
-      return {
-        handle: handles.of(card.id),
-        title: card.title,
-        ...(task ? { task } : {}),
-        ...(card.key ? { key: card.key } : {}),
-        place: place.place === "inside" ? { inside: handles.of(place.holder) } : placeOf(place),
-      };
-    }),
-  );
+  return cardsListText(listed.map((card) => entryOf(card, handles)));
+}
+
+function entryOf(card: ListedCard, handles: CallCardHandles): CardsListEntry {
+  const place = card.place;
+  const task = card.task && card.task.trim() !== card.title.trim() ? card.task : undefined;
+  return {
+    handle: handles.of(card.id),
+    title: card.title,
+    ...(task ? { task } : {}),
+    ...(card.key ? { key: card.key } : {}),
+    place: place.place === "inside" ? { inside: handles.of(place.holder) } : placeOf(place),
+  };
 }
 
 /**
@@ -109,6 +115,111 @@ export function goToCard(
   const brought =
     place?.place === "inside" ? listed.find((card) => card.id === place.holder) : named;
   return brought ? { id: brought.id, title: brought.title } : undefined;
+}
+
+/**
+ * What a go-to comes to: the card to bring forward, or what the voice hears
+ * when nothing moves, with the id of the card it was asked to look at again.
+ */
+export type GoToRun = { card: GoToCard } | { refused: string; looking?: string };
+
+const NONE = /^(none|nothing|no|n\/a|null)?\.?$/i;
+const YES = /^(yes|true|same)\.?$/i;
+
+/**
+ * A go-to as the voice pressed it. It judges, in typed arguments, which open
+ * cards the captain's words fit (`fits`), and gives those words (`asked`). A
+ * card comes forward at once only when it is the one that fits and its line on
+ * the list holds every word asked. Otherwise the voice hears the line and what
+ * it lacks, and the card comes forward only when its next go-to there says it
+ * is the very thing asked for (`same`), read only after that look (`looking`).
+ *
+ * The instructions alone did not hold: Gemini 4 Live brought up the nearest
+ * card for all four replayed asks that two cards or none fit. Judging once did
+ * not either: asked what the card was not about, Gemini 3.8 Live said
+ * "nothing" of a card about something else, and asked to quote the card for
+ * each thing named, it gave the title for both sides. So words the captain was
+ * not heard saying (`heard`) never bring a card forward at once; a provider
+ * that writes out nothing leaves that unchecked.
+ *
+ * Comparing words decides only whether the voice looks again, never which card
+ * was meant. Rows of one automation card count once, since that card comes
+ * forward for each of them.
+ */
+export function weighGoTo(
+  cards: readonly CallCard[],
+  handles: CallCardHandles,
+  press: { card?: string; fits?: string; asked?: string; same?: string },
+  call: { heard?: string | undefined; looking?: string | undefined } = {},
+): GoToRun {
+  const said = (press.card ?? "").trim();
+  const named = goToCard(cards, handles, said);
+  const own = listedCards(cards).find((card) => card.id === handles.card(said));
+  if (!named || !own)
+    return { refused: moveRefusedResult(GO_TO_REFUSALS.noHandle(said.slice(0, 40))) };
+  // Gemini 3.8 Live answers a look with `same` alone; the look already weighed `fits`.
+  const answered = call.looking === own.id && press.same !== undefined;
+  if (press.fits === undefined && !answered) return { refused: GO_TO_REFUSALS.notWeighed };
+  const fits = press.fits?.trim() ?? said;
+  if (NONE.test(fits)) return { refused: GO_TO_REFUSALS.noneFits(own.title) };
+  const brought = new Map([[named.id, own.title]]);
+  for (const handle of handlesIn(cards, handles, fits)) {
+    const card = goToCard(cards, handles, handle);
+    if (card && !brought.has(card.id))
+      brought.set(card.id, titleOf(cards, handles, handle) ?? card.title);
+  }
+  if (brought.size > 1) return { refused: GO_TO_REFUSALS.severalFit([...brought.values()]) };
+  if (answered) {
+    if (YES.test(press.same?.trim() ?? "")) return { card: named };
+    return { refused: GO_TO_REFUSALS.noneFits(own.title) };
+  }
+  const line = cardsListLine(entryOf(own, handles));
+  const asked = wordsOf(press.asked ?? "");
+  const unsaid = lacking(line, asked);
+  const ownWords = call.heard === undefined || lacking(call.heard, asked).length === 0;
+  if (asked.length > 0 && unsaid.length === 0 && ownWords) return { card: named };
+  const quoted = unsaid.length > 0 && ownWords ? press.asked?.trim().slice(0, 120) : undefined;
+  return { refused: GO_TO_REFUSALS.lookAgain(line, quoted, unsaid.slice(0, 8)), looking: own.id };
+}
+
+/** Letters and digits split, since the Gemini voices write INF-15733 as INF15733. */
+const wordsOf = (text: string) => [
+  ...new Set(text.toLowerCase().match(/[\p{L}\p{M}]+|\p{N}+/gu) ?? []),
+];
+
+/** The words `text` does not hold, as whole words whatever their case. */
+function lacking(text: string, words: readonly string[]): string[] {
+  const held = new Set(wordsOf(text));
+  return words.filter((word) => !held.has(word));
+}
+
+/**
+ * The handles `fits` names, in its order: written as handles, or as cards'
+ * whole titles, which Gemini 3.8 Live gives instead. Each title found is
+ * blanked, longest first, so no word or shorter title inside it counts again.
+ */
+function handlesIn(cards: readonly CallCard[], handles: CallCardHandles, fits: string): string[] {
+  const found: { at: number; handle: string }[] = [];
+  let left = fits;
+  for (const { id, title } of listedCards(cards).sort((a, b) => b.title.length - a.title.length)) {
+    const handle = handles.has(id);
+    const at = title && handle ? left.indexOf(title) : -1;
+    if (!handle || at < 0) continue;
+    found.push({ at, handle });
+    left = left.slice(0, at) + " ".repeat(title.length) + left.slice(at + title.length);
+  }
+  for (const word of left.matchAll(/[^|,\s]+/g)) found.push({ at: word.index, handle: word[0] });
+  return found.sort((a, b) => a.at - b.at).map((one) => one.handle);
+}
+
+/** The title a handle's own card has, a row's rather than its automation card's. */
+function titleOf(
+  cards: readonly CallCard[],
+  handles: CallCardHandles,
+  handle: string,
+): string | undefined {
+  const id = handles.card(handle);
+  return listedCards(cards).find((card) => card.id === id)?.title;
 }
 
 /**

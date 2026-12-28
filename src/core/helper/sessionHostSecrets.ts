@@ -22,6 +22,7 @@ const SECRET_ASK_HOW = contractChange("secret-ask-how");
 const SECRET_ASK_STATUS = contractChange("secret-ask-status");
 /** A home that hands a kept secret to one of its connections for a task here (`secret-gives-elsewhere.md`). */
 const SECRET_GIVES_ELSEWHERE = contractChange("secret-gives-elsewhere");
+const SECRET_GIVE_PLACES = contractChange("secret-give-places");
 /** A home that hands a bring's kept keys to its program here (`secret-bring-uses-elsewhere.md`). */
 const SECRET_BRING_USES_ELSEWHERE = contractChange("secret-bring-uses-elsewhere");
 /** A home that takes a key this task's own browser shows (`secret-bring-pages.md`). */
@@ -110,6 +111,7 @@ export class SessionHostSecrets {
     );
     uses.offerGives(
       listsChange(this.options.homeChanges?.() ?? null, SECRET_GIVES_ELSEWHERE) ? asks : undefined,
+      listsChange(this.options.homeChanges?.() ?? null, SECRET_GIVE_PLACES),
     );
     // Its brings from another tool here, kept by the home's Secrets, while the home takes them.
     uses.offerBrings(

@@ -6,6 +6,7 @@ import * as m from "../../src/shared/i18n/messages.generated";
 import { AUTOMATIC_COMPUTER, placementDirectedHoldWait } from "../../src/shared/placement";
 import type { TaskDetail } from "../../src/shared/tasks";
 import { scratchDir } from "../helpers/scratchDirs";
+import { movableClockEntry, startQuarterHour } from "./appClock";
 import { openDevices } from "./deviceFixtures";
 import { seedRepo } from "./githubStub";
 import { type LaunchedApp, launchApp } from "./launch";
@@ -81,6 +82,7 @@ test.beforeEach(async () => {
     withMockProvider: true,
     scenarios: [directionHold],
     userDataDir,
+    entry: movableClockEntry(),
   });
   // The person's own model answers decisions, as the chat-model adapter.
   await launched.page.evaluate(
@@ -101,6 +103,8 @@ test.afterEach(async () => {
 test("a task the directions keep off the only computer for now waits, quoting the direction in its wait and on the Devices row", async () => {
   test.setTimeout(180_000);
   const { page } = launched;
+  // The row's line holds only in the quarter hour its answer came in (`computerChooser`).
+  await startQuarterHour(launched.app);
   await resizeWindow(launched.app, page, { width: 1280, height: 860 });
   const input = promptInput(page);
   await expect(input).toBeEnabled({ timeout: 30_000 });

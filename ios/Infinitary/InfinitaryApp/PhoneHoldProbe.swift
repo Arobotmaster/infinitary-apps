@@ -17,9 +17,6 @@ import InfinitaryKit
         #endif
     }()
 
-    /// Throws the shown card toward its main choice as a finger's drag and flick do, asked for by a Darwin notification.
-    var throwCard: (() -> Void)?
-
     private let file: FileHandle
     private let writes = DispatchQueue(label: "infinitary.hold-probe", qos: .utility)
     private var began: UInt64 = 0
@@ -40,9 +37,16 @@ import InfinitaryKit
         CFRunLoopAddObserver(main, CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, CFIndex.max) { _, _ in
             MainActor.assumeIsolated { self.end() }
         }, .commonModes)
-        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
-            MainActor.assumeIsolated { PhoneHoldProbe.shared?.throwCard?() }
+        #if targetEnvironment(simulator)
+        // A throw, and one whose finger rests on the way, so a card can arrive under it.
+        let center = CFNotificationCenterGetDarwinNotifyCenter()
+        CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
+            MainActor.assumeIsolated { _ = Task { await PhoneDeckHand.taken?.throwCard() } }
         }, "com.getinfinitary.test.throw-card" as CFString, nil, .deliverImmediately)
+        CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
+            MainActor.assumeIsolated { _ = Task { await PhoneDeckHand.taken?.throwCard(pause: .milliseconds(600)) } }
+        }, "com.getinfinitary.test.throw-card-slowly" as CFString, nil, .deliverImmediately)
+        #endif
         if let link = ProcessInfo.processInfo.environment["INFINITARY_TEST_HOLDS_JOIN"] {
             Task { try? await Task.sleep(for: .seconds(2)); join(link) }
         }

@@ -29,7 +29,9 @@ import type { RepoRegistry } from "../workspace/repoRegistry";
 import type { RunningComputerVersion } from "./computerFacts";
 import type { CrewSupervisor } from "./crewSupervisor";
 import type { Flagship } from "./flagship";
+import type { LetWait } from "./heartbeatHandoffs";
 import type { LocalOrchestratorSeat } from "./localOrchestrator";
+import type { ReportHold } from "./routineWakes";
 
 export type FirstmateAgentOptions = {
   paths: AppPaths;
@@ -39,18 +41,17 @@ export type FirstmateAgentOptions = {
    */
   step?: StepRunner;
   /**
+   * Resolves once everything the app saved before it is asked is on the disk
+   * (`OnDisk`), which each of its tools' answers waits for; absent, none waits.
+   */
+  onDisk?: () => Promise<void>;
+  /**
    * Run the answer check on an event-loop turn of its own (`runOnOwnTurn`) once
    * its wait ends; absent, it runs from the wait's own timer.
    */
   ownTurn?: (run: () => void) => () => void;
   /** Live running app versions; null means not known, never the available update. */
   computerVersions?: () => RunningComputerVersion[];
-  /**
-   * Whether a runtime's first mate is served its tools as commands, the
-   * switch its crewmates follow (docs/axi-commands.md, "The switch"), read
-   * at each attachment; absent serves tools.
-   */
-  appToolCommands?: (backend: string) => boolean;
   /** The home's system (`host.app.platform`), whose settings an offered card names; a Mac's unless named. */
   platform?: string;
   /** The window's installed keys (`HostCapabilities.installedKeys`), for the `keyboard.keys` read. */
@@ -161,10 +162,15 @@ export type FirstmateAgentOptions = {
    * says how much is saved, never a saved word; absent, its tools and context are exactly as before.
    */
   knowledge?: KnowledgeService;
-  /** The agents' read-only query over the record's views, served as `infinitary-task-axi sql` where the seat serves commands. */
+  /** The agents' read-only query over the record's views, served as `infinitary-task-axi sql`. */
   agentSql?: import("../sql/agentSql").AgentSql;
   /** The cron-prompt scheduler (R3); absent = no scheduling tools. */
   scheduler?: import("./scheduler").Scheduler;
+  /**
+   * Saves the heartbeat rows the first mate lets wait. Asked each time the tools are built, and
+   * undefined while no Heartbeat runbook is on, when no row ever comes: no let_wait then.
+   */
+  letRowsWait?: () => ((waits: LetWait[]) => string) | undefined;
   /** Injectable project lookup (G-2); defaults to the real disk locator. */
   locateProject?: (name: string) => string | Promise<string>;
   /**
@@ -250,7 +256,11 @@ export type FirstmateAgentOptions = {
     observed?: true;
     /** The seat's session that made the request, for the usage report (`ModelSession.sessionId`). */
     sessionId?: string;
+    /** When the request began: a prompt cache's lifetime counts from there. */
+    requestStartedAt?: number;
   }) => void;
+  /** When the conversation's last request began, for a late turn's cut; absent, no turn is late. */
+  lastRequestAt?: () => number | undefined;
   /**
    * The supervision outcome store's query side (design B): powers the
    * supervision_log tool and the context block's recent-outcomes lines;
@@ -275,10 +285,11 @@ export type FirstmateAgentOptions = {
   /**
    * Records a task the first mate started with spawn_crewmate's
    * `repairs_batch` as the repair of its project's held batch
-   * (docs/forge.md, "A held batch"); answers why not in words, or nothing.
+   * (docs/forge.md, "A held batch"), saved before it answers, so it commits
+   * with the task's row; answers why not in words, or nothing.
    * Absent = nothing is recorded.
    */
-  markBatchRepair?: (taskId: string) => Promise<string | undefined>;
+  markBatchRepair?: (taskId: string) => string | undefined;
   /**
    * Talk-to-personalize Step 1: the preferences writer and the personal
    * surfaces behind the `personalize` tool and the context block's "your
@@ -323,6 +334,11 @@ export type FirstmateAgentOptions = {
    * without a real-time wait.
    */
   coalesceMs?: number;
+  /**
+   * How long routine reports wait while the first mate is busy
+   * (`routineWakes.ts`); defaults to `REPORT_HOLD`. Null holds none.
+   */
+  reportHold?: ReportHold | null;
 };
 
 export type FirstmateTurnOutcome =

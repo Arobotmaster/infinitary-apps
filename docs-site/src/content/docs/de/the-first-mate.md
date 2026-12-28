@@ -95,6 +95,8 @@ Eine Karte, die du nach ihrem Titel nennst, kommt nach vorn, wo immer sie ist, a
 Du musst den Titel nicht genau sagen: Nenn die Karte mit deinen eigenen Worten, nach ihrer Aufgabe, dem Kürzel ihrer Aufgabe oder danach, wo sie liegt.
 Passen deine Worte zu mehr als einer Karte, fragt er, welche du meinst, und passt keine, sagt er das und nennt die nächstliegende.
 Bei einem Anruf vom Computer kannst du dir die Karten als Liste oder Stapel anzeigen lassen oder das Gespräch öffnen. Stehen die Ansichten nebeneinander, wechselt der Tastaturfokus in die gewünschte Spalte.
+Bei einem Anruf vom Computer kannst du auch einen Teil der Karte vor dir verlangen, etwa eine Überschrift, einen eingeklappten Abschnitt, eine Frage oder eine Abbildung: Dieser Teil rückt an den oberen Rand der Karte und klappt auf, falls er eingeklappt war.
+Nenn auch Worte daraus, und dein erster Offizier markiert sie. Er bewegt die Karte nur, wenn du etwas sehen möchtest, und fragt, welchen Teil du meinst, wenn zwei passen.
 Das klappt mit jedem Live-Sprachmodell außer GPT-Live, das nur spricht.
 
 Wähl zuerst ein Live-Sprachmodell unter Einstellungen → **Intelligenz** → **Live-Sprache**.
@@ -118,6 +120,9 @@ Unter der gewählten Stimme legt **So klingt es** fest, wie Anrufe klingen:
 - **Stimme**: eine der eigenen Stimmen dieses Modells. Die erste ist die, die Anrufe bisher verwendet haben.
 - **Tempo**: Langsamer, Standard oder Schneller.
 - **Warten vor der Antwort**: Standard, oder Länger, wenn du mitten im Gedanken innehältst.
+
+**Anhören** neben **Stimme** spielt ein paar Sekunden dieser Stimme im gewählten Tempo ab.
+Beim ersten Mal verbraucht jede Stimme und jedes Tempo ein paar Sekunden eines Anrufs; die Hörprobe bleibt auf dem Computer, auf dem dein erster Offizier lebt, erneutes Anhören kostet also nichts.
 
 Bei Standard klingen Anrufe wie bisher.
 Eine Stimme ohne Einstellung für ihr Tempo wird in ihren Anweisungen gebeten, das Tempo zu halten, und eine Stimme ohne Einstellung dafür, wie lange sie wartet, sagt das unter ihrer Zeile.

@@ -13,11 +13,14 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { ACCEPTED, HANDOFF_LABELS, isRegistryItem, NEEDS_MAINTAINER, NEEDS_REPRODUCE, PR_WELCOME, RELEASED, WAITING } from "../../intake-labels.mjs";
 import { DISPOSITIONS } from "../../triage-mark.mjs";
-import { checkDraft, readMethodTemplates } from "../draft-check.mjs";
+import { checkDraft, fillAuthor, readMethodTemplates } from "../draft-check.mjs";
 import { isBotCrewReply } from "../outside.mjs";
 import { gitHubReader } from "./github.mjs";
+import { ideaOf } from "./idea.mjs";
 import { tokenShapes } from "./token-shape.mjs";
 
+/** The disposition that asks a report's author for what it lacks. */
+const NEEDS_INFO = "needs-info";
 const CLAIM_BASES = new Set(["item", "file", "release"]);
 
 /**
@@ -57,6 +60,16 @@ export const hashOf = (body) => createHash("sha256").update(String(body), "utf8"
  * GitHub's side can read. A bug's `pr-welcome` rests on its own facts ("Which bugs the crew takes").
  */
 const restsOnRecord = (disposition, reading) => disposition === RELEASED || (disposition === PR_WELCOME && reading !== "bug");
+/** The dispositions GitHub's side may give a bug: each leaves the issue open for its author or anyone else. */
+const OPEN_BUG_MARKS = new Set([PR_WELCOME, NEEDS_INFO]);
+
+/**
+ * Whether GitHub's side may ever send this reply: a bug's unmarked first reply, its
+ * pull-request-welcome one or a needs-info one. Everything else, a reply that closes the issue among
+ * them, is a local round's. The posting job asks again of the text it is about to post.
+ */
+export const mayReply = ({ reading, disposition }) => reading === "bug" && (disposition === null || OPEN_BUG_MARKS.has(disposition));
+
 /** The readings whose first reply carries no mark ("What a round answers"). */
 const UNMARKED_READINGS = new Set(["bug", "idea-number"]);
 
@@ -72,11 +85,8 @@ export function actionFor({ decision, digest, meta, finished }) {
   const labels = meta.labels ?? [];
   if (isRegistryItem(labels) || labels.some((name) => name === WAITING || HANDOFF_LABELS.includes(name))) return nothing;
   if (decision.countsHigh && !hasCrewReply(meta)) return { post: false, label: NEEDS_REPRODUCE };
-  if (decision.decision !== "would-send" || hasCrewReply(meta)) return { post: false, label: NEEDS_MAINTAINER };
-  if (decision.noMark && digest.reading === "bug") return { post: true, label: NEEDS_REPRODUCE };
-  // Its offer, or the plan its acceptance promises, waits for the maintainer's pick on the local side.
-  const owesOffer = decision.disposition !== PR_WELCOME && (decision.offer !== null || decision.noMark || decision.disposition === ACCEPTED);
-  return { post: true, label: owesOffer ? NEEDS_MAINTAINER : null };
+  if (decision.decision !== "would-send" || hasCrewReply(meta) || !mayReply({ reading: digest.reading, disposition: decision.disposition ?? null })) return { post: false, label: NEEDS_MAINTAINER };
+  return { post: true, label: decision.noMark ? NEEDS_REPRODUCE : null };
 }
 
 const BUG_FIRST = "bug-first";
@@ -152,16 +162,19 @@ export function decide({ draft, digest, judged, verdict, meta, releases, strateg
   }
   const release = draft.release ? releases.find((r) => r.tag === draft.release) : null;
   if (draft.release && !release) reasons.push(`release ${draft.release} is not a published release`);
-  const check = checkDraft({
-    draft: draft.body,
+  const facts = {
     author: meta?.author ?? draft.author,
-    itemKind: (meta?.kind ?? draft.kind) === "pull" ? "pull" : "issue",
-    noMark: Boolean(draft.noMark),
     prerelease: release ? Boolean(release.prerelease) : undefined,
-    bug: digest?.reading === "bug",
     labels: meta?.labels ?? [],
     strategyFile,
     ...(pagePath ? { pagePath } : {}),
+  };
+  const check = checkDraft({
+    ...facts,
+    draft: draft.body,
+    itemKind: (meta?.kind ?? draft.kind) === "pull" ? "pull" : "issue",
+    noMark: Boolean(draft.noMark),
+    bug: digest?.reading === "bug",
   });
   for (const problem of check.problems) reasons.push(`draft-check ${problem.check}: ${problem.message}`);
   if (!draft.noMark && (draft.disposition ?? null) !== check.disposition) reasons.push("the drafted disposition differs from the reply's mark");
@@ -215,13 +228,38 @@ export function decide({ draft, digest, judged, verdict, meta, releases, strateg
     }
   }
   if (digest?.reading === "security") reasons.push("a public report of a security problem");
+  // A pull-request-welcome reply here is held by its readers' difference, which counts as high.
+  else if (digest?.reading === "bug" && check.disposition !== PR_WELCOME && [draft.high, verdict?.high].includes("security")) reasons.push("a bug read as a security, privacy or compliance problem");
   // "One account on several items" is a typed digest fact: alone it holds nothing, beside any other
   // sign it holds ("Standing answers", "What is odd"). Every written sign holds.
   const odd = [...(digest?.odd ?? []), ...(draft.odd ?? []), ...(judged ?? []).flatMap((reading) => reading.odd ?? []), ...(verdict?.odd ?? [])];
   for (const sign of odd) reasons.push(`odd: ${sign}`);
   if (odd.length && digest?.oneAccountSeveralItems) reasons.push("odd: one account on several items, beside another sign");
   const countsHigh = differs.length > 0 && digest.steps?.length > 0 && reasons.every((reason) => differs.includes(reason) || reason === AWAITS_JUDGE);
-  return { decision: reasons.length ? "hold" : "would-send", reasons, disposition: check.disposition, ...(countsHigh ? { countsHigh } : {}) };
+  const idea = ideaOf({ draft, reading: digest?.reading, check: facts });
+  return { decision: reasons.length ? "hold" : "would-send", reasons, disposition: check.disposition, ...(countsHigh ? { countsHigh } : {}), ...(idea ? { idea } : {}) };
+}
+
+/** What the agents said of a draft beside its words, which the hand-off carries to the local round. */
+const saidOf = (draft, judged, verdict) => ({
+  why: draft.why ?? null,
+  claims: draft.claims ?? [],
+  release: draft.release ?? null,
+  high: { drafter: draft.high ?? null, checker: verdict?.high ?? null },
+  fits: { drafter: draft.fits ?? null, judges: (judged ?? []).map((reading) => reading.answers) },
+});
+
+/**
+ * The draft with the page's `@author` placeholder filled in its reply and each idea choice's reply,
+ * from GitHub's own author fact, never the drafter's or the reader's word.
+ */
+function withAuthor(draft, author) {
+  if (!draft || !author) return draft;
+  const replies = draft.idea?.replies;
+  const idea = replies && typeof replies === "object"
+    ? { idea: { ...draft.idea, replies: Object.fromEntries(Object.entries(replies).map(([name, reply]) => [name, fillAuthor(reply, author)])) } }
+    : {};
+  return { ...draft, body: fillAuthor(draft.body, author), ...idea };
 }
 
 /** Every item's decision for one batch. */
@@ -230,6 +268,7 @@ export function gateBatch({ batch, digest, drafts, answers, verdicts, metas, rel
   const byNumber = (list) => new Map((list ?? []).map((entry) => [entry.number, entry]));
   const digests = byNumber(digest?.items);
   const batchRead = Boolean(digest);
+  const leftOut = new Map((digest?.unread ?? []).filter((entry) => entry.number !== null).map((entry) => [entry.number, entry.reason]));
   const judgedBy = Map.groupBy(answers?.items ?? [], (reading) => reading.number);
   const verdictsBy = byNumber(verdicts?.verdicts);
   const draftsBy = byNumber(drafts?.drafts);
@@ -241,7 +280,7 @@ export function gateBatch({ batch, digest, drafts, answers, verdicts, metas, rel
     decisions.push({ ...decision, action });
   };
   for (const number of batch) {
-    const draft = draftsBy.get(number);
+    const draft = withAuthor(draftsBy.get(number), metas[number]?.author);
     const newest = metas[number] ? newestOutsideAct(metas[number]) : null;
     const digest = digests.get(number);
     // A decision is about the act the reader saw, so a comment written while the agents ran never
@@ -250,12 +289,12 @@ export function gateBatch({ batch, digest, drafts, answers, verdicts, metas, rel
     if (digest && newest !== null && Date.parse(actAt) !== Date.parse(newest)) {
       record(number, { number, actAt, decision: "unread", reasons: ["someone wrote on it after the reader read it, so a later run reads it again"] });
     } else if (!digest) {
-      const reason = batchRead ? "not in the digest; it is read again after a new outside act or on the next Pacific day" : "the batch's read left no digest";
+      const reason = batchRead ? `${leftOut.get(number) ?? "not in the digest"}; it is read again after a new outside act or on the next Pacific day` : "the batch's read left no digest";
       record(number, { number, actAt, decision: "unread", reasons: [reason] });
     } else if (draft) {
       const result = decide({ draft, digest, judged: judgedBy.get(number), verdict: verdictsBy.get(number), meta: metas[number], releases, strategyFile, pagePath });
       const passed = result.decision === "would-send" ? { passed: hashOf(draft.body) } : {};
-      record(number, { number, actAt, kind: draft.kind, noMark: Boolean(draft.noMark), offer: draft.offer ?? null, ...result, ...passed, ...(result.decision === "refused" ? {} : { body: draft.body }) });
+      record(number, { number, actAt, kind: draft.kind, reading: digest.reading, noMark: Boolean(draft.noMark), offer: draft.offer ?? null, ...result, ...passed, ...(result.decision === "refused" ? {} : { body: draft.body, said: saidOf(draft, judgedBy.get(number), verdictsBy.get(number)) }) });
     } else {
       const skip = skipped.get(number);
       record(number, { number, actAt, decision: "skip", reasons: [skip ? `${skip.reason}: ${skip.note ?? ""}`.trim() : "the drafter returned nothing for it"] });

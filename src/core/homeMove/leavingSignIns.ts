@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { ownHomePin, writePrivate } from "../devices/identity";
+import { pathExists } from "../plainFs";
 import { arriveUnderWay } from "./arriving";
 import { HandOverJournal, handOverStepSchema, undoHandOver } from "./handOverJournal";
 import {
@@ -95,6 +96,24 @@ function holdsSignIns(homeData: string): boolean {
     ...STORES.map((store) => join(homeData, store)),
     ...keptProfiles(homeData).map((name) => join(homeData, name)),
   ].some((path) => existsSync(path));
+}
+
+/**
+ * Whether the work half of the computer a first mate left may still need
+ * `move`'s set-aside record: it is the one that says whose the sign-ins left
+ * in the main folder are, and they are not taken yet, or a hand-over of them
+ * is not settled, whose undo may read the folder.
+ */
+export async function signInsNeed(
+  workDir: string,
+  move: string,
+  /** The key of the home the work runs for; null where no work run asks. */
+  homeKey: string | null,
+): Promise<boolean> {
+  if (await pathExists(join(workDir, SIGN_INS_LEFT_FILE))) return true;
+  const homeData = dirname(workDir);
+  if (homeKey === null || firstMateLivesIn(homeData)) return false;
+  return holdsSignIns(homeData) && leftRecordFor(homeData, homeKey) === move;
 }
 
 function readSteps(file: string): z.infer<typeof handOverStepSchema>[] {

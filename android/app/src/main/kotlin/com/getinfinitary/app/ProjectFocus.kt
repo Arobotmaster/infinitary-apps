@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.getinfinitary.kit.PhoneBoard
 import com.getinfinitary.kit.PhoneCard
+import com.getinfinitary.kit.PhoneCardLinks
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneProjectFocus
 import com.getinfinitary.kit.PhoneSaved
@@ -174,7 +175,7 @@ fun FilterSheet(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, fr
 }
 
 private fun counts(waiting: Int, working: Int, idle: Int): String =
-    PhoneMessages.`phoneFilterCounts`(`waiting` = waiting.toString(), `working` = working.toString(), `idle` = idle.toString())
+    PhoneMessages.`phoneFilterCounts`(`waiting` = PhoneCardLinks.number(waiting), `working` = PhoneCardLinks.number(working), `idle` = PhoneCardLinks.number(idle))
 
 /** One row of Filter; the chosen row carries `checked`, the requester the sheet opens on. */
 @Composable

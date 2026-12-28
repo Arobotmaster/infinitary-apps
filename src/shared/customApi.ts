@@ -63,6 +63,15 @@ export const customProtocolSchema = z.enum([
   "openai-responses",
   "anthropic-messages",
 ]);
+/** The API protocols' own names, as a person reads them. */
+export const CUSTOM_PROTOCOL_NAMES: Record<z.infer<typeof customProtocolSchema>, string> = {
+  // i18n-exempt: the API protocols' own names
+  "openai-completions": "Chat Completions",
+  // i18n-exempt: the API protocols' own names
+  "openai-responses": "Responses",
+  // i18n-exempt: the API protocols' own names
+  "anthropic-messages": "Anthropic Messages",
+};
 export const customCacheRetentionSchema = z.enum(["none", "short", "long"]);
 /**
  * What a model with no capability profile may ask for. Short on Chat sends

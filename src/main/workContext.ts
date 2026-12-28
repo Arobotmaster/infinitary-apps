@@ -6,6 +6,7 @@ import {
   readInstalled,
   type ServiceManager,
   systemLaunchctl,
+  systemSchtasks,
   systemSystemctl,
 } from "@core/helper/background";
 import { appLauncher } from "@core/helper/launcher";
@@ -195,13 +196,7 @@ function systemServiceManager(
   packaged: boolean,
 ): ServiceManager | null {
   if (platform === "darwin") return { launchctl: systemLaunchctl };
-  if (platform === "win32")
-    return serviceManagerAt(
-      platform,
-      systemSystemctl(join(env.SystemRoot?.trim() || "C:\\Windows", "System32", "schtasks.exe")),
-      env,
-      packaged,
-    );
+  if (platform === "win32") return serviceManagerAt(platform, systemSchtasks(env), env, packaged);
   if (platform !== "linux") return null;
   const systemctl = findOnPath("systemctl", hostEnv());
   return systemctl

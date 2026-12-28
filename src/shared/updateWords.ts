@@ -1,7 +1,8 @@
-import { inLanguage } from "./i18n/current.ts";
+import { currentDirection, inLanguage } from "./i18n/current.ts";
 import { SOURCE_LANGUAGE } from "./i18n/languages.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { feedRelativeAge, relativeAge } from "./relativeAge.ts";
+import { isAlphaVersion } from "./semver.ts";
 
 export const UPDATE_WORDS = {
   get channel() {
@@ -160,6 +161,21 @@ export const UPDATE_CHANNEL_NAMES = {
     return m.updateChannelAlpha();
   },
 };
+
+/**
+ * A version as Settings names it, with its channel in the reader's language:
+ * "Stable 0.1.30", "Stabil 0.1.30". Every catalog language reads the channel
+ * before the number, so the order is not a message of its own. After an
+ * Arabic channel word, the bidirectional algorithm splits "0.1.30-alpha.4"
+ * at its hyphen and shows "alpha.4-0.1.30", so a right-to-left language
+ * isolates the number left to right.
+ */
+export function versionLabel(version: string): string {
+  const channel = isAlphaVersion(version)
+    ? UPDATE_CHANNEL_NAMES.alpha
+    : UPDATE_CHANNEL_NAMES.stable;
+  return `${channel} ${currentDirection() === "rtl" ? `\u2066${version}\u2069` : version}`;
+}
 
 /** What the last check found, in the update row and notice (docs/alpha.md "Update channels"). */
 export const UPDATE_NOTICES = {

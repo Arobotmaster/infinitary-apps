@@ -3,7 +3,7 @@ import { access, rm } from "node:fs/promises";
 import { release } from "node:os";
 import { dirname, join } from "node:path";
 import { ACTIVE_MARK_HEADER } from "@core/update/activeMark";
-import { MacUpdateNotStaged } from "@core/update/macUpdateFailures";
+import { MacUpdateNotStaged, macUpdateFailure } from "@core/update/macUpdateFailures";
 import {
   type MacUpdateDriver,
   type MacUpdateOffer,
@@ -12,15 +12,18 @@ import {
 } from "@core/update/macUpdates";
 import { versionFeed, versionManifestUrl } from "@core/update/releaseFeeds";
 import { releaseSource } from "@core/update/releaseSource";
+import { type DownloadFailure, downloadFromSources } from "@core/update/updateSource";
 import { UPDATE_PROBLEMS } from "@shared/updateWords";
-import { app, autoUpdater } from "electron";
+import { app, autoUpdater, type ClientRequest, session } from "electron";
 import type {
   MacUpdater,
+  ProgressInfo,
   Provider,
   ResolvedUpdateFileInfo,
   UpdateCheckResult,
   UpdateInfo,
 } from "electron-updater";
+import type { ElectronHttpExecutor } from "electron-updater/out/electronHttpExecutor";
 import type { ProviderRuntimeOptions } from "electron-updater/out/providers/Provider";
 import { readMacInstallation } from "./macInstallation";
 
@@ -66,8 +69,26 @@ function versionProvider(base: typeof Provider) {
   };
 }
 
+/** Whose failure one download's error is, by its typed facts. */
+function downloadFailure(error: unknown): DownloadFailure {
+  if (macUpdateFailure(error, false).kind === "checksum") return "mismatch";
+  // The network is Chromium's here, so only this computer's files fail with a system call.
+  return (error as NodeJS.ErrnoException).syscall ? "computer" : "source";
+}
+
+/** How the app ends before Squirrel replaces it, and what it does when that does not go ahead. */
+export type UpdateRestart = {
+  /**
+   * Ends what runs from this copy, then the app's own work; false keeps the
+   * app running, when the update is no longer wanted once that ended.
+   */
+  prepare: (stillWanted?: () => boolean) => Promise<boolean>;
+  /** The app was not replaced after `prepare`: what it stopped starts again. */
+  notReplaced: () => Promise<void>;
+};
+
 /** Electron/Squirrel owns signed app replacement; core owns subscription and consent (INF-640). */
-export function createMacUpdateDriver(prepareRestart: () => Promise<void>): MacUpdateDriver {
+export function createMacUpdateDriver(restart: UpdateRestart): MacUpdateDriver {
   // The library's own place for it this run; nothing reads it any more.
   void rm(join(app.getPath("userData"), UPDATER_ID_FILE), { force: true }).catch(() => {});
   let updater: MacUpdater | undefined;
@@ -192,18 +213,72 @@ export function createMacUpdateDriver(prepareRestart: () => Promise<void>): MacU
           signal.aborted
         )
           throw new Error("The update offer changed.");
-        const cancellation = checked.cancellationToken;
-        const cancel = () => cancellation?.cancel();
-        const onProgress = (info: { percent: number }) => progress(info.percent);
-        signal.addEventListener("abort", cancel, { once: true });
-        current.on("download-progress", onProgress);
+        const file = checked.updateInfo.files[0];
+        if (!file) throw new Error("The update names no file.");
+        const { CancellationToken } = await import("electron-updater");
+        const published = file.url;
         archive = undefined;
         try {
-          await current.downloadUpdate(cancellation);
+          await downloadFromSources({
+            url: published,
+            signal,
+            // The library's own session, so a speed test takes its download's way out, proxy included.
+            fetchImpl: (input, init) =>
+              session
+                .fromPartition("electron-updater", { cache: false })
+                .fetch(input as string, init),
+            failure: downloadFailure,
+            download: async (url, stop, onReceived) => {
+              // The library reads the offer's address as each download starts, and keeps the
+              // offer's published checksum.
+              file.url = url;
+              // A cancelled token stays cancelled, so each place's download takes a new one.
+              const cancellation = new CancellationToken();
+              // The library's cancel leaves its request open, and an answer empties the temporary
+              // file by name, which by then is the next download's. Its checksum reads the bytes
+              // as they arrive, so it would pass the broken file. Closing the session's
+              // connections misses HTTP/1.1, so each request is stopped itself. One that
+              // answered is left: the library closes its file at the next bytes, which a
+              // stopped request never gets.
+              const unanswered = new Set<ClientRequest>();
+              // The library's types leave this field out.
+              const { httpExecutor } = current as unknown as { httpExecutor: ElectronHttpExecutor };
+              const createRequest = httpExecutor.createRequest;
+              httpExecutor.createRequest = (options, answer) => {
+                const request: ClientRequest = createRequest.call(
+                  httpExecutor,
+                  options,
+                  (response) => {
+                    unanswered.delete(request);
+                    answer(response);
+                  },
+                );
+                unanswered.add(request);
+                return request;
+              };
+              const cancel = () => {
+                cancellation.cancel();
+                for (const request of unanswered) request.abort();
+              };
+              const onProgress = (info: ProgressInfo) => {
+                onReceived({ bytes: info.transferred, total: info.total });
+                progress(info.percent);
+              };
+              stop.addEventListener("abort", cancel, { once: true });
+              if (stop.aborted) cancel();
+              current.on("download-progress", onProgress);
+              try {
+                await current.downloadUpdate(cancellation);
+              } finally {
+                httpExecutor.createRequest = createRequest;
+                stop.removeEventListener("abort", cancel);
+                current.removeListener("download-progress", onProgress);
+              }
+            },
+          });
           archive = offer.version;
         } finally {
-          signal.removeEventListener("abort", cancel);
-          current.removeListener("download-progress", onProgress);
+          file.url = published;
         }
       }),
     install: async (version, stillWanted) => {
@@ -246,10 +321,15 @@ export function createMacUpdateDriver(prepareRestart: () => Promise<void>): MacU
       // no staging, and one of another version stages that one in its place.
       if (stillWanted && !stillWanted()) return "staged";
       // Squirrel's quitAndInstall must not outrun the app's asynchronous task/session shutdown.
+      const notReplaced = () => void restart.notReplaced();
       try {
-        await prepareRestart();
+        if (!(await restart.prepare(stillWanted))) return "staged";
+        // Squirrel says a relaunch it could not make as an error event, after the call returned.
+        autoUpdater.once("error", notReplaced);
         current.quitAndInstall();
       } catch {
+        autoUpdater.removeListener("error", notReplaced);
+        await restart.notReplaced();
         throw new MacUpdateReadyProblem(UPDATE_PROBLEMS.staged);
       }
     },

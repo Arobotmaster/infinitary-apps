@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -126,10 +127,16 @@ import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+/** How long a card the computer raised for this phone may take to arrive among its cards, in milliseconds. */
+private const val RAISED_CARD_WAIT_MS = 10_000L
 
 /**
  * The workspace's tabs, in the strip's order; Ctrl or Meta with 1 to 4 reaches each from a keyboard. Panels shows only
@@ -544,6 +551,7 @@ fun PhoneWorkspace(
         val keyboardMoving = imeUp || ime.getBottom(density) > 0
         SideEffect {
             chrome.beside = beside
+            chrome.boxLeast = if (call.on) CALL_BOX_LEAST else BOX_LEAST
             chrome.keyboardUp = keyboardMoving
             chrome.panelsReadable = shown == PhoneTab.Panels && !wide && compact
             chrome.haze = haze
@@ -831,7 +839,19 @@ fun PhoneWorkspace(
 
     when (sheet) {
         PhoneSheet.None -> {}
-        PhoneSheet.Settings -> SettingsSheet(home, session, appearance, google, frosted, opening = settingsAt, onClose = { sheet = PhoneSheet.None; settingsAt = null })
+        PhoneSheet.Settings -> SettingsSheet(
+            home, session, appearance, google, frosted, opening = settingsAt,
+            openCard = { id ->
+                sheet = PhoneSheet.None
+                settingsAt = null
+                // The answer that names a card just raised can come before the card does.
+                scope.launch {
+                    withTimeoutOrNull(RAISED_CARD_WAIT_MS) { session.cards.first { cards -> cards.any { it.id == id } } }
+                    openCardOnHome(id, session, focus, scope)
+                }
+            },
+            onClose = { sheet = PhoneSheet.None; settingsAt = null },
+        )
         PhoneSheet.Computer -> ComputerSheet(home, session, frosted, onClose = { sheet = PhoneSheet.None })
         PhoneSheet.Filter -> FilterSheet(session, focus, frosted, filterFromKeys, onClose = { sheet = PhoneSheet.None })
         PhoneSheet.Conversation -> ConversationSheet(
@@ -879,38 +899,50 @@ internal fun NewCardNotice(notice: PhoneNotice, haze: HazeState, frosted: Boolea
 }
 
 /**
- * The bar's strip: Home, Tasks and Activity as Material 3's connected button group, each an icon with its name read
- * aloud, the lit one filled with the accent. The icons keep the bar's own size at every text size.
+ * The bar's strip: Home, Tasks, Activity and Panels as Material 3's connected button group, each an icon with its name
+ * read aloud, the lit one filled with the accent. The icons keep the bar's own size at every text size.
+ *
+ * Each tab is [TAB_WIDTH] wide where the bar has room and otherwise an equal share of what the side buttons leave: four
+ * fixed-width tabs overflow a 320 dp phone's bar, where the last one was squeezed to half and lost its icon. The tabs
+ * carry no side padding, since Material's 16 dp a side left a narrowed tab too little room to draw its icon.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun TabStrip(tabs: List<PhoneTab>, selected: PhoneTab, haze: HazeState, frosted: Boolean, over: OverScene?, pick: (PhoneTab) -> Unit) {
+internal fun TabStrip(tabs: List<PhoneTab>, selected: PhoneTab, haze: HazeState, frosted: Boolean, over: OverScene?, pick: (PhoneTab) -> Unit) {
     val palette = LocalPalette.current
-    Row(
-        Modifier.floating(haze, RoundedCornerShape(24.dp), palette, frosted, over).padding(4.dp).testTag("phone-tabs")
-            .semantics { contentDescription = PhoneMessages.`phoneWorkspaceTabs`() },
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        tabs.forEachIndexed { index, tab ->
-            ToggleButton(
-                checked = selected == tab,
-                onCheckedChange = { pick(tab) },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    tabs.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                colors = ToggleButtonDefaults.colors(
-                    containerColor = palette.raised.copy(alpha = 0f), contentColor = palette.secondary,
-                    checkedContainerColor = palette.accent, checkedContentColor = palette.onAccent,
-                ),
-                modifier = Modifier.width(56.dp).height(40.dp).testTag(tab.tag).semantics { contentDescription = tab.title },
-            ) {
-                Icon(tab.icon, contentDescription = null, modifier = Modifier.size(20.dp))
+    BoxWithConstraints {
+        val gap = ButtonGroupDefaults.ConnectedSpaceBetween
+        val tabWidth = minOf(TAB_WIDTH, (maxWidth - TAB_STRIP_INSET * 2 - gap * (tabs.size - 1)) / tabs.size)
+        Row(
+            Modifier.floating(haze, RoundedCornerShape(24.dp), palette, frosted, over).padding(TAB_STRIP_INSET).testTag("phone-tabs")
+                .semantics { contentDescription = PhoneMessages.`phoneWorkspaceTabs`() },
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                ToggleButton(
+                    checked = selected == tab,
+                    onCheckedChange = { pick(tab) },
+                    shapes = when (index) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        tabs.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    },
+                    colors = ToggleButtonDefaults.colors(
+                        containerColor = palette.raised.copy(alpha = 0f), contentColor = palette.secondary,
+                        checkedContainerColor = palette.accent, checkedContentColor = palette.onAccent,
+                    ),
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.width(tabWidth).height(40.dp).testTag(tab.tag).semantics { contentDescription = tab.title },
+                ) {
+                    Icon(tab.icon, contentDescription = null, modifier = Modifier.size(20.dp).testTag("${tab.tag}-icon"))
+                }
             }
         }
     }
 }
+
+private val TAB_WIDTH = 56.dp
+private val TAB_STRIP_INSET = 4.dp
 
 /**
  * A task's record over the list it was opened from. Predictive back draws the record following the gesture and closes

@@ -20,7 +20,7 @@ export const ASK_SECRET_TOOL_DESCRIPTION =
 export const GIVE_SECRET_TOOL_NAME = "give_secret";
 
 export const GIVE_SECRET_TOOL_DESCRIPTION =
-  "Give a kept secret, by reference, to a connection that runs a program (an MCP server), in the variable it reads; never ask the captain to paste one. runs adds the connection too. The app checks first, then raises its one card; emit none. You hear once how it ended; cancel withdraws.";
+  "Give a kept secret, by reference, to what uses it; never ask the captain to paste one. A connection that runs a program (an MCP server): connection and the variable it reads; runs adds it too. Any other key field: place, and its name, field and with; place list says what each takes. The app checks first, then raises its one card; emit none. You hear once how it ended; cancel withdraws.";
 
 /** What the first mate's ask and give reach: the Secrets owner's, for the first mate. */
 export type SecretAskReach = Partial<Pick<SecretGiveCommand, "give" | "cancelGive">> & {
@@ -93,6 +93,13 @@ export function createSecretTools(
   ];
 }
 
+/** What was named of these, so a mix of the two shapes is refused rather than half read. */
+function named<K extends string>(params: Partial<Record<K, unknown>>, keys: readonly K[]) {
+  return Object.fromEntries(
+    keys.flatMap((key) => (params[key] === undefined ? [] : [[key, params[key]]])),
+  );
+}
+
 function giveTool(
   give: SecretGiveCommand["give"],
   cancelGive: SecretGiveCommand["cancelGive"],
@@ -100,7 +107,7 @@ function giveTool(
 ) {
   return boundTool({
     name: GIVE_SECRET_TOOL_NAME,
-    label: "Give a secret to a connection",
+    label: "Give a kept secret",
     description: GIVE_SECRET_TOOL_DESCRIPTION,
     parameters: Type.Object({
       id: Type.String({ minLength: 1, maxLength: 64 }),
@@ -109,6 +116,10 @@ function giveTool(
       connection: Type.Optional(Type.String()),
       variable: Type.Optional(Type.String()),
       runs: Type.Optional(Type.String()),
+      place: Type.Optional(Type.String()),
+      name: Type.Optional(Type.String()),
+      field: Type.Optional(Type.String()),
+      with: Type.Optional(Type.Unsafe<Record<string, string>>({ type: "object" })),
       cancel: Type.Optional(Type.Boolean()),
     }),
     run: async (params) => {
@@ -120,15 +131,11 @@ function giveTool(
         id: params.id,
         reason: params.reason,
         secret: params.secret,
-        to: {
-          connection: params.connection,
-          variable: params.variable,
-          ...(params.runs !== undefined ? { runs: params.runs } : {}),
-        },
+        to: named(params, ["connection", "variable", "runs", "place", "name", "field", "with"]),
       } as SecretGiveRequest;
       if (!validSecretGive(input))
         return {
-          text: "Refused: nothing was asked. Give an id, a reason, the kept secret's reference, the connection's name and the variable its program reads.",
+          text: "Refused: nothing was asked. Give an id, a reason, the kept secret's reference, and either connection and variable or place.",
         };
       const answer = await give(input).catch(() => undefined);
       if (!answer) return { text: "Refused: Secrets cannot answer now, so nothing was asked." };

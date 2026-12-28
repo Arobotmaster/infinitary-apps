@@ -76,6 +76,9 @@ export const ANDROID_PARTS = [
   // The scene's renderer keeps drawing on its own thread through a stalled main thread: the device's Choreographer and
   // EGL are what it proves.
   { name: "scene-thread", test: "com.getinfinitary.app.scene.SceneRendererThreadTest", owns: ["android/app/src/main/kotlin/com/getinfinitary/app/scene/"] },
+  // Each web view the app draws, outside a frosted surface and with no layer of its own: an Android-only device check, as
+  // Android's OpenGL renderer is what ends the app there.
+  { name: "web-view-frost", test: "com.getinfinitary.app.WebViewUnderFrostTest" },
   // The iPhone's join parts (docs/android.md, "The parity ledger"): each joins its own disposable test home through the
   // shared harness `Journey` (android/app/src/androidTest/.../journeys/Journey.kt), so a change to the harness reaches
   // every part and a change to the app reaches them all.
@@ -138,6 +141,8 @@ export const ANDROID_PARTS = [
   { name: "task-files", test: "com.getinfinitary.app.journeys.TaskFilesJourney", iphone: "task-files", owns: [TALK_JOURNEY], devices: ["tablet"], why: "a tablet presents the system viewer and the full-screen picture viewer in layouts of their own" },
   { name: "sent-rows", test: "com.getinfinitary.app.journeys.SentRowsJourney", iphone: "sent-rows", owns: [TALK_JOURNEY] },
   { name: "panels", test: "com.getinfinitary.app.journeys.PanelsTabJourney", iphone: "panels", owns: [TALK_JOURNEY, SETTINGS_SCRIPT], devices: ["tablet"], why: "on a tablet the panels sit in the wide layout's sidebar, where the Settings button's frost copies each panel's page from a layer of its own" },
+  // A collapsed panel's header says its page's short parts, never an old state, at twice the text size and in Arabic.
+  { name: "panels-folded", test: "com.getinfinitary.app.journeys.PanelsFoldedJourney", iphone: "panels-folded", owns: [TALK_JOURNEY], devices: ["tablet"], why: "a tablet's sidebar gives the header a row of its own width" },
   { name: "panels-files", test: "com.getinfinitary.app.journeys.PanelFilesJourney", iphone: "panels-files", owns: [TALK_JOURNEY], devices: ["tablet"], why: "a panel's file strip sits under its page in the wide layout's sidebar, and a tablet opens the file in the system viewer's own layout" },
   // The talk area's question stepper at a card's foot shares `TalkJourney` with them.
   { name: "card-questions", test: "com.getinfinitary.app.journeys.CardQuestionsJourney", iphone: "card-questions", owns: [TALK_JOURNEY] },
@@ -154,6 +159,7 @@ export const ANDROID_PARTS = [
   { name: "project-filter", test: "com.getinfinitary.app.journeys.ProjectFilterJourney", iphone: "project-filter", devices: ["tablet"], why: "on a tablet Tasks narrow under the focus row beside the wide layout's sidebar" },
   { name: "project-filter-cards", test: "com.getinfinitary.app.journeys.ProjectFilterCardsJourney", iphone: "project-filter-cards" },
   { name: "tasks-rest", test: "com.getinfinitary.app.journeys.TasksRestJourney", iphone: "tasks-rest", devices: ["tablet"], why: "a tablet's wider Tasks list lays out each sub-line and its rows at its own width" },
+  { name: "big-home", test: "com.getinfinitary.app.journeys.BigHomeJourney", iphone: "big-home", owns: [TALK_JOURNEY, SETTINGS_SCRIPT], devices: ["tablet"], why: "a tablet's wide layout draws Tasks, a card and Panels at its own width, over more rows at once" },
   { name: "talk-drafts", test: "com.getinfinitary.app.journeys.TalkDraftsJourney", iphone: "talk-drafts" },
   { name: "scene-drift", test: "com.getinfinitary.app.journeys.SceneDriftJourney", iphone: "scene-drift" },
   { name: "languages", test: "com.getinfinitary.app.journeys.LanguagesJourney", iphone: "languages", owns: [TALK_JOURNEY, SETTINGS_SCRIPT] },
@@ -212,6 +218,7 @@ export const PHONE_GENERATORS = [
   "scripts/generate-phone-contract.ts",
   "scripts/generate-phone-theme.ts",
   "scripts/generate-phone-scene.ts",
+  "scripts/generate-phone-call-turns.ts",
   "scripts/generate-phone-conversation.ts",
   "scripts/generate-phone-cards.ts",
   "scripts/generate-phone-settings.ts",
@@ -225,9 +232,16 @@ export const ANDROID_LANE_FILES = [
   ".github/workflows/android-release-launch.yml",
   "scripts/android-test-plan.ts",
   "scripts/affected-android.ts",
+  "scripts/phone-files.ts",
+  // Imported on the way to writing the app's generated files.
+  "scripts/clone-or-copy.ts",
+  "scripts/github-errors.ts",
+  "scripts/moduleRunner.ts",
+  ".github/actions/phone-files/action.yml",
   "scripts/android-words.ts",
   "scripts/source-comments.ts",
   "scripts/words-diff.ts",
+  "scripts/phone-card-modules.ts",
   "scripts/android-part-times.json",
   "scripts/android-journeys.ts",
   "scripts/android-adb-link.ts",
@@ -245,6 +259,7 @@ export const ANDROID_LANE_FILES = [
   ".github/actions/replace-older-request/request-mark.mjs",
   "scripts/phone-last-pass.ts",
   "scripts/android-alignment.ts",
+  "scripts/android-play-handover.ts",
   "scripts/android-release-launch.ts",
   "scripts/build-android-tailscale.sh",
   ".github/actions/android-tailscale/action.yml",

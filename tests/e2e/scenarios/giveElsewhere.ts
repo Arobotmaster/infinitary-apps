@@ -15,13 +15,16 @@ const quote = (word: string) => `'${word.replaceAll("'", "'\\''")}'`;
  * once the wake says it was given. Only the model's choices stand in: the
  * command, the way home, the card and the wake are the app's own.
  * `give` is read when the crewmate starts, since the secret's reference
- * exists only once the home is up.
+ * exists only once the home is up; `words` are the task's own goal and report.
  */
-export function giveElsewhere(give: () => SecretGiveRequest): Scenario {
+export function giveElsewhere(
+  give: () => SecretGiveRequest,
+  words = { goal: GIVE_GOAL, report: GIVE_REPORT },
+): Scenario {
   return () => {
     let asked = false;
     return ({ body, isFirstmate, wantsStream, latestUserTail }) => {
-      if (isFirstmate || !wantsStream || !body.includes(GIVE_GOAL)) return undefined;
+      if (isFirstmate || !wantsStream || !body.includes(words.goal)) return undefined;
       if (!asked) {
         asked = true;
         const { id, reason, secret, to } = give();
@@ -31,7 +34,7 @@ export function giveElsewhere(give: () => SecretGiveRequest): Scenario {
               name: "bash",
               args: {
                 command: `${SECRETS_COMMAND} give ${secret} --to ${quote(JSON.stringify(to))} --reason ${quote(reason)} --id ${id}`,
-                description: "Give the notes connection its key",
+                description: "Hand over the kept key",
               },
             },
           ],
@@ -41,7 +44,7 @@ export function giveElsewhere(give: () => SecretGiveRequest): Scenario {
       if (!user.includes(`${SECRETS_GIVE_ENDED_LEAD} ${give().id}`))
         return { text: "The give waits for its card; its end arrives as a wake." };
       if (!calledTool(latestUserTail, "report"))
-        return { calls: [{ name: "report", args: { text: GIVE_REPORT, summary: GIVE_REPORT } }] };
+        return { calls: [{ name: "report", args: { text: words.report, summary: words.report } }] };
       return { text: "Reported the give." };
     };
   };

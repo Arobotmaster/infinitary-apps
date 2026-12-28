@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import type { ChangeRecord } from "@shared/change";
 import { contributorDisclosureLine } from "@shared/contributorDisclosure";
 import { sameRequestLink } from "@shared/forge";
+import type { HeldAccount } from "@shared/forgeAccounts";
 import { type ChangeRequestKind, changeRequestKind } from "@shared/forgeKinds";
 import { notSignedInText } from "@shared/forges";
 import { acceptedValidation } from "@shared/liveValidation";
@@ -41,6 +42,7 @@ import type { ChangePresentations } from "./changePresentations";
 import { carriedReview, type LineageFacts, type LineageQuestion } from "./mergeAuthorization";
 import { publicationRepo, requestAtRepo, savedRequestAtRepo } from "./publicationRepo";
 import { reviewCoversHead, sameFilesOf } from "./reviewCarry";
+import type { TheirStories } from "./theirStory";
 import type { TypedWake } from "./wakes";
 import { mergesInOwnBatch } from "./workShape";
 
@@ -115,6 +117,10 @@ export type ChangeDeliveryOptions = {
    * that use it; absent, it reads as off.
    */
   mergeQuestionOn?: () => boolean;
+  /** The app's sign-ins on a host, which decide whether a pull request is someone else's (`pullIsTheirs`). */
+  forgeAccounts?: (host: string) => readonly HeldAccount[];
+  /** Keeps the story someone else's description holds; absent, none is read. */
+  theirStories?: Pick<TheirStories, "keep">;
   /** The forge for a task's repository (`createForgeResolver` in `src/core/forge/`). */
   forgeFor: (repo: ForgeRepo | undefined, fallbackDir?: string) => Forge;
   now?: () => number;
@@ -670,6 +676,25 @@ export class ChangeContext {
   }
 
   /**
+   * Where `commit` leaves the branch `into`, read from that branch's tip where
+   * the project lives now: `commit` itself when the branch holds it, undefined
+   * when they share no history. Throws when that cannot be read.
+   */
+  async forkPoint(
+    dir: string,
+    task: TaskRecord | undefined,
+    forge: Forge,
+    into: string,
+    commit: string,
+  ): Promise<string | undefined> {
+    return this.defaultRangeBase(dir, task, forge, commit, into).catch((caught: unknown) => {
+      // `git merge-base` ends with 1 for a commit that shares no history with the branch.
+      if ((caught as { code?: unknown }).code === 1) return undefined;
+      throw caught;
+    });
+  }
+
+  /**
    * Where a change's commit range starts: its merge base with the branch it
    * goes onto - the branch it names (`onto`), else the task's own, else the
    * project's working branch, else the host default. Read the name and tip
@@ -797,7 +822,10 @@ export function reviewOf(
   },
   at: number,
   more: Partial<
-    Pick<MergeReview, "repoId" | "absentChecks" | "skips" | "batch" | "opened" | "authorRecord">
+    Pick<
+      MergeReview,
+      "repoId" | "absentChecks" | "skips" | "batch" | "opened" | "authorRecord" | "authorStory"
+    >
   > = {},
 ): MergeReview {
   const { repoId, ...added } = more;

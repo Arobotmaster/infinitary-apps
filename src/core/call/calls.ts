@@ -1,14 +1,19 @@
 import { randomUUID } from "node:crypto";
+import type { CardSection } from "@shared/cardSectionName";
 import type { Card } from "@shared/cards";
+import { cardVersionOf } from "@shared/cardVersion";
 import type { FmEvent } from "@shared/events";
 import {
   type CallEnd,
   type CallLive,
   type CallMoved,
   type CallOutput,
+  type CallSection,
   type CallStarted,
+  SECTION_WORDS_CHARS,
   voiceViewSchema,
 } from "@shared/liveVoice";
+import { cutText } from "@shared/textCut";
 import {
   isVoiceCardAct,
   isVoiceMove,
@@ -27,18 +32,22 @@ import {
   cardChangedResult,
   cardPressAgainResult,
   cardPressedResult,
-  GO_TO_REFUSALS,
   MOVE_UNANSWERED_RESULT,
   MOVING_CALL_SETUP,
   movedResult,
   moveRefusedResult,
   NOT_A_MOVE_RESULT,
+  SECTION_CALL_SETUP,
+  SECTION_REFUSALS,
+  sectionShownResult,
+  WORK_FAILED_RESULT,
 } from "../prompts/liveVoiceCall";
 import { CallBridge, type WorkResult } from "./callBridge";
-import { type CallCard, CallCardHandles, callCardsText, goToCard } from "./callCards";
+import { type CallCard, CallCardHandles, callCardsText, weighGoTo } from "./callCards";
+import { CallSectionHandles } from "./callSections";
 import { type CallTrace, type CallTraces, NO_TRACES } from "./callTrace";
 import { type CallTurnEvent, CallTurns, ReplyClock } from "./callTurns";
-import { cardNoteOf, cardVersionOf } from "./cardNote";
+import { cardNoteOf } from "./cardNote";
 import { type LiveVoiceModels, NoVoice, type OpenedVoice } from "./liveVoiceModels";
 import {
   unversionedPress,
@@ -82,6 +91,8 @@ export type CallListener = {
   viewSwitch?: boolean;
   /** It brings a go-to's card forward by the id the move names (`call-voice-card-ids`). */
   ids?: boolean;
+  /** It brings a section of its card into view (`call-voice-sections`); a phone does not. */
+  sections?: boolean;
   /** It lights a held button while it waits for the captain's yes, and opens a hand-off's browser (`call-voice-held-presses`). */
   held?: boolean;
   /** It is a phone, whose own tap leaves some buttons to the computer, so its voice leaves them there too. */
@@ -93,6 +104,7 @@ export type CallListener = {
 const CALL_VOICE_MOVES = contractChange("call-voice-moves");
 const CALL_VOICE_VIEW = contractChange("call-voice-view");
 const CALL_VOICE_CARD_IDS = contractChange("call-voice-card-ids");
+const CALL_VOICE_SECTIONS = contractChange("call-voice-sections");
 const CALL_VOICE_HELD_PRESSES = contractChange("call-voice-held-presses");
 const CALL_TURNS = contractChange("call-turns");
 
@@ -101,6 +113,7 @@ export function callCapabilities(changes: readonly string[] | null | undefined) 
     moves: listsChange(changes, CALL_VOICE_MOVES),
     viewSwitch: listsChange(changes, CALL_VOICE_VIEW),
     ids: listsChange(changes, CALL_VOICE_CARD_IDS),
+    sections: listsChange(changes, CALL_VOICE_SECTIONS),
     held: listsChange(changes, CALL_VOICE_HELD_PRESSES),
     turns: listsChange(changes, CALL_TURNS),
   };
@@ -185,10 +198,16 @@ type Call = {
   note?: string;
   /** Each card's handle on the cards list, for the whole call. */
   handles: CallCardHandles;
+  /** Each section's handle in the card notes, for the whole call. */
+  sections: CallSectionHandles;
+  /** The captain's newest words as the provider wrote them out, which a go-to's own must be among. */
+  lastHeard?: string;
+  /** The card a go-to asked the voice to look at again before it comes forward. */
+  looking?: string;
   /** The cards list the voice was last given, so it is told again only once it changed. */
   cardsList?: string;
   /** Moves sent to the window and not yet answered, each with its wait. */
-  moves: Map<string, { move: VoiceMove; timer: NodeJS.Timeout }>;
+  moves: Map<string, { move: VoiceMove; timer: NodeJS.Timeout; section?: string }>;
   bridge: CallBridge;
   trace: CallTrace;
   /**
@@ -237,6 +256,10 @@ function canArm(call: Call): boolean {
   return call.listener.held === true && call.opened?.namesTurns === true;
 }
 
+/** Whether the listener's window brings sections into view, whatever its voice can do. */
+const showsSections = (listener: CallListener): boolean =>
+  listener.moves === true && listener.sections === true && listener.phone !== true;
+
 type Refusal = Extract<VoiceCardActResult, { refused: string }>;
 
 /** What the voice hears for an act that did not happen: one it mends by pressing again, or one it tells the captain. */
@@ -265,6 +288,7 @@ export class Calls {
       ...(input.cardId ? { cardId: input.cardId } : {}),
       moves: new Map(),
       handles: new CallCardHandles(),
+      sections: new CallSectionHandles(),
       bridge: new CallBridge(),
       trace: (this.options.traces ?? NO_TRACES).open(id),
       timers: new Map(),
@@ -282,7 +306,11 @@ export class Calls {
     call.unsubscribe = this.options.onEvent((event) => this.heard(call, event));
     try {
       call.opened = await this.options.voices.open(
-        listener.moves ? MOVING_CALL_SETUP : CALL_SETUP,
+        showsSections(listener)
+          ? SECTION_CALL_SETUP
+          : listener.moves
+            ? MOVING_CALL_SETUP
+            : CALL_SETUP,
         this.events(call),
       );
     } catch (error) {
@@ -346,6 +374,14 @@ export class Calls {
     }
     this.show(call, moved.cardId ?? undefined);
     const title = call.cardId ? this.options.card(call.cardId)?.title : undefined;
+    if (pending.section !== undefined) {
+      call.opened?.session.sendResult(
+        moveId,
+        sectionShownResult(pending.section, moved.words),
+        true,
+      );
+      return;
+    }
     call.opened?.session.sendResult(
       moveId,
       movedResult(pending.move, title, moved.from, moved.view, moved.column),
@@ -400,6 +436,12 @@ export class Calls {
     });
   }
 
+  /** A card as the stage shows it, or as the home keeps it on a call that answers no card. */
+  private front(cardId: string | undefined): Card | undefined {
+    if (!cardId) return undefined;
+    return this.options.cardActs?.card(cardId) ?? this.options.card(cardId);
+  }
+
   /** The cards list as the voice reads it now, on a call whose window runs its moves. */
   private cardsList(call: Call): string | undefined {
     const cards = this.options.cards;
@@ -416,11 +458,16 @@ export class Calls {
     const listChanged = list !== undefined && (always || list !== call.cardsList);
     // The list gives every card its handle, so the note names the card in front's.
     const handle = cardId ? call.handles.has(cardId) : undefined;
-    const card = cardId ? (acts?.card(cardId) ?? this.options.card(cardId)) : undefined;
+    const card = this.front(cardId);
     // A held press waits only on the card and version it was armed on.
     const arm = call.arm;
     if (arm && (cardId !== arm.cardId || !card || cardVersionOf(card) !== arm.version))
       this.disarm(call);
+    // A voice that calls no tool presses no handle, so it keeps the short note.
+    const sections =
+      card && showsSections(call.listener) && !call.opened?.talks
+        ? (listed: readonly CardSection[]) => call.sections.of(card, listed)
+        : undefined;
     const note = card
       ? acts
         ? cardNoteOf(
@@ -434,8 +481,9 @@ export class Calls {
               return hold === "yes" && !canArm(call) ? "click" : hold;
             },
             handle,
+            sections,
           )
-        : cardNoteOf(card, undefined, undefined, handle)
+        : cardNoteOf(card, undefined, undefined, handle, sections)
       : undefined;
     if (!always && !listChanged && call.cardId === cardId && call.note === note?.text) return;
     if (cardId) call.cardId = cardId;
@@ -472,6 +520,7 @@ export class Calls {
         if (call.ended) return;
         this.turn(call, [{ at: this.clock(call), kind: "heard", text, ...(item ? { item } : {}) }]);
         if (!text.trim()) return;
+        call.lastHeard = text;
         call.listener.hear({
           kind: "words",
           callId: call.id,
@@ -486,18 +535,18 @@ export class Calls {
         if (call.ended) return;
         this.turn(call, [{ at: this.clock(call), kind: "heard", text, item, interim: true }]);
       },
-      said: (text) => {
-        call.trace.words("said", text);
+      said: (piece, opens) => {
+        call.trace.words("said", piece);
         const arm = call.arm;
-        if (arm && arm.readBack === undefined && text.trim()) arm.readBack = ++call.tick;
+        if (arm && arm.readBack === undefined && piece.trim()) arm.readBack = ++call.tick;
         if (call.ended) return;
         const at = this.clock(call);
-        this.turn(call, call.replies.said(at, text));
+        this.turn(call, call.replies.said(at, piece, opens));
         call.listener.hear({
           kind: "words",
           callId: call.id,
           who: "first-mate",
-          text,
+          text: call.replies.words,
         });
       },
       speaking: (on) => {
@@ -621,17 +670,34 @@ export class Calls {
     // phone gets that card's id and exact title, never the voice's words.
     let goTo: { id: string; title: string } | undefined;
     if (move === "cards.go-to") {
-      const said = (press.card ?? "").trim();
-      goTo = this.options.cards ? goToCard(this.options.cards(), call.handles, said) : undefined;
-      if (!goTo) {
-        session?.sendResult(
-          press.id,
-          moveRefusedResult(GO_TO_REFUSALS.noHandle(said.slice(0, 40))),
-          true,
-        );
+      const run = weighGoTo(this.options.cards?.() ?? [], call.handles, press, {
+        heard: call.lastHeard,
+        looking: call.looking,
+      });
+      delete call.looking;
+      if ("looking" in run && run.looking) call.looking = run.looking;
+      if ("refused" in run) {
+        session?.sendResult(press.id, run.refused, true);
         return;
       }
+      goTo = run.card;
     }
+    // A section is named by its handle, and only on the version of the card the voice was told of.
+    let section: CallSection | undefined;
+    if (move === "cards.show-section") {
+      const front = this.front(call.cardId);
+      const named = showsSections(call.listener)
+        ? call.sections.section(press.section ?? "", front)
+        : { refused: SECTION_REFUSALS.noSections };
+      if ("refused" in named || !front) {
+        const why = "refused" in named ? named.refused : SECTION_REFUSALS.otherCard;
+        session?.sendResult(press.id, moveRefusedResult(why), true);
+        return;
+      }
+      const version = cardVersionOf(front);
+      section = { cardId: front.id, ...(version ? { version } : {}), ...named.section };
+    }
+    const words = section ? cutText((press.words ?? "").trim(), SECTION_WORDS_CHARS) : "";
     const value = move === "cards.view" ? voiceViewSchema.safeParse(press.value).data : undefined;
     if (move === "cards.view" && !value) {
       session?.sendResult(press.id, moveRefusedResult(VOICE_MOVE_REFUSALS.sayWhichView), true);
@@ -640,6 +706,7 @@ export class Calls {
     this.turn(call, [{ at: this.clock(call), kind: "press", id: press.id, move }]);
     call.moves.set(press.id, {
       move,
+      ...(section ? { section: section.name } : {}),
       timer: setTimeout(() => {
         if (!call.moves.delete(press.id) || call.ended) return;
         call.opened?.session.sendResult(press.id, MOVE_UNANSWERED_RESULT, true);
@@ -656,6 +723,8 @@ export class Calls {
       ...(goTo
         ? { card: goTo.title.slice(0, 200), ...(call.listener.ids ? { cardId: goTo.id } : {}) }
         : {}),
+      ...(section ? { section } : {}),
+      ...(words ? { words } : {}),
     });
   }
 
@@ -829,6 +898,8 @@ export class Calls {
     if (event.type === "user_turn") {
       if (event.askId) call.bridge.opened(event.askId);
       if (!event.spoken) this.turn(call, [{ at: this.clock(call), kind: "typed" }]);
+    } else if (event.type === "firstmate_reply" && event.askId && event.interrupted) {
+      this.failed(call, call.bridge.replied(event.askId, WORK_FAILED_RESULT));
     } else if (event.type === "firstmate_reply" && event.askId && !event.withdrawn) {
       // An answered request is no longer under way, so nothing said after its
       // answer finishes it: real voices flagged a new request as finishing an

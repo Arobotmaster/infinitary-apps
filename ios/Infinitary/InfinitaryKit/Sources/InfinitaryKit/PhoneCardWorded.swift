@@ -14,12 +14,17 @@ final class PhoneCardWorded: Sendable {
         var words: [Word] = []
         var worked = 0
         var workedOnMain = 0
+        var heldSearches = 0
     }
     private let kept = OSAllocatedUnfairLock(initialState: Kept())
 
     /// How many times words were worked out rather than read back, and how many of those on the main thread.
     var worked: Int { kept.withLock { $0.worked } }
     var workedOnMain: Int { kept.withLock { $0.workedOnMain } }
+    /// How many times the card's whole body was searched for a held Merge (`PhoneCard.mergeHeld`).
+    var heldSearches: Int { kept.withLock { $0.heldSearches } }
+
+    func searchingForHeld() { kept.withLock { $0.heldSearches += 1 } }
 
     /// `text` from the fact the card's `body` carries for it, when one is given, then from the fact `said` sent beside it;
     /// as saved when there is neither or the phone's catalog cannot word it.

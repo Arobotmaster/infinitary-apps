@@ -21,26 +21,57 @@ import type { GiveFacts } from "./brokers";
 
 type Use = SecretsView["uses"][number];
 
+/** One fact of a give: `added` marks what this press adds, `as` how the first mate's card draws it. */
+type GiveRow = {
+  name: string;
+  values: readonly string[];
+  as: "strong" | "code" | "command" | "text" | "list";
+  added?: true;
+};
+
+/** Every fact a give's Allow covers, in the order both surfaces show them. */
+function giveRows(give: GiveFacts): GiveRow[] {
+  const words = SECRET_GIVE_WORDS;
+  const row = (name: string, as: GiveRow["as"], ...values: string[]): GiveRow => ({
+    name,
+    as,
+    values,
+  });
+  const added = give.adds ? { added: true as const } : {};
+  if (give.place !== undefined)
+    return [
+      { ...row(words.goesTo, "strong", give.connection), ...added },
+      row(words.setTo, "text", give.field),
+      ...give.details.map(({ name, value }) => row(name, "text", value)),
+      row(words.sentTo, "code", ...give.sentTo),
+      ...(give.replaces ? [row(words.replaces, "text", words.placeReplacesValue(give.field))] : []),
+      row(words.used, "strong", words.placeUsedValue),
+    ];
+  const stays = words.staysLines(give.keeps);
+  return [
+    { ...row(words.connection, "strong", give.connection), ...added },
+    row(SECRET_APPROVAL_CARD_WORDS.runs, "command", give.program),
+    row(words.arrivesAs, "code", give.variable),
+    ...(give.replaces ? [row(words.replaces, "text", words.replacesValue(give.variable))] : []),
+    row(words.used, "strong", words.usedValue),
+    ...(stays.length ? [row(words.stays, "list", ...stays)] : []),
+  ];
+}
+
 /** What an approving device reads of a give, as plain rows; the first mate's card draws the same facts. */
 export function giveCheckedFacts(give: GiveFacts): { name: string; value: string }[] {
-  const words = SECRET_GIVE_WORDS;
-  return [
-    {
-      name: words.connection,
-      value: give.adds ? `${give.connection} (${words.added})` : give.connection,
-    },
-    { name: SECRET_APPROVAL_CARD_WORDS.runs, value: give.program },
-    { name: words.arrivesAs, value: give.variable },
-    ...(give.replaces ? [{ name: words.replaces, value: words.replacesValue(give.variable) }] : []),
-    { name: words.used, value: words.usedValue },
-    ...words.staysLines(give.keeps).map((value) => ({ name: words.stays, value })),
-  ];
+  return giveRows(give).flatMap(({ name, values, added }) =>
+    values.map((value) => ({
+      name,
+      value: added ? `${value} (${SECRET_GIVE_WORDS.added})` : value,
+    })),
+  );
 }
 
 /**
  * The card one press hands a kept secret to a connection on (docs/secrets.md,
  * "Handing a kept secret to a connection"): every fact its Allow covers in the
- * open, since the press lasts for every start.
+ * open, since the press lasts for every later use.
  */
 export function secretGiveBody(
   use: Use,
@@ -57,9 +88,18 @@ export function secretGiveBody(
   const card = SECRET_APPROVAL_CARD_WORDS;
   const row = (name: string, value: string, quiet = false) =>
     `<div><dt>${text(name)}</dt><dd${quiet ? ' class="secret-request-quiet"' : ""}>${value}</dd></div>`;
-  const list = (lines: readonly string[]) =>
-    `<ul>${lines.map((line) => `<li>${text(line)}</li>`).join("")}</ul>`;
-  const stays = words.staysLines(give.keeps);
+  const drawn = ({ as, values, added }: GiveRow) => {
+    if (as === "list")
+      return `<ul>${values.map((value) => `<li>${text(value)}</li>`).join("")}</ul>`;
+    const one = (value: string) =>
+      as === "text"
+        ? text(value)
+        : as === "strong"
+          ? `<b>${text(value)}</b>`
+          : `<code${as === "command" ? ' class="secret-request-cmd"' : ""}>${text(value)}</code>`;
+    const note = added ? ` <span class="secret-request-as">${text(words.added)}</span>` : "";
+    return `${values.map(one).join("<br>")}${note}`;
+  };
   const secrets = use.secrets
     .map(
       (secret) =>
@@ -75,12 +115,9 @@ export function secretGiveBody(
     ${notice ? `<p role="status">${text(notice)}</p>` : ""}
     <dl aria-label="${text(card.listRequest)}">
       ${row(card.secret, `<ul aria-label="${text(card.listSecrets)}">${secrets}</ul>`)}
-      ${row(words.connection, `<b>${text(give.connection)}</b>${give.adds ? ` <span class="secret-request-as">${text(words.added)}</span>` : ""}`)}
-      ${row(card.runs, `<code class="secret-request-cmd">${text(give.program)}</code>`)}
-      ${row(words.arrivesAs, `<code>${text(give.variable)}</code>`)}
-      ${give.replaces ? row(words.replaces, text(words.replacesValue(give.variable))) : ""}
-      ${row(words.used, `<b>${text(words.usedValue)}</b>`)}
-      ${stays.length ? row(words.stays, list(stays)) : ""}
+      ${giveRows(give)
+        .map((fact) => row(fact.name, drawn(fact)))
+        .join("\n      ")}
       ${row(card.reason(asked.task), `“${text(use.reason)}”${asked.task ? "" : `<small>${text(SECRET_ASK_CARD_WORDS.asked(null))}</small>`}`, true)}
     </dl>
     <details><summary>${text(card.checked)}</summary>
@@ -89,7 +126,7 @@ export function secretGiveBody(
     ${
       confirms === "nowhere"
         ? `<p class="secret-request-none">${text(card.cannotConfirm(noPassword))}</p>`
-        : `<p class="inf-muted">${text(`${words.keep} ${card.keep(false)}`)} ${
+        : `<p class="inf-muted">${text(`${give.place === undefined ? words.keep : words.placeKeep} ${card.keep(false)}`)} ${
             confirms === "here"
               ? `${SECRET_GIVE_ASKS_SHOWN}${text(words.asksHere)}</span>`
               : text(card.confirmElsewhere(approvers))

@@ -140,7 +140,7 @@ A project already on the list is answered as it is, with the key it has.
 ## Changing a project
 
 Settings and the first mate use the same action catalog and dispatcher for every project change.
-`project-settings` changes scope, delivery, autonomy, Decision cards, rigor, display name, folder and approved hosting address; `project-runs-on` changes where its next task runs.
+`project-settings` changes scope, delivery, autonomy, merge notes, Decision cards, rigor, display name, folder and approved hosting address; `project-runs-on` changes where its next task runs.
 It refuses a change to a value the repository's own settings file sets, naming the file; that value changes only in the file, and a change to it the captain did not merge applies on their Apply (`project-file-apply`).
 The global `projects-folder` setting still changes where new projects go on typed captain words.
 The first mate applies an exact change the captain named in the captain's words, quoting them as evidence, wherever they reach it: the captain's message, one the captain sends while a turn runs, the captain's reply a crewmate relays, or a schedule the captain set (INF-751).
@@ -211,9 +211,18 @@ A folder put back from an older backup holds the same links with older commits, 
 A start that finds the task's copy naming a repository that is gone refuses in words naming both (`worktreePlace`'s `stranded`).
 It never clears that copy: git reads it as no repository while its work is all there.
 
+## Merge notes
+
+Each repository's page in Settings → Projects has a Show a note when work merges on its own switch under Ask before merging, and the phone's project page has the same row.
+Its info mark says what on and off each do.
+It is on until a person turns it off: the `repos.merge_notes` column is null on every existing row, and only 0 reads off.
+The personal workspace has no row.
+Only Settings and `app_change` project-settings on the captain's exact words write it (`mergeNotes`); a repository's `.infinitary/settings.json` never sets it (`docs/project-files.md`).
+What off does is in `docs/card-authoring.md`, "Merge notes turned off".
+
 ## Decision cards
 
-Each repository's page in Settings → Projects has a Decision cards row under Ask before merging, and the phone's project page has the same row.
+Each repository's page in Settings → Projects has a Decision cards row under the merge notes switch, and the phone's project page has the same row.
 It says who answers a crewmate's decision card in that repository: Ask me (`ask`), Recommend defaults (`recommend`) or Decide automatically (`choose`) (`src/shared/decisionCards.ts`).
 Every repository reads Ask me until a person picks another value: the `repos.decision_cards` column is null on every existing row, and an unknown or missing value reads `ask`.
 The personal workspace has no row and always asks; so does a task with no repository, which covers lessons, since they run in the personal workspace.
@@ -270,4 +279,5 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   The autonomy row reads "Ask before merging" (`AUTONOMY_SWITCH_NAME`); its right-anchored switch is on and says "Asks first" when autonomy is false, and off and says "Merges on its own" when autonomy is true (`AUTONOMY_WORDS` in `src/shared/vocabulary.ts`).
   Its click writes the inverse flag; the locked personal workspace reads "Merges on its own" without a switch.
   A project's line in the Settings list says "merges on its own" when the stored flag is on and nothing when it asks first, the default (`projectRowWords` in `src/renderer/src/settings/projectsWords.ts`), and the feed uses the same words in lowercase mid-sentence.
+  The merge notes switch ("Merge notes") stands under it.
   Settings may add, move and remove projects through `app_change`'s dispatcher.

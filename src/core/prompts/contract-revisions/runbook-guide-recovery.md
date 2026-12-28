@@ -1,3 +1,4 @@
-After a summary, the first mate's recovery context names the runbook guides it read and tells it to read again any that still apply (issue #1737).
-A new conversation following a folded one can receive the same reminder once within the running app.
-The recovery context carries only names the guide read accepts; the fixed context does not grow.
+After a summary, the first mate's recovery context (`ContextRecovery`) names the runbook guides read since the previous summary, plus any from a reminder that was never read, and tells it to read again any that still apply (issue #1737).
+A late turn's cut names no runbook guides, because the calls that read them stay, and keeps those names for the next summary, including when a Claude session reopens the original before the model answers in the copy.
+A new conversation opened in the same app run receives the last summary's names and every runbook guide read since once, until a replacement conversation reads the reminder; when it carries guides read without a summary or after the last summary, it says they were read earlier instead of before the summary.
+Names are appended after `inSeatCommands` and carry only values the guide read accepts; clearing the conversation or restarting the app forgets them, and the fixed context does not grow.

@@ -2,6 +2,7 @@ import { SdkHttpError, UnauthorizedError } from "@modelcontextprotocol/client";
 import * as m from "@shared/i18n/messages.generated";
 import { INTEGRATION_KIND_NAMES } from "@shared/integrations";
 import type { KeyUnavailable } from "../../../secrets/requests";
+import { PlaceError } from "../../binding";
 import { McpAddressError } from "./guardedFetch";
 import { clip, clipStart } from "./mcpActions";
 import { McpRunsError } from "./runs";
@@ -11,7 +12,7 @@ import { McpSignInError } from "./signIn";
 const STDERR_LINES = 4;
 
 /** A server could not be reached or started; the message says why in the person's words. */
-export class McpConnectError extends Error {}
+export class McpConnectError extends PlaceError {}
 
 /** A server's sign-in ended: the person signs in again in Settings. */
 export class McpSignedOutError extends McpConnectError {}

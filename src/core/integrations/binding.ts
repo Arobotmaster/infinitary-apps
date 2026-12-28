@@ -10,9 +10,11 @@ import type {
   IntegrationView,
 } from "@shared/integrations";
 import type { McpServerFacts } from "@shared/mcpPolicy";
+import { appWords } from "@shared/outsideData";
 import type { PanelIntegrationUse } from "@shared/personal/contracts";
 import type { IntegrationScope } from "@shared/writeAsk";
 import type { z } from "zod";
+import type { GivenKey, KeyPlace, KeyPlaceRefused, KeyPlaceTarget } from "../secrets/keyPlaces";
 import type { HostReading } from "./answerWatch";
 
 /**
@@ -295,6 +297,8 @@ export function mediaWords(media: IntegrationMedia, why = "not shown"): string {
 export type IntegrationAnswer = {
   text: string;
   refused?: "refused" | "invalid";
+  /** A refusal's words from the place itself, which end `text` after the app's own (`PlaceError`). */
+  said?: string;
   /** A task's call kept for the captain's approval card: the id of the ask that waits there. */
   asking?: string;
   /**
@@ -360,12 +364,35 @@ export type IntegrationConfirm = {
 export type IntegrationConfirmed = { state: string; choice: string };
 
 /**
+ * A failure that quotes the place: `said` is the place's own words, which
+ * end the message after the app's. A place's error can repeat what it holds,
+ * a subject or a name, so where its answers are kept only for a while the
+ * service marks this part as it marks an answer, and the app's part stays
+ * outside the marks as words the agent acts on.
+ */
+export class PlaceError extends Error {
+  constructor(
+    message: string,
+    readonly said?: string,
+  ) {
+    super(message);
+  }
+
+  /** The app's part of the message, for a record that keeps no words from outside. */
+  get own(): string {
+    return this.said && this.message.endsWith(this.said)
+      ? appWords(this.message.slice(0, -this.said.length))
+      : this.message;
+  }
+}
+
+/**
  * What a binding's `call` throws when it failed after the request left for
  * the place - a timeout, a dropped connection, a server error - so whether
  * the place acted on it is not known. A kept ask that meets one is never
  * run again, and its crewmate reads the place before going on.
  */
-export class IntegrationOutcomeUnknown extends Error {}
+export class IntegrationOutcomeUnknown extends PlaceError {}
 
 /**
  * A sign-in page opened in the person's browser: its address, the host the
@@ -407,6 +434,26 @@ export type { IntegrationSignInTarget };
 export type IntegrationKeyGiven = {
   variable: string;
   keep: (label: string) => Promise<string | undefined>;
+};
+
+/**
+ * A binding's own key field (docs/secrets.md, "The other places a key goes"):
+ * `KeyHandOver` finds the saved connection a give names, holds a new one's id
+ * while it is added, and registers the field with Secrets.
+ */
+export type IntegrationKeyField = Pick<KeyPlace, "id" | "takes" | "settings" | "replaced"> & {
+  /** What a give would set: the connection `id` names, or a new one. */
+  target: (
+    id: string | undefined,
+    settings: Record<string, string>,
+  ) => Promise<IntegrationKeyTarget | KeyPlaceRefused>;
+  /** The id of each connection, or set-up not yet signed in, holding any of these copies. */
+  holding: (refs: readonly string[]) => string[];
+};
+
+export type IntegrationKeyTarget = Omit<KeyPlaceTarget, "give"> & {
+  /** `claim` holds a new connection's id, as `add`'s does. */
+  give: (key: GivenKey, claim: (id: string) => boolean) => Promise<void>;
 };
 
 export type IntegrationKeyPlace =
@@ -561,6 +608,8 @@ export type IntegrationBinding = {
     key: IntegrationKeyGiven,
     commit: (save: () => void) => void,
   ) => Promise<void>;
+  /** A key field of the binding's own that a kept secret can be given to. */
+  keyField?: IntegrationKeyField;
   /** Forget the connection's sign-in, and tell the place to forget it where it can. */
   remove: (id: string) => void | Promise<void>;
   /** Refresh action facts before the service checks a grant (MCP can change tools). */
@@ -594,6 +643,17 @@ export type IntegrationBinding = {
     input: unknown,
     taskId: string,
   ) => Promise<string | undefined>;
+  /**
+   * What a call's card says its yes covers, where the place must be asked for
+   * the name, in place of its scope's own words: the same scope, read before
+   * the ask is kept. A refusal answers the call, and no card is raised.
+   * Answering nothing, or absent, the scope's words stand.
+   */
+  scopeWords?: (
+    id: string,
+    action: string,
+    input: unknown,
+  ) => Promise<{ words: string } | { refused: IntegrationAnswer } | undefined>;
   /** Look for one event since the cursor (null: start from now). */
   look?: (
     id: string,

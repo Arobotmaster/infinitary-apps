@@ -194,6 +194,43 @@ for (const [holding, reach] of Object.entries(HANDS))
           await close();
         });
 
+/**
+ * The same rule where the browser's own click for the press lands on the page: the first note narrows the card, and
+ * the window's height puts a ballot button of the notes column under the finger that is still down on the card.
+ */
+test("a finger's press on the card votes once when a ballot button comes to stand under it", async ({
+  browser,
+  browserName,
+  viewport,
+}) => {
+  test.skip(browserName !== "chromium", "no touch input to send");
+  test.skip(viewport?.width === 390, "a phone draws the notes under the card, never beside it");
+  const { first, second, close } = await two(browser, "regular", true);
+  const mark = await option(second.frame, "pace", "weekly");
+  await mark.scrollIntoViewIfNeeded();
+  const box = await mark.boundingBox();
+  if (!box) throw new Error("nothing to press");
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  // The notes column ends 16 px above the window's end, and its first ballot button stands 174 px above its own.
+  await second.page.setViewportSize({ width: 1280, height: Math.round(y) + 190 });
+  const hand = await HANDS.finger(second.page);
+  await hand.down(x, y);
+  await ARRIVALS["the first note"].send(first.page);
+  await ARRIVALS["the first note"].drawn(second);
+  const ballot = await second.page.getByRole("button", { name: "Approve and build" }).boundingBox();
+  if (!ballot) throw new Error("no ballot button");
+  expect(x).toBeGreaterThan(ballot.x);
+  expect(y).toBeGreaterThan(ballot.y);
+  expect(y).toBeLessThan(ballot.y + ballot.height);
+  await hand.up();
+  await expect(picks(second.frame, "pace")).toHaveCount(1);
+  // The browser may send the tap's click up to half a second after the finger lifts, and a vote it cast would follow.
+  await second.page.waitForTimeout(600);
+  await expect(second.page.locator('.choice[aria-pressed="true"]')).toHaveCount(0);
+  expect(second.sent).toEqual(["vote"]);
+  await close();
+});
+
 /** Sliding off an option before letting go is how a person changes their mind; the page moving meanwhile keeps that. */
 test("a press slid off its option votes for nothing", async ({ browser, browserName }) => {
   test.skip(

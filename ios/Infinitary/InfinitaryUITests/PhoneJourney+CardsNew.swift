@@ -6,8 +6,8 @@ import XCTest
 /// falls to none; with the computer refusing every sighting (`refuse-seen`), three presses show each of the other three
 /// once, and then "N new" goes away rather than going round; once the computer takes sightings again and the phone is
 /// back in its reach, the phone sends the refused sightings again and the computer holds all four cards seen; with a first
-/// card whose body draws slowly, pressed past before it draws, "N new" shows the other three, comes back to it once and
-/// goes away.
+/// card whose body waits for a typeface the home holds until a press has left it, "N new" shows the other three, comes
+/// back to it once and goes away.
 extension PhoneJourney {
     func testNewCardsWalk() async throws {
         app.launchEnvironment["INFINITARY_TEST_CARD_ROW_PROBE"] = "1"
@@ -44,8 +44,12 @@ extension PhoneJourney {
 
         // The captain's pick on the review: a card passed before its body drew was never read, so once N new has shown
         // every new card it comes back to that one, then goes away.
+        _ = try await home("hold-card-action", body: #"{"channel":"inf:cards:typeface"}"#)
         let passed = try await newCards(round: 3, slowFirst: true)
-        try await pressNew(passed, counts: ["3 new", "2 new", "1 new"], fresh: fresh)
+        try await pressNew(Array(passed.prefix(2)), counts: ["3 new"], fresh: fresh)
+        // The passed card now stands beside the shown one, and the next press waits for the bodies there to draw.
+        _ = try await home("release-card-action")
+        try await pressNew(Array(passed.dropFirst()), counts: ["2 new", "1 new"], fresh: fresh)
         let early = try await seenTitles()
         XCTAssertFalse(early.contains(passed[0]), "The slow first card drew before the press left it")
         try await pressNew([passed[3], passed[0]], counts: [nil], fresh: fresh)

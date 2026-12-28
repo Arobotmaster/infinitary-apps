@@ -13,10 +13,12 @@ import {
   type LiveVoiceWait,
   liveVoiceSourceName,
 } from "@shared/liveVoice";
+import type { LiveVoiceSample } from "@shared/liveVoiceSample";
 import type { LiveVoiceStyleSet } from "@shared/liveVoiceStyle";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useState } from "react";
 import { GroupedPills } from "../design";
 import { FIRSTMATE_SELECT_STYLE } from "./GeneralTab";
+import { HearVoice, type HearVoiceLine } from "./HearVoice";
 import { InfoMark } from "./InfoMark";
 
 const NOTE_STYLE: CSSProperties = { fontSize: "var(--text-xs)", color: "var(--fg-3)" };
@@ -109,19 +111,25 @@ function firstStandard(
  * sounds"): the picked model's own voices, and the pace and wait every model
  * shares, each written as soon as it is chosen. A line says where the picked
  * model takes a setting only approximately or not at all, and which settings
- * its provider refused. The info mark says when an open call takes a change.
+ * its provider refused. Hear it plays the chosen voice at the chosen pace,
+ * where the first mate's computer answers it. The info mark says when an open
+ * call takes a change and what hearing a voice uses.
  */
 export function LiveVoiceStyle({
   style,
   modelName,
   disabled,
   onSet,
+  onHear,
 }: {
   style: LiveVoiceStyleView & { pick: NonNullable<LiveVoiceStyleView["pick"]> };
   modelName: string;
   disabled: boolean;
   onSet: (sent: LiveVoiceStyleSet) => Promise<LiveVoiceView>;
+  /** Hear it: the sample, or null when the person closed the approval screen. */
+  onHear: () => Promise<LiveVoiceSample | null>;
 }) {
+  const [heard, setHeard] = useState<HearVoiceLine>(null);
   const { pick } = style;
   const provider = liveVoiceSourceName(pick.source);
   const chosen = pick.speaker ?? STANDARD;
@@ -194,37 +202,69 @@ export function LiveVoiceStyle({
         }}
       >
         <span id="live-voice-style-heading">{m.settingsLiveVoiceStyleHeading()}</span>
-        <InfoMark words={m.settingsLiveVoiceStyleNote()} />
+        <InfoMark
+          words={[
+            m.settingsLiveVoiceStyleNote(),
+            ...(pick.sample ? [m.settingsLiveVoiceHearNote()] : []),
+          ].join(" ")}
+        />
       </legend>
       {pick.speakers.length > 0 &&
         row(
           m.settingsLiveVoiceStyleVoice(),
-          <select
-            aria-labelledby="live-voice-style-speaker"
-            data-live-voice-speaker=""
-            value={chosen}
-            onChange={(event) =>
-              void onSet({
-                speaker: {
-                  source: pick.source,
-                  model: pick.model,
-                  speaker: event.target.value || null,
-                },
-              }).catch(() => {})
-            }
-            style={{ ...FIRSTMATE_SELECT_STYLE, fontFamily: "var(--font-ui)" }}
-          >
-            {pick.standard === null && (
-              <option value={STANDARD}>{m.settingsLiveVoiceSpeakerDefault({ provider })}</option>
+          <>
+            <select
+              aria-labelledby="live-voice-style-speaker"
+              data-live-voice-speaker=""
+              value={chosen}
+              onChange={(event) =>
+                void onSet({
+                  speaker: {
+                    source: pick.source,
+                    model: pick.model,
+                    speaker: event.target.value || null,
+                  },
+                }).catch(() => {})
+              }
+              style={{ ...FIRSTMATE_SELECT_STYLE, fontFamily: "var(--font-ui)" }}
+            >
+              {pick.standard === null && (
+                <option value={STANDARD}>{m.settingsLiveVoiceSpeakerDefault({ provider })}</option>
+              )}
+              {firstStandard(pick.speakers, pick.standard).map((speaker) => (
+                <option
+                  key={speaker.id}
+                  value={speaker.id === pick.standard ? STANDARD : speaker.id}
+                >
+                  {speakerLabel(speaker, speaker.id === pick.standard)}
+                </option>
+              ))}
+            </select>
+            {pick.sample && (
+              <HearVoice
+                key={`${chosen}/${style.pace}`}
+                modelName={modelName}
+                provider={provider}
+                onHear={onHear}
+                onLine={setHeard}
+              />
             )}
-            {firstStandard(pick.speakers, pick.standard).map((speaker) => (
-              <option key={speaker.id} value={speaker.id === pick.standard ? STANDARD : speaker.id}>
-                {speakerLabel(speaker, speaker.id === pick.standard)}
-              </option>
-            ))}
-          </select>,
+          </>,
           "speaker",
         )}
+      {pick.sample && (
+        <span
+          role="status"
+          data-live-voice-heard=""
+          style={{
+            ...NOTE_STYLE,
+            ...(heard ? {} : { display: "contents" }),
+            ...(heard?.warn ? { color: "var(--warn)" } : {}),
+          }}
+        >
+          {heard?.text}
+        </span>
+      )}
       {row(
         m.settingsLiveVoiceStylePace(),
         <GroupedPills

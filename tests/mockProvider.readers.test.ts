@@ -9,6 +9,8 @@
 import { frameServedInput } from "@shared/servedFrame";
 import { encode } from "@toon-format/toon";
 import { describe, expect, it } from "vitest";
+import { shapeAppToolAnswer } from "../src/core/axi/appToolAnswers";
+import { renderAppToolReply } from "../src/core/axi/appToolCommands";
 import { SEAT_COMMAND_TOOL_NAME, seatCommandsNote } from "../src/core/axi/seatCommands";
 import { BROWSER_COMMAND } from "../src/core/browser/commandWords";
 import {
@@ -23,6 +25,7 @@ import { type CrewDelegate, createCrewTools } from "../src/core/pi/crewTools";
 import { createTasksQueryTool } from "../src/core/pi/taskTools";
 import { CLAUDE_SEAT_TOOL_PREFIX } from "../src/core/storage/sessionReader";
 import type { TaskQueryRow } from "../src/core/tasks/taskQuery";
+import { SHARE_COMMAND } from "../src/shared/listingShare";
 import {
   browser,
   browserShellMessages,
@@ -51,6 +54,7 @@ import {
   spawnedTaskOf,
   toolCallCount,
 } from "./e2e/providerRequest";
+import { asScripted, scriptedCallId, slowCommandLine } from "./e2e/scriptedView";
 import { firstmateTools } from "./helpers/firstmateTools";
 
 /** A chat-completions tool loop's two legs, as Pi sends them. */
@@ -242,7 +246,7 @@ describe("calledTool reads a first mate's command as a call of the tool it runs"
 
 // Intent: INF-15554's brief: "Make providerToolCalls in tests/e2e/providerRequest.ts read a first
 // mate's command lines as the calls they run, as firstmateToolNames and calledTool do", since a
-// release build now serves a Claude first mate commands (docs/axi-commands.md, "The switch").
+// release build now serves a Claude first mate commands (docs/axi-commands.md, "Served as commands").
 describe("providerToolCalls reads a first mate's command as the call it runs", () => {
   const ask = { role: "user", content: "file the gauge repair" };
   const line = (command: string, id: string) => [
@@ -326,19 +330,70 @@ describe("providerToolCalls reads a first mate's command as the call it runs", (
     }
   });
 
-  it("keeps a line that names no first mate command, and a typed call, as they were made", () => {
-    const report = "infinitary-task-axi report --text 'Counted the bolts.'";
+  it("keeps a line that names no app command, and a typed call, as they were made", () => {
+    const pages = "infinitary-browser-axi pages";
     const body = JSON.stringify({
       messages: [
         ask,
-        ...line(report, "call_1"),
+        ...line(pages, "call_1"),
         chatCall("emit_card", { title: "Typed" }, "call_2"),
         chatResult("ok", "call_2"),
       ],
     });
     expect(providerToolCalls(body)).toEqual([
-      { name: SEAT_COMMAND_TOOL_NAME, args: { command: report } },
+      { name: SEAT_COMMAND_TOOL_NAME, args: { command: pages } },
       { name: "emit_card", args: { title: "Typed" } },
+    ]);
+  });
+});
+
+// Intent: INF-15557's goal: every seat reaches the app's tools only as commands, and the scenarios
+// that script typed calls stay as they are. One that waits for its own `report` or counts a
+// crewmate's shell calls has to read the shell line the stand-in sent as that call.
+describe("a crewmate's shell line reads as the app calls it runs", () => {
+  const ask = { role: "user", content: "count the bolts" };
+  const body = (name: string, ...commands: string[]) =>
+    JSON.stringify({
+      messages: [
+        ask,
+        ...commands.flatMap((command, at) => [
+          chatCall(name, { command }, `call_${at}`),
+          chatResult("ok", `call_${at}`),
+        ]),
+      ],
+    });
+  const REPORT = `infinitary-task-axi report --input '{"text":"Counted: it'\\''s 40.","summary":"40 bolts"}'`;
+
+  it("on both clients' shells, with its arguments, and as no call of the shell itself", () => {
+    for (const shell of ["bash", "Bash"]) {
+      const sent = body(shell, REPORT);
+      expect(providerToolCalls(sent)).toEqual([
+        { name: "report", args: { text: "Counted: it's 40.", summary: "40 bolts" } },
+      ]);
+      expect(toolCallCount(sent, "report")).toBe(1);
+      expect(toolCallCount(sent, shell)).toBe(0);
+    }
+  });
+
+  it("beside the shell call where the line also runs another program", () => {
+    const line = "git status && infinitary-task-axi progress --text 'Read the tree.'";
+    const sent = body("bash", line, "git log");
+    expect(providerToolCalls(sent)).toEqual([
+      { name: "bash", args: { command: line } },
+      { name: "note_progress", args: { text: "Read the tree." } },
+      { name: "bash", args: { command: "git log" } },
+    ]);
+    expect(toolCallCount(sent, "bash")).toBe(2);
+    expect(toolCallCount(sent, "note_progress")).toBe(1);
+  });
+
+  it("keeps a JSON flag's text where it names a file, which a shell's command reads", () => {
+    const sent = body(
+      "bash",
+      "infinitary-card-axi emit --title 'Bolts' --actions-json @actions.json",
+    );
+    expect(providerToolCalls(sent)).toEqual([
+      { name: "emit_card", args: { title: "Bolts", actions: "@actions.json" } },
     ]);
   });
 });
@@ -832,5 +887,324 @@ describe("newestOpenAsk names the message the served turn carries", () => {
     expect(
       newestOpenAsk(served(complete([inTurn, earlier]), changes({ removed: ["5ca3c26b"] }))),
     ).toBeUndefined();
+  });
+});
+
+// Intent: INF-15557's ask, "Give the scripted stand-in model one translation that writes each
+// scripted typed call as the command line the session is served": the scripts keep reading a
+// call and its answer as its tool gives them, whatever shape the command prints.
+describe("asScripted reads a command a script's call was written as back as that call", () => {
+  const RUNS = {
+    status: 200,
+    ok: true,
+    body: { workflow_runs: [{ id: 7, status: "completed", conclusion: "failure" }] },
+  };
+  const read = {
+    path: "/repos/acme/site/actions/runs",
+    fields: ["workflow_runs.id", "workflow_runs.status"],
+  };
+  /** What `infinitary-forge-axi read` prints of the read's answer in a Pi crewmate's shell. */
+  const printed = () => {
+    const shaped = shapeAppToolAnswer(
+      "infinitary-forge-axi",
+      "read",
+      "github_read",
+      read,
+      JSON.stringify(RUNS),
+    );
+    return `exit 0\n${encode({ ...shaped.data, help: ["Read one run by its id"] })}\n`;
+  };
+
+  it("names the call's tool and gives the answer its tool gave, with no exit code or help", () => {
+    const body = JSON.stringify({
+      messages: [
+        { role: "user", content: "find the failed run" },
+        chatCall("bash", {
+          command: `infinitary-forge-axi read --input '${JSON.stringify(read)}'`,
+        }),
+        chatResult(printed()),
+      ],
+    });
+    expect(printed()).not.toContain('"workflow_runs"');
+    const scripted = asScripted(body);
+    expect(providerToolCalls(scripted)).toEqual([{ name: "github_read", args: read }]);
+    const { messages } = JSON.parse(scripted) as { messages: { content: string }[] };
+    expect(JSON.parse(messages[2]!.content)).toEqual(RUNS);
+  });
+
+  it("leaves a line a script wrote with flags, and its answer, as they were", () => {
+    const body = JSON.stringify({
+      messages: [
+        { role: "user", content: "find the failed run" },
+        chatCall("bash", { command: "infinitary-forge-axi read --path /repos/acme/site" }),
+        chatResult(printed()),
+      ],
+    });
+    expect(asScripted(body)).toBe(body);
+  });
+
+  it("leaves a first mate's prose that holds a colon as its tool said it", () => {
+    const shown = "Card shown: Directions kept (card-fm-1-f89e0c)";
+    const command = `infinitary-card-axi emit --input '{"title":"Directions kept"}'`;
+    const scripted = asScripted(
+      JSON.stringify({
+        messages: [chatCall(SEAT_COMMAND_TOOL_NAME, { command }), chatResult(shown)],
+      }),
+    );
+    expect(providerToolCalls(scripted)).toEqual([
+      { name: "emit_card", args: { title: "Directions kept" } },
+    ]);
+    expect(providerMessages(scripted).at(-1)?.text).toBe(shown);
+  });
+});
+
+// Intent: the same ask. A command that outlasts the shell's limit keeps its answer for that
+// command's next run (docs/axi-commands.md), so a script that took "still answering" for the
+// answer went on without the facts its next call needs.
+describe("a slow app command's answer reaches the script that made the call", () => {
+  const CHANGE = "infinitary-change-axi";
+  const line = (verb: string, input: unknown) =>
+    `${CHANGE} ${verb} --input '${JSON.stringify(input)}'`;
+  const CHECK = line("check", { pull: 151 });
+  const PREPARE = line("prepare", { story: { why: ["The meter should read on time."] } });
+  const reply = (verb: string, given: Parameters<typeof renderAppToolReply>[2]) =>
+    `exit 0\n${renderAppToolReply(CHANGE, verb, given, [])}`;
+  const RUNNING = reply("check", { kind: "running", command: "check" });
+  const BUSY =
+    'exit 1\nerror: "Your earlier check is still running, so this command was not run"\ncode: BUSY\n';
+  const kept = (verb: string, text: string) =>
+    reply(verb, { kind: "earlier", command: "check", answer: { text } });
+  /** The same answer to the command run alone, which opens with its own header (`answerTaskAxiLine`, `src/core/axi/cli.ts`). */
+  const keptAlone = (text: string) =>
+    kept(CHANGE, text).replace(
+      "exit 0\n",
+      `exit 0\nbin: /Applications/Infinitary.app/Contents/Resources/axi-bin/${CHANGE}\ndescription: "Prepare change stories, open pull or merge requests, check CI status, and show merge cards."\n`,
+    );
+  const PREPARED = "Prepared presentation 1.";
+  const answer = (verb: string, text: string) => reply(verb, { kind: "answer", answer: { text } });
+
+  type Leg = { command: string; printed: string }[];
+  /** The conversation after each leg's calls and results, as each client sends it. */
+  const dialects = {
+    chat: (legs: Leg[]) => ({
+      messages: legs.flatMap((leg, at) => [
+        {
+          role: "assistant",
+          content: null,
+          tool_calls: leg.map(({ command }, n) => ({
+            id: `call_${at}_${n}`,
+            type: "function",
+            function: { name: "bash", arguments: JSON.stringify({ command }) },
+          })),
+        },
+        ...leg.map(({ printed }, n) => chatResult(printed, `call_${at}_${n}`)),
+      ]),
+    }),
+    messages: (legs: Leg[]) => ({
+      messages: legs.flatMap((leg, at) => [
+        {
+          role: "assistant",
+          content: leg.map(({ command }, n) => ({
+            type: "tool_use",
+            id: `toolu_${at}_${n}`,
+            name: "Bash",
+            input: { command },
+          })),
+        },
+        {
+          role: "user",
+          content: leg.map(({ printed }, n) => ({
+            type: "tool_result",
+            tool_use_id: `toolu_${at}_${n}`,
+            content: printed,
+          })),
+        },
+      ]),
+    }),
+    responses: (legs: Leg[]) => ({
+      input: legs.flatMap((leg, at) => [
+        ...leg.map(({ command }, n) => ({
+          type: "function_call",
+          call_id: `call_${at}_${n}`,
+          name: "bash",
+          arguments: JSON.stringify({ command }),
+        })),
+        ...leg.map(({ printed }, n) => ({
+          type: "function_call_output",
+          call_id: `call_${at}_${n}`,
+          output: printed,
+        })),
+      ]),
+    }),
+  };
+
+  describe.each(Object.entries(dialects))("on the %s wire", (_, request) => {
+    const read = (legs: Leg[]) => {
+      const body = JSON.stringify(request(legs));
+      const scripted = asScripted(body);
+      return {
+        next: slowCommandLine(body),
+        calls: providerToolCalls(scripted).map((call) => call.name),
+        answers: providerMessages(scripted).flatMap((message) =>
+          message.role === "tool" ? [message.text] : [],
+        ),
+      };
+    };
+
+    it("runs the command alone until its answer comes, then gives the call that answer", () => {
+      const slow: Leg[] = [[{ command: CHECK, printed: RUNNING }]];
+      expect(read(slow).next).toBe(CHANGE);
+      slow.push([{ command: CHANGE, printed: BUSY }]);
+      expect(read(slow).next).toBe(CHANGE);
+      slow.push([{ command: CHANGE, printed: keptAlone("No checks yet.") }]);
+      expect(read(slow)).toEqual({
+        next: undefined,
+        calls: ["check_change"],
+        answers: ["No checks yet."],
+      });
+    });
+
+    // Intent: the same ask. After a report of its own, a journey's own slow integrations line
+    // lost the answer the stand-in had read for it, and the crewmate reported a bare listing.
+    it("gives a line the script wrote itself its slow answer too", () => {
+      const own = `${CHANGE} check --pull 151`;
+      const slow: Leg[] = [
+        [{ command: own, printed: RUNNING }],
+        [{ command: CHANGE, printed: keptAlone("No checks yet.") }],
+      ];
+      const brought = "result: No checks yet.\n";
+      expect(read(slow)).toEqual({ next: undefined, calls: ["check_change"], answers: [brought] });
+      const after = [[{ command: PREPARE, printed: answer("prepare", PREPARED) }], ...slow];
+      expect(read(after)).toEqual({
+        next: undefined,
+        calls: ["prepare_change", "check_change"],
+        answers: [PREPARED, brought],
+      });
+    });
+
+    // Intent: the same ask. A share's script reads its slow draft with `status`; run again, that
+    // line answered "not sent" in the draft's place, and the journey's card said it was blocked.
+    it("leaves a share's script the kept draft its own status line read", () => {
+      const running = "exit 0\nrunning: draft\n";
+      const brought =
+        'exit 0\nearlier: "Your earlier draft finished, so this command was not run; run it again if you still need it"\nask: waccf3f7763ef6\n';
+      expect(
+        read([
+          [
+            {
+              command: `cp -R ./clock ./tokyo && ${SHARE_COMMAND} draft --folder ./tokyo`,
+              printed: running,
+            },
+          ],
+          [{ command: `${SHARE_COMMAND} status`, printed: brought }],
+        ]),
+      ).toMatchObject({ next: undefined, answers: [running, brought] });
+    });
+
+    // Intent: the same ask. Under load Pi's shell moved the read to the background, and the
+    // panel build's journey went on without its answer, so its place never ran.
+    it("reads again after the shell moved the read to the background", () => {
+      const slow: Leg[] = [
+        [{ command: CHECK, printed: RUNNING }],
+        [{ command: CHANGE, printed: backgroundJobReceipt("3fc941ff", undefined, true) }],
+      ];
+      expect(read(slow).next).toBe(CHANGE);
+      slow.push([{ command: CHANGE, printed: keptAlone("No checks yet.") }]);
+      expect(read(slow)).toEqual({
+        next: undefined,
+        calls: ["check_change"],
+        answers: ["No checks yet."],
+      });
+    });
+
+    it("runs a refused call again after the shell moved the one before it to the background", () => {
+      const receipt = backgroundJobReceipt("3fc941ff", undefined, true);
+      const slow: Leg[] = [
+        [{ command: CHECK, printed: receipt }],
+        [{ command: PREPARE, printed: BUSY }],
+      ];
+      expect(read(slow).next).toBe(CHANGE);
+      slow.push([{ command: CHANGE, printed: keptAlone("No checks yet.") }]);
+      expect(read(slow).next).toBe(PREPARE);
+      slow.push([{ command: PREPARE, printed: answer("prepare", PREPARED) }]);
+      expect(read(slow)).toEqual({
+        next: undefined,
+        calls: ["check_change", "prepare_change"],
+        answers: [receipt, PREPARED],
+      });
+    });
+
+    it.each([
+      ["was told the first still runs", BUSY, true],
+      ["was handed the first one's answer", kept("prepare", "No checks yet."), false],
+    ])("runs again a call that %s, and gives each call its own answer", (_case, second, busy) => {
+      const slow: Leg[] = [
+        [
+          { command: CHECK, printed: RUNNING },
+          { command: PREPARE, printed: second },
+        ],
+      ];
+      if (busy) {
+        expect(read(slow).next).toBe(CHANGE);
+        slow.push([{ command: CHANGE, printed: keptAlone("No checks yet.") }]);
+      }
+      expect(read(slow).next).toBe(PREPARE);
+      slow.push([{ command: PREPARE, printed: answer("prepare", PREPARED) }]);
+      expect(read(slow)).toEqual({
+        next: undefined,
+        calls: ["check_change", "prepare_change"],
+        answers: ["No checks yet.", PREPARED],
+      });
+    });
+
+    it("reads calls sent one by one as the one batch, with a steer between them after it", () => {
+      const body = request([
+        [{ command: CHECK, printed: answer("check", "No checks yet.") }],
+        [{ command: PREPARE, printed: answer("prepare", PREPARED) }],
+      ]) as { messages?: unknown[]; input?: unknown[] };
+      // The stand-in's ids: the second call goes on from the first request's answer.
+      const renumbered = JSON.parse(JSON.stringify(body).replaceAll("_1_0", "_0_1"));
+      const items = renumbered.messages ?? renumbered.input;
+      items.splice(2, 0, { role: "user", content: "Also name the base." });
+      const read = providerMessages(asScripted(JSON.stringify(renumbered)));
+      expect(read.filter((message) => message.role !== "assistant")).toEqual([
+        { role: "tool", text: "No checks yet." },
+        { role: "tool", text: PREPARED },
+        { role: "user", text: "Also name the base." },
+      ]);
+    });
+
+    // Intent: the same ask. A journey that opened the app again had its new call's answer read
+    // among the calls of before, so its script saw no answer and made the call again.
+    it("keeps a reopened app's call in its own turn, though its stand-in counts from one again", () => {
+      const legs: Leg[] = [
+        [{ command: CHECK, printed: answer("check", "No checks yet.") }],
+        [{ command: PREPARE, printed: answer("prepare", PREPARED) }],
+      ];
+      const kind = JSON.stringify(request(legs)).includes("toolu_") ? "toolu" : "call";
+      const body = JSON.parse(
+        JSON.stringify(request(legs))
+          .replaceAll(`${kind}_0_0`, scriptedCallId(kind, "0a1b2c3d", 1, 0))
+          .replaceAll(`${kind}_1_0`, scriptedCallId(kind, "4e5f6071", 1, 0)),
+      ) as { messages?: unknown[]; input?: unknown[] };
+      (body.messages ?? body.input)?.splice(2, 0, { role: "user", content: "Prepare it." });
+      const read = providerMessages(asScripted(JSON.stringify(body)));
+      expect(read.filter((message) => message.role !== "assistant")).toEqual([
+        { role: "tool", text: "No checks yet." },
+        { role: "user", text: "Prepare it." },
+        { role: "tool", text: PREPARED },
+      ]);
+    });
+
+    it("gives the call its refusal, without the words about when it came", () => {
+      const refused =
+        'exit 1\nerror: "Your earlier check finished, so this infinitary-change-axi was not run; run it again if you still need it: No pull request: #151 is not open."\ncode: REFUSED\n';
+      const { next, answers } = read([
+        [{ command: CHECK, printed: RUNNING }],
+        [{ command: CHANGE, printed: refused }],
+      ]);
+      expect(next).toBeUndefined();
+      expect(answers).toEqual(["No pull request: #151 is not open."]);
+    });
   });
 });

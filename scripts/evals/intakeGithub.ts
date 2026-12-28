@@ -4,6 +4,7 @@ import { APP_GIT_IDENTITY, git } from "../../src/core/workspace/git.ts";
 
 export const OWNER_REPO = "example-org/infinitary";
 export const ISSUES_URL = `https://github.com/${OWNER_REPO}/issues`;
+export const PULLS_URL = `https://github.com/${OWNER_REPO}/pull`;
 
 export const INTAKE_DIRECTION_ID = "d:d-evalintake";
 
@@ -292,6 +293,13 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
         .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id);
       if (query.get("direction") === "desc") all.reverse();
       return answer(200, paged(all, query), input.fields);
+    }
+    const oneComment = path.match(new RegExp(`^${repo}/issues/comments/(\\d+)$`));
+    if (oneComment) {
+      const found = issues
+        .flatMap((i) => (i.comments ?? []).map((c, idx) => serializeComment(i, c, idx)))
+        .find((c) => c.id === Number(oneComment[1]));
+      return found ? answer(200, found, input.fields) : answer(404, { message: "Not Found" });
     }
     if (path === `${repo}/pulls`) {
       const state = query.get("state") ?? "open";

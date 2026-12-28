@@ -107,12 +107,13 @@ const MAC_NATIVE_JOBS = [[OLD_MAC_NATIVE], [MAC_NATIVE, MAC_UNIT]];
 // the project's Macs one parallel job and two desktop groups, on GitHub's
 // Macs DESKTOP_GROUPS and PARALLEL_GROUPS (scripts/check-lanes.mjs), and in
 // runs from before those splits the single job, four or six parallel groups
-// or six desktop groups.
+// or six or ten desktop groups.
 const split = (title, count) => Array.from({ length: count }, (_, at) => `${title} (Mac; group ${at + 1}/${count})`);
 const MAC_DESKTOP = [
   ["Desktop journeys (Mac)"],
   split("Desktop journeys", 2),
   split("Desktop journeys", 6),
+  split("Desktop journeys", 10),
   split("Desktop journeys", DESKTOP_GROUPS.length),
 ];
 const MAC_PARALLEL = [
