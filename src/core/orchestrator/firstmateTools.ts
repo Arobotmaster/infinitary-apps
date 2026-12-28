@@ -1072,14 +1072,8 @@ export function buildFirstmateTools(
       ...(host.options.installedKeys ? { installedKeys: host.options.installedKeys } : {}),
       ...(runbooks
         ? {
-            runbooks: {
-              crewPart: (name) => runbooks.crewPart(name),
-              firstmateGuide: (name) => {
-                const guide = runbooks.firstmateGuide(name);
-                host.noteRunbookGuideRead(guide.runbook, name);
-                return guide;
-              },
-            },
+            runbooks,
+            onRunbookGuideRead: (id, name) => host.noteRunbookGuideRead(id, name),
           }
         : {}),
       dispatch: (channel, args, actor) => {

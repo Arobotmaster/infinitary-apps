@@ -40,6 +40,7 @@ export class ContextRecovery {
 
   /** A fold still unsaid says more: it lost what a cut keeps. */
   cut(): void {
+    this.runbooks.deferPendingToFold();
     if (this.pending?.words !== FOLD_RECOVERY) this.pending = { words: CUT_RECOVERY };
   }
 

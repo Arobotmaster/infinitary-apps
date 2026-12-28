@@ -59,6 +59,8 @@ export type ReadHost = {
   installedKeys?: () => KeymapSnapshot | null;
   /** The runbooks, which `runbooks.crew` and a runbook's `firstmate.guide` read; absent with none connected. */
   runbooks?: Pick<Runbooks, "crewPart" | "firstmateGuide">;
+  /** Called only after `firstmate.guide` reads and formats an enabled runbook guide without throwing. */
+  onRunbookGuideRead?: (id: string, name: string) => void;
 };
 
 /**
@@ -116,7 +118,7 @@ const deviceArgs = z.strictObject({ id: z.string().min(1).max(64) });
 const ownStyleArgs = z.strictObject({ name: z.string().min(1).max(40) });
 // A project's runbook id adds its repository's id to its folder's name (`projectRunbookId`).
 const runbookArgs = z.strictObject({ runbook: z.string().min(1).max(160) });
-const guideArgs = z.strictObject({ name: z.string().min(1).max(160) });
+export const guideArgs = z.strictObject({ name: z.string().min(1).max(160) });
 const ruleArgs = z.strictObject({ id: z.string().min(1).max(200) });
 const historyArgs = z.strictObject({
   id: z.string().min(1),
@@ -309,7 +311,13 @@ export const APP_READS = {
         );
       try {
         const guide = host.runbooks.firstmateGuide(name);
-        return { guide: guide.runbook, runbook: guide.name, text: inSeatCommands(guide.text) };
+        const value = {
+          guide: guide.runbook,
+          runbook: guide.name,
+          text: inSeatCommands(guide.text),
+        };
+        host.onRunbookGuideRead?.(guide.runbook, name);
+        return value;
       } catch (error) {
         throw new Error(
           `${error instanceof Error ? error.message : String(error)} Your own guides: ${Object.keys(FIRSTMATE_GUIDES).join(", ")}.`,

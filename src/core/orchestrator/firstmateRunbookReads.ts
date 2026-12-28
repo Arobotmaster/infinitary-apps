@@ -1,3 +1,4 @@
+import { guideArgs } from "../pi/appReads";
 import { FIRSTMATE_GUIDES } from "../prompts/firstmateGuides";
 
 type PendingGuideRecovery = {
@@ -14,12 +15,12 @@ export class FirstmateRunbookReads {
   private pending: PendingGuideRecovery | undefined;
 
   read(id: string, name: string): void {
-    // Runbook ids that can match built-in keys are already lowercase. A built-in
-    // guide wins over such an id, so keep the lookup that reached this runbook.
-    this.sinceSummary.set(
-      id,
-      Object.hasOwn(FIRSTMATE_GUIDES, id) ? JSON.stringify(name.trim()) : id,
-    );
+    // A built-in guide wins over a matching id, and guideArgs rejects ids past its limit,
+    // so fall back to the lookup word that reached this runbook when id cannot reopen it.
+    const fallback =
+      Object.hasOwn(FIRSTMATE_GUIDES, id.trim().toLowerCase()) ||
+      !guideArgs.safeParse({ name: id }).success;
+    this.sinceSummary.set(id, fallback ? JSON.stringify(name.trim()) : id);
   }
 
   folded(): void {
@@ -33,6 +34,16 @@ export class FirstmateRunbookReads {
     this.lastSummaryOnly = true;
     this.pending =
       next.size > 0 ? { entries: next, fromSummaryOnly: true, clearLastSummary: false } : undefined;
+  }
+
+  /** Hold any unread reminder for the next summary so a cut turn names no guides and consumes none. */
+  deferPendingToFold(): void {
+    if (!this.pending) return;
+    const merged = new Map(this.pending.entries);
+    for (const [id, label] of this.sinceSummary) merged.set(id, label);
+    this.sinceSummary.clear();
+    for (const [id, label] of merged) this.sinceSummary.set(id, label);
+    this.pending = undefined;
   }
 
   opened(): void {

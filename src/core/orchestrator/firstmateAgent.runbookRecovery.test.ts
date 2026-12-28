@@ -52,7 +52,7 @@ function writePersonalRunbooks(
       JSON.stringify({
         id,
         name,
-        description: body,
+        description: name,
         author: "Test team",
         version: "1.0.0",
         firstmate: "guide.md",
@@ -142,7 +142,7 @@ describe("runbook guide recovery (#1737)", () => {
     await agent.rebind("fourth-account");
     expect((await turn(fixture, "Later session.")).recovery).toBeUndefined();
 
-    // Purging the conversation drops any unconsumed reminder.
+    // Purging the conversation before the recovery input is read drops the unread reminder.
     const latestAppState = toolsOf(specs.slice(-1)).get("app_state");
     if (!latestAppState) throw new Error("The rebound session has no app_state tool.");
     expect(
@@ -154,11 +154,17 @@ describe("runbook guide recovery (#1737)", () => {
       ).content[0]?.text ?? "",
     ).toContain('"guide":"sequences"');
     session.emit({ type: "context_compacted" });
-    expect((await turn(fixture, "After second fold.")).recovery).toContain("sequences");
     await agent.reset();
     session.sessionId = "fm-session-after-reset";
     await agent.rebind("fifth-account");
-    expect((await turn(fixture, "Fresh start after purge.")).recovery).toBeUndefined();
+    expect((await turn(fixture, "First turn after purge.")).recovery).toBeUndefined();
+    session.emit({ type: "context_compacted" });
+    expect((await turn(fixture, "Refold without rereading.")).recovery).toBe(
+      inSeatCommands(FOLD_RECOVERY),
+    );
+    session.sessionId = "fm-session-after-purge-refold";
+    await agent.rebind("sixth-account");
+    expect((await turn(fixture, "New session after purge.")).recovery).toBeUndefined();
   });
 
   it("names the original runbook without rewriting command-like names after a summary", async () => {
@@ -191,8 +197,6 @@ describe("runbook guide recovery (#1737)", () => {
     expect(await readGuideViaCommand(fixture.specs, alias)).toContain(contents);
   });
 
-  // PR #2920 review point 2: a late turn's cut keeps the read calls, so it names no guides
-  // and preserves them for the next summary, including when Claude reopens the original.
   it("keeps guide names through a late-turn cut and when Claude reopens the original before an answer", async () => {
     let lastRequestAt: number | undefined;
     const t = setupWithFlagship({
@@ -245,8 +249,6 @@ describe("runbook guide recovery (#1737)", () => {
     );
   });
 
-  // PR #2920 review point 3: a new conversation receives both the last summary's guides
-  // and any guides read after it, or guides read without any summary (without "before the summary").
   it("hands a new conversation guides read after a summary and guides read without one", async () => {
     const folders = writePersonalRunbooks([
       ["alpha", "Alpha guide", "Alpha body."],
@@ -286,8 +288,6 @@ describe("runbook guide recovery (#1737)", () => {
     expect((await turn(fixture, "Already told.")).recovery).toBeUndefined();
   });
 
-  // PR #2920 review point 4: later summaries name only guides read since the previous summary,
-  // plus any guides from a reminder that was never read.
   it("lists only guides read since the previous summary plus unread reminders", async () => {
     const folders = writePersonalRunbooks([
       ["alpha", "Alpha guide", "Alpha body."],
@@ -325,5 +325,84 @@ describe("runbook guide recovery (#1737)", () => {
     expect((await turn(fixture, "Summary carrying unread.")).recovery).toBe(
       `${inSeatCommands(FOLD_RECOVERY)} Runbook guides read before the summary: alpha, gamma. Read any that still apply.`,
     );
+  });
+
+  it("suppresses unread summary guide names during a late-turn cut and keeps them for the next summary", async () => {
+    let lastRequestAt: number | undefined;
+    const t = setupWithFlagship({
+      claudeSeat: true,
+      accounts: [claudeLogin()],
+      availableModels: [CLAUDE_MODEL],
+      usage: { lastRequestAt: () => lastRequestAt },
+      runbooks: (settings) => new Runbooks(RESOURCES_RUNBOOKS, settings),
+    });
+    t.settings.setFirstmateModel(CLAUDE_MODEL);
+    t.setHeadroom(claudeLogin().id, 80);
+    await t.agent.converse("hello");
+    const first = t.sessions[0] as FakeSession;
+    first.cutForLateTurn = vi.fn(async () => {
+      first.sessionId = "claude-cut";
+      return true;
+    });
+    first.emitTurnEnd("Aye.");
+    first.resolveNextPrompt();
+    await tick();
+
+    expect(await readGuideViaCommand(t.specs, "sequences")).toContain('"guide":"sequences"');
+    first.emit({ type: "context_compacted" });
+    lastRequestAt = Date.now() - 60 * MINUTE;
+    await t.agent.converse("an hour on");
+    const cutContext = decodeContext(first.prompts.at(-1) as string);
+    expect(cutContext.recovery).toBe(inSeatCommands(FOLD_RECOVERY));
+    first.emit({ type: "late_cut", outcome: "answered" });
+    first.emitTurnEnd("Back.");
+    first.resolveNextPrompt();
+    await tick();
+
+    lastRequestAt = Date.now();
+    expect((await turn({ agent: t.agent, session: first }, "Next ordinary turn.")).recovery).toBe(
+      undefined,
+    );
+    first.emit({ type: "context_compacted" });
+    expect((await turn({ agent: t.agent, session: first }, "Next summary.")).recovery).toBe(
+      `${inSeatCommands(FOLD_RECOVERY)} Runbook guides read before the summary: sequences. Read any that still apply.`,
+    );
+  });
+
+  it("skips recording a guide when formatting its text fails", async () => {
+    const folders = writePersonalRunbooks([
+      ["broken-format", "Broken format guide", 'Run spawn_crewmate with args {"title": malformed}'],
+    ]);
+    const fixture = setup({
+      runbooks: (settings) => new Runbooks(RESOURCES_RUNBOOKS, settings, () => folders),
+    });
+    await turn(fixture, "Read the broken guide.");
+    const reply = await readGuideViaCommand(fixture.specs, "broken-format");
+    expect(reply).toContain("could not answer");
+
+    fixture.session.emit({ type: "context_compacted" });
+    expect((await turn(fixture, "After fold.")).recovery).toBe(inSeatCommands(FOLD_RECOVERY));
+  });
+
+  it("falls back to the quoted lookup name when a runbook id exceeds guideArgs", async () => {
+    const longId = `long-${"segment-".repeat(21)}id`;
+    expect(longId.length).toBeGreaterThan(160);
+    const shortName = "Long id checklist";
+    const body = "Verify the long-id runbook body.";
+    const folders = writePersonalRunbooks([[longId, shortName, body]]);
+    const fixture = setup({
+      runbooks: (settings) => new Runbooks(RESOURCES_RUNBOOKS, settings, () => folders),
+    });
+    await turn(fixture, "Read the long-id guide.");
+    expect(await readGuideViaCommand(fixture.specs, shortName)).toContain(body);
+
+    fixture.session.emit({ type: "context_compacted" });
+    const { recovery } = await turn(fixture, "After fold.");
+    expect(recovery).toBe(
+      `${inSeatCommands(FOLD_RECOVERY)} Runbook guides read before the summary: "Long id checklist". Read any that still apply.`,
+    );
+    const alias = typeof recovery === "string" ? recovery.match(/"([^"]+)"/)?.[1] : undefined;
+    if (!alias) throw new Error("The reminder has no name to reread.");
+    expect(await readGuideViaCommand(fixture.specs, alias)).toContain(body);
   });
 });

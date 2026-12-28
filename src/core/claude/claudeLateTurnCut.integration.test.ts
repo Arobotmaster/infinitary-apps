@@ -31,8 +31,9 @@ import {
   setupWithFlagship,
 } from "../../../tests/helpers/firstmateFlagship";
 import { SEAT_COMMAND_TOOL_NAME } from "../axi/seatCommands";
-import { CUT_RECOVERY } from "../orchestrator/contextRecovery";
+import { CUT_RECOVERY, FOLD_RECOVERY } from "../orchestrator/contextRecovery";
 import { firstmateUsage } from "../orchestrator/firstmateUsage";
+import { Runbooks } from "../runbooks/runbooks";
 import type { ModelSession, SessionEvent, SessionResume } from "../session/session";
 import { boundTool } from "../session/tools";
 import { homeUsage } from "../storage/homeUsage";
@@ -391,6 +392,144 @@ describe("a late first mate turn on the real Claude client", () => {
     expect(read(cut).split("complete, compact after a fold")).toHaveLength(2);
     expect(readFileSync(file, "utf8").startsWith(before)).toBe(true);
     expect(t.events.filter((event) => event.type === "turn_failed")).toEqual([]);
+    await t.agent.dispose();
+  });
+
+  it("keeps runbook guides when the real Claude client reopens the original after an unanswered cut", async () => {
+    const b = box();
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+    const db = freshDatabase();
+    const realUsage = firstmateUsage(
+      homeUsage(db, {
+        appLimit: () => DEFAULT_COST_LIMIT,
+        projectLimit: () => null,
+        isTask: () => false,
+        hearEvents: () => {},
+      }),
+    );
+    let lastRequestOverride: number | undefined;
+    const usage = {
+      ...realUsage,
+      lastRequestAt: () => lastRequestOverride ?? realUsage.lastRequestAt(),
+    };
+    const t = setupWithFlagship({
+      claudeSeat: { userData: b.home, sessions: b.sessions },
+      accounts: [claudeLogin()],
+      availableModels: [CLAUDE_MODEL],
+      usage,
+      runbooks: (settings) =>
+        new Runbooks(join(__dirname, "../../../resources/runbooks"), settings),
+    });
+    t.settings.setFirstmateModel(CLAUDE_MODEL);
+    t.setHeadroom(claudeLogin().id, 80);
+    for (let n = 1; n <= 120; n += 1)
+      seedTask(t.tasks, {
+        id: `task-${n}`,
+        title: `Check harbor chart ${n} against the survey the captain sent`,
+        status: "running",
+      });
+    let readGuideResult = "";
+    let guideRead = false;
+    let triggerCompact = false;
+    let summarySent = false;
+    api.answer((request, res) => {
+      const body = read(request);
+      if (!guideRead && !answersTool(request)) {
+        beginAnthropicStream(res, Math.ceil(size(request) / 4), request.n);
+        writeAnthropicToolUse(res, 0, {
+          id: `toolu_${request.n}`,
+          name: `mcp__infinitary__${SEAT_COMMAND_TOOL_NAME}`,
+          args: {
+            command: `infinitary-app-axi state --read firstmate.guide --args '{"name":"sequences"}'`,
+          },
+        });
+        finishAnthropicStream(res, "tool_use", 7);
+        return;
+      }
+      if (!guideRead && answersTool(request)) {
+        guideRead = true;
+        readGuideResult = body;
+        beginAnthropicStream(res, Math.ceil(size(request) / 4), request.n);
+        writeAnthropicText(res, 0, `Said in request ${request.n}.`);
+        finishAnthropicStream(res, "end_turn", 7);
+        return;
+      }
+      works(request, res);
+    });
+    const says = async (words: string) => {
+      const first = api.requests.length;
+      await t.agent.converse(words);
+      await vi.waitFor(() => {
+        expect(api.requests.length).toBeGreaterThan(first);
+        expect(t.agent.isBusy()).toBe(false);
+      }, 15_000);
+      return api.requests.slice(first);
+    };
+    for (let turn = 1; turn <= 10; turn += 1) await says(`Captain's words in turn ${turn}.`);
+    expect(guideRead).toBe(true);
+    expect(readGuideResult).toContain('\\"guide\\":\\"sequences\\"');
+    const from = t.settings.getFirstmateClaudeSession() as string;
+    await transcriptWhole(b, from);
+
+    // Fail the cut copy before any answer so the saved pointer remains on the original.
+    api.answer((_request, res) =>
+      writeAnthropicError(res, 529, { type: "overloaded_error", message: "Overloaded" }),
+    );
+    vi.setSystemTime((realUsage.lastRequestAt() as number) + 60 * 60_000);
+    const cutRequests = await says("An hour on.");
+    const cutText = read(cutRequests[0]);
+    expect(cutText).toContain(CUT_RECOVERY.slice(0, 80));
+    expect(cutText).not.toContain("Runbook guides");
+    expect(t.settings.getFirstmateClaudeSession()).toBe(from);
+
+    // Reopen the original session before a retry cuts again.
+    lastRequestOverride = Date.now();
+    api.answer((request, res) => {
+      const body = read(request);
+      if (body.includes("Please provide your summary based on the conversation so far")) {
+        summarySent = true;
+        answerText(request, res, "<summary>Kept working on the harbor chart.</summary>");
+        return;
+      }
+      if (triggerCompact) {
+        triggerCompact = false;
+        beginAnthropicStream(res, 350_000, request.n);
+        writeAnthropicText(res, 0, `Said in request ${request.n}.`);
+        finishAnthropicStream(res, "end_turn", 7);
+        return;
+      }
+      beginAnthropicStream(res, Math.ceil(size(request) / 4), request.n);
+      writeAnthropicText(res, 0, `Said in request ${request.n}.`);
+      finishAnthropicStream(res, "end_turn", 7);
+    });
+    const reopenStart = api.requests.length;
+    await t.agent.rebind(claudeLogin().id);
+    vi.setSystemTime(Date.now() + 20 * 60_000);
+    lastRequestOverride = Date.now();
+    triggerCompact = true;
+    t.agent.pokeInbox();
+    await vi.waitFor(() => {
+      expect(api.requests.length).toBeGreaterThan(reopenStart);
+      expect(t.agent.isBusy()).toBe(false);
+    }, 15_000);
+    expect(t.settings.getFirstmateClaudeSession()).toBe(from);
+    const reopenedText = read(api.requests[reopenStart]);
+    expect(reopenedText).toContain("Captain's words in turn 1.");
+    expect(reopenedText).not.toContain("Runbook guides");
+    expect(reopenedText).not.toContain(CUT_RECOVERY.slice(0, 80));
+
+    // A later summary on the reopened original must still remind about sequences.
+    lastRequestOverride = Date.now();
+    const afterReopen = await says("Continue after reopening.");
+    expect(summarySent).toBe(true);
+    expect(afterReopen.some((req) => read(req).includes(FOLD_RECOVERY.slice(0, 60)))).toBe(true);
+    expect(
+      afterReopen.some((req) =>
+        read(req).includes(
+          "Runbook guides read before the summary: sequences. Read any that still apply.",
+        ),
+      ),
+    ).toBe(true);
     await t.agent.dispose();
   });
 });

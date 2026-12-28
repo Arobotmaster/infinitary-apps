@@ -81,8 +81,9 @@ without its text,
 and tells it to read again any that still apply.
 The names are added after `inSeatCommands`, so a runbook name is never reworded.
 A late turn's cut names no runbook guides,
+even when an unread summary recovery is still waiting,
 because the calls that read them stay in the conversation,
-and keeps them for the next summary,
+and keeps those names for the next summary,
 including when a Claude session reopens the original before the model answers in the copy.
 A new conversation opened in the same app run gets the last summary's names and every runbook guide read since once,
 until one new conversation reads the reminder;
@@ -697,7 +698,9 @@ and a detail a note no longer holds is one command away,
 or in the captain's original message when the task lacks it.
 It hears too that it has seen the tasks and saved knowledge a note names, and that a note leaves out every other fact, so finding no trace of something is a reason to look, not to deny.
 The words lead with the reading, since a model that finds only the notes can deny it ever read what they stand for.
-A cut names no runbook guides, and keeps the ones read so far for the next summary.
+A cut names no runbook guides,
+even when an unread summary recovery is still waiting,
+and keeps them for the next summary.
 
 **How it is applied.**
 `FirstmateSeat.admitTurn` cuts before the turn's input is built, once for messages that arrive together, and the pass over words from outside keeps off the files meanwhile.
