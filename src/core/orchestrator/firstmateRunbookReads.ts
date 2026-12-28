@@ -1,6 +1,3 @@
-import { guideArgs } from "../pi/appReads";
-import { FIRSTMATE_GUIDES } from "../prompts/firstmateGuides";
-
 type PendingGuideRecovery = {
   readonly entries: Map<string, string>;
   readonly fromSummaryOnly: boolean;
@@ -14,13 +11,8 @@ export class FirstmateRunbookReads {
   private lastSummaryOnly = false;
   private pending: PendingGuideRecovery | undefined;
 
-  read(id: string, name: string): void {
-    // A built-in guide wins over a matching id, and guideArgs rejects ids past its limit,
-    // so fall back to the lookup word that reached this runbook when id cannot reopen it.
-    const fallback =
-      Object.hasOwn(FIRSTMATE_GUIDES, id.trim().toLowerCase()) ||
-      !guideArgs.safeParse({ name: id }).success;
-    this.sinceSummary.set(id, fallback ? JSON.stringify(name.trim()) : id);
+  read(id: string, label: string): void {
+    this.sinceSummary.set(id, label);
   }
 
   folded(): void {

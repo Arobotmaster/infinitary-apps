@@ -59,8 +59,8 @@ export type ReadHost = {
   installedKeys?: () => KeymapSnapshot | null;
   /** The runbooks, which `runbooks.crew` and a runbook's `firstmate.guide` read; absent with none connected. */
   runbooks?: Pick<Runbooks, "crewPart" | "firstmateGuide">;
-  /** Called only after `firstmate.guide` reads and formats an enabled runbook guide without throwing. */
-  onRunbookGuideRead?: (id: string, name: string) => void;
+  /** Called only after `firstmate.guide` formats an enabled runbook guide, with the key and reopen label. */
+  onRunbookGuideRead?: (id: string, label: string) => void;
 };
 
 /**
@@ -118,7 +118,9 @@ const deviceArgs = z.strictObject({ id: z.string().min(1).max(64) });
 const ownStyleArgs = z.strictObject({ name: z.string().min(1).max(40) });
 // A project's runbook id adds its repository's id to its folder's name (`projectRunbookId`).
 const runbookArgs = z.strictObject({ runbook: z.string().min(1).max(160) });
-export const guideArgs = z.strictObject({ name: z.string().min(1).max(160) });
+const guideArgs = z.strictObject({ name: z.string().min(1).max(160) });
+const isOwnFirstmateGuide = (name: string) =>
+  Object.hasOwn(FIRSTMATE_GUIDES, name.trim().toLowerCase());
 const ruleArgs = z.strictObject({ id: z.string().min(1).max(200) });
 const historyArgs = z.strictObject({
   id: z.string().min(1),
@@ -303,7 +305,7 @@ export const APP_READS = {
     run: async (_dispatch, args, host) => {
       const { name } = guideArgs.parse(args);
       const own = name.trim().toLowerCase();
-      if (Object.hasOwn(FIRSTMATE_GUIDES, own))
+      if (isOwnFirstmateGuide(name))
         return { guide: own, text: inSeatCommands(FIRSTMATE_GUIDES[own as FirstmateGuideName]) };
       if (!host.runbooks)
         throw new Error(
@@ -316,7 +318,14 @@ export const APP_READS = {
           runbook: guide.name,
           text: inSeatCommands(guide.text),
         };
-        host.onRunbookGuideRead?.(guide.runbook, name);
+        // A built-in guide wins over a matching id, and guideArgs rejects ids past its limit,
+        // so fall back to the lookup word that reached this runbook when id cannot reopen it.
+        const label =
+          isOwnFirstmateGuide(guide.runbook) ||
+          !guideArgs.safeParse({ name: guide.runbook }).success
+            ? JSON.stringify(name.trim())
+            : guide.runbook;
+        host.onRunbookGuideRead?.(guide.runbook, label);
         return value;
       } catch (error) {
         throw new Error(

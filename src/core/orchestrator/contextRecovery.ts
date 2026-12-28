@@ -29,8 +29,8 @@ export class ContextRecovery {
   private pending: { words: string } | undefined;
   private readonly runbooks = new FirstmateRunbookReads();
 
-  guideRead(id: string, name: string): void {
-    this.runbooks.read(id, name);
+  guideRead(id: string, label: string): void {
+    this.runbooks.read(id, label);
   }
 
   folded(): void {
@@ -63,7 +63,7 @@ export class ContextRecovery {
   /** The next context's own words for it, and what to call once they are read. */
   next(): { said: { recovery?: string }; read: () => void } {
     const now = this.pending;
-    // A cut keeps the tool calls that read guides, so list none there; keep them for the next summary.
+    // A cut names no guides: calls still in the conversation stay, and unread names wait for the next summary.
     const guides =
       now?.words === CUT_RECOVERY ? { reminder: "", read: () => {} } : this.runbooks.next();
     const words = [now ? inSeatCommands(now.words) : "", guides.reminder].filter(Boolean).join(" ");

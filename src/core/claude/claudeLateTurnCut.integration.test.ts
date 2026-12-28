@@ -20,6 +20,7 @@ import {
 } from "../../../tests/helpers/anthropicDialect";
 import {
   answersTool,
+  answerTool,
   type ClaudeSeatBox,
   claudeSeatBox,
   seatBoxesFlushed,
@@ -181,6 +182,59 @@ async function close(session: ModelSession): Promise<void> {
   await session.closed();
 }
 
+function openLiveSeat(runbooks?: Parameters<typeof setupWithFlagship>[0]["runbooks"]) {
+  const b = box();
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+  const db = freshDatabase();
+  const realUsage = firstmateUsage(
+    homeUsage(db, {
+      appLimit: () => DEFAULT_COST_LIMIT,
+      projectLimit: () => null,
+      isTask: () => false,
+      hearEvents: () => {},
+    }),
+  );
+  let lastRequestOverride: number | undefined;
+  const usage = {
+    ...realUsage,
+    lastRequestAt: () => lastRequestOverride ?? realUsage.lastRequestAt(),
+  };
+  const t = setupWithFlagship({
+    claudeSeat: { userData: b.home, sessions: b.sessions },
+    accounts: [claudeLogin()],
+    availableModels: [CLAUDE_MODEL],
+    usage,
+    ...(runbooks ? { runbooks } : {}),
+  });
+  t.settings.setFirstmateModel(CLAUDE_MODEL);
+  t.setHeadroom(claudeLogin().id, 80);
+  for (let n = 1; n <= 120; n += 1)
+    seedTask(t.tasks, {
+      id: `task-${n}`,
+      title: `Check harbor chart ${n} against the survey the captain sent`,
+      status: "running",
+    });
+  const says = async (words: string) => {
+    const first = api.requests.length;
+    await t.agent.converse(words);
+    await vi.waitFor(() => {
+      expect(api.requests.length).toBeGreaterThan(first);
+      expect(t.agent.isBusy()).toBe(false);
+    }, 15_000);
+    return api.requests.slice(first);
+  };
+  const quietFor = (ms: number) => vi.setSystemTime((realUsage.lastRequestAt() as number) + ms);
+  return {
+    b,
+    t,
+    says,
+    quietFor,
+    setLastRequestAt: (at: number) => {
+      lastRequestOverride = at;
+    },
+  };
+}
+
 describe("a late first mate turn on the real Claude client", () => {
   it("goes on in a cut copy under a new id, with the original as it was", async () => {
     const b = box();
@@ -335,46 +389,12 @@ describe("a late first mate turn on the real Claude client", () => {
 
   // The whole way: the agent, its seat, its own tools and the usage ledger over the client, an hour apart.
   it("cuts the running first mate's conversation an hour after its last request", async () => {
-    const b = box();
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
-    const db = freshDatabase();
-    const usage = firstmateUsage(
-      homeUsage(db, {
-        appLimit: () => DEFAULT_COST_LIMIT,
-        projectLimit: () => null,
-        isTask: () => false,
-        hearEvents: () => {},
-      }),
-    );
-    const t = setupWithFlagship({
-      claudeSeat: { userData: b.home, sessions: b.sessions },
-      accounts: [claudeLogin()],
-      availableModels: [CLAUDE_MODEL],
-      usage,
-    });
-    t.settings.setFirstmateModel(CLAUDE_MODEL);
-    t.setHeadroom(claudeLogin().id, 80);
-    for (let n = 1; n <= 120; n += 1)
-      seedTask(t.tasks, {
-        id: `task-${n}`,
-        title: `Check harbor chart ${n} against the survey the captain sent`,
-        status: "running",
-      });
+    const { b, t, says, quietFor } = openLiveSeat();
     api.answer(works);
-    const says = async (words: string) => {
-      const first = api.requests.length;
-      await t.agent.converse(words);
-      await vi.waitFor(() => {
-        expect(api.requests.length).toBeGreaterThan(first);
-        expect(t.agent.isBusy()).toBe(false);
-      }, 10_000);
-      return api.requests[first];
-    };
     for (let turn = 1; turn <= 10; turn += 1) await says(`Captain's words in turn ${turn}.`);
     const from = t.settings.getFirstmateClaudeSession() as string;
-    const quietFor = (ms: number) => vi.setSystemTime((usage.lastRequestAt() as number) + ms);
     quietFor(59 * 60_000);
-    const whole = await says("Fifty-nine minutes on.");
+    const [whole] = await says("Fifty-nine minutes on.");
     expect(t.settings.getFirstmateClaudeSession()).toBe(from);
     expect(read(whole)).not.toContain("You ran `infinitary-crew-axi status`");
 
@@ -382,7 +402,7 @@ describe("a late first mate turn on the real Claude client", () => {
     const file = clientFile(b, from);
     const before = readFileSync(file, "utf8");
     quietFor(60 * 60_000);
-    const cut = await says("An hour on.");
+    const [cut] = await says("An hour on.");
     expect(t.settings.getFirstmateClaudeSession()).not.toBe(from);
     expect((size(whole) - size(cut)) / 2.4).toBeGreaterThan(20_000);
     expect(read(cut)).toContain("You ran `infinitary-crew-axi status`");
@@ -396,38 +416,9 @@ describe("a late first mate turn on the real Claude client", () => {
   });
 
   it("keeps runbook guides when the real Claude client reopens the original after an unanswered cut", async () => {
-    const b = box();
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
-    const db = freshDatabase();
-    const realUsage = firstmateUsage(
-      homeUsage(db, {
-        appLimit: () => DEFAULT_COST_LIMIT,
-        projectLimit: () => null,
-        isTask: () => false,
-        hearEvents: () => {},
-      }),
+    const { b, t, says, quietFor, setLastRequestAt } = openLiveSeat(
+      (settings) => new Runbooks(join(__dirname, "../../../resources/runbooks"), settings),
     );
-    let lastRequestOverride: number | undefined;
-    const usage = {
-      ...realUsage,
-      lastRequestAt: () => lastRequestOverride ?? realUsage.lastRequestAt(),
-    };
-    const t = setupWithFlagship({
-      claudeSeat: { userData: b.home, sessions: b.sessions },
-      accounts: [claudeLogin()],
-      availableModels: [CLAUDE_MODEL],
-      usage,
-      runbooks: (settings) =>
-        new Runbooks(join(__dirname, "../../../resources/runbooks"), settings),
-    });
-    t.settings.setFirstmateModel(CLAUDE_MODEL);
-    t.setHeadroom(claudeLogin().id, 80);
-    for (let n = 1; n <= 120; n += 1)
-      seedTask(t.tasks, {
-        id: `task-${n}`,
-        title: `Check harbor chart ${n} against the survey the captain sent`,
-        status: "running",
-      });
     let readGuideResult = "";
     let guideRead = false;
     let triggerCompact = false;
@@ -435,15 +426,10 @@ describe("a late first mate turn on the real Claude client", () => {
     api.answer((request, res) => {
       const body = read(request);
       if (!guideRead && !answersTool(request)) {
-        beginAnthropicStream(res, Math.ceil(size(request) / 4), request.n);
-        writeAnthropicToolUse(res, 0, {
-          id: `toolu_${request.n}`,
-          name: `mcp__infinitary__${SEAT_COMMAND_TOOL_NAME}`,
-          args: {
-            command: `infinitary-app-axi state --read firstmate.guide --args '{"name":"sequences"}'`,
-          },
+        answerTool(request, res, "app_state", {
+          read: "firstmate.guide",
+          args: { name: "sequences" },
         });
-        finishAnthropicStream(res, "tool_use", 7);
         return;
       }
       if (!guideRead && answersTool(request)) {
@@ -456,15 +442,6 @@ describe("a late first mate turn on the real Claude client", () => {
       }
       works(request, res);
     });
-    const says = async (words: string) => {
-      const first = api.requests.length;
-      await t.agent.converse(words);
-      await vi.waitFor(() => {
-        expect(api.requests.length).toBeGreaterThan(first);
-        expect(t.agent.isBusy()).toBe(false);
-      }, 15_000);
-      return api.requests.slice(first);
-    };
     for (let turn = 1; turn <= 10; turn += 1) await says(`Captain's words in turn ${turn}.`);
     expect(guideRead).toBe(true);
     expect(readGuideResult).toContain('\\"guide\\":\\"sequences\\"');
@@ -475,7 +452,7 @@ describe("a late first mate turn on the real Claude client", () => {
     api.answer((_request, res) =>
       writeAnthropicError(res, 529, { type: "overloaded_error", message: "Overloaded" }),
     );
-    vi.setSystemTime((realUsage.lastRequestAt() as number) + 60 * 60_000);
+    quietFor(60 * 60_000);
     const cutRequests = await says("An hour on.");
     const cutText = read(cutRequests[0]);
     expect(cutText).toContain(CUT_RECOVERY.slice(0, 80));
@@ -483,7 +460,7 @@ describe("a late first mate turn on the real Claude client", () => {
     expect(t.settings.getFirstmateClaudeSession()).toBe(from);
 
     // Reopen the original session before a retry cuts again.
-    lastRequestOverride = Date.now();
+    setLastRequestAt(Date.now());
     api.answer((request, res) => {
       const body = read(request);
       if (body.includes("Please provide your summary based on the conversation so far")) {
@@ -505,7 +482,7 @@ describe("a late first mate turn on the real Claude client", () => {
     const reopenStart = api.requests.length;
     await t.agent.rebind(claudeLogin().id);
     vi.setSystemTime(Date.now() + 20 * 60_000);
-    lastRequestOverride = Date.now();
+    setLastRequestAt(Date.now());
     triggerCompact = true;
     t.agent.pokeInbox();
     await vi.waitFor(() => {
@@ -519,7 +496,7 @@ describe("a late first mate turn on the real Claude client", () => {
     expect(reopenedText).not.toContain(CUT_RECOVERY.slice(0, 80));
 
     // A later summary on the reopened original must still remind about sequences.
-    lastRequestOverride = Date.now();
+    setLastRequestAt(Date.now());
     const afterReopen = await says("Continue after reopening.");
     expect(summarySent).toBe(true);
     expect(afterReopen.some((req) => read(req).includes(FOLD_RECOVERY.slice(0, 60)))).toBe(true);

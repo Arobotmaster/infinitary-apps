@@ -117,7 +117,7 @@ export type FirstmateToolHost = FirstmateTaskToolsHost & {
   besideSources(): string | undefined;
   /** The app's catalog dispatch, once the window has bound it. */
   appDispatch(): CoreDispatch | undefined;
-  noteRunbookGuideRead(id: string, name: string): void;
+  noteRunbookGuideRead(id: string, label: string): void;
   replyEmote(emote: HostReplyEmote): void;
   sessionFile(): string | null;
   /** Holds each tool to the time one command may keep its turn (`commandWaits.ts`). */
@@ -1073,7 +1073,7 @@ export function buildFirstmateTools(
       ...(runbooks
         ? {
             runbooks,
-            onRunbookGuideRead: (id, name) => host.noteRunbookGuideRead(id, name),
+            onRunbookGuideRead: (id, label) => host.noteRunbookGuideRead(id, label),
           }
         : {}),
       dispatch: (channel, args, actor) => {
