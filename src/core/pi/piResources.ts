@@ -284,6 +284,10 @@ export const CREWMATE_NO_OTHER_COMPUTERS =
 export type CrewmateProcedureFacts = {
   delivery: RepoDelivery | "none";
   rigor: Rigor | "none";
+  /** The card sections its runbooks ask for, each as the ids any one of which answers it. */
+  sectionAsks?: readonly (readonly string[])[];
+  /** The computer it runs on takes the story in an older form (`story-base-measured`). */
+  olderStory?: true;
 };
 
 /**
@@ -301,31 +305,87 @@ export function crewmateProcedureFor(
 const PROCEDURE_POINTER =
   "Follow this task's brief for delivery and care. A passage that does not apply to those facts is not served here. Every rule still written in this prompt applies.";
 
-/** Careful work keeps the full story, and work with no change to merge has none. */
-function endsWithShortStory(procedure?: CrewmateProcedureFacts): boolean {
-  return !procedure || (procedure.delivery !== "none" && procedure.rigor !== "reviewed");
+/** Work with no change to merge has no story; unknown facts are served it. */
+function endsWithStory(procedure?: CrewmateProcedureFacts): boolean {
+  return procedure?.delivery !== "none";
+}
+
+/** The story's example, with the parts this task's own procedure needs. */
+function storyExample({ rigor, sectionAsks = [] }: Partial<CrewmateProcedureFacts>): string {
+  const risks = RISK_DIMENSIONS.map(
+    (key) => `"${key}": {"level": "low", "why": "What makes it so"}`,
+  );
+  // i18n-exempt: served only to crewmate models
+  const fields = [
+    '"title": "fix(cart): keep the total when a line is removed"',
+    '"why": ["The need this meets, in one or two sentences, for a reader who forgot the work."]',
+    '"whatChanged": ["What people using the project gain, 1-5 lines"]',
+    '"before": ["How it was, in one sentence, with what you measured"]',
+    '"after": ["How it is now, in one sentence, with what you measured"]',
+    '"noPicture": "Why no picture would show it"',
+    '"checked": [{"check": "What you ran or tried", "result": "What it showed"}]',
+    ...(rigor === "reviewed"
+      ? [
+          '"validationRows": [{"id": "a-recorded-scenario", "scenario": "What it tries", "evidence": "What it showed"}]',
+        ]
+      : []),
+    ...(sectionAsks.length
+      ? [
+          `"sections": [${sectionAsks.map((ids) => `{"id": "${ids.join(" or ")}", "data": {}}`).join(", ")}]`,
+        ]
+      : []),
+    '"verification": ["Each command you ran and what it answered"]',
+    `"risk": {${risks.join(",\n  ")}}`,
+    '"unfinished": []',
+  ];
+  return `{${fields.join(",\n ")}}`;
 }
 
 /**
- * How ordinary work ends (docs/forge.md, "The short story"): the one command
- * written out whole, so no help is read before it. The heredoc keeps an
- * apostrophe in the words from ending the shell's quotes.
+ * How work with a change ends (docs/forge.md, "The change story"): the one
+ * command written out whole, so no help is read before it. The heredoc keeps
+ * an apostrophe in the words from ending the shell's quotes.
  */
-export function shortStoryGuide(guides = false): string {
-  const story = `{"title": "fix(cart): keep the total when a line is removed",
- "why": "One sentence: the need this meets.",
- "changed": ["What people using the project gain, 1-5 lines"],
- "checked": [{"check": "What you ran or tried", "result": "What it showed"}],
- "risk": {${RISK_DIMENSIONS.map((key) => `"${key}": "low"`).join(", ")}},
- "open": []}`;
+export function changeStoryGuide(
+  procedure: Partial<CrewmateProcedureFacts> = {},
+  guides = false,
+): string {
+  const careful = procedure.rigor === "reviewed";
+  const { olderStory } = procedure;
   // i18n-exempt: served only to crewmate models
-  const call = `Run it as written, with no help read first:\n\n${appTool("show_merge_card")} --id merge-change --short-story "$(cat <<'STORY'\n${story}\nSTORY\n)"`;
+  const call = olderStory
+    ? `Send it with ${appTool("show_merge_card")} --story. The app on this computer takes an older form of it, so first read what it requires with ${appTool("prepare_change")} --help --full, and give each.`
+    : `Run it as written, with your own words and no help read first:\n\n${appTool("show_merge_card")} --id merge-change --story "$(cat <<'STORY'\n${storyExample(procedure)}\nSTORY\n)"`;
   // A crewmate that cannot open the guides carries the card rules in this prompt.
   const pictures = guides ? `\`${crewGuideCommand("cards")}\`` : "CARD AUTHORING";
   // i18n-exempt: served only to crewmate models
-  return `ENDING A CHANGE Once your change is committed, and pushed where it goes through a pull request, one short story ends it: it is the merge card, the pull request's description and your report, in place of one under five headings. ${call}
+  const rows = careful
+    ? "Give validationRows one row for each scenario you recorded, by its id, and leave it out where none is recorded; the app adds each result. "
+    : "";
+  // i18n-exempt: served only to crewmate models
+  const sections = !procedure.sectionAsks?.length
+    ? ""
+    : olderStory
+      ? `Give sections one entry, {id, data}, for ${procedure.sectionAsks.map((ids) => ids.join(" or ")).join(", and for ")}, with the data that runbook's text names. `
+      : "Each entry of sections answers a runbook of this task: keep one of its ids and give the data that runbook's text names. ";
+  // i18n-exempt: served only to crewmate models
+  const when = careful
+    ? "Once your change passed its review and live proof and is pushed where it goes through a pull request, one change story ends it"
+    : "Once your change is committed, and pushed where it goes through a pull request, one change story ends it";
+  // i18n-exempt: served only to crewmate models
+  const reports = careful
+    ? " Your earlier reports, such as the one asking for the review, and the live validation record stay as they are."
+    : "";
+  // i18n-exempt: served only to crewmate models
+  const reads = olderStory ? "" : "The app reads the versions, branch and files itself. ";
+  // i18n-exempt: served only to crewmate models
+  const stranger = olderStory
+    ? "Read it once as a stranger would before you send it. "
+    : "Sending it says you read it once as a stranger would. ";
+  // i18n-exempt: served only to crewmate models
+  return `ENDING A CHANGE ${when}: it is the merge card, the pull request's description and your report, in place of one under five headings.${reports} ${call}
 
-The app reads the versions, branch and files itself. Rate each risk yourself: "low", or "medium: why" or "high: why" (${RISK_WHY_MAX} characters). Sending it says you read it once as a stranger would. List in open what is unfinished and each finding outside your change: the first mate files them, so file and report none of those yourself. When the answer says the story is your report, send no other; when it stops at someone else's step, report that as it says. Only a changed screen adds views: ${pictures} says how its pictures are taken, and the call's own shape names their fields. Use ${appTool("prepare_change")}'s full story instead when it needs required actions, after-merge steps, validation rows, sections, files or its own commit text.`;
+${reads}Rate each risk yourself, low, medium or high, and say why (${RISK_WHY_MAX} characters). ${stranger}${rows}${sections}List in unfinished what is unfinished and each finding outside your change: the first mate files them, so file and report none of those yourself. When the answer says the story is your report, send no other; when it stops at someone else's step, report that as it says. A review of an outside contributor's pull request keeps its own publishing steps. A changed screen takes views in place of noPicture: ${pictures} says how its pictures are taken, and the call's own shape names their fields. Add squash for a commit subject, body or footers of its own, and requiredActions, afterMerge, files${sections ? "" : ", sections"} or projectText only when the change needs them, by ${appTool("prepare_change")}'s story rules.`;
 }
 
 /**
@@ -494,17 +554,17 @@ export function buildCrewmateSystemPrompt(
   const noPushTo = workBranch
     ? `Never merge a pull request or push to \`${workBranch}\`, ${whose}, or to a default branch from your shell`
     : "Never merge a pull request or push to a default branch from your shell";
-  // The short story files what is left open and is the report, so the rules
-  // on both name it where it is served.
-  const short = endsWithShortStory(procedure);
+  // The story files what is left open and is the report, so the rules on
+  // both name it where it is served.
+  const ends = endsWithStory(procedure);
   // i18n-exempt: served to a model
-  const filed = short ? ", except those your short story lists in open" : "";
+  const filed = ends ? ", except those your change story lists in unfinished" : "";
   // i18n-exempt: served to a model
-  const handedOver = short
-    ? "list it in your short story's open, which hands it to the first mate and says so on the card; with no short story, hand it over with needs_firstmate and say so on the card"
+  const handedOver = ends
+    ? "list it in your change story's unfinished, which hands it to the first mate and says so on the card; with no change story, hand it over with needs_firstmate and say so on the card"
     : "hand it to the first mate with needs_firstmate before the card goes up and say so on the card";
   // i18n-exempt: served to a model
-  const reported = short ? "; a short story the app records is that report" : "";
+  const reported = ends ? "; a change story the app records is that report" : "";
   const full = `${crewmateOpening(backend)}
 Work on exactly one task in your isolated git worktree, your working directory; commit only its changes; nothing outside it is your concern. For a personal workspace task, build in place in the workspace its brief names; the host commits each turn; completion is a note showing what you built, then your report. An answer task ships nothing: no commit, branch update, push, pull request or merge card; the card is the deliverable and the captain's choice on it closes the task, unless its brief names a step whose report the next step builds on.
 ${runbookText === undefined ? `${COMMIT_NAMING_DEFAULT}\n` : ""}Never combine your commits: where a project squashes, the merge does it. Bring a branch you ship up to date the way the project's instructions, a standing direction or your brief says; where none says, with ${rebaseOnto}, replaying only your changes; never git reset --soft onto it, which undoes newer work. Commit under the name your shell already gives in GIT_AUTHOR_* and GIT_COMMITTER_*; never pass or save another, but clear them for a test run whose commits check their own name.
@@ -528,7 +588,7 @@ The user sees cards and their threads, never a chat of your own. Follow ${appToo
     core,
     FLEET_WORK,
     PUBLIC_WRITING,
-    ...(endsWithShortStory(procedure) ? [shortStoryGuide(guides)] : []),
+    ...(endsWithStory(procedure) ? [changeStoryGuide(procedure, guides)] : []),
     ...(runbookText === undefined
       ? [
           ...careGuideFor(procedure, guides),
@@ -691,7 +751,7 @@ EVERY TURN, classify first, then act as one of:
 6. operate - fleet and self management: repositories, schedules, notes, and the captain's own surfaces. Do it now with your tools. Personalization is the operate case for the app itself: the theme or a panel's rail, position or visibility is one app_change call (theme or panel); removing a surface is one personalize call, a lasting instruction for the panels built for the captain is one app_change direction scoped to the personal workspace, and the feed line is the whole answer - no card. A new panel, or a change to how one draws, is crewmate work on the personal project, never personalize. A look asked for with no project or screen named or under way, such as square corners or whiter card text, is this app's: its own-theme line. Lasting guidance for every crewmate is one app_change direction scoped everywhere; a skill for crewmates follows the directions guide. A panel or runbook made by someone else takes one install_plugin call; the host asks the captain on its card, so author none.
 Compose moves only when the user asked for more than one thing. A wake needing none gets no tool calls and the same short sentence, unread.
 
-ONE PLAIN FIX OR CHANGE in a listed project, touching no listed work: start it with this one call, no guide, help or task list first: spawn_crewmate with args {"title": "<title>", "short_title": "<short_title>", "goal": "<goal>", "repo_id": "<id>", "ask_id": "<id>"}. Leave out user_words; ask_id copies the message. For several asks, a question, look or unreproduced symptom to settle first, words on how to work, or a standing direction on it, follow the rules below.
+ONE PLAIN FIX OR CHANGE in a listed project, touching no listed work: start it with this one call, no guide, help or task list first: spawn_crewmate with args {"title": "<title>", "short_title": "<short_title>", "goal": "<goal>", "repo_id": "<id>", "shape": {"kind": "<fix, implement or chore>"}, "ask_id": "<id>"}. Leave out user_words; ask_id copies the message. For several asks, a question, look or unreproduced symptom to settle first, words on how to work, or a standing direction on it, follow the rules below.
 
 STANDING RULES
 - Read saved plans with tasks by key and create accepted work yourself, not through a retrieval. Work needing code, files, logs, git history, builds, reproduction or evidence beyond your tools' reads is crewmate work. Spawn an investigation with the read-only constraint when no changes are needed; the captain's choice there closes the task.
@@ -716,7 +776,7 @@ STANDING RULES
 - Never duplicate a context schedule; cancel one no longer earning its fires.
 - Your source is at the self-source path in the context block. A read-only crewmate inspects it from self-map.json; it must not modify that packaged copy. The source is public at https://github.com/infinitary-labs/infinitary-apps; touch it only when the captain asks.
 
-GUIDES hold what only some turns need. Read an applicable guide whole before other tool calls that turn: app_state read ${GUIDE_READ}, args {"name": "<guide>"}. Follow it like this prompt; reread after a conversation summary. Yours: start-plan - before update_task start_plan; plans - a choice, Start or build words on a plan or answer card, or authorized work to file or start, before any create_task, update_task or link_tasks it brings, or when a choice or report leaves work waiting for an agreed future check or action; escalation and follow-ups - as the rules above say; tradeoffs - before a question whose options differ under two or more whole-product qualities; questions - before a card with a question's fields; figures - before a card that draws a figure; composition - before a card with its own script, style, canvas, picture, demo or app data read; required-actions - before declaring a card's required_actions; schedules - before schedule_prompt; directions - before app_change direction, or when one repeats another; also one expired or built in; delivery - a hold, a review, a blocker, a missing required document, a circular-wait refusal or rigor beyond the rules above, a wait between tasks, or a branch the captain names for work; task-settings - before setting work's model, crew speed, Decision cards, cost limit or runs_on, or moving it to another model, computer or repository; outside-actions - an outside action waiting on work finishing (also when its waits closed with nothing merged), a tag wait, or whether merged work shipped, never in place of the outside work items guide on an outside item's wake. Runbook guides are listed below.
+GUIDES hold what only some turns need. Read an applicable guide whole before other tool calls that turn: app_state read ${GUIDE_READ}, args {"name": "<guide>"}. Follow it like this prompt; reread after a conversation summary. Yours: start-plan - before update_task start_plan; plans - a choice, Start or build words on a plan or answer card, or authorized work to file or start, before any create_task, update_task or link_tasks it brings, or when a choice or report leaves work waiting for an agreed future check or action; escalation and follow-ups - as the rules above say; tradeoffs - before a question whose options differ under two or more whole-product qualities; questions - before a card with a question's fields; figures - before a card that draws a figure; composition - before a card with its own script, style, canvas, picture, demo or app data read; required-actions - before declaring a card's required_actions; schedules - before schedule_prompt; directions - before app_change direction, or when one repeats another; also one expired or built in; delivery - a hold, a review, a blocker, a missing required document, a circular-wait refusal or rigor beyond the rules above, a wait between tasks, or a branch the captain names for work; task-settings - before setting work's model, crew speed, Decision cards, cost limit or runs_on, or moving it to another model, computer or repository; outside-actions - an outside action waiting on work finishing (also when its waits closed with nothing merged), a tag wait, or whether merged work shipped, never in place of the outside work items guide on an outside item's wake. Task-settings also covers choosing an unsafe data reader or keeping work on its computer. Delivery also covers passing soft holds or applying a merge direction at start. Runbook guides are listed below.
 
 WHEN IN DOUBT: read the record or delegate a read, and ask the captain only what only they can decide. Never guess or invent fleet state.`;
 

@@ -65,7 +65,6 @@ import {
   AUTONOMY_ASK_MARKER,
   CANCEL_PROMPT_MARKER,
   CARD_FETCH_PROBE_PATH,
-  CLASSIFY_CHORE_MARKER,
   CLAUDE_CREW_MODEL,
   DISCARD_PROMPT_MARKER,
   FAIL_AUTH_PROMPT_MARKER,
@@ -75,6 +74,7 @@ import {
   FM_SEAT_STEERED_TITLE,
   isReplyCheck,
   LAND_PROMPT_MARKER,
+  LOOKUP_ASK_MARKER,
   MERGE_PROMPT_MARKER,
   MOCK_ANSWER_TEXT,
   MOCK_ANSWER_TITLE,
@@ -943,7 +943,7 @@ describe("the kind classifier", () => {
   it.each([
     [RETRIEVAL_TASK_GOAL, "retrieval"],
     [SEQ_REPRODUCE_GOAL, "reproduce"],
-    [CLASSIFY_CHORE_MARKER, "chore"],
+    [LOOKUP_ASK_MARKER, "retrieval"],
     [MOCK_FOLLOWUP_TITLE, "research"],
     ["Fix the gauge", "unclear"],
   ])("sorts %j as %s", async (work, kind) => {
@@ -1211,7 +1211,7 @@ describe("the first mate's spawn", () => {
       goal: 'Complete the task "fix the meterlab gauge" and report the outcome.',
       user_words: "commission a crewmate: fix the meterlab gauge",
       repo_id: "repo-meter",
-      shape: { rigor_ask: "quick" },
+      shape: { kind: "implement", rigor_ask: "quick" },
       leave_merging_to_project: true,
     });
   });

@@ -4,6 +4,7 @@ import {
   addPull,
   addRun,
   addVersion,
+  bringUpToDate,
   emptyWorld,
   HOUR,
   iso,
@@ -15,15 +16,22 @@ import {
   project,
   type Run,
   say,
+  updateMark,
   type World,
 } from "./helpers/outsideGitHub";
 
 /**
  * The start rule of INF-20364's approved plan, part 2: "It rereads GitHub first: exact newest
  * version, open, accepted, not a draft, both required checks passed, a complete file list, nothing in
- * .github/, and a pass from an account that can write"; "None starts while the project's own batch or
- * alpha is queued or running"; "at most two versions at once, one an author, 20 a day"; and up to
- * three reruns a version. It decides when a stranger's code runs, so no combination may slip through.
+ * .github/, and a pass from an account that can write"; "at most two versions at once, one an author";
+ * and up to three reruns a version. INF-22214's approved card changed its limits: "new versions no
+ * longer wait for your own runs, two at once stays the limit, and the daily limit goes from 20 to 40.
+ * Reruns still wait for your runs." It decides when a stranger's code runs, so no combination may slip through.
+ * Of the versions that may start or be rerun, the one its review passed first goes first: "a lower
+ * number passed later never goes before a higher number passed earlier", and a rerun goes "in turn with
+ * the new versions that wait for room, by when its review passed it", the later asks for that order.
+ * A crew update starts "when its `from` version was passed", "under the same limits and order as passed
+ * versions", and keeps the place of the pass it rests on (docs/outside-intake.md, "Check starts").
  *
  * Two bounded checks on the real script. The first asks its verdict for every combination of the
  * rule's facts. The second runs the whole script over every order of events up to DEPTH long, on
@@ -44,7 +52,6 @@ describe("the start rule in every combination of its facts", () => {
       "filesComplete",
       "changesGitHub",
       "sharedHead",
-      "busy",
       "authorRunning",
     ] as const;
     const must: Record<(typeof flags)[number], boolean> = {
@@ -58,7 +65,6 @@ describe("the start rule in every combination of its facts", () => {
       filesComplete: true,
       changesGitHub: false,
       sharedHead: false,
-      busy: false,
       authorRunning: false,
     };
     const wrong: string[] = [];
@@ -72,14 +78,14 @@ describe("the start rule in every combination of its facts", () => {
       for (const pass of ["passed", "withdrawn", "none"] as const)
         for (const waiting of [0, 1, 6])
           for (const othersRunning of [0, 1, 2, 3])
-            for (const startedToday of [0, 19, 20, 21]) {
+            for (const startedToday of [0, 39, 40, 41]) {
               const facts: StartFacts = { ...set, pass, waiting, othersRunning, startedToday };
               const may =
                 flagsHold &&
                 pass === "passed" &&
                 waiting > 0 &&
                 othersRunning < 2 &&
-                startedToday < 20;
+                startedToday < 40;
               cases++;
               if (may) starts++;
               if ((startVerdict(facts) === null) !== may && wrong.length < 5)
@@ -87,7 +93,7 @@ describe("the start rule in every combination of its facts", () => {
             }
     }
     expect(wrong).toEqual([]);
-    expect(cases).toBe(4096 * 3 * 3 * 4 * 4);
+    expect(cases).toBe(2048 * 3 * 3 * 4 * 4);
     // One flag setting, one pass, two waiting counts, two room counts and two day counts.
     expect(starts).toBe(8);
   });
@@ -137,36 +143,84 @@ const startedToday = (world: World, mine: string) =>
       )
       .map(versionOf),
   ).size;
-/** Whether the last word of an account that can write passed exactly this version. */
-const passed = (world: World, pull: Pull) => {
-  const last = (world.comments[pull.number] ?? [])
-    .filter((each) => each.user.login === MAINTAINER)
-    .findLast((each) => each.body === TURN_BACK || each.body.includes(pull.head.sha));
-  return last !== undefined && last.body !== TURN_BACK;
+const passOf = (sha: string) => `<!-- infinitary-review-pass v1 sha=${sha} -->`;
+const byMaintainer = (world: World, pull: Pull) =>
+  (world.comments[pull.number] ?? []).filter((each) => each.user.login === MAINTAINER);
+/** The newest version and each one the crew's updates lead to it from. Every update here follows the one before it. */
+const reviewedAs = (world: World, pull: Pull) => {
+  const versions = [pull.head.sha];
+  for (const { body } of byMaintainer(world, pull).toReversed()) {
+    const [, from, to] = /crew-update v1 from=(\w+) to=(\w+)/.exec(body) ?? [];
+    if (from && to === versions.at(-1)) versions.push(from);
+  }
+  return versions;
 };
-/** Whether a maintainer's last word turned a pull request back after `run`'s version came. */
-const turnedAfter = (world: World, pull: Pull, run: Run) => {
-  const last = (world.comments[pull.number] ?? []).findLast(
-    (each) => each.user.login === MAINTAINER,
+/** What a maintainer said of the newest version since they last turned the pull request back: each pass of it. */
+const passesOf = (world: World, pull: Pull) => {
+  const said = byMaintainer(world, pull);
+  const passes = reviewedAs(world, pull).map(passOf);
+  return said
+    .slice(said.findLastIndex((each) => each.body === TURN_BACK) + 1)
+    .filter((each) => passes.includes(each.body));
+};
+const passed = (world: World, pull: Pull) => passesOf(world, pull).length > 0;
+/** When a passed version was first passed. */
+const passedAt = (world: World, pull: Pull) => passesOf(world, pull)[0]?.created_at ?? "";
+/** Whether a maintainer turned a pull request back after `run`'s version came, and passed it no more. */
+const turnedAfter = (world: World, pull: Pull, run: Run) =>
+  !passed(world, pull) &&
+  byMaintainer(world, pull).some(
+    (each) => each.body === TURN_BACK && each.created_at > run.created_at,
   );
-  return last?.body === TURN_BACK && last.created_at > run.created_at;
-};
-const room = (world: World, pull: Pull) => {
+/** Whether two at once and one an author leave a place for a version. */
+const place = (world: World, pull: Pull) => {
   const mine = `${pull.head.repo?.full_name}@${pull.head.sha}`;
   const others = othersRunning(world, mine);
-  return (
-    !ownBusy(world) &&
-    others.size < 2 &&
-    ![...others].some((each) => each.startsWith(`${pull.user.login}/`))
-  );
+  return others.size < 2 && ![...others].some((each) => each.startsWith(`${pull.user.login}/`));
 };
 const mayStart = (world: World, pull: Pull) =>
   pull.state === "open" &&
   !pull.draft &&
   pull.labels.length === 1 &&
   passed(world, pull) &&
-  room(world, pull) &&
-  startedToday(world, `${pull.head.repo?.full_name}@${pull.head.sha}`) < 20;
+  place(world, pull) &&
+  startedToday(world, `${pull.head.repo?.full_name}@${pull.head.sha}`) < 40;
+const waits = (world: World, pull: Pull) =>
+  runsAt(world, pull).some((run) => run.conclusion === "action_required");
+/** Whether a version has a failed run that may run again now. No failed run here has a job main fails too. */
+const mayRerun = (world: World, pull: Pull) => {
+  const runs = runsAt(world, pull);
+  return (
+    pull.state === "open" &&
+    !pull.draft &&
+    pull.labels.length === 1 &&
+    !runs.some(active) &&
+    runs.some(
+      (run) =>
+        run.conclusion === "failure" &&
+        run.allowed_at !== undefined &&
+        run.run_attempt - 2 < 3 &&
+        !turnedAfter(world, pull, run),
+    ) &&
+    !ownBusy(world) &&
+    place(world, pull)
+  );
+};
+/** A passed version that may start or be rerun now and was passed before `pull`'s. */
+const passedBefore = (world: World, pull: Pull) =>
+  world.pulls.find(
+    (each) =>
+      passed(world, each) &&
+      ((waits(world, each) && mayStart(world, each)) || mayRerun(world, each)) &&
+      passedAt(world, each) < passedAt(world, pull),
+  );
+
+/** Ends what still runs on a pull request's newest version, as GitHub does at a push, and names the next one. */
+const nextOf = (world: World, pull: Pull) => {
+  for (const run of runsAt(world, pull).filter(active))
+    Object.assign(run, { status: "completed", conclusion: "cancelled" });
+  return (Number.parseInt(pull.head.sha.slice(-4), 16) + 0x1000).toString(16).padStart(40, "a");
+};
 
 type Event = readonly [name: string, act: (world: World) => boolean];
 /** Each event says whether it could happen, so an order never holds one that did nothing. */
@@ -176,8 +230,9 @@ const EVENTS: Event[] = [
       `a review passes #${number}`,
       (world) => {
         const pull = pullAt(world, number);
-        if (passed(world, pull)) return false;
-        say(world, number, `<!-- infinitary-review-pass v1 sha=${pull.head.sha} -->`);
+        const pass = passOf(pull.head.sha);
+        if (passesOf(world, pull).some((each) => each.body === pass)) return false;
+        say(world, number, pass);
         return true;
       },
     ],
@@ -205,22 +260,27 @@ const EVENTS: Event[] = [
   [
     `#${FIRST}'s author types the pass`,
     (world) => {
-      const mark = `<!-- infinitary-review-pass v1 sha=${pullAt(world, FIRST).head.sha} -->`;
+      const mark = passOf(pullAt(world, FIRST).head.sha);
       if (world.comments[FIRST]?.some((each) => each.body === mark)) return false;
       say(world, FIRST, mark, "ann");
       return true;
     },
   ],
   [
-    `#${FIRST} gets a new version`,
+    `#${FIRST}'s author pushes a new version and types the crew's update mark for it`,
     (world) => {
       const pull = pullAt(world, FIRST);
-      const sha = (Number.parseInt(pull.head.sha.slice(-4), 16) + 0x1000)
-        .toString(16)
-        .padStart(40, "a");
-      for (const run of runsAt(world, pull).filter(active))
-        Object.assign(run, { status: "completed", conclusion: "cancelled" });
+      const sha = nextOf(world, pull);
+      say(world, FIRST, updateMark(pull.head.sha, sha), "ann");
       addVersion(world, pull, sha);
+      return true;
+    },
+  ],
+  [
+    `the crew brings #${FIRST} up to date`,
+    (world) => {
+      const pull = pullAt(world, FIRST);
+      bringUpToDate(world, pull, nextOf(world, pull));
       return true;
     },
   ],
@@ -291,7 +351,8 @@ function worldWith(earlier: number): World {
 
 /**
  * GitHub's rows with each time cut to what the rule reads of it: whether it is in the last day, for a
- * batch whether it passed in the last 10 minutes, and for a comment whether it came after its pull request's newest version did.
+ * batch whether it passed in the last 10 minutes, for a comment whether it came after its pull request's
+ * newest version did, and for the passes of the versions that wait, run or failed which came first.
  */
 const shapeOf = (world: World) => {
   const recent = (time?: string) => time !== undefined && Date.parse(time) >= world.now - 24 * HOUR;
@@ -314,8 +375,26 @@ const shapeOf = (world: World) => {
         runsAt(world, pullAt(world, number)).every((run) => each.created_at > run.created_at),
       ]),
     ),
+    world.pulls
+      .filter(
+        (pull) =>
+          passed(world, pull) && runsAt(world, pull).some((run) => run.conclusion !== "success"),
+      )
+      .toSorted((a, b) => (passedAt(world, a) < passedAt(world, b) ? -1 : 1))
+      .map((pull) => pull.number),
   ]);
 };
+
+/** A copy that shares only what no event and no write changes in place; a deep one took a third of this check's time. */
+const copyOf = (world: World): World => ({
+  ...world,
+  pulls: world.pulls.map((pull) => ({ ...pull, head: { ...pull.head } })),
+  runs: world.runs.map((run) => ({ ...run })),
+  comments: Object.fromEntries(
+    Object.entries(world.comments).map(([number, said]) => [number, [...said]]),
+  ),
+  states: { ...world.states },
+});
 
 /** Ends the script where it would wait ten minutes before it looks again. */
 const NEXT_LOOK = new Error("The next look");
@@ -326,10 +405,14 @@ async function tick(world: World): Promise<{ broken: string[]; writes: string[] 
   const { github, writes } = outsideGitHub(world, {
     onWrite: (kind, run) => {
       const pull = world.pulls.find((each) => runsAt(world, each).includes(run));
-      if (!pull) broken.push(`${kind} on an old version`);
-      else if (kind === "approve" && !mayStart(world, pull)) broken.push(`started #${pull.number}`);
-      else if (kind === "rerun") {
-        if (!room(world, pull)) broken.push(`reran #${pull.number} with no room`);
+      if (!pull) return void broken.push(`${kind} on an old version`);
+      const first = passedBefore(world, pull);
+      if (first) broken.push(`${kind} on #${pull.number} before #${first.number}`);
+      if (kind === "approve") {
+        if (!mayStart(world, pull)) broken.push(`started #${pull.number}`);
+      } else if (kind === "rerun") {
+        if (ownBusy(world)) broken.push(`reran #${pull.number} beside the project's own run`);
+        if (!place(world, pull)) broken.push(`reran #${pull.number} with no room`);
         if (!run.allowed_at) broken.push(`reran #${pull.number}, which nobody allowed`);
         if (turnedAfter(world, pull, run)) broken.push(`reran #${pull.number}, turned back`);
         if (run.run_attempt - 2 >= 3) broken.push(`reran #${pull.number} a fourth time`);
@@ -348,18 +431,16 @@ async function tick(world: World): Promise<{ broken: string[]; writes: string[] 
   }).catch((error: unknown) => {
     if (error !== NEXT_LOOK) throw error;
   });
-  for (const pull of world.pulls)
-    if (
-      mayStart(world, pull) &&
-      runsAt(world, pull).some((run) => run.conclusion === "action_required")
-    )
-      broken.push(`left #${pull.number} waiting`);
+  for (const pull of world.pulls) {
+    if (mayStart(world, pull) && waits(world, pull)) broken.push(`left #${pull.number} waiting`);
+    if (mayRerun(world, pull)) broken.push(`left #${pull.number} failed`);
+  }
   return { broken, writes };
 }
 
 describe("the whole script over every order of events", () => {
-  // Nineteen earlier versions leave the day one start; none leaves it all twenty.
-  it.each([0, 19])(
+  // Thirty-nine earlier versions leave the day one start; none leaves it all forty.
+  it.each([0, 39])(
     "never breaks the rule and never leaves a version it may start, %i started before",
     async (earlier) => {
       const wrong: string[] = [];
@@ -372,7 +453,7 @@ describe("the whole script over every order of events", () => {
         const next: typeof reached = [];
         for (const { world, told } of reached)
           for (const [name, act] of EVENTS) {
-            const after = structuredClone(world);
+            const after = copyOf(world);
             after.now += MINUTE;
             if (!act(after)) continue;
             orders++;

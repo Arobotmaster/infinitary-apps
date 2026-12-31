@@ -838,7 +838,10 @@ export function handOffShape(
   // The first mate's branch name is taken as written or refused in words,
   // never rewritten to fit (docs/architecture.md, "A task's branch").
   const branch = ask?.branch;
-  const branchRefused = branch === undefined ? undefined : branchNameRefusal(branch);
+  const branchRefused =
+    branch === undefined
+      ? undefined
+      : branchNameRefusal(branch, repoId ? tasks.repoOf(repoId) : undefined);
   if (branchRefused) return { refused: branchRefused };
   const ref = ask?.branch_from?.trim();
   const source = ref ? branchFromSource(tasks, ref, repoId, selfId) : undefined;
@@ -877,7 +880,7 @@ export function handOffShape(
  * copy went, read off the timeline's save note (`retireClosedCopy`); none
  * when nothing was saved, its work all merged.
  */
-function keptRefOf(tasks: TaskService, taskId: string): string | undefined {
+export function keptRefOf(tasks: TaskService, taskId: string): string | undefined {
   const saves = tasks
     .timeline(taskId)
     .map((event) => (event.data as { saved?: { ref?: unknown } } | null)?.saved?.ref)

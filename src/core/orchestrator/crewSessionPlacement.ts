@@ -1,3 +1,4 @@
+import { saidPart } from "@shared/i18n/said";
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
 import type { PlacedHost } from "../placed/crewMachines";
 import { onConversationTurn } from "../session/conversationTurns";
@@ -68,7 +69,7 @@ export class CrewSessionPlacement {
         this.core.restarts.recordRestartOutcome(
           taskId,
           "waiting",
-          "its computer reopened and has not confirmed a new request yet",
+          saidPart("restartWhyComputerReopened"),
         );
         this.core.options.broadcastEvent({
           type: "firstmate_note",
@@ -191,9 +192,10 @@ export class CrewSessionPlacement {
   /**
    * These tasks' computer is in reach again and caught up: what waited on
    * their lanes goes now, one lane per turn of the main thread, and a start
-   * that waited for it may start.
+   * that waited for it may start. With `ahead`, only the lanes go on
+   * (`PlacedHost.caughtUp`).
    */
-  placedCaughtUp(taskIds: readonly string[]): void {
+  placedCaughtUp(taskIds: readonly string[], ahead = false): void {
     // An open settling after the home quit: the task record may be closed already.
     if (this.core.disposed()) return;
     for (const taskId of taskIds) {
@@ -210,6 +212,7 @@ export class CrewSessionPlacement {
       this.core.options.inbox.reparkUndelivered(stranded);
       void onConversationTurn(taskId, async () => this.placedSettled(taskId));
     }
+    if (ahead) return;
     void this.core.watch.sweepGates(this.core.now());
     this.core.facts.broadcastCrewCounts();
   }

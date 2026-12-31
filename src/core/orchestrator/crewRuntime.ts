@@ -143,6 +143,8 @@ export type PlacementRecord = {
   repoId: string | null;
   parentId?: string | null;
   deviceId?: string | null;
+  startedAt?: TaskRecord["startedAt"];
+  runsIn?: TaskRecord["runsIn"];
   shape?: {
     kind?: string;
     runs_on_ask?: string;
@@ -184,7 +186,7 @@ export type MoveAsk = {
   offered?: string;
   /**
    * An account switch handed it on (`switchTaskAccount`), not a move asked
-   * for this task: a crash hold stays (`InboxStore.movedProvider`).
+   * for this task: a crash hold stays (`LaneHolds.movedProvider`).
    */
   keepCrashHold?: true;
   /**
@@ -273,7 +275,8 @@ export type TaskRuntime = {
   relayWoken?: RelayWoken;
   /**
    * The record's event of the kept report (`TaskTurns.keptReport`) this
-   * runtime's turns already named: a later turn names it only once.
+   * runtime's turns already named, so no later turn names it again. A prompt
+   * that named it and was never read clears it (`tellAgain`).
    */
   keptReportTold?: number;
   /**
@@ -368,8 +371,8 @@ export type TaskRuntime = {
    * (`CrewSteer.readInput`), oldest first.
    */
   handedInputs?: HandedInput[];
-  /** The lane rows of this turn's inputs its session said it read (`CrewSteer.readInput`). */
-  heardRows?: Set<number>;
+  /** The lane rows of this turn's inputs its session said it read, by when it did (`CrewSteer.readInput`). */
+  heardRows?: Map<number, number>;
   /** How many prompts its session was handed (`CrewSteer.handPrompt`). */
   handedTurns?: number;
   /**
@@ -400,7 +403,7 @@ export type TaskRuntime = {
    */
   quietLook?: number;
   /**
-   * A command that recorded the task's short story as its report
+   * A command that recorded the task's story as its report
    * (`reportFromStory`) ended between turns, and the turn that hears its end
    * is still to come: that turn's closing words are no second report.
    */
@@ -483,6 +486,8 @@ export type TaskRuntime = {
   lastTurnCutOff?: CutOff;
   /** `lastTurnError` is the model's context limit, as the backend typed it. */
   lastTurnContextOverflow?: true;
+  /** Beside `lastTurnContextOverflow`: no conversation on this model has room (`turn_failed`'s `windowTooSmall`). */
+  lastTurnWindowTooSmall?: true;
   /** `lastTurnError` is the system refusing to start its client for want of room (`ClientStartShortage`). */
   lastTurnStartShortage?: true;
   /** `lastTurnError` is its computer's link refusing the prompt as longer than one frame. */
@@ -517,9 +522,9 @@ export type TaskRuntime = {
    * This conversation is over the model's context limit and was not
    * recovered at once: the next turn anything wakes it for opens a new
    * conversation instead (`CrewTurns.deliverPendingToTask`), since every
-   * turn sent into this one fails the same way. Held in memory only: after
-   * an app restart the conversation reopens unmarked, and its next overflow
-   * is recovered as a first one.
+   * turn sent into this one fails the same way. The failed turn's record
+   * keeps it (`TaskTurns.conversationFull`), so the conversation reopened
+   * after an app restart is marked again (outside issue #529).
    */
   contextSpent?: true;
 };

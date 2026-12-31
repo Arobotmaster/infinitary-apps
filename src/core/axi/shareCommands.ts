@@ -23,6 +23,8 @@ export type ShareOpInput = {
     license: string;
     repository?: string;
     meantPublic: string[];
+    item?: string;
+    sharesKept?: string[];
   };
   "share.withdraw": { id: string };
   "share.status": { id?: string };
@@ -46,7 +48,7 @@ const DESCRIPTION =
 
 // i18n-exempt: the crewmate command's usage and refusals
 const DRAFT_USAGE =
-  'draft --folder <full path> --name "<name>" --description "<one line>" --license <SPDX id> [--repository <name>] [--public <word>]';
+  'draft --folder <full path> --name "<name>" --description "<one line>" --license <SPDX id> [--repository <name>] [--public <word>] [--item <id>] [--share-kept <change>]';
 
 // i18n-exempt: the share command's answers are read by a crewmate, in English
 const HELP = [
@@ -108,7 +110,7 @@ export function shareAxi(
       check: {
         usage: "check --folder <full path> [--public <word>]",
         description:
-          "Everything that blocks sharing the folder, each with its file and what to do: what the registry refuses, keys, and personal details the app knows. A word the captain means to be public passes once named with --public, which may repeat; a key never does.",
+          "Everything that blocks sharing the folder, each with its file and what to do: what the registry refuses, a panel's picture that is missing, keys, and personal details the app knows. A word the captain means to be public passes once named with --public, which may repeat; a key never does.",
         flags: { "--folder": "value", "--public": "values" },
         run: async (args, connection) =>
           output(
@@ -122,7 +124,7 @@ export function shareAxi(
       draft: {
         usage: DRAFT_USAGE,
         description:
-          "Check the folder, copy its files as they will be public, write the listing and keep both for the captain's click. It answers the ask your card sends, and what the card shows under your words.",
+          "Check the folder, copy its files as they will be public, write the listing and keep both for the captain's click. It answers the ask your card sends, and what the card shows under your words. --item names the captain's own item your folder is a copy of, when its name is another. A change the captain kept to themself stops the draft, which names it and the lines it found, and --share-kept with that name lets that one change out, only on their own words.",
         flags: {
           "--folder": "value",
           "--name": "value",
@@ -130,9 +132,13 @@ export function shareAxi(
           "--license": "value",
           "--repository": "value",
           "--public": "values",
+          "--item": "value",
+          "--share-kept": "values",
         },
         run: async (args, connection) => {
           const repository = optional(args, "--repository");
+          const item = optional(args, "--item");
+          const kept = args.flags["--share-kept"];
           // i18n-exempt: the crewmate command's usage and refusals
           return output(
             "draft",
@@ -142,6 +148,8 @@ export function shareAxi(
               description: required(args, "--description", "one line on what it does"),
               license: required(args, "--license", "its license, such as MIT,"),
               ...(repository ? { repository } : {}),
+              ...(item ? { item } : {}),
+              ...(Array.isArray(kept) ? { sharesKept: kept } : {}),
               meantPublic: meantPublic(args),
             }),
           );

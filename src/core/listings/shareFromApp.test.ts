@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
+import type { LinkedShare } from "./sharedCopies";
 import { shareMarker, startShare, TAKE_BACK_MARKER } from "./shareFromApp";
 
 /**
@@ -20,7 +21,7 @@ const OWN = {
 };
 const GUIDE = { id: "share", name: "Share", description: "", enabled: true } as RunbookView;
 
-function world(enabled = true) {
+function world(enabled = true, linked?: LinkedShare) {
   const tasks = new TaskService({ db: freshDatabase() });
   const commission = vi.fn(async ({ title }: { title: string }) => {
     const taskId = `task-${commission.mock.calls.length}`;
@@ -33,6 +34,7 @@ function world(enabled = true) {
       runbooks: { list: () => [{ ...GUIDE, enabled }] },
       tasks,
       intake: { commission: commission as never },
+      linkedShare: () => linked,
     });
   return { tasks, commission, press };
 }
@@ -49,6 +51,45 @@ describe("Share on a row in Settings", () => {
     const brief = JSON.stringify(commission.mock.calls[0]?.[0]);
     expect(brief).toContain(OWN.folder);
     expect(brief).toContain("share-item skill");
+  });
+
+  // The approved plan for linked copies: "Share never starts a second listing", and a later version leaves out what was kept.
+  it("names the listing an item is already shared as, and what its new version minds", async () => {
+    const linked: LinkedShare = {
+      listing: "octo-tokyo-clock",
+      repository: "octo/clocks",
+      kept: [
+        {
+          at: 1,
+          from: "a",
+          to: "b",
+          files: ["panel.tsx"],
+          changes: [{ words: "The clock shows my office hours.", at: 1 }],
+        },
+      ],
+      theirs: {
+        files: ["manifest.json"],
+        moreFiles: 3,
+        changes: [],
+        moreChanges: 0,
+        compare: "https://github.com/octo/clocks/compare/a1...b2",
+      },
+    };
+    const first = world(true, linked);
+    await first.press();
+    const brief = JSON.stringify(first.commission.mock.calls[0]?.[0]);
+    for (const words of [
+      "octo-tokyo-clock, from octo/clocks",
+      `--item ${OWN.id}`,
+      "The clock shows my office hours. (panel.tsx)",
+      "on GitHub that the captain's copy lacks, in manifest.json and 3 more. https://github.com/octo/clocks/compare/a1...b2 shows them whole.",
+    ])
+      expect(brief).toContain(words);
+    const second = world(true, linked);
+    await second.press({ kind: OWN.kind, id: OWN.id, ask: "take-back" });
+    expect(JSON.stringify(second.commission.mock.calls[0]?.[0])).toContain(
+      "infinitary-share-axi withdraw octo-tokyo-clock",
+    );
   });
 
   it("answers a second press with the task still open, and starts another once it closed", async () => {

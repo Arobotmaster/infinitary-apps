@@ -134,11 +134,12 @@ concurrency:
   cancel-in-progress: ${{ inputs.dry_run == true }}
 
 env:
-  # A git fetch that stops receiving data never fails on its own, so the
-  # checkout's tries never start and the job ends at its time limit. git gives
-  # up when its downloads average under 1000 bytes a second for 60 seconds; a
-  # healthy fetch from GitHub starts its pack within a second and moves
-  # megabytes a second.
+  # A git fetch that stops receiving data never fails on its own. git gives up
+  # when its downloads average under 1000 bytes a second for 60 seconds, so the
+  # checkout's own next try starts; a healthy fetch from GitHub starts its pack
+  # within a second and moves megabytes a second. A connection still being set
+  # up and a trickle over that rate pass this limit, so each checkout has a time
+  # limit of its own too.
   GIT_HTTP_LOW_SPEED_LIMIT: 1000
   GIT_HTTP_LOW_SPEED_TIME: 60
   BUNDLE_ID: com.getinfinitary.infinitary
@@ -217,12 +218,14 @@ jobs:
       # The resolver reads main, the release tags, the workflow's own commit
       # and an alpha's candidate, which may sit on a task branch, so this
       # checkout fetches those alone, as the notes job's does, and none of the
-      # repository's other branches. A refused checkout waits until GitHub
-      # takes the job's token again, then runs once more (docs/testing.md,
-      # "GitHub refusing a job's token").
+      # repository's other branches. A checkout GitHub refuses or leaves
+      # hanging ends here, waits until GitHub takes the job's token, then runs
+      # once more (docs/testing.md, "A checkout GitHub refuses or leaves
+      # hanging").
       - id: checkout
         name: Check out the workflow's commit with main, the release tags and the candidate
         continue-on-error: true
+        timeout-minutes: 5
         env: &resolve-checkout
           TOKEN: ${{ github.token }}
           COMMIT: ${{ github.sha }}
@@ -257,10 +260,21 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
           # Asks the address the checkout's fetch reads, with the job's token
           # as the checkout sends it, every 15 seconds for up to 10 minutes,
-          # then lets the checkout try once more. A failure GitHub's token
-          # did not cause, such as a missing commit, is tried again at once.
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
           patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
           pause="${CHECKOUT_PAUSE_SECONDS:-15}"
@@ -281,6 +295,7 @@ jobs:
           done
       - name: Check out the workflow's commit with main, the release tags and the candidate again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        timeout-minutes: 5
         env: *resolve-checkout
         run: *narrow-checkout
 
@@ -304,8 +319,11 @@ jobs:
       # counts too: it publishes nothing, but its promotion follows it, and an
       # alpha cut beside it is still cutting when that stable publishes
       # (INF-5587: 0.8.5-alpha.12, cut while 0.8.5 was rehearsed). Either
-      # counts once its first job exists. It also skips while the captain has
-      # paused the rolling pipeline
+      # counts once its first job exists. It also skips once main's workflow
+      # files differ from its source's, since GitHub would refuse this run's
+      # token the alpha's tag at the end (scripts/workflow-files-moved.sh);
+      # the check main's newer version starts cuts the next alpha. It also
+      # skips while the captain has paused the rolling pipeline
       # (ROLLING_ALPHA_PAUSED, docs/alpha.md "Pausing the rolling pipeline");
       # a cut already past this step finishes. Requested alphas, recoveries,
       # rehearsals and stables never skip.
@@ -366,6 +384,12 @@ jobs:
             ], {encoding: 'utf8'}));
             if (previous && changed.length === 0) {
               return skip(`Nothing the desktop app is built from changed between alpha ${previous} and main's ${process.env.SOURCE}, so this run cuts no alpha. The next alpha with a desktop change carries this version's notes.`);
+            }
+            const moved = execFileSync('bash', [
+              `${workspace}/scripts/workflow-files-moved.sh`, process.env.SOURCE
+            ], {cwd: workspace, encoding: 'utf8'}).split('\n').filter(Boolean);
+            if (moved.length > 0) {
+              return skip(`Main has moved past ${process.env.SOURCE} and changed ${moved.join(', ')}. GitHub refuses a run's token a tag on a commit whose workflow files differ from main's, so this alpha could not record its release, and this run cuts none. The next alpha carries this version's changes.`);
             }
             core.setOutput('skip', 'false');
 
@@ -640,6 +664,7 @@ jobs:
       - id: checkout
         name: Check out the source commit with main and the release tags
         continue-on-error: true
+        timeout-minutes: 5
         env: &notes-checkout
           TOKEN: ${{ github.token }}
           COMMIT: ${{ needs.resolve.outputs.source_commit }}
@@ -651,6 +676,7 @@ jobs:
         run: *wait-for-token
       - name: Check out the source commit with main and the release tags again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        timeout-minutes: 5
         env: *notes-checkout
         run: *narrow-checkout
 
@@ -669,6 +695,7 @@ jobs:
         if: ${{ needs.resolve.outputs.highlights != '' || needs.resolve.outputs.main_run != '' || needs.resolve.outputs.promoted_from != '' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &notes-tooling
           ref: ${{ github.sha }}
           path: .release-tooling
@@ -685,6 +712,7 @@ jobs:
       - name: Check out the workflow's own notes tooling again
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *notes-tooling
 
       - name: Check the notes cover this release
@@ -812,6 +840,7 @@ jobs:
         name: Check out the workflow's own retry reader
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &mac-retry-checkout
           persist-credentials: false
           sparse-checkout: |
@@ -830,6 +859,7 @@ jobs:
       - name: Check out the workflow's own retry reader again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *mac-retry-checkout
       # Each read waits out a server error or a lost connection, as the
       # batch's reading does: a read that fails plans no retry, and the cut
@@ -936,7 +966,7 @@ jobs:
     if: ${{ needs.resolve.outputs.skip != 'true' }}
     # A release's Linux jobs run on GitHub's hosted machines (docs/testing.md, "A release's hosted machines").
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     # The cut's stop enters this job's own group with cancel-in-progress once
     # one of the cut's jobs failed; nothing else enters it.
     concurrency:
@@ -950,6 +980,7 @@ jobs:
         name: Checkout the source commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &share-page-checkout
           ref: ${{ needs.resolve.outputs.source_commit }}
           persist-credentials: false
@@ -961,6 +992,7 @@ jobs:
       - name: Checkout the source commit again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *share-page-checkout
       - uses: ./.github/actions/pnpm
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -972,7 +1004,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
-          INFINITARY_PHONE_FILES: skip
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
       - name: Build the shared card page
         run: node scripts/build-share-page.ts --out "$RUNNER_TEMP/share-page" --archive "$RUNNER_TEMP/share-page-release" --version "$VERSION"
@@ -1037,6 +1068,7 @@ jobs:
       - id: checkout
         name: Check out this workflow's commit
         continue-on-error: true
+        timeout-minutes: 5
         env: &play-checkout
           TOKEN: ${{ github.token }}
           COMMIT: ${{ github.sha }}
@@ -1048,6 +1080,7 @@ jobs:
         run: *wait-for-token
       - name: Check out this workflow's commit again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        timeout-minutes: 5
         env: *play-checkout
         run: *narrow-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -1091,6 +1124,7 @@ jobs:
       - id: checkout
         name: Check out this workflow's commit with main and the release source
         continue-on-error: true
+        timeout-minutes: 5
         env: &phone-checkout
           TOKEN: ${{ github.token }}
           COMMIT: ${{ github.sha }}
@@ -1103,6 +1137,7 @@ jobs:
         run: *wait-for-token
       - name: Check out this workflow's commit with main and the release source again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        timeout-minutes: 5
         env: *phone-checkout
         run: *narrow-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -1187,6 +1222,7 @@ jobs:
         name: Checkout the source commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &release-checkout
           ref: ${{ needs.resolve.outputs.source_commit }}
       - name: Wait until GitHub takes the job's token
@@ -1197,6 +1233,7 @@ jobs:
       - name: Checkout the source commit again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *release-checkout
 
       # Same job-lifetime assertion as verify's mac lane. The definition lives
@@ -1217,8 +1254,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-        env:
-          INFINITARY_PHONE_FILES: skip
 
       # INF-1613: private source never blocks the public Homebrew/Linux path.
       # Direct installers activate only after the storage setup supplies every setting.
@@ -1420,6 +1455,7 @@ jobs:
         name: Check out the workflow's own launch gate, Electron zips reader and notarization
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &release-tooling
           ref: ${{ github.sha }}
           path: .release-tooling
@@ -1439,6 +1475,7 @@ jobs:
       - name: Check out the workflow's own launch gate, Electron zips reader and notarization again
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *release-tooling
 
       # No Actions cache for Go on the Mac mini: restoring it took about 3 minutes and saving it
@@ -1899,6 +1936,7 @@ jobs:
         name: Check out the workflow's own zip reader
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &zip-checkout
           persist-credentials: false
           sparse-checkout: |
@@ -1914,6 +1952,7 @@ jobs:
       - name: Check out the workflow's own zip reader again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *zip-checkout
       - id: find
         name: Wait for the signing job's checked zip
@@ -2253,6 +2292,7 @@ jobs:
         name: Checkout the source commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &upload-checkout
           ref: ${{ needs.resolve.outputs.source_commit }}
           persist-credentials: false
@@ -2264,6 +2304,7 @@ jobs:
       - name: Checkout the source commit again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *upload-checkout
 
       # Every wait for a spent rate limit, on any place, ends by this time
@@ -2401,11 +2442,13 @@ jobs:
       # (INF-1768): a stable checks out an older alpha's commit, which may
       # predate it. So is the Cloudflare upload, so a release from an older
       # commit uploads every file the workflow publishes, the Windows
-      # installer included, and the reads of what each place holds.
+      # installer included, and so are the reads of what each place holds and
+      # the script that records the release.
       - id: tooling
         name: Check out the workflow's own package check
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &upload-tooling
           ref: ${{ github.sha }}
           path: .release-tooling
@@ -2415,6 +2458,7 @@ jobs:
             .github/actions/linux-packages/
             scripts/linux-package-sums.ts
             scripts/publish-downloads.ts
+            scripts/publish-release-asset.sh
             scripts/release-storage.mjs
             scripts/gh-patience.sh
             scripts/cut-second-look.mjs
@@ -2428,6 +2472,7 @@ jobs:
       - name: Check out the workflow's own package check again
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *upload-tooling
 
       # Every check of the cut ended before this job started, so the record
@@ -2754,7 +2799,7 @@ jobs:
           [[ -z "$PROMOTED_FROM" ]] || printf '\nPromoted from alpha %s: the same code, rebuilt as stable.\n' "$PROMOTED_FROM" >> "$NOTES_FILE"
           [[ -z "$SECOND_LOOKS" ]] || printf '\n%s\n' "$SECOND_LOOKS" >> "$NOTES_FILE"
           printf '\nBuilt from source commit %s.\n' "$SOURCE_COMMIT" >> "$NOTES_FILE"
-          GITHUB_OUTPUT="$WORK/zip.out" scripts/publish-release-asset.sh adopt "$GITHUB_REPOSITORY" "$TAG_NAME" "$ARTIFACT"
+          GITHUB_OUTPUT="$WORK/zip.out" .release-tooling/scripts/publish-release-asset.sh adopt "$GITHUB_REPOSITORY" "$TAG_NAME" "$ARTIFACT"
           RECORDED_SHA="$(sed -n 's/^sha256=//p' "$WORK/zip.out")"
           [[ "$RECORDED_SHA" == "$ARTIFACT_SHA256" ]] || {
             echo "::error title=The record changed since signing::$TAG_NAME records $ZIP_NAME with sha256 $RECORDED_SHA, not the $ARTIFACT_SHA256 the signing job handed over. Another run of this version recorded it after the signing job read the record; dispatch again to sign from it." >&2
@@ -2804,7 +2849,7 @@ jobs:
           put() {
             local dir
             dir="$WORK/$1/$(basename "$4")"
-            GITHUB_OUTPUT="$dir.out" WORK="$dir" scripts/publish-release-asset.sh match "$2" "$3" "$4"
+            GITHUB_OUTPUT="$dir.out" WORK="$dir" .release-tooling/scripts/publish-release-asset.sh match "$2" "$3" "$4"
           }
           record() {
             export GH_TOKEN="$RECORD_TOKEN"
@@ -2980,6 +3025,7 @@ jobs:
         name: Checkout the source commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &publish-checkout
           ref: ${{ needs.resolve.outputs.source_commit }}
           persist-credentials: false
@@ -2991,6 +3037,7 @@ jobs:
       - name: Checkout the source commit again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *publish-checkout
 
       # The workflow's own launch gate, as in the signing job (INF-1768):
@@ -3008,6 +3055,7 @@ jobs:
         name: Check out the workflow's own launch gate and package check
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &publish-tooling
           ref: ${{ github.sha }}
           path: .release-tooling
@@ -3037,6 +3085,7 @@ jobs:
       - name: Check out the workflow's own launch gate and package check again
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *publish-tooling
 
       - name: Use the workflow's own launch gate
@@ -3056,8 +3105,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-        env:
-          INFINITARY_PHONE_FILES: skip
 
       # What every copy must be, before anything is fetched: the upload job's
       # list of names and checksums, whose zip is the one the signing job
@@ -3409,7 +3456,7 @@ jobs:
     runs-on: ubuntu-24.04
     # Main's next check waits for this run to end (alpha-wait.yml), so GitHub
     # not answering holds it no longer than this.
-    timeout-minutes: 15
+    timeout-minutes: 25
     continue-on-error: true
     # Actions writes for the dispatch.
     permissions:
@@ -3420,6 +3467,7 @@ jobs:
         name: Check out the workflow's own reader
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &second-look-checkout
           persist-credentials: false
           sparse-checkout: |
@@ -3435,6 +3483,7 @@ jobs:
       - name: Check out the workflow's own reader again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *second-look-checkout
       - name: Start the run that names them
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b

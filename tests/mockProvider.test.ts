@@ -9,9 +9,11 @@ import {
   PENDING_RESPONSES_END,
   PENDING_RESPONSES_OPENING,
 } from "../src/core/orchestrator/reportWakes";
+import { REVIEW_BRIEF_OPENING } from "../src/core/orchestrator/reviewBrief";
 import { messageBesideSourcesRefusal } from "../src/core/orchestrator/turnSources";
 import { captainTurn, renderWake } from "../src/core/orchestrator/wakes";
 import { createEventBashTool } from "../src/core/pi/bashTool";
+import { backgroundJobReceipt } from "../src/core/pi/bashWords";
 import { CREWMATE_TOOLS } from "../src/core/pi/crewmateTaskTools";
 import { FIRSTMATE_PERSONA } from "../src/core/pi/piResources";
 import type { BoundTool } from "../src/core/session/tools";
@@ -39,6 +41,7 @@ import {
   taskBrowserJourneys,
 } from "./e2e/scenarios/taskBrowserJourneys";
 import { workspaceInference } from "./e2e/scenarios/workspaceInference";
+import { WAIT_LINE } from "./e2e/scriptedView";
 import { firstmateTools } from "./helpers/firstmateTools";
 import type { ScriptedCall } from "./helpers/scriptedCalls";
 
@@ -939,6 +942,99 @@ describe("browser journeys consume background shell answers", () => {
       expect((await answer()).calls.map((call) => call.name)).toEqual(["emit_card"]);
     },
   );
+});
+
+// Intent: INF-21321. A scripted crewmate's report outlasted the shell's limit on a slow computer:
+// its script took the receipt for the report and ended its turn before the report was made.
+describe("a crewmate's scripted report that the shell moved to the background", () => {
+  const JOB = "208591c7";
+  const reporting: Scenario = () => (request) =>
+    request.hasToolResults
+      ? { text: "Reported." }
+      : { calls: [{ name: "report", args: { text: "The bolts are counted." } }] };
+  const step = (messages: unknown[]) => firstmateAnswer(messages, "You are a crewmate.", ["bash"]);
+  const calling = (id: string, command: string, content: string) => [
+    {
+      role: "assistant",
+      content: "",
+      tool_calls: [
+        {
+          id,
+          type: "function",
+          function: { name: "bash", arguments: JSON.stringify({ command }) },
+        },
+      ],
+    },
+    { role: "tool", tool_call_id: id, content },
+  ];
+
+  const ended = (command: string) => ({
+    role: "user",
+    content: renderWake({
+      facts: {
+        kind: "job-exit",
+        to: "crewmate",
+        jobId: JOB,
+        command,
+        exitCode: 0,
+        durationMs: 8_000,
+        tail: 'result: "Reported."',
+      },
+    }),
+  });
+
+  const BRIEF = "Count the keel bolts.";
+  it.each([
+    ["is waited for in its turn, where the app tells a running turn at once", true, BRIEF, true],
+    [
+      "ends its turn without a word, where a running turn would hear of it a minute late",
+      false,
+      BRIEF,
+      false,
+    ],
+    [
+      "ends a review's turn without a word, which hears of nothing until it ends",
+      true,
+      `${REVIEW_BRIEF_OPENING}. ${BRIEF}`,
+      false,
+    ],
+  ])("%s, and its script goes on once it has ended", async (_case, soon, brief, waits) => {
+    server = await startMockProvider({ scenarios: [reporting] });
+    server.tellsJobsInTurn(soon);
+    const messages: unknown[] = [{ role: "user", content: brief }];
+    const [report] = (await step(messages)).calls;
+    const command = report?.args.command as string;
+    expect(command).toMatch(/^infinitary-task-axi report /);
+
+    messages.push(...calling("report", command, backgroundJobReceipt(JOB, undefined, true)));
+    const meanwhile = await step(messages);
+    expect(meanwhile.text).toBe("");
+    expect(meanwhile.calls.map((call) => call.args.command)).toEqual(waits ? [WAIT_LINE] : []);
+
+    if (waits) messages.push(...calling("wait", WAIT_LINE, "exit 0\n(no output)"));
+    messages.push(ended(command));
+    expect(await step(messages)).toEqual({ calls: [], text: "Reported." });
+  });
+
+  // Intent: the same ask. The captain's answer reached a builder while its report still ran; the
+  // report's end started another turn, and the script gave its words on that answer a second time.
+  it("keeps the words on a message it answered meanwhile to one saying", async () => {
+    const ASK = { role: "user", content: "Which base?" };
+    const answering: Scenario = () => (request) =>
+      request.latestUserTail.includes(ASK.content)
+        ? { text: "The main branch." }
+        : { calls: [{ name: "report", args: { text: "The bolts are counted." } }] };
+    server = await startMockProvider({ scenarios: [answering] });
+    const messages: unknown[] = [{ role: "user", content: BRIEF }];
+    const command = (await step(messages)).calls[0]?.args.command as string;
+    messages.push(...calling("report", command, backgroundJobReceipt(JOB, undefined, true)), ASK);
+    expect(await step(messages)).toEqual({ calls: [], text: "The main branch." });
+
+    messages.push({ role: "assistant", content: "The main branch." }, ended(command));
+    expect(await step(messages)).toEqual({ calls: [], text: "" });
+    messages.push(ASK);
+    expect(await step(messages)).toEqual({ calls: [], text: "The main branch." });
+  });
 });
 
 async function captainSays(provider: MockProviderServer, ask: string) {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Listing, listingSchema } from "./listings";
+import { type Listing, listedAddsSchema, listingSchema } from "./listings";
 
 /**
  * Sharing a panel or runbook of the person's own from the app
@@ -59,6 +59,10 @@ export const mineItemSchema = shareItemSchema.extend({
   stands: z.enum(MINE_STANDS),
   /** The newest version listed as theirs. */
   version: z.string().optional(),
+  /** How many times a shared one was added; absent when the totals were never read. */
+  adds: listedAddsSchema.optional(),
+  /** Its listing's id, which may differ from the item's own. */
+  listing: z.string().optional(),
   /** What the item's open share task was asked for. */
   open: z.enum(SHARE_ASKS).optional(),
 });
@@ -92,12 +96,22 @@ export type SharedFile = {
   picture?: string;
 };
 
+/** One item's files as the personal workspace held them: a tree in its git, and each file's hash. */
+export type CopyState = { commit: string; tree: string; files: Record<string, string> };
+
 /**
  * A share kept on its task until the captain's click (`ForgeWriteAsk.share`).
  * The files wait in `dir`, a folder of the app's, as one git commit whose id
  * the listing names; nothing here has left the computer.
  */
 export type ShareAskFacts = {
+  /**
+   * The person's own item it was made from, and how their copy stood then
+   * (`sharedCopyStore.ts`), null in a workspace that has no commit yet.
+   */
+  own?: { item: ShareItem; state: CopyState | null };
+  /** The changes kept to themself that the person said may go out after all and these files hold, each by its `keptId`. */
+  sharesKept?: string[];
   /** `list` publishes a new item or version; `withdraw` only takes a listing back. */
   change: "list" | "withdraw";
   /** The GitHub account it is published under, as its login. */

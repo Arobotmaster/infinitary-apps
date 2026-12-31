@@ -196,7 +196,14 @@ export class ReviewReads {
       const kept = restarted ? renderSavedAppToolMentions(review.prompt) : "";
       return kept ? { text: kept } : undefined;
     }
-    if (firstAssignment && !restarted && facts.headSha === review.delivery?.headSha)
+    // A later turn whose prompt came back unread has moved the record's head already, so the brief
+    // told this one only when it names it.
+    if (
+      firstAssignment &&
+      !restarted &&
+      facts.headSha === review.delivery?.headSha &&
+      review.prompt.includes(facts.headSha)
+    )
       return this.briefedRead(review, builder, facts);
     const approval = currentCarefulApproval(builder);
     if (

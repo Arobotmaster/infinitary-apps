@@ -15,14 +15,14 @@ import { cardHostMarks } from "./cardProjects";
 import type { CardServiceHost } from "./cardStackTypes";
 import { type CardStage, stagedVersion } from "./cardStage";
 import type { EndedCards } from "./endedCards";
-import type { CardStillAsking } from "./keepsOpen";
+import type { StillAsking } from "./keepsOpen";
 import { seenMergeOf } from "./sinceSeen";
 import type { StackOrder } from "./stackRanks";
 
 /** What the stage's view asks of the stack that composes it. */
 export type CardStageViewOps = {
-  /** The card an answer task would stay open for once `answered` is answered. */
-  holdingAnswer(taskId: string, answered: string): CardStillAsking | undefined;
+  /** What an answer task would stay open for once `answered` is answered. */
+  holdingAnswer(taskId: string, answered: Card): StillAsking | undefined;
   scheduleBroadcast(): void;
 };
 
@@ -174,7 +174,7 @@ export class CardStageView {
     const kind = cardPresentation(shown);
     const record = card.taskId ? this.host.tasks.get(card.taskId) : undefined;
     const answer = record && this.answerNoteForTask(record.id)?.id === shown.id;
-    const held = answer && this.ops.holdingAnswer(record.id, shown.id) !== undefined;
+    const held = answer && this.ops.holdingAnswer(record.id, shown) !== undefined;
     const noteDone = held ? heldAnswerDone() : noteDoneOf(record?.key, answer === true);
     return {
       ...shown,

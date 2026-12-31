@@ -35,7 +35,7 @@ import {
   isPhoneSystem,
 } from "@shared/devices";
 import { type FmEvent, isStreamedEvent } from "@shared/events";
-import { changesFeed } from "@shared/feed";
+import { changesFeed } from "@shared/feedRule";
 import { HOME_MOVED_LIVE } from "@shared/homeMove";
 import {
   type CoreInvokeChannel,
@@ -78,6 +78,7 @@ import {
 } from "./connectionTypes";
 import { CONTRACT_CHANGES, changeLists, contractChange, listsChange } from "./contractChanges";
 import * as controlOff from "./controlOff";
+import { ConversationNotOpenError } from "./conversationNotOpen";
 import { bindConnectionListener } from "./deviceListener";
 import { answerOutcome, answerRequest, type RequestAnswerSeams } from "./deviceRequest";
 import { readsCallBetweenParts, readsFrameParts } from "./frameParts";
@@ -680,6 +681,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         get phone() {
           return client.phone === true;
         },
+        get device() {
+          return client.device === LOCAL_DEVICE ? undefined : client.device.id;
+        },
         get browser() {
           return client.browser ? client.device.id : undefined;
         },
@@ -1097,6 +1101,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           if (frame.ok) waiting.resolve(frame.value);
           // A computer's person has not said yes, or said Not now (`local-yes`).
           else if (frame.refusal) waiting.reject(new LocalYesRefusal(frame.refusal));
+          else if (frame.notOpen) waiting.reject(new ConversationNotOpenError());
           else waiting.reject(new Error(frame.error));
         } else void answer(client, frame);
       });

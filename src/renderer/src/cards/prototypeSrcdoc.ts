@@ -205,7 +205,7 @@ export const MAXIMIZED_PICTURE_HEIGHT_PX = 720;
  * its text; a body with bars is wider by their gutter and moved toward the
  * gutter's side by half of it, so its text keeps its width and stays
  * centered. A bar stays in the bars' column, or moves out beside a part that
- * breaks out past it (an anchor follows its part's translate). A part breaks
+ * breaks out past it, or holds a drawing or picture that does (an anchor follows its part's translate). A part breaks
  * out from the start of its line and its translate takes it back by half its
  * width, the other way where lines run right to left. The risk chart's spacer
  * takes only the part of the chart's box that reaches over the column.
@@ -256,7 +256,11 @@ export const CARD_MAXIMIZED_STYLE = `
     width: calc(100vw - 2 * var(--space-3)); ${BREAKOUT}
   }
   ${READING} [data-inf-bar] {
-    inset-inline-start: min(calc(var(--space-1) - 2px), calc(anchor(start) - ${CHANGE_GUTTER_PX + 2}px));
+    inset-inline-start: min(
+      calc(var(--space-1) - 2px),
+      calc(anchor(start) - ${CHANGE_GUTTER_PX + 2}px),
+      calc(var(--inf-wide, 99999px) - ${CHANGE_GUTTER_PX + 2}px)
+    );
   }
   ${READING} [data-inf-inset] {
     width: max(0px, calc(var(--inf-inset-width, 0px) - var(--space-1) - (100vw - 100%) / 2));
@@ -331,6 +335,13 @@ export const AFTER_MERGE_STYLE = `
   [data-inf-after-merge] ul { margin: var(--space-1) 0 0; padding-inline-start: var(--space-4); }
   [data-inf-after-merge] li + li { margin-top: var(--space-2); }
   [data-inf-after-merge] li > span { color: var(--fg-1); }
+  [data-inf-after-merge-names] { border: 0; padding: 0; margin: 0; }
+  [data-inf-after-merge-names] > summary { width: fit-content; color: var(--accent); list-style: none; cursor: pointer; }
+  [data-inf-after-merge-names] > summary::-webkit-details-marker { display: none; }
+  [data-inf-after-merge-names]:not([open]) > summary > span + span,
+  [data-inf-after-merge-names][open] > summary > span:first-child { display: none; }
+  [data-inf-after-merge] [data-inf-after-merge-names] ul { margin: 2px 0; padding: 0; list-style: none; }
+  [data-inf-after-merge] [data-inf-after-merge-names] li + li { margin-top: 2px; }
 `;
 
 let cardStyle: string | undefined;

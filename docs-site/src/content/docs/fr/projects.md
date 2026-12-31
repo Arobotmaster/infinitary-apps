@@ -69,6 +69,20 @@ Votre connexion reste sur l’ordinateur où vit votre second.
 Si une connexion cesse de fonctionner, une carte vous demande de vous reconnecter.
 Le travail qui en a besoin attend que vous le fassiez.
 
+### Une organisation qui bloque Infinitary {#an-organization-that-blocks-infinitary}
+
+Une organisation GitHub peut limiter les apps qui ouvrent ses projets privés, et GitHub les cache à Infinitary jusqu’à ce que l’organisation l’approuve.
+Quand GitHub nomme l’organisation, **Ajouter un projet** et votre second la nomment aussi, et une tâche qui ne peut pas démarrer attend sur une carte qui la nomme.
+Il y a deux façons de continuer :
+
+- L’un des propriétaires de l’organisation approuve Infinitary sur sa page GitHub, vers laquelle la carte renvoie.
+  Un membre peut le leur demander sur la même page.
+- Vous choisissez **Utiliser GitHub CLI** dans **Réglages → Intégrations**, sur l’ordinateur où la tâche s’exécute.
+  Infinitary ne demande sa connexion à GitHub CLI qu’une fois que vous l’avez choisi.
+
+Si l’organisation exige plutôt son authentification unique, la carte renvoie vers cette page sur GitHub.
+La tâche démarre d’elle-même dès que GitHub ouvre le projet.
+
 ### Plusieurs comptes sur un même hébergeur de code {#several-accounts-on-one-host}
 
 Vous pouvez vous connecter à GitHub, GitLab, GitHub Enterprise ou Bitbucket avec plus d’un compte, et chaque projet utilise exactement l’un d’eux pour tout : cloner, pousser, ses demandes de tirage et le nom que portent ses commits.
@@ -152,11 +166,27 @@ Votre équipage ne travaille jamais directement dans le dossier de votre projet.
 Chaque équipier travaille dans sa propre copie de travail de votre projet, sur sa propre branche.
 Vos fichiers restent tels quels jusqu’à ce que vous fusionniez un changement.
 
-Sur la page du projet, dans **Réglages → Projets**, **S’exécute dans** choisit où votre équipage exécute ses commandes : **Copie de travail**, le choix par défaut, ou un conteneur local avec **Docker**, **Podman** ou **Apple container**.
+Sur la page du projet, dans **Réglages → Projets**, **S’exécute dans** choisit où votre équipage exécute ses commandes : **Copie de travail**, le choix par défaut, un conteneur local avec **Docker**, **Podman** ou **Apple container**, ou une **Sandbox cloud**.
 Dans un conteneur, les commandes atteignent le réseau ainsi que la copie et les dossiers de la tâche, pas les autres fichiers de votre ordinateur.
 Installez vous-même l’app de conteneurs et gardez-la lancée sur chaque ordinateur qui exécute les tâches du projet, sinon ces tâches ne démarrent pas.
 Antigravity exécute ses commandes sur l’ordinateur lui-même, il ne prend donc aucune tâche dans un tel projet.
+Sur un Mac avec puce Apple, la liste propose aussi une machine virtuelle Linux ou macOS avec **Tart**, que vous installez vous-même. Celle sous macOS contient Xcode.
+La première machine virtuelle d’un ordinateur télécharge son système, souvent des dizaines de gigaoctets, et macOS autorise au plus deux machines virtuelles macOS à la fois sur un Mac.
 Une tâche déjà commencée reste où elle est quand vous changez ce réglage.
+
+### Sandbox cloud {#cloud-sandboxes}
+
+Une sandbox cloud exécute les commandes de votre équipage sur les ordinateurs d’un fournisseur, avec votre propre compte chez lui.
+Connectez E2B, boat.dev ou Agent37 une seule fois dans **Réglages → Intégrations**, et n’importe lequel de vos projets peut l’utiliser (voir [comment en connecter un](/fr/integrations/#cloud-sandboxes)).
+
+Quand vous choisissez **Sandbox cloud** pour un projet, Infinitary nomme les fournisseurs à qui son code serait envoyé et qui facturent votre compte chez eux tant qu’une sandbox tourne.
+Il n’y envoie rien avant que vous appuyiez sur **Autoriser**, et un fournisseur connecté plus tard demande son propre accord.
+Une nouvelle tâche va au premier de ces fournisseurs, dans votre ordre, dont la clé fonctionne et dont la limite mensuelle laisse de la place.
+Une tâche commencée reste chez son fournisseur.
+
+La clé API reste dans [Secrets](/fr/secrets/), sur l’ordinateur où vit votre second, c’est donc cet ordinateur qui exécute ces tâches.
+Pour l’instant, ce doit être un Mac ou un ordinateur Linux.
+Les modèles dont les outils propres ne fonctionnent que sur l’ordinateur, comme ceux de Claude, n’y prennent aucune tâche.
 
 ## Se concentrer sur un projet {#focus-on-one-project}
 
@@ -214,6 +244,7 @@ Un projet qui n’existe que sur l’ordinateur où vit votre second ne propose 
 Quand un changement est prêt, son équipier vous apporte une carte de fusion.
 Le bouton de la carte dit ce qu’il fait, comme **Fusionner la demande de tirage**, **Fusionner la branche** ou **Fusionner dans le prochain lot**.
 Si les vérifications sont encore en cours, le bouton indique **Fusionner une fois les vérifications réussies**, et Infinitary fusionne dès qu’elles réussissent.
+Sur GitHub, les exécutions de workflow qui comptent pour une demande de tirage sont celles qu’elle a lancées et celles que des commits poussés vers sa propre branche ont lancées ; une exécution lancée à la main ou selon un horaire ne retient pas sa fusion et ne l’autorise pas non plus.
 
 Sur un projet en demandes de tirage groupées, le panneau **Lots** vous laisse gérer ses lots à la main, et votre second fait de même quand vous le lui demandez.
 **Démarrer maintenant** lance le lot en attente avant la fin de l’attente entre les lots.
@@ -235,7 +266,8 @@ Cette ligne dit aussi combien sont en conflit avec une autre modification ou ave
 Le résultat de chaque modification s’affiche dès que son propre essai se termine, et reste jusqu’à la fin de son essai suivant.
 Les nombres restent après un redémarrage et après la fusion d’un lot : la ligne se termine alors par l’ancienneté de la vérification, comme **vérifié il y a 8 min**, jusqu’à ce qu’une nouvelle la remplace.
 Pendant que les vérifications d’un lot retenu tournent à nouveau avec son correctif, cette ligne compte les modifications en attente sur la version de cette exécution, marquée **sur exécution anticipée**, et ne demande à aucune modification de se reconstruire avant que cette exécution devienne la version du lot ; sans une telle exécution, elle dit combien attendent la réparation du lot.
-Sa carte de détails, depuis le bouton d’en-tête du panneau ou la ligne d’un lot, qui l’ouvre sur ce lot, liste chaque vérification échouée, le correctif et les modifications du lot, et comment chaque modification en attente s’accorde avec le prochain lot, y compris lorsqu’elle est vérifiée sur l’instantané d’un lot retenu sans mêler le travail en attente à sa réparation.
+Sa carte de détails, depuis le bouton d’en-tête du panneau ou la ligne d’un lot, qui l’ouvre sur ce lot, dit quelle vérification a échoué en premier et combien d’autres ensuite, qui s’en occupe et avec quel correctif, et comment chaque modification en attente s’accorde avec le prochain lot, y compris lorsqu’elle est vérifiée sur l’instantané d’un lot retenu sans mêler le travail en attente à sa réparation.
+**Vérifications** et **Modifications** sont repliées dessous avec leur nombre, et les listes plus longues montrent cinq lignes jusqu’à ce que vous demandiez le reste.
 
 Quand les vérifications de votre projet réécrivent ses fichiers générés sur un lot (les fichiers que son `.gitattributes` marque `linguist-generated`), un changement qui n'entre en conflit avec le lot que dans de tels fichiers y entre quand même.
 Ces fichiers gardent la copie du lot, le lot les réécrit, et la description de la demande de tirage groupée les nomme.

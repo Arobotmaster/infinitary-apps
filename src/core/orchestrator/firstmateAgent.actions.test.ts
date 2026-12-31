@@ -1317,7 +1317,7 @@ describe("FirstmateAgent", () => {
         title: "Fix the meter",
         goal: "The meter must work",
         user_words: "Try an on demand model",
-        shape: { escalate_from: "attempt", premium_ask: true },
+        shape: { escalate_from: "attempt", premium_ask: true, kind: "fix" },
       });
     // Recorded at once, started behind the answer (INF-3060).
     expect(result?.content[0]?.text).toContain("it is starting now");
@@ -1372,7 +1372,7 @@ describe("FirstmateAgent", () => {
         title: "Fix the meter",
         goal: "The meter must work",
         user_words: "Try a stronger model",
-        shape: { escalate_from: "attempt" },
+        shape: { escalate_from: "attempt", kind: "fix" },
       });
     // Recorded at once, started behind the answer (INF-3060).
     expect(result?.content[0]?.text).toContain("it is starting now");
@@ -1424,7 +1424,7 @@ describe("FirstmateAgent", () => {
         title: "Fix the meter",
         goal: "The meter works",
         user_words: "Try an on demand model",
-        shape: { escalate_from: "attempt", premium_ask: true },
+        shape: { escalate_from: "attempt", premium_ask: true, kind: "fix" },
       });
     expect(result?.content[0]?.text).toContain("Nothing was spawned");
     expect(tasks.list()).toHaveLength(1);

@@ -8,14 +8,27 @@ import {
   type ShareItem,
   shareVersion,
 } from "@shared/listingShare";
+import type { Listing } from "@shared/listings";
 import { fencedAnswer } from "@shared/outsideData";
 import type { WriteAskOutcome } from "@shared/writeAsk";
 import { isRegistryComment } from "../../../scripts/registry/rules.mjs";
 import { copyPlainTree } from "../plugins/pluginSource";
+import { type HeldChange, heldLines, keptInDraft } from "./keptChanges";
+import { type PanelPreviewer, savePanelPreviews } from "./panelPreview";
 import { checkShare, refusalLines } from "./shareCheck";
-import { type DraftHost, type DraftInput, draftShare, draftWithdrawal } from "./shareDraft";
+import {
+  type Drafted,
+  type DraftHost,
+  type DraftInput,
+  draftShare,
+  draftWithdrawal,
+  itemIn,
+} from "./shareDraft";
+import type { SharedCopies } from "./sharedCopies";
+import { type KeptChange, keptId } from "./sharedCopyStore";
 import type { ShareGitHub } from "./shareGitHub";
 import { listingBranch } from "./sharePublish";
+import { textAt } from "./shareTree";
 
 /**
  * What `infinitary-share-axi` reaches for one task (docs/listing-share.md;
@@ -53,6 +66,8 @@ export type ShareHost = Omit<DraftHost, "github"> & {
   login: () => string | undefined;
   /** The panels and runbooks in the person's own workspace, with their folders. */
   items: () => Promise<(ShareItem & { name: string; folder: string })[]>;
+  /** Draws a panel from made-up answers; undefined where this computer opens no window. */
+  drawPreview?: PanelPreviewer | undefined;
   /** The app's own folder for one task's drafts. */
   root: (taskId: string) => string;
   /** The app's copy of a picture, as a card names it; undefined for one it cannot draw. */
@@ -60,6 +75,10 @@ export type ShareHost = Omit<DraftHost, "github"> & {
   /** Keeps the share for the captain's click; answers the ask's id. */
   keep: (taskId: string, share: ShareAskFacts) => string;
   shareOf: (taskId: string) => HeldShare | undefined;
+  /** The captain's items linked to what they already shared. */
+  copies?: Pick<SharedCopies, "drafting" | "linkedShare">;
+  /** The public list as last read, asking for nothing. */
+  listed?: () => Promise<readonly Listing[] | null>;
   finish: (taskId: string) => Promise<{ outcome: WriteAskOutcome; answer?: string } | undefined>;
 };
 
@@ -102,6 +121,24 @@ function withPictures(share: ShareAskFacts, keep: (file: string) => string | und
     return { ...file, picture };
   });
   return { ...share, files };
+}
+
+/** `capture_panel`'s made-up side for one task (docs/listing-share.md, "A panel's pictures"). */
+export function taskPanelPreview(host: ShareHost, taskId: string) {
+  const { drawPreview } = host;
+  if (!drawPreview) return undefined;
+  return (input: { folder: string; samples: string }, signal?: AbortSignal) =>
+    savePanelPreviews(
+      input,
+      {
+        draw: drawPreview,
+        held: async () => host.held(),
+        login: host.login,
+        live: async () => (await host.items()).map(({ folder }) => folder),
+        scratch: join(host.root(taskId), `preview-${randomUUID()}`),
+      },
+      signal,
+    );
 }
 
 export function taskShare(host: ShareHost, taskId: string): TaskShare {
@@ -212,7 +249,7 @@ export function taskShare(host: ShareHost, taskId: string): TaskShare {
       if (!isAbsolute(input.folder)) return invalid(SAY.folder);
       const github = host.github();
       if (!github) return refuse(SAY.signIn);
-      return keep(await draftShare(root(), input, { ...host, github }));
+      return keep(await draftLinked(root(), taskId, input, { ...host, github }));
     },
 
     withdraw: async ({ id }) => {
@@ -254,6 +291,88 @@ export function taskShare(host: ShareHost, taskId: string): TaskShare {
       return { data: { published: true, ...(sent.answer ? { answer: sent.answer } : {}) } };
     },
   };
+}
+
+/**
+ * A draft of an item that may already have a shared copy: it goes to that
+ * copy's listing and no second one, holds back what the captain kept to
+ * themself, and carries how their own files stood, which the click saves.
+ */
+async function draftLinked(
+  root: string,
+  taskId: string,
+  input: DraftInput,
+  host: Omit<ShareHost, "github"> & DraftHost,
+): Promise<Drafted> {
+  const { copies, github, registry } = host;
+  const draft = await itemIn(resolve(input.folder));
+  const from = await copies?.drafting(taskId, draft, input.item);
+  if (input.item !== undefined && !from)
+    // i18n-exempt: served to the crewmate as the share command's refusal
+    return refusedDraft(`The captain has no ${draft.kind} "${input.item}" of their own.`);
+  const linked = from && copies?.linkedShare(from.item);
+  if (from && linked && linked.listing !== draft.id) {
+    const listed = (await host.listed?.())?.some((one) => one.id === linked.listing);
+    // A first share the registry turned down holds no name, so the item may take another.
+    const branch = listingBranch(linked.listing);
+    const waits = async () =>
+      (await github.pulls(registry, (await github.account()).login, branch)).some(
+        (pull) => pull.merged || pull.state === "open",
+      );
+    if (listed || (await waits()))
+      // i18n-exempt: served to the crewmate as the share command's refusal
+      return refusedDraft(
+        `The captain's ${from.item.kind} "${from.item.id}" is already shared as "${linked.listing}", from ${linked.repository}, and one item never gets a second listing.`,
+        `Give your copy the id "${linked.listing}" (${from.item.kind === "panel" ? "its folder's name" : "the id in its runbook.json"}) and draft again.`,
+      );
+  }
+  const drafted = await draftShare(root, input, host);
+  if ("refusals" in drafted || !from) return drafted;
+  const { share } = drafted;
+  const { repository, listing } = share;
+  const files = join(share.dir, "files", listing.id);
+  const inShared = async (path: string) =>
+    repository?.parent
+      ? textAt(
+          join(share.dir, `${repository.name}.git`),
+          repository.parent,
+          listing.folder ? `${listing.folder}/${path}` : path,
+        )
+      : undefined;
+  const found = await keptInDraft(from.place, linked?.kept ?? [], files, inShared);
+  const named = ({ change }: HeldChange) => input.sharesKept?.includes(keptId(change)) ?? false;
+  const held = found.filter((one) => !named(one));
+  // Only what this draft holds goes out, so a change named and left out of it stays kept.
+  const sharesKept = found.filter(named).map(({ change }) => keptId(change));
+  if (held.length > 0) {
+    await rm(share.dir, { recursive: true, force: true });
+    return {
+      refusals: held.map(({ change, files }) => ({
+        // i18n-exempt: served to the crewmate as the share command's refusal
+        why: `The captain keeps this change to themself, and the draft holds it: ${keptWords(change)}`,
+        // i18n-exempt: served to the crewmate as the share command's refusal
+        fix: `Take these lines out of your copy: ${files.map(heldLines).join("; ")}. A line your copy needs for something else passes once it is written another way. Only when the captain says in their own words that this change may go out, draft with --share-kept ${keptId(change)}.`,
+      })),
+    };
+  }
+  return {
+    share: {
+      ...share,
+      own: { item: from.item, state: from.state },
+      ...(sharesKept.length > 0 ? { sharesKept } : {}),
+    },
+  };
+}
+
+const refusedDraft = (why: string, fix?: string): Drafted => ({
+  refusals: [{ why, ...(fix ? { fix } : {}) }],
+});
+
+/** A kept change as a crewmate reads it: what it did, where the record says, and its files. */
+export function keptWords({ changes, files }: KeptChange): string {
+  const words = changes.map((change) => change.words).join(" ");
+  // i18n-exempt: served to the crewmate, never shown to a person
+  return `${words || "no description was kept."} (${files.join(", ")})`;
 }
 
 function listingFacts(listing: DraftListing) {

@@ -1,15 +1,17 @@
-import { englishOf, type Said, type SaidPart, said, saidPart } from "@shared/i18n/said";
+import { englishOf, type Said, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
 import type { LeftoversReport } from "@shared/leftoverPrograms";
 import { namesOffering, offeringKey, parseOfferingKey, type Slot } from "@shared/modelSlots";
 import type { ModelSwitch, ModelSwitchView, SpentHold, SwitchOptions } from "@shared/modelSwitch";
 import { resetWhen } from "@shared/modelWhy";
-import { PROVIDER_CATALOG } from "@shared/providers";
+import { PROVIDER_CATALOG, providerEnters } from "@shared/providers";
 import { servedModelKey, servedProviderOf } from "@shared/quota";
 import { moveOutOfReach } from "@shared/recordBar";
 import { levelDefaultReasoning, type WorkShape } from "@shared/routingPolicy";
+import { savedRunsIn } from "@shared/runsIn";
 import type { StayActor } from "@shared/stayDoors";
 import type { MoveOptions, TaskView } from "@shared/tasks";
 import { computerBehind } from "../connection/contractChanges";
+import { notEntered } from "../environments/runtimeFacts";
 import { formatServedLocalTime } from "../prompts/timeZone";
 import type { PreparedRouteOptions, RoutePreview } from "../routing/router";
 import { isDowngrade } from "../routing/routingEngine";
@@ -657,6 +659,13 @@ export class TaskMoves {
             ? `No model for ${level} work can take ${handle} now, so it stays where it runs.`
             : `No other ${this.signedInWhere(taskId)} can take ${handle} now, so it stays on ${this.providerName(from ?? "")}.`,
       };
+    // Routing answers a named model whatever it can enter (`Router`), and a task moved to one
+    // that cannot would lose its conversation for a new one that never opens.
+    const runsIn = savedRunsIn(record.runsIn);
+    if (runsIn && !providerEnters(servedProviderOf(choice.provider), runsIn)) {
+      const { text, said: why } = saidLine(notEntered(runsIn));
+      return { refused: text, said: why };
+    }
     if (record.model === offeringKey(choice))
       return {
         refused: `${handle} already runs on ${offeringKey(choice)}.`,
@@ -1045,7 +1054,7 @@ export class TaskMoves {
       const prepared = router ? await router.inOrder(move) : await move();
       if (!prepared) return;
       this.host.clearSignInCard(taskId);
-      this.options.inbox.movedProvider(taskId, { keepCrashHold: ask.keepCrashHold === true });
+      this.options.inbox.holds.movedProvider(taskId, { keepCrashHold: ask.keepCrashHold === true });
       const resumed = await this.host.resumeTask(taskId, "switch-reopen", prepared);
       if (this.carrying.has(taskId)) this.host.carryOn(resumed);
       else if (deliver) this.host.deliverPendingToTask(resumed);

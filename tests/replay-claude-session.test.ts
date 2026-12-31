@@ -281,6 +281,7 @@ describe("a Claude-served Firstmate session, recorded and replayed (W1 S11)", ()
           title: "Fix the flaky sign-in test",
           goal: "The sign-in test passes on every run.",
           user_words: CAPTAIN.fix,
+          shape: { kind: "fix" },
         }),
       (request, res) => answerText(request, res, "Crewmate 1 is on the flaky sign-in test."),
       (request, res) => {
@@ -292,6 +293,7 @@ describe("a Claude-served Firstmate session, recorded and replayed (W1 S11)", ()
           title: "Fix the settings page typo",
           goal: "The settings page reads correctly.",
           user_words: CAPTAIN.steer,
+          shape: { kind: "fix" },
         }),
       (request, res) =>
         answerText(

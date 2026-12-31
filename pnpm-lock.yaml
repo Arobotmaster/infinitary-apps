@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  app-builder-lib>tar: 8.1.7
+  app-builder-lib>tar: 8.2.2
   '@electron/rebuild>node-gyp': 13.2.0
   app-builder-lib>@electron/asar: 4.3.4
   '@electron/universal>@electron/asar': 4.3.4
@@ -14,12 +14,12 @@ overrides:
   twitter-text@3.1.0>@babel/runtime: 7.29.15
   onnxruntime-node>adm-zip: 0.6.1
   '@huggingface/transformers>sharp': 0.35.5
-  '@earendil-works/pi-coding-agent>minimatch': 11.0.10
-  '@electron/universal>minimatch': 11.0.10
-  '@eslint/config-array>minimatch': 11.0.10
-  '@typescript-eslint/typescript-estree>minimatch': 11.0.10
-  app-builder-lib>minimatch: 11.0.10
-  eslint>minimatch: 11.0.10
+  '@earendil-works/pi-coding-agent>minimatch': 11.0.31
+  '@electron/universal>minimatch': 11.0.31
+  '@eslint/config-array>minimatch': 11.0.31
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.31
+  app-builder-lib>minimatch: 11.0.31
+  eslint>minimatch: 11.0.31
   app-builder-lib>semver: 7.8.6
   electron-updater>semver: 7.8.6
   '@earendil-works/pi-coding-agent>semver': 7.8.6
@@ -39,7 +39,7 @@ patchedDependencies:
   electron-vite@5.0.0: 60e136d369686e9fbedf28afd014aeee35f6fbf0f78f7d0c277bfb63d93ecb7c
   playwright-core@1.62.1: ecb4d51a25f82c23efc7e0d905040d0df6fae451292dd3b1861b7c9220dba02b
   playwright@1.62.1: 7f360a5b1d7c7d8bb4aefd732854d6f19380938c10a9d8078609e6ee6827a9dc
-  vitest@4.1.12: 4f3e2df2b8aa5fbc3e0bbbf05f9979213f9084675eb97c54a5bdd4a5504b9a63
+  vitest@4.1.12: 67db8b408ccf80b9dfbcdd3590526256e0d4befc8dd2230bebef822c0e1e5ede
 
 importers:
 
@@ -213,7 +213,7 @@ importers:
         version: 7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0)
       vitest:
         specifier: 4.1.12
-        version: 4.1.12(patch_hash=4f3e2df2b8aa5fbc3e0bbbf05f9979213f9084675eb97c54a5bdd4a5504b9a63)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
+        version: 4.1.12(patch_hash=67db8b408ccf80b9dfbcdd3590526256e0d4befc8dd2230bebef822c0e1e5ede)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
 
   scripts/x-release-text:
     dependencies:
@@ -1189,8 +1189,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@isaacs/nonrecursive-glob-match@1.1.0':
-    resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
+  '@isaacs/nonrecursive-glob-match@1.1.14':
+    resolution: {integrity: sha512-eqjzNmPw1AyLqUOgS+CPLPCYk05vmZ1yXZeUg+Mv0Fg2YTCtPWVT87/Mf9Ybmhdvp4MSpUQofsme45w6pj+p9Q==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -2096,6 +2096,10 @@ packages:
 
   brace-expansion@5.0.12:
     resolution: {integrity: sha512-YovQ3rzhaLMIrDjNDMkNS01tea93qhEhG5xy8f6+R0l+dw3Ki+5sCoIoI942iuLZTHWogWktgwVDhU09iNEimQ==}
+    engines: {node: 20 || >=22}
+
+  brace-expansion@5.1.6:
+    resolution: {integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==}
     engines: {node: 20 || >=22}
 
   browserslist@4.28.8:
@@ -3292,8 +3296,8 @@ packages:
     resolution: {integrity: sha512-z0yWI+4FDrrweS8Zmt4Ej5HdJmky15+L2e6Wgn3+iK5fWzb6T3fhNFq2+MeTRb064c6Wr4N/wv0DzQTjNzHNGQ==}
     engines: {node: '>=10'}
 
-  minimatch@11.0.10:
-    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
+  minimatch@11.0.31:
+    resolution: {integrity: sha512-0VVQGntbs5RFfnaw6ANgBB/l2Vxwxah4TK+yhXnTkpSpnQiBksd+msHqiZj3qhn3iTwZpFWTXZPfnOQCMTtcfA==}
     engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
@@ -3954,8 +3958,8 @@ packages:
   tar-stream@3.2.1:
     resolution: {integrity: sha512-nqsEO8zLZJvrOMdEwkA0QdCLFbetHMn95Zqu4fKwX+hkaTWJPZZOrxx/PwtxoK0MMGQmBQNRW3CPs8IFYQz4cQ==}
 
-  tar@8.1.7:
-    resolution: {integrity: sha512-3UV/00hTZUoslA2syKZQlFlQwxNwy40Qcy3YCKBV3dOCkhbseSsF3GtTRXoFAoJXFtfm7QrBM0nkfj0CQED+AQ==}
+  tar@8.2.2:
+    resolution: {integrity: sha512-SD0n5qq4mQyn/g6I2TpxzUPzMiCquZOH2E6dRmJ/E9PfV6XFz9Al2lKnGjFIBEVG69k8xnkBCmw+RmD1y7M90w==}
     engines: {node: '>=22'}
 
   teex@1.0.1:
@@ -4806,7 +4810,7 @@ snapshots:
       ignore: 7.0.8
       jiti: 2.7.0
       lovely-mermaid: 0.3.3
-      minimatch: 11.0.10
+      minimatch: 11.0.31
       proper-lockfile: 4.1.2
       quickjs-wasi: 3.6.2
       semver: 7.8.6
@@ -4845,7 +4849,7 @@ snapshots:
   '@electron/asar@4.3.4':
     dependencies:
       glob: 14.0.9
-      minimatch: 11.0.10
+      minimatch: 11.0.31
 
   '@electron/fuses@1.8.0':
     dependencies:
@@ -4917,7 +4921,7 @@ snapshots:
       debug: 4.4.3
       dir-compare: 4.2.0
       fs-extra: 11.4.0
-      minimatch: 11.0.10
+      minimatch: 11.0.31
       plist: 3.1.0
     transitivePeerDependencies:
       - supports-color
@@ -5105,7 +5109,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3
-      minimatch: 11.0.10
+      minimatch: 11.0.31
     transitivePeerDependencies:
       - supports-color
 
@@ -5303,7 +5307,7 @@ snapshots:
   '@img/sharp-win32-x64@0.35.5':
     optional: true
 
-  '@isaacs/nonrecursive-glob-match@1.1.0': {}
+  '@isaacs/nonrecursive-glob-match@1.1.14': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
@@ -5808,7 +5812,7 @@ snapshots:
       '@typescript-eslint/types': 8.67.0
       '@typescript-eslint/visitor-keys': 8.67.0
       debug: 4.4.3
-      minimatch: 11.0.10
+      minimatch: 11.0.31
       semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@5.9.3)
@@ -5839,7 +5843,7 @@ snapshots:
       '@vitest/mocker': 4.1.12(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
       playwright: 1.62.1(patch_hash=7f360a5b1d7c7d8bb4aefd732854d6f19380938c10a9d8078609e6ee6827a9dc)
       tinyrainbow: 3.1.1
-      vitest: 4.1.12(patch_hash=4f3e2df2b8aa5fbc3e0bbbf05f9979213f9084675eb97c54a5bdd4a5504b9a63)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
+      vitest: 4.1.12(patch_hash=67db8b408ccf80b9dfbcdd3590526256e0d4befc8dd2230bebef822c0e1e5ede)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
     transitivePeerDependencies:
       - bufferutil
       - msw
@@ -5855,7 +5859,7 @@ snapshots:
       pngjs: 7.0.0
       sirv: 3.0.2
       tinyrainbow: 3.1.1
-      vitest: 4.1.12(patch_hash=4f3e2df2b8aa5fbc3e0bbbf05f9979213f9084675eb97c54a5bdd4a5504b9a63)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
+      vitest: 4.1.12(patch_hash=67db8b408ccf80b9dfbcdd3590526256e0d4befc8dd2230bebef822c0e1e5ede)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
       ws: 8.23.0
     transitivePeerDependencies:
       - bufferutil
@@ -5875,7 +5879,7 @@ snapshots:
       obug: 2.1.4
       std-env: 4.2.0
       tinyrainbow: 3.1.1
-      vitest: 4.1.12(patch_hash=4f3e2df2b8aa5fbc3e0bbbf05f9979213f9084675eb97c54a5bdd4a5504b9a63)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
+      vitest: 4.1.12(patch_hash=67db8b408ccf80b9dfbcdd3590526256e0d4befc8dd2230bebef822c0e1e5ede)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
     optionalDependencies:
       '@vitest/browser': 4.1.12(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))(vitest@4.1.12)
 
@@ -5999,13 +6003,13 @@ snapshots:
       js-yaml: 4.3.2
       json5: 2.2.3
       lazy-val: 1.0.5
-      minimatch: 11.0.10
+      minimatch: 11.0.31
       pkijs: 3.4.0
       plist: 3.1.0
       proper-lockfile: 4.1.2
       resedit: 1.7.2
       semver: 7.8.6
-      tar: 8.1.7
+      tar: 8.2.2
       temp-file: 3.4.0
       tiny-async-pool: 1.3.0
       unzipper: 0.12.5
@@ -6191,6 +6195,10 @@ snapshots:
       balanced-match: 1.0.2
 
   brace-expansion@5.0.12:
+    dependencies:
+      balanced-match: 4.0.4
+
+  brace-expansion@5.1.6:
     dependencies:
       balanced-match: 4.0.4
 
@@ -6867,7 +6875,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.10
+      minimatch: 11.0.31
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -7155,7 +7163,7 @@ snapshots:
 
   glob@14.0.9:
     dependencies:
-      minimatch: 11.0.10
+      minimatch: 11.0.31
       minipass: 7.1.3
       path-scurry: 3.0.3
 
@@ -7662,10 +7670,10 @@ snapshots:
 
   mimic-response@3.1.0: {}
 
-  minimatch@11.0.10:
+  minimatch@11.0.31:
     dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.0
-      brace-expansion: 5.0.12
+      '@isaacs/nonrecursive-glob-match': 1.1.14
+      brace-expansion: 5.1.6
 
   minimatch@3.1.5:
     dependencies:
@@ -7726,7 +7734,7 @@ snapshots:
       nopt: 10.0.1
       proc-log: 7.0.0
       semver: 7.8.6
-      tar: 8.1.7
+      tar: 8.2.2
       tinyglobby: 0.2.17
       undici: 8.12.4
       which: 7.0.0
@@ -8441,7 +8449,7 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  tar@8.1.7: {}
+  tar@8.2.2: {}
 
   teex@1.0.1:
     dependencies:
@@ -8638,7 +8646,7 @@ snapshots:
       jiti: 2.7.0
       yaml: 2.9.0
 
-  vitest@4.1.12(patch_hash=4f3e2df2b8aa5fbc3e0bbbf05f9979213f9084675eb97c54a5bdd4a5504b9a63)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0)):
+  vitest@4.1.12(patch_hash=67db8b408ccf80b9dfbcdd3590526256e0d4befc8dd2230bebef822c0e1e5ede)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0)):
     dependencies:
       '@vitest/expect': 4.1.12
       '@vitest/mocker': 4.1.12(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))

@@ -2,6 +2,7 @@ import type { AccountView } from "./accounts";
 import type { AllowanceReaderCheck } from "./allowanceReader";
 import type { AccountBudget } from "./budget";
 import type { SetupClient } from "./clientSetup";
+import type { IntegrationCloudRequest } from "./cloudSandboxes";
 import type {
   CustomApiAddress,
   CustomApiConnectInput,
@@ -283,6 +284,8 @@ export type SignInsApi = {
     discord: (
       request: IntegrationDiscordRequest,
     ) => Promise<{ id?: string; view: IntegrationsView }>;
+    /** An account at a cloud sandbox provider: its key, its limits, its place in the order, and the yes to a project's code going there; nothing hands the key back. */
+    cloud: (request: IntegrationCloudRequest) => Promise<{ id?: string; view: IntegrationsView }>;
     /** Keep the person's own client from the file they dropped or pasted (Google's). */
     keepClient: (
       kind: IntegrationKind,

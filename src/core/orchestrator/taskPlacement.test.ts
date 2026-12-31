@@ -24,6 +24,8 @@ import {
 import type { FmEvent } from "@shared/events";
 import { forgeSignInCardId } from "@shared/forges";
 import { inLanguage } from "@shared/i18n/current";
+import { said, wordSaid } from "@shared/i18n/said";
+import { wordedRunsOn } from "@shared/i18n/wordedActivity";
 import {
   AUTOMATIC_COMPUTER,
   AUTOMATIC_WORD,
@@ -33,6 +35,7 @@ import {
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { type ComputerSignIns, signInPlace } from "@shared/signIns";
 import { RUNS_ON_SOURCE_WORDS } from "@shared/taskPolicies";
+import type { TaskDetail } from "@shared/tasks";
 import { describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
@@ -390,14 +393,54 @@ describe("where a task runs", () => {
 
     expect(fact("t-ready")).toEqual({
       label: AUTOMATIC_WORD,
+      labelSaid: said("recordRunsOnAutomatic"),
       source: "task",
       reason: UNCOMPARED_WAIT.words,
+      reasonSaid: UNCOMPARED_WAIT.said,
     });
     expect(fact("t-asked")).toEqual({
       label: AUTOMATIC_WORD,
+      labelSaid: said("recordRunsOnAutomatic"),
       source: "task",
       reason: "Your first mate chooses a computer when this task starts. It stays there.",
+      reasonSaid: said("recordRunsOnAutomaticReason"),
     });
+  });
+
+  // INF-17786: Automatic and why it has not chosen yet were sent as English
+  // alone, so every language showed them in English.
+  it("words Automatic and why it has not chosen in the reader's language", () => {
+    const { machines } = oneComputer();
+    const { supervisor, tasks } = setup(fakeCrewmate(), {
+      automatic: { choose: async () => undefined },
+      machines,
+    });
+    const shape = { kind: "unclear" as const, runs_on_ask: AUTOMATIC_COMPUTER };
+    seedTask(tasks, { id: "t-ready", title: "Ready", status: "queued", repoId: null, shape });
+    seedTask(tasks, {
+      id: "t-asked",
+      title: "Asked",
+      status: "queued",
+      repoId: null,
+      shape,
+      startPolicy: "on-request",
+    });
+    const row = (id: string) => {
+      const record = tasks.get(id);
+      const runsOn = record && supervisor.placement.runsOnFact(record);
+      return runsOn && wordedRunsOn({ runsOn } as TaskDetail).runsOn;
+    };
+
+    expect(inLanguage("de", () => row("t-asked"))).toEqual({
+      label: "Automatisch",
+      source: "task",
+      reason:
+        "Dein erster Offizier wählt einen Computer, wenn diese Aufgabe startet. Sie bleibt dort.",
+    });
+    expect(inLanguage("de", () => row("t-ready"))?.reason).toBe(
+      inLanguage("de", () => UNCOMPARED_WAIT.said && wordSaid(UNCOMPARED_WAIT.said)),
+    );
+    expect(inLanguage("de", () => row("t-ready"))?.reason).not.toBe(UNCOMPARED_WAIT.words);
   });
 
   // INF-16993: Details' Computer choice named the first mate's own computer
@@ -551,6 +594,7 @@ describe("where a task runs", () => {
     expect(record && supervisor.placement.placementOf(record)).toBeNull();
     expect(record && supervisor.placement.runsOnFact(record)).toEqual({
       label: HERE.This,
+      labelSaid: said("recordRunsOnThisComputer"),
       source: "task",
     });
   });

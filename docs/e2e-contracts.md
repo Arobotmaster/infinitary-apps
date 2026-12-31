@@ -141,7 +141,12 @@ A behavior a few journeys share across many turns is a scenario the journey name
 
 After a card script finishes sending synthetic gestures while focus is elsewhere, `frameGesturesDecided(page)` (`tests/e2e/frames.ts`) waits out the app's focus-grace frames before a journey checks that nothing opened or gives the frame focus with a real press.
 
-Chromium drops native clicks into a hidden window's sandboxed frames, so an e2e spec dispatches clicks in-frame with `clickInBody` (`tests/e2e/stack.ts`), which focuses the target before dispatching its click.
+Chromium drops native clicks into a hidden window's sandboxed frames,
+so an e2e spec dispatches clicks in-frame with `clickInBody` (`tests/e2e/stack.ts`),
+which focuses the target and presses Shift in its frame before dispatching its click.
+A card's page keeps what it stages in the unsent draft only once the browser itself says the person did something there (`src/shared/plugins/frameFormScript.ts`),
+which it never says of a dispatched event,
+so a journey that dispatches a click itself reads no staged setting back from the draft.
 The `e2e-frame-actions` lint follows frame locator chains and helpers and refuses native pointer actions; a journey whose subject is native input itself keeps a reason next to that action (`docs/testing.md`, "The lint").
 Such a native press, or a wheel turn, into the shown card right after the stage changed waits for `stageAtRest` (`tests/e2e/stack.ts`): as a stage move ends, Chromium can still aim a press by the window's earlier drawing and send it to the window's own page, on the frame's element, so the page inside never hears it.
 A card refuses its commands until its incoming move ends, so every journey key waits for `cardArrived` (`tests/e2e/cardArrival.ts`) on its own: `pressWindowKey`, `pressKey`, the keyboard of each page `launchApp` opens and every `locator.press` wait until nothing on the stage is leaving, the shown entry has drawn and nothing on it is moving.
@@ -162,7 +167,12 @@ A row's card takes that focus only once the Tasks panel's page has answered as w
 A journey's own `focus()` and a window key the app takes begin no press, so a journey that moves focus or presses a key after `pressRow` first waits for `shownEntry` to hold the focus, or the card's focus lands after the journey's and takes it away (`tests/e2e/card-leave.spec.ts`).
 A press that begins with its `pointerdown` keeps that focus, as the captain's does (`tests/e2e/row-press-card-appears.spec.ts`).
 In a serial file the next test's press is right after too, so a test that brings a card forward ends once it has appeared (`tests/e2e/record-controls.spec.ts`).
-`clickInBody` is a focus and a click, not a full pointer press: where the target acts on `pointerdown` as well, such as a Tasks row that closes its summary on `pointerdown` and opens its record on the click, the journey dispatches `pointerdown` before it (`tests/e2e/crew-hover.spec.ts`).
+`clickInBody` is a focus,
+a Shift press and a click,
+not a full pointer press:
+where the target acts on `pointerdown` as well,
+such as a Tasks row that closes its summary on `pointerdown` and opens its record on the click,
+the journey dispatches `pointerdown` before it (`tests/e2e/crew-hover.spec.ts`).
 A dispatched pointer event never moves Chromium's native pointer, so a journey keeps a target's entry and exit in one stream.
 After a native hover onto a key, a dispatched `pointerover` elsewhere leaves the native pointer on that key, and its next native hover sends only `pointermove`, never the `pointerover` that opens a summary; `tests/e2e/card-task-keys.spec.ts` dispatches both, and keeps one sliding journey for native entry across the frame boundary.
 Playwright emulates a focused window for the hidden window's main frame alone, and a card's or a panel's frame in a process of its own can then miss that focus: its `document.hasFocus()` stays false, so neither the shell nor the frame's script can put the keyboard in it.
@@ -442,8 +452,13 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   Those temp dirs are removed when the Playwright worker exits (`close()` keeps them: a relaunch reads the same userData after quit).
   `close()` asks the app to quit and waits for its process to end; the quit itself takes milliseconds, and the rest is Chromium's own shutdown, which a loaded Mac can stretch to seconds (`docs/architecture.md`, the sharp edges).
   After 20 seconds the helper kills the process and says so on the log, so a quit that never ends costs a warning rather than a file's `afterAll`; `close()` then answers `killed`, and otherwise `quit`, which a journey whose intent is a prompt quit asserts (the Secrets restart journey in `secrets.spec.ts`).
-  Playwright's own close also waits for every pipe to the process to close and for the app's debugging connection to drop, and on Linux a program the app starts inherits the app's descriptors, those pipes and that connection among them.
-  So once the process has ended, the helper gives Playwright 2 more seconds, then closes its ends of the pipes, says so on the log and answers `quit`: a program the app leaves running, such as an approved Secrets run, does not hold the close until it ends.
+  Playwright's own close also waits for every pipe to the process to close and for the app's debugging connection to drop.
+  A program the app starts on Linux holds neither (`docs/architecture.md`, "The descriptors every child holds").
+  Should another process still hold one once the app's has ended,
+  the helper gives Playwright 2 more seconds,
+  then closes its ends of the pipes,
+  says so on the log and answers `quit`,
+  so nothing the app leaves running holds the close until it ends.
   On a Mac such a program keeps the app's crash handler alive instead,
   which holds the pipes alone,
   so there the helper closes its ends a quarter of a second after the process has ended,
@@ -495,6 +510,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   A test that reaches a real service on purpose names it by building its environment with `unfenced` (`tests/helpers/closedRun.ts`).
   A provider's turns, its model lists and its pictures therefore never leave, with no setting of the app for it.
   A live lane (`LIVE_LANES` in `closedRun.ts`) opts out by its own switch; a spec that serves an answer names that setting in `env`, which wins.
+  A live test reads its switch through `liveSwitch`, which fails the run, naming `LIVE_LANES`, when the switch is on but missing from the list.
   `tests/helpers/closedRun.test.ts` fails on a `StandIns` key with no closed value.
   A spec that serves a turn points the provider at its stand-in in `modelsJson`, or in a helper's `pi-base/models.json`, and that address wins.
   An OpenCode Go key's allowance read goes to that same unused port (`INFINITARY_OPENCODE_GO_USAGE_URL`),

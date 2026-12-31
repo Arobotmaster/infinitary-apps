@@ -11,7 +11,7 @@ The app says share, listing and take back to people, never registry, plugin or e
 - Share in the ⋯ menu of a row of the person's own in Settings → Panels, or S on the focused row, and Share on a runbook under Yours in Settings → Runbooks (`src/renderer/src/settings/ShareItem.tsx`).
   A panel added from elsewhere, a runbook's panel, a built-in and the app's own panels have none.
   The row goes by where the panel's files are, never by a missing maker: a panel added from a folder that names no maker has no Share either.
-- Share, Share new version and Take back in Settings → Community → Mine ("Mine").
+- Share, Share new version and Take back in Settings → Community → Mine ("Mine"), in a window or a phone app.
 - Asking the first mate, whose Share runbook guide starts the same task.
 
 The press is `inf:settings:share`, which starts one task on this computer in no project (`startShare`, `src/core/listings/shareFromApp.ts`).
@@ -26,23 +26,94 @@ A panel with a `server.ts` is one of those: added panels bring no code that runs
 
 ## Mine
 
-Settings → Community → Mine lists what `infinitary-share-axi list` does, each with how it stands (`inf:settings:listings:mine`, `src/core/listings/madeItems.ts`):
+Settings → Community → Mine lists what `infinitary-share-axi list` does, each with how it stands (`inf:settings:listings:copies`, `src/core/listings/madeItems.ts` and `sharedCopies.ts`):
 
 | It says | When | Buttons |
 | --- | --- | --- |
 | Not shared | No listing is theirs | Share |
 | Being shared, or being taken back | The item's share task is open | None |
-| Shared as version … | Their listing is in the list | Share new version, Take back |
+| Shared as version …, with how many times it was added once the totals were read | Their listing is in the list | Share new version, Take back ("Linked copies") |
 | You took it back | They withdrew it | Share new version |
 | Its files are gone | The registry withdrew it because its files are gone | Share new version |
 | Withdrawn as harmful | The registry withdrew it, and takes no change from its author | None |
 | Sign in to GitHub to see | Nobody is signed in to github.com, and an item of that kind and id is listed | Share |
 | Not read yet | The public list was never read | Share |
 
-A listing is the person's only when its kind, id and author match their item and their github.com sign-in, in any letter case (`ownListing`).
+A listing is the person's item's only when its author is their github.com sign-in,
+in any letter case,
+its kind is the item's,
+and the item is linked to it,
+or carries its id while neither has another link (`ownListing`).
 Another person's listing under the same id is never theirs, and a listing alone never says whose it is while nobody is signed in.
 Being shared follows the task a button here or on a row started, by its marker; a share asked of the first mate in words shows once it is listed.
 When that task closes, the window asks for the public list again.
+A window onto a computer whose first mate lacks the `linked-copies` contract change reads `inf:settings:listings:mine` instead, which holds the items alone.
+
+## Linked copies
+
+A shared item has two copies: the person's own in their personal workspace, and the files in their GitHub repository.
+One saved link per listing (`shared_copies`,
+`src/core/listings/sharedCopyStore.ts`) holds the item,
+the listing's id,
+the repository's number,
+name and folder,
+and the files of each copy when both were last level.
+A listing's file gains no field for it.
+
+**Where a link comes from**, strongest first:
+
+- a share the app sent, which names the item the draft was made from and that item's files then.
+  A start also links every share kept on a task from before links were,
+  by the task's marker,
+  with the item's files as the workspace's git held them when the share was kept,
+  taking only each item's newest share;
+- the person's choice in Mine, for a listing of theirs no item matches: which item it belongs to, or none of them, and Unlink takes the choice back;
+- the item's own id, when a listing of theirs carries it.
+
+A link a share did not make reads the shared files from the listed commit, and takes the person's own as the workspace held them at that commit's date, or as they are at the first read.
+
+**Which copy is ahead** (`src/core/listings/copyStands.ts`):
+each copy is compared with its own saved state,
+file by file by git's hash,
+never with the other copy,
+since a share may leave a change out on purpose.
+The app's own stamp on a panel's manifest (`origin.taskId`) is no change.
+
+| It says | When | Buttons |
+| --- | --- | --- |
+| Shared as version … | Neither copy changed | Share new version, Take back |
+| … Yours has changed since | Only the person's own changed | Share new version, Take back, Keep to myself |
+| … The shared copy has a change yours does not | Only the repository changed | Take back |
+| … Both copies have changed since | Both did | Take back |
+
+Share new version waits while the shared copy is ahead: a version made from the person's copy would undo what the shared one gained.
+Once a copy changed, the row's add count stands beside its line.
+The same line and what changed are on the item's page.
+
+**What changed** opens in words, never as the lines of a file, which may be too many to read:
+
+- for the person's own copy, the message of each workspace commit that touched it, which is the report of the turn that made it, with that task;
+- for the shared copy, the first line of each commit's message in its folder, with its author, its day and a link to it.
+
+The changed files are named under them, and a change nothing describes says so.
+
+**Keep to myself** moves only the person's own saved state forward, to the state its line described; one that changed again meanwhile is refused.
+The link keeps what was kept,
+and a later draft whose files carry a line that change brought is refused, naming the change and those lines,
+until the crewmate takes them out,
+or the person says to share it after all (`--share-kept` with the change's name;
+`src/core/listings/keptChanges.ts`).
+Only a named change the draft holds goes out at the click; every other one stays kept.
+A line a kept change took away, and a file that is not text, are not held back.
+
+**Reading GitHub**: each shared repository is read at most once a day in the background, and when Mine opens or a listing is matched, through the person's github.com sign-in.
+It is found by its number, so a renamed one is followed.
+A read that fails leaves the last answer standing with its age and says why: no sign-in, a repository that is gone, or no answer.
+Before a first answer nothing is called in step.
+Where the person's own copy has no saved state or cannot be read, the line says it could not be compared.
+Changes other people proposed on GitHub that touch the item's folder show as a count that links to them, and are handled there.
+
+An added copy of the person's own item says so in Added, beside Remove.
 
 ## The command
 
@@ -50,12 +121,47 @@ When that task closes, the window asks for the public list again.
 
 - `list` names the person's own panels and runbooks with their folders.
 - `check --folder <path>` says what stops a share, without GitHub.
-- `draft --folder <path> --name <name> --description <line> --license <id> [--repository <name>] [--public <word>]` checks the files and keeps the share for the click.
+- `draft --folder <path> --name <name> --description <line> --license <id> [--repository <name>] [--public <word>] [--item <id>] [--share-kept <change>]` checks the files and keeps the share for the click.
+  It refuses a second listing for an item that already has one, naming the id to use.
+  `--item` names which of the person's own items the folder was copied from, for a share no Settings press started.
 - `withdraw <id>` keeps taking a listing back for the click.
 - `status [--id <id>]` says where a share stands and quotes the registry's comment inside an outside-data fence.
 - `finish` goes on with a share that stopped partway.
 
 Without a github.com sign-in, `draft`, `withdraw` and a `status` that asks GitHub answer with the card action that opens the sign-in.
+
+## A panel's pictures
+
+A panel, and each new version of one, is shared only with two pictures of itself, `preview-dark.png` and `preview-light.png`, which Community shows (`docs/personal-panels.md`, "A panel's picture").
+A runbook needs none, and neither does taking a listing back.
+The app draws both from answers the crewmate makes up, so no picture is a capture of the person's own data.
+
+`capture_panel` with `folder` and `samples` makes them (`savePanelPreviews`, `src/core/listings/panelPreview.ts`):
+
+1. It refuses the folder a panel runs from,
+   a samples file that answers what the panel's manifest does not declare,
+   and one holding a personal detail the app knows,
+   a key,
+   or an email outside the names set aside for examples.
+2. It copies the folder into a scratch folder of the app's own and compiles it there with the installer's checks.
+3. A hidden window draws the compiled panel once in each theme (`src/main/panelPreviewWindow.ts`, `src/renderer/src/panelPreview/`).
+   The window has no preload, so nothing on its page can reach the app; its session, kept in memory, refuses every request but the page's own files; every drawing shares it, and it ends with the app.
+   Each read, stored value and integration answers from the samples alone, and an ask they do not answer is named to the crewmate.
+   Such a read or call is refused, as is every use of the network, and such a stored value reads as one never kept.
+   Its language is English and its time zone UTC, so neither says anything of the person's.
+4. Each picture is 640 pixels wide, two for each of the 320 the panel is drawn at, and 2,000 tall at most; a taller panel is cut at the bottom.
+   A picture past 300 KB is saved in 256 colors, then cut at the bottom until it fits (`src/core/listings/previewPng.ts`).
+   It holds pixels alone: no color profile, text or date.
+5. Both are held to the registry's own check, then saved in the folder, or neither is.
+
+The samples file is JSON: `reads` with each read's name and `answer`, `store` with a value for each key, and `integrations` with each call's `name`, `action` and `answer`.
+The search for personal details reads what the crewmate made up: the stored keys and values, and each entry's `args` or `input` and its `answer`.
+The names of reads, integrations and actions are the manifest's, so one of them may be a name the app holds as the captain's; the share check reads them there.
+The keys inside an answer are searched, since a key can carry a real name, so a project called `tasks` stops a panel that answers `tasks.board`.
+A read's `args`, or a call's `input`, keeps an entry to that exact ask.
+
+On the first mate's computer, a task in no project has this side of `capture_panel`, and so does one on the person's own panels.
+A panel that cannot be drawn, for its own code or where the app opens no window, is not shared: the crewmate's card says why.
 
 ## What stops a share
 
@@ -63,7 +169,9 @@ Without a github.com sign-in, `draft`, `withdraw` and a `status` that asks GitHu
 
 - whatever the registry refuses, by the registry's own code (`checkListing`, `src/core/plugins/listingCheck.ts`): keys, home-folder paths, a missing license and what the installer would refuse;
 - more files than a review can read, by the registry's own limits (`scripts/registry/rules.mjs`);
-- a panel's `preview-dark.png` or `preview-light.png` the registry would refuse, by the registry's own check (`scripts/registry/inside.mjs`);
+- a panel, or a new version of one, that lacks `preview-dark.png` or `preview-light.png` at its top (`missingPreviews`, `scripts/registry/inside.mjs`);
+  the refusal says how the crewmate draws them, and is named once the registry's own check passes, since only then is the folder known to be a panel;
+- a `preview-dark.png` or `preview-light.png` the registry would refuse, by the registry's own check (`previewRefusals`, the same file);
 - a picture the card cannot draw, or one that carries hidden details such as where it was taken (`src/core/listings/pictureDetails.ts`);
 - the personal details the app holds,
   by the feedback guard's own list (`docs/feedback.md`,
@@ -73,6 +181,8 @@ Without a github.com sign-in, `draft`, `withdraw` and a `status` that asks GitHu
   the listing's words,
   the item's id or the repository's name,
   except the login the share goes under.
+
+The registry's own check does not ask for the pictures (`docs/public-ci.md`, "The registry"), so a panel listed without them stays listed.
 
 A word the person means to be public passes once named with `--public`, and the card lists it.
 A key never passes, and no answer quotes one.
@@ -98,6 +208,7 @@ The host draws the share under the crewmate's words (`shareStrip`, `src/core/lis
 
 - the account, and the repository and whether the click makes it;
 - the listing's text, and the public copy of the project the pull request comes from;
+- a panel's two pictures, side by side;
 - every file whole, marked new, changed or unchanged, and the files a version leaves out;
 - any words about the person that become public.
 
@@ -124,7 +235,10 @@ No step pushes over a branch that changed since the card: each push names the co
 Each step first reads whether it already happened, so a share that stopped after the click is finished by running it again with the same files and no second click.
 It ends with one repository, one fork, one pull request and one acceptance.
 The crewmate hears that it stopped (`write-answered`) and runs `infinitary-share-axi finish`.
-When the app quit in the middle, the crewmate is told at the next start (`CardWriteAsks.tellCutShares`).
+When the app quit in the middle,
+or before the crewmate heard,
+it is told once at the next start (`CardWriteAsks.tellCutPresses`,
+and `tellCutShares` for a share taken before the click marked it untold).
 A finish that fails, such as with no connection, leaves the share stopped, to be finished later.
 A share whose account, repository or listing changed since its card needs a new draft and a new click.
 
@@ -141,14 +255,38 @@ Integration, with GitHub played by `tests/helpers/shareGitHub.ts`: real bare rep
   It also covers a repository's other files, a new version, sharing again after a refused review, taking back, and what is refused at the draft.
   Nothing is pushed while drafting, or once the listing, the repository or the agreement changed since the card.
 - `src/core/listings/shareStopped.bounded.integration.test.ts`: every write of a first share stopped before and after it lands, once and twice in a row, then finished.
-- `src/core/listings/shareCommand.integration.test.ts`: what stops a share, the card's strip, the click, following and finishing.
+- `src/core/listings/sharePictures.bounded.integration.test.ts`:
+  every mix of what may stand for each of a panel's two pictures,
+  checked and drafted as a first share and as a new version,
+  and a runbook and a take-back,
+  which need none.
+- `src/core/listings/shareCommand.integration.test.ts`: what stops a share, the card's strip, the click, following and finishing, and a new version of an item shared under another id.
+- `src/core/listings/sharedCopies.integration.test.ts`:
+  where links come from,
+  both copies changing,
+  the words for each,
+  Keep to myself,
+  matching a listing,
+  and what a failed,
+  late or daily read leaves.
+- `src/core/listings/panelPreview.integration.test.ts`: what a panel is drawn from, what is refused before it is drawn, and that both pictures are saved or neither.
+
+Bounded:
+`src/core/listings/copyStands.bounded.test.ts` checks that an item is in step exactly when neither copy differs from its saved state,
+over every pair of copies of up to two files with two contents each,
+unreadable ones included.
 
 Unit:
 
+- `src/core/listings/previewPng.test.ts`: the picture's own colors, size and limits, and that it carries nothing but pixels.
 - `src/core/orchestrator/shareClick.test.ts`: the button, the tick, a press on an older draft, and a share cut by a quit.
 - `src/core/listings/shareFromApp.test.ts`: one task for an item, a take back, the runbook off, an item that is not theirs.
 - `src/core/listings/madeItems.test.ts`: whose a listing is, over every mix of kind, id, author, sign-in and withdrawal, and what the open task was asked for.
 - `src/core/axi/shareCommands.test.ts`: a slow draft's answer, read by the next command.
 
-Journey: `tests/e2e/share-from-app.spec.ts` walks Share on a panel's and a runbook's row to the live notice, and Mine's states, Share and Take back.
-It also covers a window controlling another computer, asking the first mate, background code and a planted key stopped before any share card, and no sign-in.
+Browser: `tests/browser/shared-copies.test.tsx` draws every line, what changed, Keep to myself, a listing that asks which item it is, and the older home's answer.
+
+Journeys: `tests/e2e/shared-copies.spec.ts` walks a shared panel from in step through each line and Keep to myself, here and from another computer's window.
+`tests/e2e/share-from-app.spec.ts` walks Share on a panel's and a runbook's row to the live notice, and Mine's states, Share and Take back.
+The panel's walk draws its pictures in the real hidden window, while the panel's own data holds a private title no picture may show.
+It also covers a window controlling another computer, asking the first mate, and no sign-in, and background code, a planted key and a panel that cannot be drawn, each stopped before any share card.

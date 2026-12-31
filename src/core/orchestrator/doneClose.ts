@@ -24,7 +24,7 @@ import { cardEmitter } from "./cardEmit";
 import type { DeclaredCloses } from "./declaredCloses";
 import { gateOwnerWords } from "./gateOwner";
 import { asksOnlyPages, waitingPages } from "./integrationAsks";
-import { cardAskingCaptain } from "./keepsOpen";
+import { cardAskingCaptain, worksPastTurn } from "./keepsOpen";
 import { ownPullNumbers, ownWork } from "./reviewCopy";
 import type { SettleServiceHost } from "./settleHost";
 import type { SettleLocks } from "./settleLocks";
@@ -151,7 +151,11 @@ function ownOpenWords(record: TaskRecord, number: number, upstream: boolean): st
     : `its own pull request ${name} is still open. Its merge card merges it: steer its crewmate with ${seatTool("steer_crewmate")} to show it. ${carried}`;
 }
 
-/** What the task's working copy holds, which the close saves. */
+/**
+ * What the task's working copy holds, worded as kept: the close answers
+ * before that is saved, and a copy whose save fails stays, so kept is true
+ * from the answer on.
+ */
 function copySaid(work: { dirty: boolean; unlandedCommits: number }): Said {
   const count = work.unlandedCommits;
   if (count > 0)
@@ -467,8 +471,7 @@ export class DoneClose {
     if (record.status === "open") return undefined;
     if (
       this.crewmateWorking(record) ||
-      this.host.hasRunningJobs?.(record.id) ||
-      record.delivery?.checkBack
+      worksPastTurn(record, (id) => this.host.hasRunningJobs?.(id) === true)
     )
       return "its crewmate is still working; wait for its report.";
     // Guidance still queued for the crewmate is work it has not done; work
@@ -578,7 +581,7 @@ export class DoneClose {
         );
       }
     }
-    // The working copy: what it holds is saved by the close.
+    // The working copy: what it holds is saved behind the close, before the copy goes.
     if (record.worktreeDir || record.branch || record.deviceId) {
       const copies = this.host.copiesOf?.(record.deviceId ?? null);
       const work = await (async () =>

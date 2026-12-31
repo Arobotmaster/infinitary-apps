@@ -323,6 +323,18 @@ export function selectorsAttachment(
 }
 
 /**
+ * Every account there that serves, whatever its Use on (`PoolChoice`): read
+ * only for the models Use on leaves out of a task's pool, so it binds none.
+ */
+export function choiceWhateverUseOn(selector: AccountSelector): PoolChoice {
+  return {
+    serves: (account) => selector.serving(account.id),
+    heldSpent: (account) => selector.spentAlone(account.id),
+    account: () => undefined,
+  };
+}
+
+/**
  * How a computer's routing pool binds its accounts (`PoolChoice`), from its
  * selector: an account serves while the selector offers it to the task
  * (`AccountSelector.offers`), a standing spent allowance alone holds one

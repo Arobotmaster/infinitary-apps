@@ -257,7 +257,7 @@ function planned(tools: ReadonlyMap<string, BoundTool>, { words }: PlainCommand)
       kind: "help",
       command: def.command,
       verb,
-      text: commandHelpAnswer(cli, verb, flags.includes("--full")) ?? "",
+      text: commandHelpAnswer(cli, verb, flags.includes("--full"), flags.slice(1)) ?? "",
     };
   const params = parseAppToolParams(
     def.command,

@@ -1,11 +1,22 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { GITHUB_STARTS, readStarts, SETTING_FILE } from "../scripts/intake/sending.mjs";
-import { passMark, readPass } from "../scripts/intake/start-checks.mjs";
+import { passMark, readPass } from "../scripts/intake-labels.mjs";
+import {
+  type Commits,
+  KEPT_BASE,
+  MAINS_500,
+  MERGED_HEAD,
+  MERGED_MAIN,
+  mergedMain,
+  OWN_500,
+  pullFiles,
+} from "./helpers/gitHubChanges";
 import {
   addPull,
   addRun,
   addVersion,
+  bringUpToDate,
   emptyWorld,
   HOUR,
   iso,
@@ -16,9 +27,17 @@ import {
   project,
   type Run,
   say,
+  updateMark,
   type World,
 } from "./helpers/outsideGitHub";
-import { githubScript, loadYamlFile, root, workflowValue } from "./helpers/releaseWorkflows";
+import {
+  firstTry,
+  githubScript,
+  loadYamlFile,
+  root,
+  workflowValue,
+} from "./helpers/releaseWorkflows";
+import { scriptsReached } from "./helpers/scriptsReached";
 
 // Part 2 of INF-20364's approved plan, from the captain's ask to move "things like approving CI
 // checks" to GitHub, with their pick "After a review passes it; only .github/ changes still ask
@@ -132,6 +151,33 @@ const end = (world: World, sha: string, conclusion: string, failedJobs: string[]
   }
 };
 const LINUX = "Pull request · Contributor's desktop checks / Pull request · Linux journeys";
+/** Outside versions whose checks started an hour ago and passed. */
+const startEarlier = (world: World, count: number) => {
+  for (let index = 0; index < count; index++)
+    addRun(world, "contributors", {
+      conclusion: "success",
+      head_sha: index.toString(16).padStart(40, "c"),
+      head_repository: { full_name: `other${index}/infinitary-apps` },
+      run_attempt: 2,
+      run_started_at: iso(world.now - HOUR),
+    });
+};
+/** One version whose checks failed two days ago, passed first, and `count` new ones passed after it. */
+const failedAndNew = (count: number) => {
+  const { world, pull: failed } = passed();
+  const ago = iso(NOW - 48 * HOUR);
+  for (const each of waiting(world, failed.head.sha))
+    Object.assign(each, { run_attempt: 2, allowed_at: ago, run_started_at: ago, updated_at: ago });
+  end(world, failed.head.sha, "failure", [LINUX]);
+  const fresh = Array.from({ length: count }, (_, index) => {
+    const pull = addPull(world, 2001 + index, `new${index}`);
+    world.now += MINUTE;
+    say(world, pull.number, passMark(pull.head.sha));
+    return pull.head.sha;
+  });
+  world.now = NOW;
+  return { world, failed, fresh };
+};
 
 describe("starting a reviewed outside version", () => {
   it("allows every run waiting on that version, the whole check first, and nothing else", async () => {
@@ -174,6 +220,71 @@ describe("starting a reviewed outside version", () => {
       "no review passed",
     ],
     ["a newer push", (world, pull) => addVersion(world, pull, "b".repeat(40)), ""],
+    [
+      "an author who types the crew's update mark for their own push",
+      (world, pull) => {
+        say(world, 1897, updateMark(pull.head.sha, "b".repeat(40)), "ann");
+        addVersion(world, pull, "b".repeat(40));
+      },
+      "",
+    ],
+    [
+      "a workflow's own comment with the update mark",
+      (world, pull) => {
+        // GitHub's two answers spell the bot's login differently, and a person can own the short one.
+        world.permissions["github-actions[bot]"] = "write";
+        world.permissions["github-actions"] = "write";
+        const mark = updateMark(pull.head.sha, "b".repeat(40));
+        say(world, 1897, mark, "github-actions[bot]", "Bot");
+        addVersion(world, pull, "b".repeat(40));
+      },
+      "",
+    ],
+    [
+      "a crew reply that quotes an author's update mark",
+      (world, pull) => {
+        const mark = updateMark(pull.head.sha, "b".repeat(40));
+        say(world, 1897, `You wrote:\n${mark}\nPlease leave that line out.`);
+        addVersion(world, pull, "b".repeat(40));
+      },
+      "",
+    ],
+    [
+      "a push by the author on top of the crew's update",
+      (world, pull) => {
+        bringUpToDate(world, pull, "b".repeat(40));
+        addVersion(world, pull, "c".repeat(40));
+      },
+      "",
+    ],
+    [
+      "a crew update of a version no review passed",
+      (world, pull) => {
+        addVersion(world, pull, "b".repeat(40));
+        bringUpToDate(world, pull, "c".repeat(40));
+      },
+      "",
+    ],
+    [
+      "a request for changes after the crew's update",
+      (world, pull) => {
+        bringUpToDate(world, pull, "b".repeat(40));
+        say(
+          world,
+          1897,
+          "Please add a test.\n<!-- infinitary-triage v1 disposition=changes-requested -->",
+        );
+      },
+      "",
+    ],
+    [
+      "a crew update that leaves a workflow unlike main's",
+      (world, pull) => {
+        bringUpToDate(world, pull, "b".repeat(40));
+        world.files[1897] = [{ filename: ".github/workflows/ci.yml" }];
+      },
+      ".github/",
+    ],
     [
       "a later request for changes",
       (world) =>
@@ -237,47 +348,6 @@ describe("starting a reviewed outside version", () => {
       "same branch",
     ],
     [
-      "an alpha being made",
-      (world) =>
-        addRun(world, "release", {
-          event: "workflow_dispatch",
-          status: "queued",
-          conclusion: null,
-        }),
-      "waits",
-    ],
-    // INF-20364's approved plan: "Your own batches and alphas still go before outside checks." GitHub
-    // recorded batch 52076604761 passing at 10:32:25, main's run for its merge starting at 10:35:29
-    // and that run queueing the alpha as its last job at 10:36:06, all on Dec 27.
-    [
-      "a batch that passed three minutes ago",
-      (world) =>
-        addRun(world, "batch", {
-          head_branch: "infinitary-batch/ab5ade24",
-          conclusion: "success",
-          updated_at: iso(NOW - 3 * MINUTE),
-        }),
-      "waits",
-    ],
-    [
-      "a batch made three days ago that last changed 23 hours ago",
-      (world) =>
-        addRun(world, "batch", {
-          head_branch: "infinitary-batch/ab5ade24",
-          status: "queued",
-          conclusion: null,
-          created_at: iso(NOW - 72 * HOUR),
-          run_started_at: iso(NOW - 72 * HOUR),
-          updated_at: iso(NOW - 23 * HOUR),
-        }),
-      "waits",
-    ],
-    [
-      "main's run, which queues the alpha last",
-      (world) => addRun(world, "main", { event: "push", status: "in_progress", conclusion: null }),
-      "waits",
-    ],
-    [
       "the setting off on main",
       (world) => {
         world.setting = world.setting.replace("GITHUB_STARTS = true;", "GITHUB_STARTS = false;");
@@ -291,33 +361,70 @@ describe("starting a reviewed outside version", () => {
     expect(said).toContain(words);
   });
 
-  // INF-20364's approved plan holds a start only while a batch "is queued or running". On Dec 28 GitHub
-  // still listed batch run 47899484611 as queued, untouched since Dec 7, which would hold every start.
-  it("starts beside a batch run GitHub lost three weeks ago", async () => {
-    const { world, pull } = passed((given) =>
-      addRun(given, "batch", {
-        head_branch: "infinitary-batch/63a92651",
+  // INF-22214's approved card: "new versions no longer wait for your own runs, two at once stays the
+  // limit, and the daily limit goes from 20 to 40. Reruns still wait for your runs." GitHub recorded
+  // batch 52076604761 passing at 10:32:25, main's run for its merge starting at 10:35:29 and that run
+  // queueing the alpha as its last job at 10:36:06, all on Dec 27.
+  it.each<[string, Parameters<typeof addRun>[1], Partial<Run>]>([
+    [
+      "an alpha being made",
+      "release",
+      { event: "workflow_dispatch", status: "queued", conclusion: null },
+    ],
+    [
+      "a batch that passed three minutes ago",
+      "batch",
+      {
+        head_branch: "infinitary-batch/ab5ade24",
+        conclusion: "success",
+        updated_at: iso(NOW - 3 * MINUTE),
+      },
+    ],
+    [
+      "a batch made three days ago that last changed 23 hours ago",
+      "batch",
+      {
+        head_branch: "infinitary-batch/ab5ade24",
         status: "queued",
         conclusion: null,
-        created_at: iso(NOW - 20 * 24 * HOUR),
-        run_started_at: iso(NOW - 20 * 24 * HOUR),
-        updated_at: iso(NOW - 20 * 24 * HOUR),
-      }),
-    );
-    await run(world);
-    expect(waiting(world, pull.head.sha)).toEqual([]);
+        created_at: iso(NOW - 72 * HOUR),
+        run_started_at: iso(NOW - 72 * HOUR),
+        updated_at: iso(NOW - 23 * HOUR),
+      },
+    ],
+    [
+      "main's run, which queues the alpha last",
+      "main",
+      { event: "push", status: "in_progress", conclusion: null },
+    ],
+  ])("starts two new versions beside %s, and reruns none", async (_name, own, given) => {
+    const { world, failed, fresh } = failedAndNew(3);
+    addRun(world, own, given);
+    const { writes, said } = await run(world);
+    expect(fresh.map((sha) => waiting(world, sha).length)).toEqual([0, 0, 2]);
+    expect(writes.filter((write) => write.startsWith("rerun"))).toEqual([]);
+    expect(said).toContain(`#${failed.number}: run`);
+    expect(said).toContain("a batch or release of the project's own");
   });
 
-  it("starts the 20th version of a day and not the 21st, counting a rerun version by its first start", async () => {
+  // On Dec 28 GitHub still listed batch run 47899484611 as queued, untouched since Dec 7, which would
+  // hold every rerun.
+  it("reruns beside a batch run GitHub lost three weeks ago", async () => {
+    const { world } = failedAndNew(0);
+    addRun(world, "batch", {
+      head_branch: "infinitary-batch/63a92651",
+      status: "queued",
+      conclusion: null,
+      created_at: iso(NOW - 20 * 24 * HOUR),
+      run_started_at: iso(NOW - 20 * 24 * HOUR),
+      updated_at: iso(NOW - 20 * 24 * HOUR),
+    });
+    expect((await run(world)).writes).toHaveLength(2);
+  });
+
+  it("starts the 40th version of a day and not the 41st, which it stays for, counting a rerun version by its first start", async () => {
     const { world, pull } = passed((given) => {
-      for (let index = 0; index < 19; index++)
-        addRun(given, "contributors", {
-          conclusion: "success",
-          head_sha: index.toString(16).padStart(40, "c"),
-          head_repository: { full_name: `author${index}/infinitary-apps` },
-          run_attempt: 2,
-          run_started_at: iso(NOW - HOUR),
-        });
+      startEarlier(given, 39);
       // Started two days ago and rerun an hour ago.
       addRun(given, "contributors", {
         conclusion: "success",
@@ -330,10 +437,325 @@ describe("starting a reviewed outside version", () => {
     });
     const bob = addPull(world, 1901, "bob");
     say(world, 1901, passMark(bob.head.sha));
-    const { writes, said } = await run(world);
-    expect(writes).toHaveLength(2);
+    const { said } = await run(world, {
+      meanwhile: [
+        () => end(world, pull.head.sha, "success"),
+        () => {
+          expect(waiting(world, bob.head.sha)).toHaveLength(2);
+          world.now += 24 * HOUR;
+          vi.setSystemTime(world.now);
+        },
+      ],
+    });
     expect(waiting(world, pull.head.sha)).toEqual([]);
-    expect(said).toContain("#1901: not started: 20 outside versions started in the last 24 hours");
+    expect(said).toMatch(/#1901: waits.*40 outside versions started in the last 24 hours/);
+    expect(waiting(world, bob.head.sha)).toEqual([]);
+  });
+
+  it("finishes a version GitHub refused halfway when it was itself the day's 40th", async () => {
+    const { world, pull } = passed((given) => startEarlier(given, 39));
+    await run(world, { refuse: (_kind, each) => each.name === "ci" });
+    expect(waiting(world, pull.head.sha)).toHaveLength(1);
+    await run(world);
+    expect(waiting(world, pull.head.sha)).toEqual([]);
+  });
+
+  // On Dec 29 the look of 9:50 AM read 68 waiting versions in full, for 10 minutes, to turn each away
+  // for the same full day. The approved card: "The same script checks the limits all versions share
+  // once, before it reads each version."
+  it.each<[string, (world: World) => void]>([
+    ["a full day", (world) => startEarlier(world, 40)],
+    [
+      "two running versions",
+      (world) => {
+        startEarlier(world, 2);
+        for (const each of world.runs)
+          Object.assign(each, { status: "in_progress", conclusion: null });
+      },
+    ],
+  ])("spends no more reads on 30 waiting versions than on 3 after %s", async (_name, limit) => {
+    const reads = async (count: number) => {
+      const world = emptyWorld();
+      limit(world);
+      for (let number = 1; number <= count; number++) {
+        const pull = addPull(world, number, `author${100 + number}`);
+        say(world, number, passMark(pull.head.sha));
+      }
+      const { writes, looksAgain, reads: spent } = await run(world);
+      expect(writes).toEqual([]);
+      expect(looksAgain).toBe(true);
+      return spent;
+    };
+    expect(await reads(30)).toBe(await reads(3));
+  });
+
+  // On Dec 29, in 40 seconds soon after batch run 52487622707 ended, crewmates started eight versions
+  // by hand, each on its own reading, against the approved limit of two at once.
+  // The ask: "Let one owner hold the limits on outside checks for crew updates too".
+  it("starts two of eight crew updates beside a batch, and the next once one ends", async () => {
+    const world = emptyWorld();
+    addRun(world, "batch", {
+      head_branch: "infinitary-batch/40753345",
+      status: "in_progress",
+      conclusion: null,
+    });
+    const updates = [2992, 2036, 2947, 2665, 2736, 3265, 3059, 2401].map((number, index) => {
+      const pull = addPull(world, number, `author${number}`);
+      world.now += MINUTE;
+      say(world, number, passMark(pull.head.sha));
+      bringUpToDate(world, pull, index.toString(16).padStart(40, "e"));
+      return pull.head.sha;
+    });
+    const startedOf = () => updates.filter((sha) => waiting(world, sha).length === 0);
+    let atOnce: string[] = [];
+    await run(world, {
+      meanwhile: [
+        () => {
+          atOnce = startedOf();
+          end(world, updates[0] ?? "", "success");
+        },
+      ],
+    });
+    expect(atOnce).toEqual(updates.slice(0, 2));
+    expect(startedOf()).toEqual(updates.slice(0, 3));
+  });
+
+  // "A lower number passed later never goes before a higher number passed earlier", from the ask for
+  // this order. On Dec 28 reviews passed #2722, then #1598, then #766 while a batch ran, and run
+  // 52297317295 started #766 and #1598 once it ended, because GitHub lists pull requests by number.
+  describe("in the order their reviews passed them", () => {
+    const [LATE, MIDDLE, EARLY] = [766, 1598, 2722];
+    const TURN_BACK =
+      "Please add a test.\n<!-- infinitary-triage v1 disposition=changes-requested -->";
+    /** Each write in order, by the pull request it ran checks for. */
+    const turnsOf = (world: World, writes: string[]) =>
+      writes.map((write) => {
+        const [kind, id] = write.split(" ");
+        const sha = world.runs.find((each) => String(each.id) === id)?.head_sha;
+        return `${kind} #${world.pulls.find((pull) => pull.head.sha === sha)?.number}`;
+      });
+    it.each<[string, (word: (number: number, body?: string, user?: string) => void) => void]>([
+      [
+        "a lower number passed later",
+        (word) => {
+          word(EARLY);
+          word(MIDDLE);
+          word(LATE);
+        },
+      ],
+      [
+        "one whose author typed the pass before every review",
+        (word) => {
+          word(LATE, undefined, "author766");
+          word(EARLY);
+          word(MIDDLE);
+          word(LATE);
+        },
+      ],
+      [
+        "one passed first, turned back and passed again",
+        (word) => {
+          word(LATE);
+          word(EARLY);
+          word(LATE, TURN_BACK);
+          word(MIDDLE);
+          word(LATE);
+        },
+      ],
+      [
+        "one passed before the longest waiting was passed a second time",
+        (word) => {
+          word(EARLY);
+          word(MIDDLE);
+          word(LATE);
+          word(EARLY);
+        },
+      ],
+    ])("starts %s last", async (_name, speak) => {
+      const world = emptyWorld();
+      const pulls = [LATE, MIDDLE, EARLY].map((number) =>
+        addPull(world, number, `author${number}`),
+      );
+      const shaOf = (number: number) =>
+        pulls.find((pull) => pull.number === number)?.head.sha ?? "";
+      speak((number, body = passMark(shaOf(number)), user) => {
+        world.now += HOUR;
+        say(world, number, body, user);
+      });
+      const { writes } = await run(world, {
+        meanwhile: [() => end(world, shaOf(EARLY), "success")],
+      });
+      expect(turnsOf(world, writes)).toEqual(
+        [EARLY, EARLY, MIDDLE, MIDDLE, LATE, LATE].map((number) => `approve #${number}`),
+      );
+    });
+
+    // The ask leaves an update's place in line to be decided: it keeps the place of the pass it rests on.
+    it.each<[string, (world: World, pull: Pull) => void]>([
+      ["once", (world, pull) => bringUpToDate(world, pull, "e".repeat(40))],
+      [
+        "twice in a row",
+        (world, pull) => {
+          bringUpToDate(world, pull, "e".repeat(40));
+          bringUpToDate(world, pull, "f".repeat(40));
+        },
+      ],
+      [
+        "and passed again there",
+        (world, pull) => {
+          bringUpToDate(world, pull, "e".repeat(40));
+          world.now += HOUR;
+          say(world, EARLY, passMark(pull.head.sha));
+        },
+      ],
+    ])(
+      "starts and reruns the version passed first in its first turn after the crew brought it up to date %s",
+      async (_name, update) => {
+        const world = emptyWorld();
+        for (const number of [EARLY, MIDDLE, LATE]) {
+          const pull = addPull(world, number, `author${number}`);
+          world.now += HOUR;
+          say(world, number, passMark(pull.head.sha));
+        }
+        const early = world.pulls.find((pull) => pull.number === EARLY) as Pull;
+        update(world, early);
+        const { writes } = await run(world, {
+          meanwhile: [() => end(world, early.head.sha, "failure", [LINUX])],
+        });
+        expect(turnsOf(world, writes)).toEqual([
+          `approve #${EARLY}`,
+          `approve #${EARLY}`,
+          `approve #${MIDDLE}`,
+          `approve #${MIDDLE}`,
+          `rerun #${EARLY}`,
+          `rerun #${EARLY}`,
+        ]);
+      },
+    );
+
+    // On Dec 28 #766's run lost three Mac jobs to a network fault. Each time room opened, new versions
+    // took it, #2036 and #2500 first, and 29 more waited ahead of the rerun, whenever they were passed.
+    describe("with one whose failed run waits for a rerun", () => {
+      /** Three passed versions, `failed`'s checks started and ended in failure. */
+      const withFailed = (failed: number) => {
+        const world = emptyWorld();
+        for (const number of [EARLY, MIDDLE, LATE]) {
+          const pull = addPull(world, number, `author${number}`);
+          world.now += HOUR;
+          say(world, number, passMark(pull.head.sha));
+        }
+        const sha = world.pulls.find((pull) => pull.number === failed)?.head.sha ?? "";
+        for (const each of waiting(world, sha))
+          Object.assign(each, { run_attempt: 2, allowed_at: iso(world.now) });
+        world.now += HOUR;
+        end(world, sha, "failure", [LINUX]);
+        return world;
+      };
+      const endChecks = (world: World, number: number) =>
+        end(world, world.pulls.find((pull) => pull.number === number)?.head.sha ?? "", "success");
+
+      it.each([
+        ["first", EARLY],
+        ["second", MIDDLE],
+        ["last", LATE],
+      ])("reruns the version passed %s in that turn", async (_turn, failed) => {
+        const world = withFailed(failed);
+        const { writes } = await run(world, { meanwhile: [() => endChecks(world, EARLY)] });
+        expect(turnsOf(world, writes)).toEqual(
+          [EARLY, EARLY, MIDDLE, MIDDLE, LATE, LATE].map(
+            (number) => `${number === failed ? "rerun" : "approve"} #${number}`,
+          ),
+        );
+      });
+
+      it("reruns one a click started, which no review passed, after every passed version", async () => {
+        const world = withFailed(EARLY);
+        world.comments[EARLY] = [];
+        const { writes } = await run(world, { meanwhile: [() => endChecks(world, MIDDLE)] });
+        expect(turnsOf(world, writes)).toEqual([
+          `approve #${MIDDLE}`,
+          `approve #${MIDDLE}`,
+          `approve #${LATE}`,
+          `approve #${LATE}`,
+          `rerun #${EARLY}`,
+          `rerun #${EARLY}`,
+        ]);
+      });
+
+      it("holds back no new version while the failed one waits for main or its author's other version", async () => {
+        const world = withFailed(EARLY);
+        const main = addRun(world, "main", { event: "push", conclusion: "failure" });
+        world.jobs[main.id] = ["Main push · Desktop checks / Main push · Linux journeys"];
+        const { writes } = await run(world);
+        expect(turnsOf(world, writes)).toEqual([
+          `approve #${MIDDLE}`,
+          `approve #${MIDDLE}`,
+          `approve #${LATE}`,
+          `approve #${LATE}`,
+        ]);
+
+        const beside = withFailed(EARLY);
+        addPull(beside, 3001, `author${EARLY}`);
+        for (const each of beside.runs.filter((one) => one.head_branch === "fix-3001"))
+          Object.assign(each, { run_attempt: 2, status: "in_progress", conclusion: null });
+        const next = await run(beside);
+        expect(turnsOf(beside, next.writes)).toEqual([`approve #${MIDDLE}`, `approve #${MIDDLE}`]);
+      });
+
+      // The approved card: "Reruns no longer wait 10 minutes behind versions that cannot start."
+      it.each([
+        ["last", LATE],
+        ["first", EARLY],
+      ])(
+        "reruns the one passed %s in the first look of a day with forty starts, which hold back only a run never started",
+        async (_turn, failed) => {
+          const world = withFailed(failed);
+          // GitHub refused this one when the version's other runs started.
+          const { head } = world.pulls.find((pull) => pull.number === failed) as Pull;
+          addRun(world, "docs-site", {
+            head_sha: head.sha,
+            head_branch: head.ref,
+            head_repository: head.repo,
+          });
+          startEarlier(world, 40);
+          const { writes, looksAgain } = await run(world);
+          expect(turnsOf(world, writes)).toEqual([`rerun #${failed}`, `rerun #${failed}`]);
+          expect(looksAgain).toBe(true);
+        },
+      );
+
+      it("starts new versions beside a batch, and reruns the failed one once both the batch and one of them ended", async () => {
+        const world = withFailed(EARLY);
+        const batch = addRun(world, "batch", {
+          head_branch: "infinitary-batch/40753345",
+          status: "in_progress",
+          conclusion: null,
+        });
+        let beside: string[] = [];
+        const { writes } = await run(world, {
+          meanwhile: [
+            () => endChecks(world, MIDDLE),
+            () => {
+              beside = world.runs.filter((each) => each.run_attempt > 2).map((each) => each.name);
+              Object.assign(batch, {
+                status: "completed",
+                conclusion: "failure",
+                updated_at: iso(world.now),
+              });
+            },
+          ],
+        });
+        expect(beside).toEqual([]);
+        expect(turnsOf(world, writes)).toEqual([
+          `approve #${MIDDLE}`,
+          `approve #${MIDDLE}`,
+          `approve #${LATE}`,
+          `approve #${LATE}`,
+          `rerun #${EARLY}`,
+          `rerun #${EARLY}`,
+        ]);
+      });
+    });
   });
 
   it("fails its job naming the pull request when GitHub refuses, and finishes a half-started version later", async () => {
@@ -419,26 +841,39 @@ describe("rerunning an outside version's failed checks", () => {
 // my local crew", and docs/public-ci.md promises the author a note. GitHub raised its own events for a
 // run this workflow's token allowed on Dec 27, and documents none for a rerun that token asks for.
 describe("staying until the work is done", () => {
-  const release = (world: World) =>
-    addRun(world, "release", {
+  /** A version that failed waits for a rerun while an alpha is being made. */
+  const besideAlpha = async () => {
+    const { world, pull } = passed();
+    await run(world);
+    end(world, pull.head.sha, "failure", [LINUX]);
+    const alpha = addRun(world, "release", {
       event: "workflow_dispatch",
       status: "in_progress",
       conclusion: null,
     });
+    return { world, pull, alpha };
+  };
 
-  it("starts a version that waited for the alpha once it ends, and leaves when nothing is left", async () => {
-    const { world, pull } = passed();
-    const alpha = release(world);
-    const { writes, woke, looksAgain } = await run(world, {
+  it("reruns a version that waited for the alpha once it ends, and leaves when nothing is left", async () => {
+    const { world, pull, alpha } = await besideAlpha();
+    const { writes, looksAgain } = await run(world, {
       meanwhile: [
         () => {},
         () => Object.assign(alpha, { status: "completed", conclusion: "success" }),
         () => end(world, pull.head.sha, "success"),
       ],
     });
+    expect(writes.map((write) => write.split(" ")[0])).toEqual(["rerun", "rerun"]);
+    expect(looksAgain).toBe(false);
+  });
+
+  it("leaves the stop and the note of a run it started to GitHub's own events", async () => {
+    const { world, pull } = passed();
+    const { writes, woke, looksAgain } = await run(world, {
+      meanwhile: [() => end(world, pull.head.sha, "success")],
+    });
     expect(writes).toHaveLength(2);
     expect(looksAgain).toBe(false);
-    // GitHub's own events start the stop and the note for a run it was allowed to start.
     expect(woke).toEqual([]);
   });
 
@@ -497,8 +932,7 @@ describe("staying until the work is done", () => {
   );
 
   it("starts itself again after five hours of waiting", async () => {
-    const { world } = passed();
-    release(world);
+    const { world } = await besideAlpha();
     const { woke, looksAgain } = await run(world, { meanwhile: Array(60).fill(() => {}) });
     expect(looksAgain).toBe(false);
     expect(woke).toEqual([{ workflow: "outside-start.yml", ref: "refs/heads/main", inputs: {} }]);
@@ -527,6 +961,97 @@ describe("staying until the work is done", () => {
     };
     expect((await reads(12)) - (await reads(2))).toBe(20);
   });
+});
+
+// The ask of INF-23758: a version that changes .github/ keeps its own click whatever GitHub's lists say,
+// and one that does not is not held for files main changed. The rule over every small history is
+// tests/own-files.bounded.test.ts's; these are the two pull requests GitHub listed wrongly, at the
+// limits GitHub has, and what else its answers can hold.
+describe("the files a version itself changes", () => {
+  /** A passed version whose author merged main in, while GitHub still counts its files from an older main. */
+  const merged = (commits: Commits, base = KEPT_BASE) =>
+    passed((world, pull) => {
+      const { [MERGED_HEAD]: version, ...mains } = commits;
+      world.commits = version ? { ...mains, [pull.head.sha]: version } : mains;
+      world.main = MERGED_MAIN;
+      pull.base.sha = base;
+      const { files, changed_files } = pullFiles(world.commits, base, pull.head.sha);
+      world.files[1897] = files;
+      pull.changed_files = changed_files;
+    });
+  const many = (count: number, folder: string) =>
+    Array.from({ length: count }, (_, index) => `${folder}/${index}.ts`);
+
+  it.each<[string, Commits]>([
+    ["#500, whose list named 2,963 files of main's, .github/ among them", mergedMain()],
+    [
+      "#2099, whose list was cut short at 3,000 besides",
+      mergedMain({ own: many(159, "scripts"), mains: [...MAINS_500, ...many(3_200, "src/main")] }),
+    ],
+  ])("starts %s", async (_name, commits) => {
+    const { world, pull } = merged(commits);
+    expect(world.files[1897]?.some((file) => file.filename.startsWith(".github/"))).toBe(true);
+    const { writes } = await run(world);
+    expect(writes).toHaveLength(2);
+    expect(waiting(world, pull.head.sha)).toEqual([]);
+  });
+
+  it("starts one that changes more files than a comparison names, all of them listed", async () => {
+    const { world } = merged(mergedMain({ own: many(320, "src/own") }), MERGED_MAIN);
+    expect((await run(world)).writes).toHaveLength(2);
+  });
+
+  it.each<[string, () => ReturnType<typeof merged>, string]>([
+    [
+      "a workflow of its own among main's",
+      () => merged(mergedMain({ own: [...OWN_500, ".github/workflows/mine.yml"] })),
+      "it changes .github/",
+    ],
+    [
+      "main's newer workflow taken back, which GitHub's list leaves out",
+      () => {
+        const undone = [".github/workflows/ci.yml"];
+        return merged(mergedMain({ mains: [...undone, "src/core/tasks/board.ts"], undone }));
+      },
+      "it changes .github/",
+    ],
+    [
+      "more files than a comparison names, listed from an older main",
+      () => merged(mergedMain({ own: many(320, "src/own") })),
+      "does not list all its files for certain",
+    ],
+    [
+      "a list that differs from the comparison though both count from the same main",
+      () => {
+        const given = merged(mergedMain(), MERGED_MAIN);
+        given.world.files[1897]?.shift();
+        given.pull.changed_files -= 1;
+        return given;
+      },
+      "does not list all its files for certain",
+    ],
+  ])("leaves the click to a maintainer on %s", async (_name, make, why) => {
+    const { writes, said } = await run(make().world);
+    expect(writes).toEqual([]);
+    expect(said).toContain(why);
+  });
+
+  it.each(["comparison", "list", "folder"] as const)(
+    "starts nothing on a version whose %s GitHub cannot give, and still starts the next one",
+    async (read) => {
+      const { world, pull } = passed((given) => {
+        const next = addPull(given, 1898, "bob");
+        given.now += MINUTE;
+        say(given, 1898, passMark(next.head.sha));
+      });
+      const next = world.runs.filter((each) => each.head_sha !== pull.head.sha);
+      const { writes, said } = await run(world, {
+        unread: (kind, of) => kind === read && [pull.head.sha, "1897"].includes(of),
+      });
+      expect(writes.toSorted()).toEqual(next.map((each) => `approve ${each.id}`));
+      expect(said).toContain("#1897: not started: GitHub does not list all its files for certain");
+    },
+  );
 });
 
 describe("the pass mark and the setting", () => {
@@ -591,7 +1116,7 @@ describe("outside-start.yml", () => {
       "utf8",
     );
     expect(text).not.toMatch(/secrets\./);
-    expect(job.steps.filter((step) => step.run)).toEqual([]);
+    expect(firstTry(job.steps).filter((step) => step.run)).toEqual([]);
     const checkout = job.steps[0]?.with ?? {};
     expect(Object.keys(checkout).toSorted()).toEqual([
       "persist-credentials",
@@ -603,17 +1128,6 @@ describe("outside-start.yml", () => {
 
   it("checks out every script the step loads", () => {
     const listed = String(job.steps[0]?.with?.["sparse-checkout"]).trim().split("\n");
-    const reached = new Set<string>();
-    const follow = (path: string) => {
-      if (reached.has(path)) return;
-      reached.add(path);
-      const url = new URL(`../${path}`, import.meta.url);
-      for (const [, from] of readFileSync(url, "utf8").matchAll(
-        /^(?:import .*|\}) from "(\.[^"]+)";$/gm,
-      ))
-        follow(new URL(from as string, `file:///${path}`).pathname.slice(1));
-    };
-    follow("scripts/intake/start-checks.mjs");
-    expect([...reached].toSorted()).toEqual(listed.toSorted());
+    expect(scriptsReached("scripts/intake/start-checks.mjs")).toEqual(listed.toSorted());
   });
 });

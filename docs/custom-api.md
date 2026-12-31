@@ -106,10 +106,10 @@ This is a transport lifetime, not the account Pause policy.
 
 1. The form asks for a name, the full base address, **Connect with** (an optional masked key or a token command), the protocol, optional **Extra request headers** and the models.
    There is no network question and no no-key checkbox.
-   A live line under the address reads "Sends to (canonical address) · (network)" (`inf:accounts:custom:address`, DNS only, nothing sent to the server).
+   A live line under the address reads "Sends to (canonical address) (network)" (`inf:accounts:custom:address`, DNS only, nothing sent to the server).
    Before the first answer its place is held blank and one line tall, so a one-line answer does not move the plain HTTP approval under it; after that, a changed address keeps the earlier answer's words until its own answer comes.
    An answer that comes while a pointer press in the form is held is drawn on its release (`useHeldUnderPress`), so a refusal's sentence and its exception never move the pressed control, such as **+ Add by hand**, away before the release lands.
-   On Edit at the same address the key field reads "Saved key kept · type to replace", beside **Remove saved key**; an empty key there keeps the saved one.
+   On Edit at the same address the key field reads "Saved key kept type to replace", beside **Remove saved key**; an empty key there keeps the saved one.
    Each model row has its check status, ID, context and output tokens, Reasoning profile, Cache retention and a remove button.
    A folded **Name and price** part under it takes an optional display name,
    an optional **Provider name**,
@@ -308,7 +308,7 @@ With no match, **Find when checking** is the default for a typed line; an existi
 An explicit profile, Model's own, or file definition is never replaced.
 Picking **Find when checking** on a line whose model has an exact profile is the person's own choice, so Save runs discovery there too.
 Model's own sends no reasoning settings, so the model reasons at its own default: some models, such as Claude Fable 5.2, always think.
-The form's option reads Model's own · nothing sent, and the hint under it says the reasoning level picked for the crew does not reach the model.
+The form's option reads Model's own nothing sent, and the hint under it says the reasoning level picked for the crew does not reach the model.
 Such a model reports `{ levels: [], fixed: "default" }` and its sessions open at `default`, so the Models board and a task's recorded reasoning read Model's own, never None (`isUnprofiledCustomModel`, `piReasoningCapabilities`, `clampThinkingLevel`).
 Cache retention starts at None, including existing connections; a model on Anthropic Messages starts at Short, Pi's own default (`customDefaultCacheRetention`), with or without a profile.
 A Messages or Chat model with no profile may choose None or Short; Long needs a profile that supports it.
@@ -375,7 +375,10 @@ A level the server refuses with a 4xx answer, or whose replies fail the check, i
 When every listed level is refused, the way is not kept and the model falls back to Model's own, as any failed way does.
 When no way shows a change, as on a server that hides reasoning or a model that always reasons, and the list names levels, Save checks each listed level on the protocol's own level field: Chat's `reasoning_effort` (the effort way), Responses' `reasoning.effort`, and Messages' adaptive thinking with effort.
 These checks give each level at most 60 seconds of its own, inside what Find's whole total has left after probing and before the fallback; on Chat that can follow a found switch way whose own level checks failed.
-Each level the server accepts is kept as on a found way, refused ones are dropped and named the same way, and the reasoning is saved with `unseen`, so the line says **Level sent · reasoning not shown** instead of **Follows your reasoning level**.
+Each level the server accepts is kept as on a found way,
+refused ones are dropped and named the same way,
+and the reasoning is saved with `unseen`,
+so the line says **Level sent reasoning not shown** instead of **Follows your reasoning level**.
 A level counted this way is one the list named and the server accepted with a passing check; nothing showed the server reason more or less at it.
 When the level way's own probe already saw a change and its level checks then failed for any reason, a timeout included, Save does not ask again; when no listed level is accepted, the model stays at Model's own.
 The proof is bound to the kept map, so each level it offers is one the check accepted.
@@ -383,7 +386,9 @@ A model the list does not name, a line from the connection file or the first mat
 A refusal, or no visible change with no listed level accepted, leaves the baseline check intact; the connection's approved address and output limit still apply.
 Save binds the discovered way to the proof as stated reasoning.
 Startup and launch rechecks use that checked way, never discover a new one.
-The checked model line says **Follows your reasoning level** for effort, **Reasoning on at every level** for a switch, or **Level sent · reasoning not shown** for listed levels kept without a visible change.
+The checked model line says **Follows your reasoning level** for effort,
+**Reasoning on at every level** for a switch,
+or **Level sent reasoning not shown** for listed levels kept without a visible change.
 The model's folded detail names the way.
 The private connection record saves that exact capability snapshot with its proof, so a catalog refresh cannot silently change checked behavior.
 Profile and retention edits require a new check; a failed replacement leaves the old connection intact.
@@ -533,6 +538,9 @@ tool schemas and output limit already fill its window,
 no history room is left:
 every prompt then ends its turn unsent on the context limit (`NO_HISTORY_ROOM_TEXT`),
 whose words say to choose a model with a larger window or a smaller output limit (issue #1509).
+That failure carries `windowTooSmall`,
+so a crewmate's task opens no fresh conversation for it,
+and the first mate's wake and the feed line say the task needs a model with a larger window (`CrewTurns`, `window-too-small.md`).
 Pi sizes each request and compacts a rolling session from the server's reported count when it sends one.
 When it sends none, the token counts stay zero rather than an invalid number, and Pi compacts from its own character estimate.
 A server overflow is recognized from the error reply and raised as the context refusal Pi already compacts and retries once.

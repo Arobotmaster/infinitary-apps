@@ -138,10 +138,10 @@ patchedDependencies:
 #   @eslint/config-array and @typescript-eslint/typescript-estree ask for ^11
 #   themselves, and @electron/universal 3 drops minimatch.
 #   @earendil-works/pi-coding-agent pins 11.0.9 exactly (1.10.0).
-#   11.0.10 is the first release its maintainer lists as fixing every
-#   advisory against 11.x, up to the one against 11.0.6 to 11.0.9.
+#   11.0.31 is the first release its maintainer lists as fixing every
+#   advisory against 11.x, up to the one against 11.0.0 to 11.0.30.
 # - tar: app-builder-lib 26.15.3 asks for ^7.5.x, and the alerts are fixed only
-#   in 8 (development scope; tar 8 needs Node 22). 8.1.7 is the first release
+#   in 8 (development scope; tar 8 needs Node 22). 8.2.2 is the first release
 #   free of every advisory published against tar. node-gyp 12.4.0 pipes the
 #   Electron headers into tar.extract() with no file, which tar 8 refuses, so
 #   @electron/rebuild gets node-gyp 13.2.0, the first release that asks for
@@ -159,7 +159,7 @@ patchedDependencies:
 #   and @earendil-works/pi-coding-agent 1.10.0 pins 7.8.5 exactly; 7.8.6 is
 #   the first 7.x release that fixes its alert.
 overrides:
-  app-builder-lib>tar: 8.1.7
+  app-builder-lib>tar: 8.2.2
   '@electron/rebuild>node-gyp': 13.2.0
   app-builder-lib>@electron/asar: 4.3.4
   '@electron/universal>@electron/asar': 4.3.4
@@ -169,12 +169,12 @@ overrides:
   'twitter-text@3.1.0>@babel/runtime': 7.29.15
   onnxruntime-node>adm-zip: 0.6.1
   '@huggingface/transformers>sharp': 0.35.5
-  '@earendil-works/pi-coding-agent>minimatch': 11.0.10
-  '@electron/universal>minimatch': 11.0.10
-  '@eslint/config-array>minimatch': 11.0.10
-  '@typescript-eslint/typescript-estree>minimatch': 11.0.10
-  app-builder-lib>minimatch: 11.0.10
-  eslint>minimatch: 11.0.10
+  '@earendil-works/pi-coding-agent>minimatch': 11.0.31
+  '@electron/universal>minimatch': 11.0.31
+  '@eslint/config-array>minimatch': 11.0.31
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.31
+  app-builder-lib>minimatch: 11.0.31
+  eslint>minimatch: 11.0.31
   app-builder-lib>semver: 7.8.6
   electron-updater>semver: 7.8.6
   '@earendil-works/pi-coding-agent>semver': 7.8.6

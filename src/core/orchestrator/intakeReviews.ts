@@ -318,7 +318,7 @@ export class IntakeReviews {
    * and record keep beside the critique's own read-only one. Refused before
    * a row exists when the planner has no plan card up, a critique already
    * runs or that spawn asks for an operation; with no model to take it,
-   * nothing starts and the line says so.
+   * nothing starts and the block says so.
    */
   async commissionCritique(
     plannerRef: string,
@@ -454,7 +454,7 @@ export class IntakeReviews {
     const kept = run?.state === "running" && run.version === shown.version ? run : undefined;
     if (!created) {
       const notRun = unserved(routed) ? "no-model" : "failed";
-      // i18n-exempt: an English why the record keeps; the card's line words it from notRun
+      // i18n-exempt: an English why the record keeps; the card's block words it from notRun
       const why =
         notRun === "no-model"
           ? "no model can take it now"

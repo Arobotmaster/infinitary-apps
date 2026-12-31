@@ -39,6 +39,8 @@ import { CREW_GUIDE_TOOL_NAME, crewmateFoldersNote } from "../../src/core/prompt
 import { firstmateContractStamp, seatSessionSpec } from "../../src/core/orchestrator/seat.ts";
 import { renderBasisSection } from "../../src/core/orchestrator/intentBrief.ts";
 import { APP_READS, appReadList } from "../../src/core/pi/appReads.ts";
+import { stateFlag } from "../../src/core/pi/appTools.ts";
+import { actionLines } from "../../src/core/pi/settingsLines.ts";
 import type { MediaProbe } from "../../src/core/pi/cardImages.ts";
 import { EMIT_CARD_TOOL, resolveFirstmateCardId } from "../../src/core/pi/cardTool.ts";
 import { crewmateCardId } from "../../src/core/orchestrator/cardEmit.ts";
@@ -946,18 +948,19 @@ export async function approvalHost(
     return typeof origin === "string" && (readChoice(origin) || reported.has(origin)) ? rest : args;
   };
   // Listing the production catalog reads every line's current value, and a disconnected
-  // read throws, so app_state lists only the case's connected lines, in its own shape, with
-  // their current values read from the disposable settings.
+  // read throws, so app_state answers only the case's connected lines, in the app's own words,
+  // with their current values read from the disposable settings.
   const connectedAppState = async (raw: unknown): Promise<ToolOutput> => {
-    const params = (raw ?? {}) as { area?: string; read?: string };
+    const params = (raw ?? {}) as { area?: string; action?: string; read?: string };
     // A name that is no read gets the app's own answer, which lists the reads, so a
     // first mate that mistakes an action for a read recovers as it would in the app.
     if (params.read !== undefined && !Object.hasOwn(APP_READS, params.read))
-      return { text: `No read "${params.read}". Reads: ${appReadList()}` };
+      return { text: `No read "${params.read}". Reads:\n${appReadList()}` };
     if (params.read !== undefined || params.area === "reads")
       return { text: "App reads are disconnected in this evaluation." };
-    const lines = await Promise.all(
+    const readings = await Promise.all(
       appActions
+        .filter((action) => !params.action || action === params.action)
         .filter((action) => !params.area || ACTIONS[action].area === params.area)
         .map(async (action) => {
           const line = ACTIONS[action];
@@ -983,7 +986,9 @@ export async function approvalHost(
           };
         }),
     );
-    return { text: JSON.stringify(lines) };
+    if (params.action) return { text: JSON.stringify(readings[0] ?? null) };
+    const area = params.area ?? "every area";
+    return { text: actionLines(area, readings, stateFlag("action")) };
   };
   const caseTool = (tool: BoundTool): BoundTool => ({
     ...tool,

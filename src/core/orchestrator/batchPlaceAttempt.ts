@@ -3,6 +3,7 @@ import { appTool } from "../axi/appToolWords";
 import type { Batches } from "../batches/batches";
 import { type LineLoop, loopNotePlain } from "../batches/line";
 import { behindNotePlain, type LineBehind } from "../batches/lineBehind";
+import { notStartedCause } from "../batches/words";
 import { BATCH_WAITING_WORDS, type Forge } from "../forge";
 import { numberLabel } from "./changeContext";
 import type { MergeAttempt, MergeGuard } from "./changeMerge";
@@ -126,7 +127,7 @@ export function batchPlaceAttempt(
   if (place?.state === "failed")
     return {
       ok: false,
-      text: `Cannot merge yet - the checks of its batch${place.number === undefined ? "" : `, ${numberLabel(forge, place.number)},`} failed${place.checks.length ? `: ${place.checks.join(", ")}` : ""}. Its crewmate reads them there and repairs the change in a new version.`,
+      text: `Cannot merge yet - the checks of its batch${place.number === undefined ? "" : `, ${numberLabel(forge, place.number)},`} failed${place.checks.length ? `: ${place.checks.join(", ")}` : ""}.${place.notStarted ? ` ${notStartedCause(place.notStarted)}` : ""} Its crewmate reads them there and repairs the change in a new version.`,
       ...reasonOf(saidPart("settleHoldBatchChecksFailed")),
       notGreen: true,
       stop: "checks",

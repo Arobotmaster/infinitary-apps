@@ -87,6 +87,8 @@ It estimates a loaded tool as the UTF-8 bytes of its name, description and input
 Every turn it sorts those items largest first, ties by name, and cuts them until the rest fits; a cut tool is missing from that turn, and calling it answers "tool X is not enabled for server Y".
 Nothing in the protocol names the budget or the cut: this was read from the 1.5.23 program and its own records (issue #324).
 So the server lists each schema bare, and the instructions carry every field description it leaves out, tool by tool (`agyFieldGuide`), since most of a schema's weight is its field descriptions.
+A rule about one field therefore sits in that field's description, where it costs the budget nothing, and the tool's own description keeps what decides whether and when to call it.
+A bare schema also leaves out an inner object's empty `properties`, which says nothing; the whole input keeps its own.
 Every session runs the program in a folder of the app's own, so the person's own Antigravity skills and servers never share the budget ("Instructions").
 A crewmate is served most of the app's tools as commands in its shell,
 outside the budget,
@@ -94,6 +96,12 @@ so only the few tools it is still served whole share it with a project's own ski
 "Served as commands");
 Antigravity seats no first mate.
 `tests/antigravity-tool-budget.test.ts` holds each list, as the server serves it, to 17,000 or less, so what the program still loads, such as a project's own Antigravity skills, keeps room; a tool that grows past it fails there before it ships.
+The crewmate list also has a warning line at 16,000,
+which only the prompt-budget check on main holds:
+past it,
+no change or batch fails,
+and one trim task is filed (`docs/testing.md`,
+"The prompt budget's two lines").
 Two checks fail loud rather than run without a tool:
 
 - A session whose served list is over the budget on its own refuses to open, before the program starts, naming the tools the program would cut (`ANTIGRAVITY_WORDS.overBudget`).

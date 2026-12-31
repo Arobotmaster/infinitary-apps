@@ -304,7 +304,7 @@ describe("FirstmateAgent flagship binding (broker phase 6)", () => {
 
     const applies = await spentCard({ ...live, applicable: live.available });
     expect(applies.body).toContain(
-      m.cardSavedResetsNow({ account: "Codex · Work", count: live.available }),
+      m.cardSavedResetsNow({ account: "Codex\u2003Work", count: live.available }),
     );
     expect(applies.body).toContain(`<a href="${SAVED_RESETS_PAGE.codex}"`);
     expect(applies.actions.map((action) => action.id)).toEqual([
@@ -1358,5 +1358,41 @@ describe("a first mate saved on Antigravity", () => {
     await tick();
     const signIn = t.cards().find((card) => card.title === "A provider needs sign in");
     expect(signIn?.body).toBe(FIRSTMATE_NO_PROVIDER_SIGN_IN_WORDS);
+  });
+});
+
+// The ask: the first mate's automatic pick holds only models of providers the
+// person signed in to or defined in models.json. An earlier version could save
+// a model that only a key set on the computer served.
+describe("a first mate saved on a provider that serves nothing now", () => {
+  const ROUTER = { provider: "openrouter", id: "z-ai/glm-5" };
+  const SAVED = { provider: "openai", id: "chat-latest" };
+  const start = (onlyComputerKeyServed: string[]) => {
+    const t = setupWithFlagship({
+      accounts: [
+        { id: "acct_router", providerId: "openrouter", label: "OpenRouter", enabled: true },
+      ],
+      availableModels: [ROUTER],
+      onlyComputerKeyServed,
+    });
+    t.settings.setFirstmateModel(SAVED);
+    return t;
+  };
+
+  it("moves to the Auto pick, saved, when only a key set on the computer ever served it", async () => {
+    const t = start([SAVED.provider]);
+    expect(t.agent.preflightModel()).toEqual(ROUTER);
+    await t.agent.converse("are you there?");
+    expect(t.specs[0]?.model).toEqual(ROUTER);
+    expect(t.specs[0]?.binding).toMatchObject({ backend: "pi", accountId: "acct_router" });
+    expect(t.settings.getFirstmateModel()).toEqual(ROUTER);
+  });
+
+  it("stays when it could be the person's own", async () => {
+    const t = start([]);
+    expect(t.agent.preflightModel()).toEqual(SAVED);
+    await t.agent.converse("are you there?");
+    expect(t.specs[0]?.model).toEqual(SAVED);
+    expect(t.settings.getFirstmateModel()).toEqual(SAVED);
   });
 });

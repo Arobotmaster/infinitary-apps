@@ -23,7 +23,7 @@ export function servePlacedToCrew({
 }): void {
   placed.serve({
     adopt: (taskId) => supervisor.adoptPlaced(taskId),
-    caughtUp: (taskIds) => supervisor.placedCaughtUp(taskIds),
+    caughtUp: (taskIds, ahead) => supervisor.placedCaughtUp(taskIds, ahead),
     settled: (taskId) => supervisor.placedSettled(taskId),
     jobExit: (_taskId, exit) => void supervisor.watch.deliverJobEnd(exit),
     reopened: (taskId) => supervisor.placedReopened(taskId),
@@ -36,6 +36,7 @@ export function servePlacedToCrew({
     letGo: (taskId, now) =>
       now ? supervisor.placedLetGo(taskId, undefined, now) : supervisor.placedLetGo(taskId),
     awayCopyKept: (taskId) => supervisor.moves.tellAwayCopies(taskId),
+    closedCopyStays: (taskId, copy) => supervisor.settling.closing.tellCopyStays(taskId, copy),
     leftComputer: (taskId, deviceId, report, order) =>
       supervisor.moves.tellLeftComputer(taskId, deviceId, report, order),
     decideKept: (taskId) => leftovers.decideKept(taskId),

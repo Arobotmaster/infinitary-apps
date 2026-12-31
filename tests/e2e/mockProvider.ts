@@ -55,8 +55,8 @@ import {
   type ServedTurn,
   scriptedResponseInput,
 } from "./providerRequest";
-import { asScripted, newestAnsweredCall, scriptedCallId, slowCommandLine } from "./scriptedView";
-import { asServed, commandCall, servedToolName } from "./servedCalls";
+import { asScripted, newestAnsweredCall, scriptedCallId, slowCommandStep } from "./scriptedView";
+import { asServed, commandCall, servedToolName, withDeclaredKind } from "./servedCalls";
 import { starterFor } from "./starters";
 
 /** The token use the stand-in provider reports for every request it answers. */
@@ -344,8 +344,8 @@ function finishResponsesStream(
   res.end();
 }
 
-/** Work whose title carries this is sorted as a chore by the mock classifier. */
-export const CLASSIFY_CHORE_MARKER = "tidy the rivet gauge";
+/** Work whose title carries this is spawned read-only, and the mock classifier sorts it as a retrieval. */
+export const LOOKUP_ASK_MARKER = "look up the rivet gauge";
 export const MOCK_ANSWER_TITLE = "Mock answer";
 export const MOCK_ANSWER_TEXT = "Codex has 62% of the weekly window left and is on pace.";
 export const MOCK_FM_CHAT_TEXT = "All quiet on deck.";
@@ -545,6 +545,8 @@ export type MockProviderServer = {
     input: ServedSegment,
     calls: ScriptedCall[],
   ) => { outcome: () => ScriptedTurnOutcome };
+  /** Whether the app tells a running turn within seconds that a job of its ended (`SHORT_TICK`); its launch says so. */
+  tellsJobsInTurn: (soon: boolean) => void;
   close: () => Promise<void>;
 };
 
@@ -572,6 +574,7 @@ export async function startMockProvider(
   let requestCount = 0;
   const standIn = randomUUID().slice(0, 8);
   let failFirstmate = false;
+  let jobsToldInTurn = false;
   let cardFetchProbeHits = 0;
   const received: { body: string; headers: IncomingHttpHeaders; replyCheck: boolean }[] = [];
   const recorders = new Set<(body: string) => void>();
@@ -685,9 +688,10 @@ export async function startMockProvider(
           // the prompt asks beside any wake (INF-11307); a spec's scripted
           // calls go as written.
           const spoken = isFirstmate
-            ? asWritten || !captainAsk
-              ? scripted
-              : scripted.map((call) => namingAsk(call, captainAsk))
+            ? (asWritten || !captainAsk
+                ? scripted
+                : scripted.map((call) => namingAsk(call, captainAsk))
+              ).map(withDeclaredKind)
             : scripted.map(withDeclaredRisk);
           const served = spoken.map((call) => asServed(rawBody, call, isFirstmate));
           // Pi runs the shell calls of one answer at once, so two commands of a
@@ -806,7 +810,10 @@ export async function startMockProvider(
         // `lead` streams at once and the rest of `text` after `restMs`, as a
         // model's answer streams its first words and takes its time over the
         // rest; the client reads the lead as the request runs.
-        const streamText = (text: string, lead = "", restMs = 0) => {
+        const streamText = (said: string, lead = "", restMs = 0) => {
+          // A turn that only a slow command's end started leaves the script's own words newest: not said twice.
+          const newest = providerMessages(body).at(-1);
+          const text = newest?.role === "assistant" && newest.text === said ? "" : said;
           const rest = lead && text.startsWith(lead) ? text.slice(lead.length) : text;
           const first = rest === text ? "" : lead;
           const later = (write: () => void) => {
@@ -1116,9 +1123,9 @@ export async function startMockProvider(
         if (body.includes(KIND_CLASSIFIER_OPENING)) {
           // A sequences reproduce step is sorted as what it is, so it is an
           // answer task the way a real classifier makes it one.
-          if (body.includes(RETRIEVAL_TASK_GOAL)) streamText("retrieval");
+          if (body.includes(RETRIEVAL_TASK_GOAL) || body.includes(LOOKUP_ASK_MARKER))
+            streamText("retrieval");
           else if (body.includes(SEQ_REPRODUCE_GOAL)) streamText("reproduce");
-          else if (body.includes(CLASSIFY_CHORE_MARKER)) streamText("chore");
           // A crewmate's filed follow-up is sorted as research, so started
           // it runs as an answer the way a real classifier can make it one.
           else if (body.includes(MOCK_FOLLOWUP_TITLE)) streamText("research");
@@ -1126,10 +1133,14 @@ export async function startMockProvider(
           return;
         }
 
-        const slow = slowCommandLine(rawBody);
+        const slow = slowCommandStep(rawBody, jobsToldInTurn);
         const followUp = slow && commandCall(rawBody, slow);
         if (followUp) {
           streamToolCalls([followUp], true);
+          return;
+        }
+        if (slow === "") {
+          streamText("");
           return;
         }
         const rest = unsent.get(newestAnsweredCall(rawBody) ?? "");
@@ -1388,7 +1399,8 @@ export async function startMockProvider(
                     ? {}
                     : { leave_merging_to_project: true }),
                   // A task that only answers, in its project (FI3-1571 piece 4).
-                  ...(title.includes(WRITE_ASK_ANSWER_MARKER) ||
+                  ...(title.includes(LOOKUP_ASK_MARKER) ||
+                  title.includes(WRITE_ASK_ANSWER_MARKER) ||
                   title.includes(UNSAFE_DATA_READER_MARKER) ||
                   title.includes(UNSAFE_DATA_READER_ALONE_MARKER)
                     ? { constraints: [{ kind: "read-only" as const }] }
@@ -1537,6 +1549,9 @@ export async function startMockProvider(
     },
     failFirstmate: (fail) => {
       failFirstmate = fail;
+    },
+    tellsJobsInTurn: (soon) => {
+      jobsToldInTurn = soon;
     },
     requestBodies: () => received.filter((entry) => !entry.replyCheck).map(({ body }) => body),
     allRequestBodies: () => received.map(({ body }) => body),

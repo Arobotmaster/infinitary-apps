@@ -27,6 +27,7 @@ import type { TaskRecord } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
 import { isCardClosedSteer } from "./captainWakes";
+import { SUPERVISOR_STEER } from "./crewRuntime";
 import type { CrewmateSpec } from "./crewSession";
 import { renderWake } from "./wakes";
 import { branchFromSource, handOffShape, sourceComingHome } from "./workShape";
@@ -304,7 +305,12 @@ describe("the deliverable axis (Task B)", () => {
       });
       crewmate.finishPrompt();
       await tick();
-      await supervisor.steer.steerCrewmate(taskId, "INF-599's helpers still hold the lock.");
+      // The app's own line: a message from the first mate would hold the task open (outside #3305).
+      await supervisor.steer.steerInternal(
+        taskId,
+        { facts: { kind: "turn-resumed", stopped: "quit" } },
+        SUPERVISOR_STEER,
+      );
       await tick();
       expect(tasks.get(taskId)?.activity).toBe("running");
       if (endsWithAbort) {

@@ -34,6 +34,7 @@ import {
   whichIs,
 } from "../forge";
 import { wayToSend } from "../forge/mergeWays";
+import { failureWithBlock } from "../forge/projectBlocks";
 import { type MergeSend, sendMerge } from "../forge/sendMerge";
 import { currentChange, storyNumberOf } from "../storage/changeProjection";
 import { mergeResult } from "../storage/mergeReceipt";
@@ -653,7 +654,7 @@ export class ChangeMerge {
         };
       return withdrawnOutcome(caught.refusal ?? caught.held ?? caught.message);
     }
-    const message = caught instanceof Error ? caught.message : String(caught);
+    const message = await failureWithBlock(forge, caught);
     const repoId = this.options.tasks.get(taskId)?.repoId;
 
     const stop = guard ? await this.refusalStop(forge, guard, caught, message, taskId) : undefined;
@@ -904,7 +905,7 @@ export class ChangeMerge {
         stop: "queue",
       };
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : String(caught);
+      const message = await failureWithBlock(forge, caught);
       return {
         ok: false,
         text: `Cannot merge: ${message}`,
@@ -1648,7 +1649,8 @@ export class ChangeMerge {
    * Discard's counterpart to merge: best-effort close of the task's open
    * change where the project lives without putting it in, so an abandoned
    * task never leaves one open behind it. Every "nothing to do" edge (no
-   * branch, no change on the record, local-only, the folder already gone,
+   * branch, no change on the record, local-only with no pull request kept
+   * from before its delivery moved, the folder already gone,
    * no open change) is silent success; only a forge failure once a change
    * is found is reported. A task that never opened a change asks the host
    * nothing at all: its record is where the host learns of one
@@ -1664,7 +1666,7 @@ export class ChangeMerge {
       return { ok: true, text: "" };
     }
     // The task's own branch: a change it opened elsewhere stays as it is.
-    const located = this.context.locate(record.id, "check", "own");
+    const located = this.context.locate(record.id, "close", "own");
     if ("said" in located) return { ok: true, text: "" };
     const { forge, branch } = located;
     try {

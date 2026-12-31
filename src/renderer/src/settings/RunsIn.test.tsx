@@ -9,6 +9,7 @@ import { markedComputer, RunsInControl } from "./RunsIn";
  * Runs in marks each container app not installed or not running on the
  * project's chosen computer, and none for Automatic or a computer out of
  * reach (the captain's answer to INF-19653's review question, INF-18976).
+ * INF-18978's goal gives Linux and macOS guests only "on a Mac with Apple silicon".
  */
 const project = (runsOn: string | null) =>
   ({ id: "r", name: "website", kind: "project", runsIn: null, runsOn }) as unknown as RepoView;
@@ -21,10 +22,10 @@ const mini: DeviceSignIns = {
 };
 
 describe("Runs in's options", () => {
-  const labels = (apps: Parameters<typeof RunsInControl>[0]["apps"]) =>
+  const labels = (apps: Parameters<typeof RunsInControl>[0]["apps"], cloud = false) =>
     [
       ...renderToStaticMarkup(
-        <RunsInControl repo={project(null)} apps={apps} onChoose={() => {}} />,
+        <RunsInControl repo={project(null)} apps={apps} cloud={cloud} onChoose={() => {}} />,
       ).matchAll(/<option[^>]*>([^<]*)</g),
     ].map((match) => match[1]);
 
@@ -34,17 +35,42 @@ describe("Runs in's options", () => {
         { runtime: "docker", state: "stopped" },
         { runtime: "podman", state: "missing" },
         { runtime: "container", state: "ready" },
+        { runtime: "tart-linux", state: "ready" },
+        { runtime: "tart-macos", state: "unsupported" },
       ]),
     ).toEqual([
       "Working copy",
-      "Docker · not running",
-      "Podman · not installed",
+      "Docker\u2003not running",
+      "Podman\u2003not installed",
       "Apple container",
+      "Tart (Linux)",
+      "Tart (macOS)\u2003needs a Mac with Apple silicon",
     ]);
   });
 
   it("carry no mark while the computer has not said", () => {
-    expect(labels(null)).toEqual(["Working copy", "Docker", "Podman", "Apple container"]);
+    expect(labels(null)).toEqual([
+      "Working copy",
+      "Docker",
+      "Podman",
+      "Apple container",
+      "Tart (Linux)",
+      "Tart (macOS)",
+    ]);
+  });
+
+  // INF-23026's approved design: "Runs in offers Working copy, the local containers and one Cloud
+  // sandbox. No provider name can be chosen on a project."
+  it("offer one cloud sandbox where the first mate's computer offers them", () => {
+    expect(labels(null, true)).toEqual([
+      "Working copy",
+      "Docker",
+      "Podman",
+      "Apple container",
+      "Tart (Linux)",
+      "Tart (macOS)",
+      "Cloud sandbox",
+    ]);
   });
 });
 

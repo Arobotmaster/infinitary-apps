@@ -82,6 +82,8 @@ export function runtimeKind(spec: SessionSpec | undefined): string | undefined {
 export function setupWithFlagship(options: {
   accounts: FlagshipAccount[];
   availableModels?: { provider: string; id: string }[];
+  /** The providers only a key set on the computer could ever have served; none unless a test names one. */
+  onlyComputerKeyServed?: readonly string[];
   catalog?: {
     provider: string;
     id: string;
@@ -240,6 +242,7 @@ export function setupWithFlagship(options: {
     ...(options.scheduler ? { scheduler: options.scheduler } : {}),
     ...(options.runbooks ? { runbooks: options.runbooks(settings) } : {}),
     availableModels: () => options.availableModels ?? [{ provider: "openai-codex", id: "gpt-5.5" }],
+    onlyComputerKeyServed: (provider) => options.onlyComputerKeyServed?.includes(provider) === true,
     quotaModels: () => (options.catalog ? { generatedAt: "", models: options.catalog } : undefined),
     quotaLine: () => "quota",
     repos,

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sentFilesOf } from "@shared/attachments";
+import type { BuildSettings, PressedBuildSettings } from "@shared/buildSettings";
 import { type CardNote, cardNotesSchema } from "@shared/cardNotes";
 import { type NoteWhereBody, withNoteWhere } from "@shared/cardNoteWhere";
 import {
@@ -22,6 +23,7 @@ import {
   withoutFirstmateHint,
   withPastedFiles,
 } from "../overflow";
+import { nextZonedFire } from "./calendar";
 import type { WakeChoice } from "./captainWakes";
 
 /**
@@ -35,11 +37,12 @@ export function chromeValue(value: unknown): {
   answers?: CardAnswer[];
   carried?: ChoiceCarried;
   reviewModel?: ReviewModelPick;
+  buildSettings?: BuildSettings;
 } {
   if (typeof value !== "object" || value === null || !("answers" in value)) return {};
   const parsed = cardChromeValueSchema.safeParse(value);
   if (!parsed.success) throw new Error("The card's answers could not be read.");
-  const { notes, files, attachedFiles, images, reviewModel } = parsed.data;
+  const { notes, files, attachedFiles, images, reviewModel, buildSettings } = parsed.data;
   const answers = questionAnswers(parsed.data.answers);
   if (cardAnswersBytes(answers) > CARD_ANSWERS_MAX_BYTES) {
     throw new Error(CARD_ANSWERS_BOUND_REFUSAL);
@@ -55,7 +58,23 @@ export function chromeValue(value: unknown): {
     ...(answers.length > 0 ? { answers } : {}),
     ...(Object.keys(carried).length > 0 ? { carried } : {}),
     ...(reviewModel ? { reviewModel } : {}),
+    ...(buildSettings ? { buildSettings } : {}),
   };
+}
+
+/**
+ * The approval's picks as its record keeps them: the start time becomes the
+ * next moment the clock reads it where the person pressed.
+ */
+export function pressedSettings(settings: BuildSettings, now: number): PressedBuildSettings {
+  const { start, ...rest } = settings;
+  if (!start) return rest;
+  const [hour = 0, minute = 0] = start.time.split(":").map(Number);
+  try {
+    return { ...rest, startAt: nextZonedFire(now, hour, minute, start.zone) };
+  } catch {
+    throw new Error("The start time's time zone could not be read. Pick the time again.");
+  }
 }
 
 /** What a note's own press carried: the field's words, and what else waited in it. */

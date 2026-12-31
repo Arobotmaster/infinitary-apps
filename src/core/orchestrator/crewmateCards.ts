@@ -2,16 +2,14 @@ import { rm } from "node:fs/promises";
 import { basename, dirname, extname } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { allowanceOfferOf } from "@shared/captainAllowances";
+import { mergeEffectOf, settleEffectOf } from "@shared/cardActionEffects";
 import { cardPictureFiles } from "@shared/cardPictures";
 import {
   type Card,
   type CardMutation,
   isStoryNote,
   MERGE_NOT_NOW_ID,
-  type MergeEffect,
-  mergeEffectOf,
   requestWriteEffectOf,
-  settleEffectOf,
 } from "@shared/cards";
 import { type MergeCardRequest, readyPresentation } from "@shared/changePresentation";
 import { currentCheckStatus, failedBatch } from "@shared/checkSnapshot";
@@ -24,7 +22,6 @@ import { mergeActionsOf } from "@shared/mergeHeld";
 import type { MergeReview } from "@shared/mergeReview";
 import { hostedPresentation } from "@shared/presentationDestination";
 import { opensPullRequest, type RepoDelivery } from "@shared/repos";
-import type { Rigor } from "@shared/rigor";
 import type { RiskAssessment } from "@shared/risk";
 import {
   failedChecksMergeWords,
@@ -108,6 +105,7 @@ import { seenBefore, sinceSeenNotice, sinceSeenSection } from "./sinceSeen";
 import { stepsMomentUnsaidWake } from "./startWakes";
 import {
   leftOutNotice,
+  refuseDroppedRequest,
   refuseValidationBinding,
   stackAsks,
   type ValidationBinding,
@@ -759,6 +757,7 @@ export class CrewmateCards {
       );
     }
     const before = this.options.tasks.get(task.id);
+    refuseDroppedRequest(before, input.id ? crewmateCardId(task.id, input.id) : undefined, input);
     const reviewedMerge = before?.delivery?.reviewVerdict === "pass" && mergesOwn(input.actions);
     if (!checkedHead && (input.validationDecision || reviewedMerge)) {
       // INF-994: a validation question is kept at every rigor level, and a
@@ -1077,19 +1076,26 @@ export class CrewmateCards {
           : !decision.choice.startsWith("merge:") && decision.choice !== "unsure")
           ? mergeAnswerWords(decision)
           : undefined;
+      // The card is itself the asking, so what the change is comes first and
+      // why it asks last, muted.
       const withReason = reason
-        ? { ...card, body: `<p>${saidMark(reason)}</p>${card.body}` }
+        ? {
+            ...card,
+            body: `${card.body}${saidMark(reason, "p", 'class="inf-muted" style="margin-top: var(--space-4)"')}`,
+          }
         : card;
+      const cardId = input.id ? crewmateCardId(task.id, input.id) : undefined;
       const id = this.host.cards.emitCrewmateCard(
         task.id,
         withReviewAdvice(
           this.options.tasks,
           task.id,
-          input.id ? crewmateCardId(task.id, input.id) : undefined,
+          cardId,
           input,
           withPlanCritique(
             this.options.tasks,
             task.id,
+            cardId,
             input,
             risk ? { ...withReason, risk } : withReason,
           ),
@@ -1289,6 +1295,16 @@ export class CrewmateCards {
     this.merges.mergeOpenCards(taskId);
   }
 
+  /** An approval the app gave itself ended before its merge (`CrewmateCardMerges.giveBack`). */
+  giveBack(...args: Parameters<CrewmateCardMerges["giveBack"]>): void {
+    this.merges.giveBack(...args);
+  }
+
+  /** A policy edit turned merging on its own off (`CrewmateCardMerges.giveBackAfterPolicy`). */
+  giveBackAfterPolicy(...args: Parameters<CrewmateCardMerges["giveBackAfterPolicy"]>): void {
+    this.merges.giveBackAfterPolicy(...args);
+  }
+
   /**
    * The completion card as the host finishes it (contract v3.6, captain lock
    * 3 of 2026-09-19 on the visual-density audit, 4.4b row 2). Until v3.5 the
@@ -1486,7 +1502,7 @@ export class CrewmateCards {
         : [{ id: MERGE_NOT_NOW_ID, label: MERGE_NOT_NOW_WORDS }];
     // A Quick or Default pull request can be made Careful from its merge
     // card (INF-562): drawn between Discard and Merge, so it takes ⌘2.
-    const careful: EmittedAction[] = this.offersCareful(taskId, declaredMerge)
+    const careful: EmittedAction[] = this.offersCareful(taskId)
       ? [{ id: "review-carefully", label: REVIEW_CAREFULLY_WORDS, care: "reviewed" }]
       : [];
     return { ...input, actions: [...declared, merge, ...beside, ...careful] };
@@ -1494,19 +1510,16 @@ export class CrewmateCards {
 
   /**
    * Whether a task's merge card offers Review carefully: pull-request work
-   * the captain merges himself, below Careful. A card declaring asks_first
-   * waits for the captain's click even where autonomy is on, so it counts
-   * as theirs (INF-11293). Local merges, work that merges on its own and a
-   * Careful task get no button.
+   * whose care is known and below Careful. It never asks who merges, since
+   * that can be settled only after the buttons are written, by a direction
+   * read late or a question that failed: a merge card keeps its buttons only
+   * while the captain's own click may merge it, and `showMerging` takes them
+   * all once the app does.
    */
-  private offersCareful(taskId: string, merge: MergeEffect): boolean {
+  private offersCareful(taskId: string): boolean {
     if (this.host.mergeModeFor(taskId) !== "merge-pr") return false;
-    const policies = this.options.tasks.policiesOf(this.options.tasks.get(taskId));
-    return reviewCarefullyOffered({
-      autonomy: policies?.autonomy.value,
-      rigor: policies?.rigor.value,
-      asksFirst: Boolean(merge.asksFirst),
-    });
+    const rigor = this.options.tasks.policiesOf(this.options.tasks.get(taskId))?.rigor.value;
+    return rigor !== undefined && rigor !== "reviewed";
   }
 
   /**
@@ -1586,19 +1599,4 @@ export function captainPlaceWords(place: CaptainPlace | undefined, now: number):
         ? "1 minute ago"
         : `${minutes} minutes ago`;
   return ` The captain's latest click or words came from their window on ${place.words}, ${ago}.`;
-}
-
-/**
- * Whether a pull request's merge card offers Review carefully, from the
- * task's policies and its card (INF-562, INF-11293): below Careful, and
- * only where the captain's own click merges it - autonomy off, or a card
- * whose merge declares asks_first. Unknown policies offer nothing.
- */
-export function reviewCarefullyOffered(facts: {
-  autonomy: boolean | undefined;
-  rigor: Rigor | undefined;
-  asksFirst: boolean;
-}): boolean {
-  if (facts.autonomy === undefined || facts.rigor === undefined) return false;
-  return facts.rigor !== "reviewed" && (!facts.autonomy || facts.asksFirst);
 }

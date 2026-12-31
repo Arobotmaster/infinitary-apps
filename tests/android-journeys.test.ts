@@ -1,10 +1,11 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type DeviceList, deviceLists } from "../scripts/android-adb-link.ts";
+import { type AdbAnswer, type DeviceList, deviceLists } from "../scripts/android-adb-link.ts";
 import {
   failureLines,
   gradle,
+  keepJourneyPictures,
   linkDrop,
   linkLines,
   runUnfinished,
@@ -170,5 +171,63 @@ describe("the build beside a running emulator", () => {
     const asked = readFileSync(join(folder, "asked"), "utf8").trim().split(" ");
     expect(asked).toContain("--no-daemon");
     expect(asked.at(-1)).toBe(":kit:test");
+  });
+});
+
+// The ask: a failed Android journey's pictures reach its job's artifact, since `picture(name)` writes them on the
+// emulator and two runs made to fail uploaded none.
+describe("a failed journey's pictures", () => {
+  const answer = (status: number, stdout = "", stderr = ""): AdbAnswer => ({
+    status,
+    stdout,
+    stderr,
+    bytes: Buffer.from(stdout),
+  });
+  const device = (listing: AdbAnswer, pull = answer(0)) => {
+    const sent: (readonly string[])[] = [];
+    const run = async (args: readonly string[]) => {
+      sent.push(args);
+      return args[0] === "pull" ? pull : listing;
+    };
+    return { sent, run };
+  };
+  const pictures = "/sdcard/Android/data/com.getinfinitary.app/files/journey-pictures";
+
+  it("copies the app's picture folder into the class's results folder", async () => {
+    const { sent, run } = device(answer(0, "card-before.png\ncard-after.png\n"));
+    expect(
+      await keepJourneyPictures(
+        "com.getinfinitary.app.journeys.CardJourney",
+        "/results/CardJourney",
+        run,
+      ),
+    ).toBe(2);
+    expect(sent.at(-1)).toEqual(["pull", pictures, "/results/CardJourney"]);
+  });
+
+  it("copies nothing for a class that took no picture", async () => {
+    const { sent, run } = device(answer(1));
+    expect(
+      await keepJourneyPictures(
+        "com.getinfinitary.app.journeys.CardJourney",
+        "/results/CardJourney",
+        run,
+      ),
+    ).toBe(0);
+    expect(sent.some((args) => args[0] === "pull")).toBe(false);
+  });
+
+  it("keeps the run's outcome when the copy fails", async () => {
+    const { run } = device(
+      answer(0, "a.png\n"),
+      answer(1, "", "adb: error: remote object does not exist"),
+    );
+    expect(
+      await keepJourneyPictures(
+        "com.getinfinitary.app.journeys.CardJourney",
+        "/results/CardJourney",
+        run,
+      ),
+    ).toBe(0);
   });
 });

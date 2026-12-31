@@ -953,7 +953,7 @@ describe("a task that runs on a computer that runs work", () => {
     });
     await expect
       .poll(() => home.cards().find((card) => card.taskId === "t-lines")?.body)
-      .toContain("+1 added · −0 deleted");
+      .toContain("+1 added\u2003−0 deleted");
     expect(home.tasks.get("t-lines")?.delivery?.changeLines).toMatchObject({
       head: first,
       base: project.main,
@@ -986,7 +986,7 @@ describe("a task that runs on a computer that runs work", () => {
     seedDelivery(home.tasks, "t-lines", { headSha: second, ci: "green", ciAt: Date.now() });
     await expect
       .poll(() => home.cards().find((card) => card.taskId === "t-lines")?.body)
-      .toContain("+2 added · −0 deleted");
+      .toContain("+2 added\u2003−0 deleted");
     expect(home.tasks.get("t-lines")?.delivery?.changeLines).toMatchObject({
       head: second,
       base: first,

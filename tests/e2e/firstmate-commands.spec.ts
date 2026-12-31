@@ -99,7 +99,7 @@ for (const { runtime, prefix, launch, requests } of RUNTIMES) {
     await page.screenshot({ path: test.info().outputPath("command-card.png") });
 
     const [both, wrong] = await runLines(page, "File the gauge repair and tell me when it is in", [
-      `infinitary-task-axi create --title 'Repair the gauge' --short-title 'Gauge repair' --goal 'The gauge reads true again.' && infinitary-card-axi emit --title 'Gauge repair filed' --body '<p>It waits in the backlog.</p>' --actions '${JSON.stringify(CHOICES)}'`,
+      `infinitary-task-axi create --title 'Repair the gauge' --short-title 'Gauge repair' --kind fix --goal 'The gauge reads true again.' && infinitary-card-axi emit --title 'Gauge repair filed' --body '<p>It waits in the backlog.</p>' --actions '${JSON.stringify(CHOICES)}'`,
       "infinitary-task-axi create --title 'No such field' --goal 'Never filed.' --colour red",
     ]);
     expect(both).toContain("[infinitary-task-axi create]");

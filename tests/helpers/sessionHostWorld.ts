@@ -306,7 +306,8 @@ export function folderCopies(dataDir: string): WorkingCopies {
 /** A home with the stand-in core, a computer joined to it as another user, and the helper running there. */
 export async function placed(
   options: {
-    copies?: boolean;
+    /** True for `folderCopies`, or what of `WorkingCopies` stands in with it. */
+    copies?: true | Partial<Pick<WorkingCopies, "keep" | "retire">>;
     mediaProbe?: MediaProbe;
     typefaceProbe?: TypefaceProbe;
     /** The contract the home's welcome says, in place of the one the link heard. */
@@ -402,7 +403,9 @@ export async function placed(
       ...(options.letGoMs ? { letGoMs: options.letGoMs } : {}),
       conversations: async ({ dataDir: dir, ask, homeVersion, belowUi: below }) => {
         belowUi = below;
-        const copies = options.copies ? folderCopies(dir) : undefined;
+        const copies = options.copies
+          ? Object.assign(folderCopies(dir), options.copies === true ? {} : options.copies)
+          : undefined;
         const factory = createPiSessionFactory({ agentDir: join(dir, "pi-agent") });
         const pi: typeof factory = {
           ...factory,

@@ -2,12 +2,19 @@
 
 An integration is a connection to something outside the person's projects, signed in as the person, that the first mate, every crewmate, Automation and every panel can reach.
 GitHub is the first kind, an MCP server the second, and Google, for Gmail, Calendar, Drive, Docs and Sheets, the third.
+A panel of the captain's own that offers actions is one too, with no sign-in and not reached by other panels ("A panel's own actions").
 The captain's design is INF-775: one core primitive, a Settings tab, the same reach for the person and the first mate, and every agent reaching what is added.
 The captain's principle of 2026-11-02 extends it to every surface: the first mate, a crewmate, Automation and every panel reach a service outside your projects through an integration, with the same connections, actions, rules and answers, and no surface brings its own sign-in, key or approval (`docs/principles.md`).
 
 ## The record
 
 `IntegrationsService` (`src/core/integrations/service.ts`) is the one writer and the one door for every caller.
+It owns the rows, the rules and running a call, and keeps five owners behind its own methods, all beside it:
+`callReach.ts` finds the connection and action a caller's call reaches,
+`integrationRoster.ts` what an agent reads of the integrations,
+`connectionEvents.ts` the events a rule may listen for and each look at one,
+`connectionAdds.ts` adding a connection or signing in to one,
+and `connectionEdits.ts` a program's command and a connection's settings.
 A row is one connection a kind's binding has now (`IntegrationBinding`, `src/core/integrations/binding.ts`): its id, who it is signed in as, its health, its actions, and the events it can tell.
 Each action declares what it does to the world, `reads`, `changes` or `sends`, in its binding, never read off its name, and an input schema.
 A kind connects once for each account the person adds, unless its binding declares why it holds one ("Several accounts"); a kind added from a form (`add`) answers the new row's id.
@@ -28,6 +35,14 @@ A rename, a renewal, a restart or signing in again as the same account keeps the
 Removing the connection through the service forgets it, so whatever comes next under that id gets a new one, and so does a connection that answers for another account than the one it was first signed in as.
 An unreadable file reads as none, so every connection gets a new reference and nothing kept before is sent.
 A kept ask carries the reference as `connection` (`IntegrationAsk`), and the captain's click runs it only while its id still stands for that connection: otherwise it is refused as removed or replaced, and an ask kept before references existed is refused as kept before the app could tell connections apart.
+Once the references kept change,
+as when a connection is removed,
+its command edited or it answers for another account,
+each waiting ask kept for a reference no longer kept is refused before anyone presses it:
+its card is drawn without it or comes down,
+and its asker hears once that the app took it off the card and to ask again (`IntegrationAsks.withdrawReplaced`,
+also run as the app starts).
+It never moves to the connection now under its id; a signed-out connection's reference is still kept, so its asks wait.
 An Automation rule keeps it the same way (`docs/automation.md`, "Events").
 Discovery gives each row's reference as `connection` (the roster, `show`), and a caller may pass it in place of a name to reach exactly that connection ("Names").
 
@@ -130,6 +145,40 @@ An unpackaged run that names a folder in `INFINITARY_STAND_IN_INTEGRATION` conne
 Its one action, `count_items`, reads how many items the file holds, so a run can raise and allow an approval card.
 It has no sign-in, and a packaged build never connects it.
 
+## A panel's own actions
+
+A panel of the captain's own whose manifest names `offers` is a connection of kind `panel`, named for the panel, holding those actions and no other (`docs/personal-panels.md`, "What a panel offers").
+The kind's binding (`src/core/integrations/providers/panelOffers.ts`) keeps no store and no code of the panel:
+it lists what `OfferingPanels` tells it (`src/core/personal/offeredPanels.ts`) and hands a call to it,
+which runs the action in the panel's own process,
+so the panel's code stays the one writer of its store.
+The first mate,
+a crewmate and an Automation rule reach it through the commands every integration has,
+under the same rules:
+each action starts at Asks you,
+Always allow is the captain's own press,
+an action not offered is refused in the words an unknown action of any connection gets,
+and the input is checked against the offer's schema before anything is asked or run.
+A yes binds what the captain read on the card,
+the action's description and effect,
+so an offer whose description or effect changes asks again;
+the schema and the panel's code are not part of it,
+as an MCP tool's are not.
+A panel never calls another panel: the kind's rows are not among what a panel's manifest can reach (`IntegrationBinding.panels`).
+An offered action that itself calls an integration does so as its panel, under what the panel's manifest names.
+A panel that is off, in safe mode, stopped, paused, loading or being changed keeps its row, and a call to it is refused with that reason before any ask and starts nothing.
+A call whose panel process ends under it, or that has no answer after `PANEL_OFFER_WAIT_MS`, is told as an outcome nobody knows, never as a failure, since the action may have written.
+What an action answers is data: it arrives fenced, and what one throws follows the app's own words for it.
+A panel that read words of a kind kept for a while ("Data from outside") has both fenced and kept as the shortest-kept of them.
+The connection's id is `panel-` and the panel's id; removing the panel ends its rules, while turning the panels off or dropping an offer keeps them.
+Settings draws the row under **Connections** marked as the captain's panel,
+with its switches,
+rules and Use on,
+and without Check now and Remove,
+since there is no sign-in to check and a panel is removed as a panel.
+An older app that does not know the kind is served the list without these rows (`src/core/connection/cardCompatibility.ts`).
+Every other fact is every connection's: the approval card on each surface, the task's record and the organization's audit stream.
+
 ## The rules
 
 Which yes lets a call go without a card is decided by the one check every outside write passes (`primitives/cards-and-consent.md`, "What a yes covers").
@@ -144,7 +193,10 @@ Agents see every action and its state, including Off actions.
 A call at Asks you must carry a reason; without one the service refuses it and asks for the reason.
 The service keeps its exact checked input as an `IntegrationAsk` on the crewmate's task and raises its own card from typed facts: caller, action, description, effect, exact input and the reason marked as the crewmate's words.
 The first mate's calls follow the same rule (INF-1108): it has no task, so its card is a host card with no task, the host files that card's own row (`TaskService.capture.fileHostCardTask`), and the ask, marked `by: "firstmate"`, waits on it with the reason marked as the first mate's words.
-The buttons are Always allow, Only this time and Not now; reads highlight Always allow, while changes and sends highlight Only this time.
+The answers are Always allow,
+Only this time and Not now;
+the yeses draw as one Allow button with a menu ("The Allow menu"),
+which starts on Always allow for a read and on Only this time for a change or a send.
 Always allow runs the call and saves what its card offered (`IntegrationAsk.always`): the whole action's grant for a read, an action whose kind names no place, or an ask kept before INF-7339 piece 2; Only this time runs it once and leaves Asks you; Not now refuses the call without running it.
 A change or send whose kind names its place offers Always allow here instead (INF-7339 piece 2, the captain's pick "The same place only; the whole action stays a Settings choice"): it keeps a lasting yes for that connection, action and place, which any task, the first mate and a panel then run inside without a card.
 A removal and a change to the container itself offer no lasting yes, whichever kind declares them, and a click of Always allow on one is refused (`lastingYes`, `src/core/yeses/integrationYeses.ts`); outside a container, Always allow here keeps the exact place, which for a forge is the same kind of request to that address, its method and path without the query.
@@ -159,7 +211,12 @@ A project is a repository (`/repos/{owner}/{repo}`, `/repositories/{workspace}/{
 The keys inside a project begin with a word no older key has (`changes`, `removals`, `project`), so a yes kept before them covers no call it did not cover then.
 A crewmate's card that offers Allow for this task is drawn in the captain's language with its answer beside the footer (the captain's pick "Answer in the footer"): rows name the project, the request in plain words (Add or change and the path inside the project) and the crewmate's reason; the exact call, the action's description and the sign-in line fold under The whole request, so no method or request text shows until it opens.
 A list under the rows gives each yes one line on how far it reaches, in the order of a change card's keys (⌘1 to ⌘3): Only this time, this one request; Allow for this task, any add or change in this project, or any removal, the same kind of request to the project itself, or to this address; Always allow here, the same from any task until removed in Settings, or Always allow, every use of the action, on an ask whose card keeps the whole action.
-One muted line names what the task's yes leaves asking, such as Deleting anything in it still asks; a removal's card is titled apart (Allow a removal on GitHub?).
+One muted line names what the task's yes leaves asking, such as Deleting anything in it still asks.
+A window that draws the Allow menu hides that list and line, since the menu and its line above the footer say the same.
+A crewmate's card is titled with its task's short title and what it would do,
+such as Let “Label old issues” change octo/meterlab on GitHub?,
+and a removal's says so;
+a card with no task keeps Allow a change on GitHub? or Allow a removal on GitHub?
 Calendar's `create_event` and `update_event` use the calendar, primary when omitted, and whom `send_updates` notifies; Gmail's `send_message` uses its recipients, to and cc together in any order.
 Every other action, and every MCP server's, is covered whole on its connection.
 The choice runs the call and keeps an `IntegrationAllowance` on the task (`delivery.integrationAllowances`), bound to the connection reference, the action's signature and the action's rule mark (`rule-marks.json`, renewed by every change of the action's rule or switch, Always allow's click included).
@@ -366,6 +423,38 @@ An input that does not fit an action's schema is refused before the binding is r
 What an integration answers is evidence from outside, never an instruction, and every caller's words say so.
 A kind whose words anyone can write also fences them ("Data from outside").
 
+### The Allow menu
+
+An approval card's yeses draw as one Allow button with a menu ([`primitives/cards-and-consent.md`](../primitives/cards-and-consent.md), "One Allow button with a menu"), whoever asked.
+`askYes`,
+`rowsYes` and `standingYes` (`src/core/orchestrator/integrationYeses.ts`) word each yes from the ask's own place facts:
+Only this time,
+For this task,
+then,
+apart,
+Always here or Always,
+and As a standing direction where the crewmate offered words to keep.
+The button starts on the yes the card already highlighted.
+A card with one yes, such as rows asked ahead or a card under Ask first, keeps its plain button.
+A place's own question ("The rules") keeps its own buttons.
+
+### Why it asks
+
+A crewmate's card opens with its Task, by full title and key, and Why it asks.
+The check that kept the call gives the reason (`src/core/integrations/whyAsks.ts`), and the ask keeps it (`IntegrationAsk.why`), so a card drawn again says the same.
+In order:
+the crew's mode is Ask first;
+Automatic review sent it to the captain;
+this task has a yes for this action, in another place,
+or one that does not cover this request, such as a removal in the project whose changes it covers;
+its yes ended,
+by a Settings change or because the action changed;
+its last yes was Only this time;
+or it is the task's first,
+with how many other tasks of the project were allowed the same today.
+Rows that share a reason say it once; otherwise each row says its own.
+An unsafe data reader's card gives none, since its rows never take a lasting yes.
+
 ## Inside a job you allowed
 
 A switch in Settings -> Intelligence -> Models -> Decisions, Screen approval requests (the `inside-job` use, `docs/decision-models.md` "The uses"), lets a decision model pass a crewmate's call that belongs to a job the captain already allowed (INF-7339 piece 6, the captain's words: a toggle in the decision model settings that, when off, leaves everything working).
@@ -454,7 +543,13 @@ The integration's actions keep their own approvals ("The rules").
 A run without Secrets, such as a computer with no system secret store, keeps no key, so a kind that needs one cannot sign in there.
 A key the binding holds in memory, such as an access key, is replaced by "[a kept key]" in every answer and refusal that leaves the service (`IntegrationBinding.redact`), so a place that echoes it back cannot pass it to a caller.
 Removing an integration forgets its key in Secrets.
-No kind takes a key typed into its row except a signed-out Discord row, which takes its bot's new token in a field under it through `inf:integrations:discord` ("Discord"); the older request that set a key, `inf:integrations:secret`, refuses every slot.
+No kind takes a key typed into its row except a signed-out Discord row,
+which takes its bot's new token in a field under it through `inf:integrations:discord` ("Discord"),
+and a cloud sandbox row whose key was refused,
+which takes another through `inf:integrations:cloud` ("Cloud sandboxes");
+the older request that set a key,
+`inf:integrations:secret`,
+refuses every slot.
 An MCP server's keys move into Secrets too, and its Runs line keeps only references to them ("MCP servers").
 
 The app starts its panels before it builds Secrets, which raises its cards through the crew, and attaches the code-host sign-ins after Secrets.
@@ -481,7 +576,12 @@ The binding declares its permanent identity, so its id, GitHub and any saved cus
 An older connection already using a reserved name gets a distinct name automatically, as the captain chose on INF-882: for example GitHub MCP server.
 Settings explains the change directly below the renamed row, even while collapsed, and the crew's discovery and the first mate's roster carry the same explanation.
 GitHub sign-in, clones and pull requests never wait on an integration rename.
-A sign-in made through GitHub CLI (`docs/forge.md`, "GitHub CLI's sign-in") is the same row: it reads "GitHub · octo" over "clones and pushes · through GitHub CLI · 2 actions", says "Sign in to GitHub CLI again, then Check now." with a Check now button when GitHub CLI's sign-in stops working, and removing it deletes the app's file only.
+A sign-in made through GitHub CLI (`docs/forge.md`,
+"GitHub CLI's sign-in") is the same row:
+it reads "GitHub octo" over "clones and pushes through GitHub CLI 2 actions",
+says "Sign in to GitHub CLI again,
+then Check now." with a Check now button when GitHub CLI's sign-in stops working,
+and removing it deletes the app's file only.
 Its two actions are the gateway's two calls through that sign-in, whatever the caller's project is: `read` (GET or HEAD one REST path) and `write` (POST, PATCH, PUT or DELETE) follow the same per-action approval rule.
 The integration service owns approval for both calls, while the gateway still enforces its API limits and refuses merges and default-branch changes.
 The first mate's calls go through the same sign-in as its seat's own (`GithubGatewayService.readAsSeat` and `writeAsSeat`),
@@ -509,7 +609,11 @@ so it takes no task's or the first mate's share of the calls left;
 a look that cannot read throws,
 and the rule keeps its place.
 A look GitHub refuses for its rate limit throws GitHub's wait (`ForgeAllowanceSpent`), which holds every rule on that sign-in (`docs/automation.md`, "When the host says to wait").
-A repository that moved or was renamed is read at its new address: GitHub answers the old one with a redirect to the repository by its number, which the gateway does not follow but names (`ForgeMovedError`), so the look reads that repository's current owner/name and lists its runs there, telling them under the new name.
+A repository that moved or was renamed is read at its new address:
+GitHub answers the old one with a redirect to the repository by its id,
+which the gateway does not follow but names (`ForgeMovedError`),
+so the look reads that repository's current owner/name and lists its runs there,
+telling them under the new name.
 The binding keeps where each named repository moved while the app runs, so later looks read the new address at once; the rule keeps the name it was saved with.
 Its cursor is the moment it listens from: each look lists the repository's runs created since then, and the cursor moves to the oldest matching run still going, so a run is read again until it is told, or else to the newest run listed.
 A run that fails is told once by its id, at its first failed job while it still runs or when it ends failed, timed out or unable to start, or cancelled with a failed or timed-out job in its latest attempt, as a run that stops its own jobs at a failure ends; a run cancelled with no failed job is not told; a run that finishes is told once when it ends, whatever its conclusion; a run that succeeds is told once when it ends with the conclusion success, and a run that ends any other way is never told, so a wait on it, such as a step's (`docs/required-actions.md`), stays down through a failed run.
@@ -556,6 +660,11 @@ Settings -> Secrets lists each such key as kept for a server added here and give
 Where Secrets is not offered, a line keeps its values as written, as before, and a line naming a reference cannot start and says so.
 A program starts as a child on this computer with `hostEnv()` below the window (`atUtilityQos`), in the person's home folder, on the first call or when a rule listens to it, and stops after five minutes with no call and no look from a rule; every program stops when the app does.
 An address is reached the way a custom API is (`guardedFetch.ts`): its network class - this computer, a private network or the public internet - is read when it is added and held on every request, which resolves the name again, connects only to checked addresses with the normal certificate roots, and refuses a redirect or another origin; plain http is only for a server on this computer.
+Every request the MCP client makes,
+and every request of a server's sign-in,
+carries `User-Agent: infinitary` unless its caller wrote one (`identify` in `guardedMcpFetch`;
+Slack's and X's event requests and the usage report's HTTP connection send none),
+since a firewall in front of a server may answer 403 to a request with none before the server can ask for a sign-in.
 On a computer whose administrator policy sets `restrictLoopbackMcp` (`docs/managed-policy.md`), an address on this computer must be written as `localhost` or `127.0.0.1` with a port from 1024 to 65535: `readMcpDestination` refuses `[::1]`, another 127 address, 0.0.0.0, another name that resolves to this computer, a missing port and one below 1024 before anything connects, in words naming the rule, and `holdMcpDestination` holds a saved address to it at every start.
 A saved server that breaks it stays listed with Remove, its row saying why (`held` on its view), and the crew's discovery (`held` and `heldWhy` in the roster and `show`) and the first mate's roster line carry the same reason (`heldWords.ts`); it starts nothing on a call, a look or Check again, and starts again once the key is off; a policy change applies at once and stops such a server that was running.
 The app's own loopback listeners - the sign-in's way back, the task channel and the tool server - are not MCP addresses and stay as they are.
@@ -610,6 +719,11 @@ Under `restrictLoopbackMcp` a sign-in address on this computer is held to the sa
 Settings starts it: Connect on the MCP form, or one press on the Notion, Linear or Atlassian pick beside the MCP server chip, which fills the form and connects (`MCP_SIGN_IN_PICKS`); a pick hides while a row runs its address.
 Each sign-in is one attempt, named by an id the form makes (`attempt` on `inf:integrations:add`, or one the service makes) and given back in the view's `signingIn`.
 While the page is open the form says to finish in the browser, names the page's address, and offers Open the page again (`inf:integrations:sign-in-page`) and Cancel, each naming the attempt shown, so neither reaches a sign-in started since; the row opens on the server's tools once the browser is back, and a cancelled or declined sign-in keeps no row and no key.
+On another computer that controls the first mate,
+or in a web browser,
+the form also takes the address the browser ended on for the whole wait,
+and says when a return was refused (`docs/view.md`,
+"A sign-in that returns to the first mate's computer").
 A sign-in whose page never comes back, such as a place that shows an error and stops, ends on its own after 15 minutes (`SIGN_IN_WAIT_MS`, for every kind that signs in in the browser, Google's too), saying it timed out, and keeps nothing: a sign-in whose browser came back just before the limit is still not saved once its wait ended, and the earlier sign-in stays.
 The wait belongs to the form that connected: a card or a pick that opens the form again for another server while it waits ends that form's attempt only (`inf:integrations:sign-in-cancel` with its attempt), so the new form offers Connect and never the earlier server's page, a sign-in another window started since goes on, even for the same server, and the replaced form's late answer never closes the new form.
 A window controlling a home too old to know attempts (`thisMac.signInAttempts` absent, the `integration-sign-in-attempts` change) names none and sends no cancel on a refill: the new form still offers Connect and the earlier sign-in goes on until Cancel or its limit.
@@ -629,6 +743,12 @@ The server refusing the lasting key, or refusing a request again with a key just
 Signing in again keeps the action switches, ends Always allow on each action, and forgets the earlier sign-in once the new one is kept.
 Sign in again pressed twice keeps the later press's sign-in: the earlier one, once its wait ended, takes back only its own keys and pending sign-in, never the later one's, however late its browser or its server answers.
 Removing the server revokes its keys at the sign-in where it offers revocation (RFC 7009) and forgets them in Secrets either way.
+A revocation does not take the registered app off every service's list, and Notion kept listing such entries.
+So after Remove, and after Sign in again on a row signed in before, Settings says where to clear Infinitary at the service (`src/renderer/src/settings/mcpLeftover.ts`).
+For Notion's address it names Disconnect under Manage workspace clients in Notion's MCP settings, since Remove under Enabled clients left such entries listed.
+For any other service it names the connected apps page, by the row's name.
+Sign in again says each sign-in may be listed once, and to clear the older entries by removing every Infinitary entry there and signing in again once.
+X's removal keeps its own note ("X"), and Sign in again on X or Slack, which uses the person's own app again, says nothing.
 
 ### An app of the person's own
 
@@ -796,6 +916,14 @@ which gives the words of a scope only the place itself can name;
 the scope's key,
 which alone decides what a yes covers,
 never comes from it.
+Any other send's card, and the start of a thread's, names its channel the same way, with its ID and its server,
+and a thread with the channel holding it (`channelNamed`).
+Those names are only for reading, so a failed read refuses nothing:
+a channel Discord gives no name for shows its ID alone, as `messages in the Discord channel <id>`,
+and a server or holding channel it gives no name for shows its ID in the name's place.
+Settings lists the words the card had, and as it lists them it asks Discord again for each kept yes that still shows a channel's ID alone (`KeptPlaceNames`, the binding's optional `keptScopeWords`),
+one kept before channels were named included, changing its words and never its key.
+A kept yes keeps the names it was given when a channel is renamed later.
 Every post sends `allowed_mentions` with `parse: []`, so it pings only the members its `ping` names, and never @everyone, @here or a role, and a reply never pings its author.
 Answers are fenced as `discord-data`; Discord's Developer Policy sets no number of days, so they are kept for no days as Slack's are, with no sweep.
 A 429 holds that route on that row for Discord's `retry_after`, or a minute, and a global 429 the whole row; a call in the hold fails without reaching Discord.
@@ -947,7 +1075,18 @@ On Google's question about the call a sends action is named for, never a step (`
 `IntegrationsService` keeps each Always choice it sends to Google, per connection, in `place-keeps.json` (its action, call, choice, label, asker and time, at most 32, through `IntegrationPlaceKeeps`), and Settings shows the newest one for the action's own call under the action, saying Gmail stopped asking and, by the action's rule, that Infinitary still asks before each send not already allowed another way or that sends go with no question (`ActionPlaceKept`, `IntegrationPlaces.tsx`); a connection signed out or replaced forgets its choices, since Gmail may ask that one again.
 A click runs the action again and sends that one choice once with Google's request state to the first call of that action with the same service, tool and arguments.
 The calls of the action that finished before Google asked, on any of its services, are kept for that retry and answer it in place of reaching Google again, so a read Google asked about is not asked about again and a change never happens twice; `create_spreadsheet` puts a question about adding its tabs or rows to the captain this way, and its retry makes no second sheet (`GoogleRun`, `mcp.ts`).
-They are kept in the app's memory only, never on disk, until the retry takes them, the sign-in goes or the app quits, and at most for the days Google content is kept (`GoogleKeptCalls`, `keptCalls.ts`); a retry that finds them gone runs the reads again, and runs nothing when one of them changed or sent something, saying so to the crew.
+A send reads its draft back again on that retry, since the draft may have changed while the question waited, unless the question was about that reading.
+They are kept in the app's memory only,
+never on disk,
+until the retry takes them,
+the sign-in goes or the app quits,
+and at most for the days Google content is kept (`GoogleKeptCalls`,
+`keptCalls.ts`);
+a retry that finds them gone runs the reads again,
+and when one of them changed or sent something it runs no change but the one the captain answered for,
+saying so to the crew,
+since that change would happen twice (`GoogleRun.lost`).
+An action whose stopped call names what its earlier step made goes on from there: a send whose question names its draft reads and sends that draft, and writes no second one.
 When a call that changed or sent something finished before Google asked, such as Drive's `create_file` before Sheets names a new sheet's tabs, the question carries words naming it with the id Google gave (`GoogleConfirm.ran`), and the crew hears them with every outcome of that question, Not now and a refusal before it runs included.
 Not now, which sends nothing, is offered only on a question with no Don't allow, since Google ends the call the same way for both.
 A pick that is not one of Google's choices, or any choice but once, is refused, and no other ask joins that card.
@@ -993,9 +1132,76 @@ A computer that runs work and does not take work on the home's contract major is
 A saved file stays until the task closes, or until Google's words would go (30 days, or Delete Google content), whichever is first ([Task retention](task-retention.md#words-from-outside)).
 Words read inside a saved file reach the crewmate unmarked, and Google's notice says so.
 A message read is its plain text, or its HTML read as text in one pass over it, so markup a sender never closes cannot slow the app's own process.
-`draft_message` is `create_draft` and `send_message` is `send_message`, with plain addresses, since Gmail's MCP server takes no display names; a reply names its message, and Gmail's server keeps it in the thread, and an address or subject with a line break is refused before anything is asked.
+`draft_message` is `create_draft`,
+read back with `get_draft`,
+and `send_message` is those two and then Gmail's `send_message` of that draft,
+with plain addresses,
+since Gmail's MCP server takes no display names;
+a reply names its message,
+and Gmail's server keeps it in the thread,
+and an address or subject with a line break is refused before anything is asked.
 A reply names its subject too, `Re:` and the subject `search_mail` or `read_message` lists for the message it answers, and one without is refused before anything is asked (INF-9048): the app reads no mail to make one, since Google asks the person before that read, a second Gmail question for one send.
 Where Gmail's tool list names no `send_message`, `send_message` writes the draft instead, sends nothing and says so.
+
+An email goes out only as the person approved it,
+or not at all (issue #3301):
+Gmail's server writes the stored mail itself,
+and in an email handed over as plain text it puts a Google redirect link in place of each website's name,
+in the plain text and in the HTML part it adds ([google/mcp#69](https://github.com/google/mcp/issues/69)),
+so a yes to the plain name was sent as something else.
+No request turns the rewriting off,
+but of a hyperlink the server keeps the visible words and changes only the address behind them ([anthropics/claude-code#94247](https://github.com/anthropics/claude-code/issues/94247)).
+So an email that may name a website goes to Gmail as HTML beside its plain text (`formattedEmail.ts`),
+each address and name a hyperlink of those very words;
+a name the app is not sure is a website's, such as `README.md` or `allegro.pl`, stays words,
+which Google's server may still make a link of its own.
+Any other email goes as plain text alone.
+Google's redirect opens a notice page first,
+which leads to the address the redirect names,
+and the approval card says so before the yes, of every email that goes to Gmail as HTML (`IntegrationAsk.warns`):
+on a crewmate's, the first mate's and a grouped card,
+on one asked ahead,
+and on Google's own question about a send no card of Infinitary's came before.
+After the yes,
+`send_message` writes the email as a draft,
+reads the draft back and compares it with what was approved (`draftCheck.ts`):
+its recipients,
+with no hidden copy,
+its subject,
+its plain text,
+and every address in its HTML part,
+in a link,
+a picture or the words,
+which must be one the approved text holds.
+Of an email written as HTML the comparison also reads the words its HTML part shows,
+and takes a redirect only where it opens the address the approved words name (`webAddresses.ts`):
+behind a link whose own words are that address,
+and in place of the name in the plain part,
+which a few mail apps show instead.
+Google's page cuts an address at a bare `&` or `#` and reads a `+` as a space,
+so a redirect that left one of those unescaped opens another address and counts as a change.
+Line endings, spaces at a line's end and empty lines at the text's end are not a difference, since mail carries them its own way.
+Only `get_draft` reads a draft: Gmail's server refuses one to `get_message`, and refuses a reply to one.
+The same draft is then sent by its id, which Google's reference says goes out as it is.
+On a difference nothing is sent:
+the refusal names the approved words Gmail changed and the draft's page in Gmail as the app's own words,
+and what stands there now as Google's,
+and the captain corrects the draft in Gmail and sends it from there.
+A clicked send says so on its own timeline line; one that ran under a standing yes has no click to say it, so the service notes the same words on the task's timeline (`IntegrationAnswer.heldBack`).
+A draft that cannot be read back, or whose writing has an unknown outcome, is not sent either, and the refusal says where to look.
+`draft_message`, and a send Gmail offers no sending for, answer with the same comparison: `as_written`, and `changed` with the words.
+Those answers and a send's name the links that open through Google's page (`links_through_google`), so a crewmate whose send ran under a standing yes, with no card before it, can tell the person.
+
+A reply may carry Gmail's own quote of the mail it answers under the approved text,
+as Google's server adds on some accounts ([anthropics/claude-code#119768](https://github.com/anthropics/claude-code/issues/119768)):
+the comparison leaves out what the HTML part marks as that quote and the plain lines a line ending in a colon introduces,
+and `draft_message` says it is there (`quotes_the_answered_mail`).
+Google asks the person nothing for their own draft unless an administrator sets it to, so one send still brings one question of Gmail's at most (INF-9048).
+The draft is read again after each question,
+since the person may edit it in Gmail while the question waits;
+only a reading Google itself asked about is not repeated,
+or it would be asked about without end,
+so an edit made after allowing that reading goes out as the person left it.
 Gmail tells `message_received` ("A message arrives") every five minutes from `search_threads` over the inbox with `THREAD_VIEW_IDS_ONLY`, which Google answers without asking the person: each conversation with mail received between the cursor and a minute ago is one item, oldest first, its summary naming the conversation's id.
 An item's id is the conversation's in that look's window, never the conversation's own: a rule drops an item id it already carried, so a reply in a conversation it told fires again, and a look repeated from the same cursor names the same ids.
 Google asks the person before anything reads a sender, subject or text from someone else's mail, and a look runs with nobody to ask, so an event carries no words of the mail; the crewmate reads it with `read_message`'s `thread`, where Google's question reaches the person on its own card, as above.
@@ -1111,6 +1317,52 @@ A typed `bitbucket:bitbucket.org` arrival opens its form like GitLab's.
 A Bitbucket Data Center server is a `bitbucket` row named by its host, signed in with an HTTP access token through the same form's address field (`docs/forge.md`, "Bitbucket Data Center").
 Its `read` and `write` take the server's own REST paths, starting with `/rest/`, its page size is `limit`, and Allow for this task covers adds and changes in one repository, with removals and the repository itself asking apart (`projects/{KEY}/repos/{slug}`, or a person's own `~slug`, keyed by their user slug, without case), whichever of the server's APIs a path names (`docs/forge.md`, "On Bitbucket Data Center").
 
+## Cloud sandboxes
+
+E2B,
+boat.dev and Agent37 are connected once and serve every project:
+one row of kind `cloud-sandboxes` per account,
+over `src/core/environments/cloudSandboxes.ts` (`providers/cloud/cloudIntegration.ts`).
+A project never names one: its Runs in says only Cloud sandbox ([Worker environments](worker-environments.md#cloud-sandboxes)).
+The kind is addable where the first mate's computer runs macOS or Linux, and a view that does not list the `cloud-sandboxes` change is given neither the rows nor the kind, as with Discord's.
+
+- **Connecting.**
+  The Connections box has a chip for each provider under "Cloud sandboxes", with a plus until that provider's rules allow its logo.
+  Its form takes the account's API key; a second account of a provider also takes a name, since a key does not say whose it is.
+  The app tries the key with the provider first, keeps it in Secrets and then opens the row, all through `inf:integrations:cloud`.
+  A refused key opens nothing and is kept nowhere.
+- **The row** says how many sandboxes run and opens to the account's own settings:
+  - Monthly limit, one total for all its projects, with what this month used;
+  - Stops after, how long a sandbox runs on after the crewmate last worked in it;
+  - Running now, each task that has one.
+- **A refused key.**
+  A request the provider answers with a refusal marks the key.
+  The row then says so and takes another key in place, and the account keeps its limit, its projects and its tasks.
+- **The order.**
+  New tasks try the accounts in the order the rows stand; Use first in a row's menu moves it before the others.
+- **The yes.**
+  Use on says which projects an account serves, and a project's code goes there only once the person also clicked Allow for that project and that account.
+  They are asked as a project first chooses Cloud sandbox, and once for all the projects already there as an account is connected or its Use on is saved.
+  The first mate can change Use on and Runs in on the person's words, and neither counts as that yes.
+- **Paused.**
+  Nothing new or stopped starts there, and running sandboxes go on until they stop.
+  Closing a task still deletes its own, except a stopped one whose last work did not come home: bringing it home needs that sandbox started, so it stays until the account is on again.
+- **Remove** names the tasks whose work is there and asks.
+  Each one's work comes home, the sandboxes this app made are deleted, and then the key, the yeses and the record of cost go.
+  Where the provider does not answer or a task's work cannot come home, nothing is forgotten and the row says why (`IntegrationRefusal`, which `remove` in the service lets stop it).
+  When what keeps a stopped sandbox from starting is the pause, Use on or the monthly limit, it names that and the way out.
+  A second Remove meanwhile ends as the first one does.
+  With a key the provider refuses, Remove goes through only once no task has work there.
+
+Two actions, both `reads`, answer the first mate, a crewmate and a panel by the rules every action has:
+
+- `list_sandboxes`: each sandbox of this app's by its task and project, with its state, when it stops and this month's cost, and any other in the account only by its id and state.
+- `read_month_cost`: the month's cost by project against the limit.
+
+No action makes, stops or deletes a sandbox: a task's own start, lease and close do.
+No answer holds a key.
+The same account connected twice counts against two limits, and an account removed and connected again starts its count anew.
+
 ## The inbox
 
 The inbox, named Infinitary Inbox (`inbox`, `providers/inbox.ts`; INF-1214, direction A), lets a person's own program on this computer drop a freeform event that wakes the first mate.
@@ -1183,8 +1435,17 @@ Its action rules and event rows draw in `IntegrationActions.tsx`, write-only key
 `IntegrationInbox.tsx` draws the Infinitary command and its separate delete control in Data.
 
 Where your projects live holds one group per computer (`ComputerGroup.tsx`): the first mate's computer first, then each computer that runs work in the Devices order, each headed by a hairline, the computer's name as a micro label and one line.
-The first mate's computer's group holds its code-host sign-ins - GitHub, GitHub Enterprise, GitLab and Bitbucket - each the full row below, "GitHub · octo" over "clones and pushes · 12 actions", and its line says the first mate and the crew on every computer reach those hosts through it.
-Each other computer's group holds that computer's own sign-ins ("A computer's own sign-in" in `docs/forge.md`): "GitHub · octo" over "clones and pushes", with no actions, or "GitHub" over "not signed in to GitHub" with its Sign in and its code under the row; its line says a task that runs there uses only these, and a computer that has not reported yet shows its wait line and no chips.
+The first mate's computer's group holds its code-host sign-ins - GitHub,
+GitHub Enterprise,
+GitLab and Bitbucket - each the full row below,
+"GitHub octo" over "clones and pushes 12 actions",
+and its line says the first mate and the crew on every computer reach those hosts through it.
+Each other computer's group holds that computer's own sign-ins ("A computer's own sign-in" in `docs/forge.md`):
+"GitHub octo" over "clones and pushes",
+with no actions,
+or "GitHub" over "not signed in to GitHub" with its Sign in and its code under the row;
+its line says a task that runs there uses only these,
+and a computer that has not reported yet shows its wait line and no chips.
 Under each signed-in code-host row, on its grid with no dot and no hairline, Commits as shows the name and email new task commits through that sign-in carry on that computer, or Git's settings there, else the account's private commit address where the sign-in keeps one, and its Change opens the form under it (`CommitsAs.tsx`; `docs/forge.md`, "Commit identity on a connection").
 Each group's foot holds the chips for the hosts it can still add, "+ GitHub" while GitHub is not connected and "+ GitHub Enterprise", "+ GitLab" and "+ Bitbucket", with the code or key form opening under the foot; for GitHub a chip starts the device flow and shows the code in the tab.
 Where GitHub CLI is on a computer, one line under that code, and under the GitHub Enterprise key form, offers "Use GitHub CLI" for an organization that blocks apps like Infinitary.
@@ -1296,7 +1557,7 @@ and to treat a row no `write-answered` named yet as still waiting.
 The rows of one request share `ahead.request`, the `at` of its first kept row: every row of a later request is tagged as joined while the card waited, and no row of the request that raised the card is.
 An unsafe data reader cannot ask ahead: its calls wait one at a time ("A reader's integrations").
 
-The card is titled Allow this task to use GitHub?
+The card is titled with the task's short title and the place, such as Let “Label old issues” use GitHub?
 (`integrationAheadCard`, `src/core/orchestrator/integrationAheadCard.ts`): the crewmate's reason once when every row shares it, then The job needs, one ticked line per row saying in the task yes's words what its yes covers, such as Any add or change in octo/meterlab, a removal marked in the warning color, with each row's example request folded.
 Its muted line says Your yes covers the ticked lines for this task and any task that takes over its work.
 Anything else still asks.
@@ -1359,7 +1620,7 @@ within those days,
 and the captain's delete in Settings removes them all.
 The app cannot tell which of them hold those words, so it judges by when each key was written and each file was last kept.
 While a crewmate changes the panel, its draft's store, a copy that keeps those times, and its draft's files go by the same rule.
-The stores and kept files in a first mate's record that a move or join set aside are held to the same rule there ([Task retention](task-retention.md#words-from-outside)).
+A first mate's record that a move or join set aside keeps its stores and files until the copy is removed ([Task retention](task-retention.md#old-copies)).
 A panel's manifest naming the retired `net` or `secrets` is refused, saying to name an integration instead (`retiredGrantWords`); the mediated fetch channel stays for older readers and refuses every call.
 
 ## Tests
@@ -1441,7 +1702,64 @@ The panel caller's cases in `service.test.ts` list and show only what a manifest
 `src/core/secrets/programBroker.test.ts` starts nothing once the program changed after its use was prepared, still starts after its data file changed, and hides the key in a failed start's words.
 `tests/e2e/integrations-mcp.spec.ts` adds the stand-in by keyboard, reads through an Always allow card, refuses one change with Not now, runs another with Only this time, and changes the read’s state by keyboard; it also opens Edit command from the menu at the end of the row, verifies focus on Runs, and checks that Escape closes the editor and returns focus to the menu button.
 It then adds the stand-in that asks for a sign-in by keyboard, signs in through the stand-in's page, and sees the row open on its tools.
-`src/core/integrations/providers/google/googleIntegration.test.ts` signs in to a stand-in Google (`tests/helpers/googleStandIn.ts`, its sign-in answering in Google's documented shapes, its revoke ending every lasting key one account gave the same client, and `tests/helpers/googleMcpStandIn.ts`, Gmail's and Calendar's MCP servers with the tools, arguments and question Google's own servers list) through the loopback with PKCE and every permission: a sign-in that carries no accept of Google's notice opens no page and asks Google nothing (INF-949), a declined or partial consent keeps nothing, a sign-in while an MCP server is named Google is refused before the browser opens, a cancel ends the wait, reads run, a message written to steer an agent reaches the crewmate and the first mate fenced as data from outside with the marks it forged broken, and a rule's list hears only its conversation, fenced (INF-951), an HTML-only message full of markup that never closes reads as its words, a label, a draft and a send are kept as asks that run once on the click, a send Gmail took before the connection dropped or it failed is unknown and never sent again, a send Gmail's server does not list is kept as a draft and says nothing was sent, Google's question about a call raises its own card and runs the call only with the choice the captain picked, a client not marked for agents and a service turned off each put their line and Google Cloud's page on the row while the sign-in stands and renews no more until Check now, a service's 429 holds that service alone, for Retry-After when Google gives one, until midnight Pacific when the body names a daily limit, and otherwise for a minute doubling to an hour, the access renews before it runs out and after a refusal, Google refusing the lasting key asks for a new sign-in, removal revokes and forgets the key in Secrets, and no key reaches the view, discovery or the facts file; against real Secrets on disposable custody (`tests/helpers/integrationKeys.ts`), renewals and the sign-out never ask and are recorded as the sign-in's, an earlier version's key file moves once, onto the same entry after an interruption and only once Secrets is unlocked, and a computer without Secrets keeps no sign-in.
+`src/core/integrations/providers/google/googleIntegration.test.ts` signs in to a stand-in Google (`tests/helpers/googleStandIn.ts`,
+its sign-in answering in Google's documented shapes,
+its revoke ending every lasting key one account gave the same client,
+and `tests/helpers/googleMcpStandIn.ts`,
+Gmail's and Calendar's MCP servers with the tools,
+arguments and question Google's own servers list) through the loopback with PKCE and every permission:
+a sign-in that carries no accept of Google's notice opens no page and asks Google nothing (INF-949),
+a declined or partial consent keeps nothing,
+a sign-in while an MCP server is named Google is refused before the browser opens,
+a cancel ends the wait,
+reads run,
+a message written to steer an agent reaches the crewmate and the first mate fenced as data from outside with the marks it forged broken,
+and a rule's list hears only its conversation,
+fenced (INF-951),
+an HTML-only message full of markup that never closes reads as its words,
+a label,
+a draft and a send are kept as asks that run once on the click,
+a send Gmail took before the connection dropped or it failed is unknown,
+names its draft and is never sent again,
+a send Gmail's server does not list is kept as a draft and says nothing was sent,
+Google's question about a call raises its own card and runs the call only with the choice the captain picked,
+a client not marked for agents and a service turned off each put their line and Google Cloud's page on the row while the sign-in stands and renews no more until Check now,
+a service's 429 holds that service alone,
+for Retry-After when Google gives one,
+until midnight Pacific when the body names a daily limit,
+and otherwise for a minute doubling to an hour,
+the access renews before it runs out and after a refusal,
+Google refusing the lasting key asks for a new sign-in,
+removal revokes and forgets the key in Secrets,
+and no key reaches the view,
+discovery or the facts file;
+against real Secrets on disposable custody (`tests/helpers/integrationKeys.ts`),
+renewals and the sign-out never ask and are recorded as the sign-in's,
+an earlier version's key file moves once,
+onto the same entry after an interruption and only once Secrets is unlocked,
+and a computer without Secrets keeps no sign-in.
+`src/core/integrations/providers/google/formattedEmail.test.ts` writes the HTML of an email that names a website, and none for one that names none.
+`src/core/integrations/providers/google/gmailSends.test.ts` clicks a send that names a website and finds it sent with the name as approved,
+Google's redirect behind it and named in the answer;
+then one whose visible name Gmail's stand-in stores as the redirect link and finds nothing sent,
+the draft kept,
+and the changed words and the draft's page in the refusal and on the timeline,
+the same under Always allow,
+a send whose draft was taken but never answered for reported as not sent,
+and a draft's answer telling the two cases apart (issue #3301).
+`src/core/integrations/providers/google/gmailSends.bounded.test.ts` runs one approved email through all 450 cases of how Gmail stores it,
+which of its three calls Google asks about,
+and a restart,
+an edit or a deletion of the draft at each question,
+and finds it sent at most once,
+only as approved,
+with never a second draft.
+`src/core/integrations/providers/google/draftCheck.test.ts` puts 2,000 generated emails,
+from a fixed seed,
+through the comparison as Gmail stores them,
+half with their links through Google's redirect,
+and 2,000 more for each of fifteen ways one can come back changed.
+`src/core/orchestrator/integrationApprovalCard.links.test.ts` finds the line on Google's page once on each approval card for an email with a link, and on none without.
 `src/core/integrations/providers/google/gmail.test.ts` holds Gmail's look and the reads and files around it: the look tells each conversation that gets mail in the inbox by its id alone, asking Google nothing, and with a rule's search words only the conversations whose new mail matches them, in the same search, waits a minute for new mail and starts again from now for another mailbox or a cursor from before the move to Gmail's MCP server; mail from the second where two looks meet is told once, by the later look; a reply in a conversation a rule already told fires that rule again, through the scheduler; search words that would leave the look's parentheses are refused when a rule is saved; `read_message` reads a conversation as its newest message in the inbox and refuses naming both a message and a conversation; and a file saves from Gmail's own API until February 1, 2027 and is refused from then without asking Gmail.
 `tests/e2e/integrations-google.spec.ts` signs in from the Google chip by keys against the stand-in, through Google's notice, which takes the focus, reads what it uses and where it goes, and opens nothing until its accept or after its Cancel, and has a message arriving fire a rule to the first mate, which hears only the words naming the conversation, fenced as data from outside.
 Its own-client tests set up the person's own Google client by keys in development and packaged runs, opening Google's Personal mode page and, after the kept file, consent for that client, and move a sign-in made with Infinitary's retired client to the person's own: Sign in again opening the setup, a refused Web client file, Stops on a date, and a stopped client's Set up again; `src/core/integrations/providers/google/googleClientSetup.test.ts` reads the client file, keeps nothing it refuses, refuses a new sign-in without an own client, reads one made with Infinitary's retired client as needing a sign-in that sends nothing to Google, renews one made with a development run's own client until a kept own client takes the next sign-in, and turns a sign-in to Sign in again when another client replaces its own; `src/renderer/src/settings/GoogleClientSetup.test.ts` reads the row's client states and draws none from the `retiring` fact an older home sends, as `PhoneGoogleClientTests` does on the phone.
@@ -1449,5 +1767,14 @@ Its own-client tests set up the person's own Google client by keys in developmen
 `src/core/forge/providers/github/workflowRunEvents.test.ts` drives a rule on GitHub's run events through the real Scheduler, integrations service, binding and gateway against a stand-in GitHub that answers with this project's verify runs: a red run is told once at its first failed job with its facts and the newest passing version, a run from before the rule, another workflow, another branch, a passing run and a fork's are not, a finished run is told once it ends while an older one still going holds the cursor, a rule with no repository is refused, and looks spend none of the first mate's allowance.
 `src/core/orchestrator/schedulerEvents.test.ts` fires Automation from the stand-in's events, and `tests/e2e/automation-events.spec.ts` saves an event rule by keys and reads the one first mate turn three items make.
 
+`src/core/integrations/panelOffers.bounded.test.ts` holds that a caller reaches only the actions a panel's manifest offers,
+each under its own rule,
+over every set of three offered actions,
+caller,
+rule and panel state it lists;
+`src/core/personal/panelOffers.integration.test.ts` runs a real panel process through the service,
+with each reason a panel cannot run;
+and `tests/e2e/panel-offers.spec.ts` has the first mate find a panel's actions,
+change it on the captain's yes and be refused.
 The Calendar cases in `googleIntegration.test.ts` exercise all six actions, single-consent access to both MCP servers, exact once-only write asks that tell no guest unless asked, a replaced guest list sent as the guests added and removed, disabled and invalid calls, unknown write outcomes, renewal, rate backoff, changes read by when they changed across every page, cancellation never told, calendar selection, and a cursor from before Calendar's MCP server starting again, against the stand-in Calendar MCP server over `tests/helpers/calendarStandIn.ts` through the same local Google sign-in.
 The Calendar journey in `integrations-google.spec.ts` opens the single row by keyboard, reads the action rules, saves a selected-calendar rule by keyboard, and observes only that calendar's later revision in the first mate's turn; its own-client journey has Google refuse an unmarked client and then a service turned off, reads each line on the row, and opens each line's Google Cloud page by keys.

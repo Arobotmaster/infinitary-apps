@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { offForFocus } from "@shared/panelProjects";
@@ -94,7 +95,7 @@ export function Rail({
       const ownPadding =
         Number.parseFloat(probed.marginTop) + Number.parseFloat(probed.marginBottom);
       probe.remove();
-      const readings = panels.flatMap((panel) => {
+      const shown = panels.flatMap((panel) => {
         const node = rail.querySelector<HTMLElement>(`[data-side-panel="${CSS.escape(panel.id)}"]`);
         if (!node || node.hasAttribute("data-side-panel-off-rail")) return [];
         const body = node.querySelector<HTMLElement>("[data-side-panel-body]");
@@ -112,6 +113,8 @@ export function Rail({
           },
         ];
       });
+      const newest = railStore.newestExpanded(shown.map((panel) => panel.id));
+      const readings = shown.map((panel) => ({ ...panel, newest: panel.id === newest }));
       const slot = rail.querySelector<HTMLElement>("[data-create-panel-slot]:not([hidden])");
       const slotRoom = slot ? slot.offsetHeight + gap : 0;
       const height = rail.clientHeight - px("padding-top") - px("padding-bottom") - slotRoom;
@@ -207,7 +210,7 @@ export function Rail({
               },
             }))}
           />
-          <span data-rail-more-titles="">{hidden.map((panel) => panel.title).join(" · ")}</span>
+          <span data-rail-more-titles="">{hidden.map((panel) => panel.title).join(FACT_GAP)}</span>
           <svg
             aria-hidden="true"
             width="14"
@@ -538,6 +541,7 @@ function TemplatePanelBody({
       layout={panel.size === "fill" ? "fill" : "auto"}
       minAutoHeight={0}
       maxAutoHeight={FRAME_PANEL_MAX_AUTO_HEIGHT}
+      keepsPage={panel.id}
     />
   );
 }
@@ -571,8 +575,8 @@ function SaidSummary({
           parts={parts}
           fit={false}
           style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: "var(--text-xs)",
+            fontFamily: "var(--font-ui)",
+            fontSize: "var(--text-sm)",
             color: "var(--fg-3)",
             whiteSpace: "nowrap",
             flexShrink: 0,
@@ -593,7 +597,7 @@ function moreDetail(summary: RailSaid["summary"]): string | undefined {
     .map((part) =>
       "line" in part ? part.line : "since" in part ? feedRelativeAge(part.since, now) : part.text,
     )
-    .join(" · ");
+    .join(FACT_GAP);
 }
 
 /**

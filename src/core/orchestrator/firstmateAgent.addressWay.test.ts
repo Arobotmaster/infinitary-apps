@@ -49,11 +49,9 @@ describe("FirstmateAgent: the way to add a computer", () => {
       await agent.converse("add my mini");
       const state = heldTools(specs[0]).find((entry) => entry.name === "app_state");
       if (!state) throw new Error("Missing app_state");
-      const catalog = JSON.parse((await state.run({ area: "general" })).text) as {
-        action: string;
+      const { line } = JSON.parse((await state.run({ action: "device-invite" })).text) as {
         line: string;
-      }[];
-      const line = catalog.find((entry) => entry.action === "device-invite")?.line ?? "";
+      };
       expect(line).toBe(inSeatCommands(deviceInviteLine(platform === "win32")));
       served[platform] = line;
       const app = heldTools(specs[0]).find((entry) => entry.name === "app_change");

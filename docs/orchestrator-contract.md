@@ -43,7 +43,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   `spawn_crewmate` carries a structured intent (goal, verbatim user_words, typed constraints, delivery_note), with its work-shape facts in `shape` and its waits in `start_after`; the HOST renders the fixed brief template (`orchestrator/intentBrief.ts`) and the crewmate self-briefs on turn 1.
   Builder and reviewer briefs put the captain's verbatim words before the goal so their precedence over every elaboration below includes the goal.
   A check the project requires before a push holds the push, never the reviewer's code clearance: a code round names it owed and the read before the push confirms it at that exact head (`docs/delivery-rigor.md`, "The review").
-  One plain fix or change in a known project is one `spawn_crewmate` call,
+  One plain fix or change in a known project is one `spawn_crewmate` call that declares its kind,
   which the core shows whole and which stands in for the plans and sequences guides;
   `spawn_crewmate` is its command rather than `create_task` because a spawn is its own go,
   while filed work waits for one (`docs/task-graph.md`,
@@ -118,14 +118,14 @@ Clearing the conversation or restarting the app forgets the names.
   pictures and previews,
   with where a first mate card's files and reads come from (the readers of the same names);
   `delivery`,
-  holds (including `update_task`'s `hold` fields and wake rules,
+  holds (including `update_task`'s `hold` and `override` fields and wake rules,
   and the link a filing takes when its close ends held work's wait),
   reviews (including `spawn_crewmate`'s `review_of` fields),
   waits between tasks and the rules of `into`,
   a branch the captain names for one piece of work,
   and that it wins over the project's working branch,
   beyond the core's checks,
-  merge and rigor rules (`DELIVERY_GUIDE`);
+  merge and rigor rules, and how standing directions set merging at start (`DELIVERY_GUIDE`);
   `outside-actions`,
   an outside action that waits on work finishing (including `create_task`'s `side_effect` and `moment` rules),
   a side-effect task whose waits closed with nothing merged,
@@ -140,7 +140,8 @@ Clearing the conversation or restarting the app forgets the names.
   the `runs_on` automatic placement order,
   the fields of `placement_requirements`,
   how `update_task` moves a task to another repository in its project,
-  and what `move_task` waits for and keeps and its `from_card` and `keep` take;
+  when to choose an unsafe data reader and what it can read,
+  and what `move_task` waits for and keeps and its `from_card`, `keep` and `stay_from` take;
   `required-actions`,
   what declaring a required action needs beyond the field names `emit_card`'s `required_actions` keeps:
   the check of access,
@@ -178,8 +179,22 @@ Model changes still require the captain.
 ## App action catalog (4.54, pieces 1–4)
 
 `app_state` reads the shared catalog in `src/shared/actions.ts`: area, strict value schema, current value, tier, and consistent static `captainAllowed` / `firstmateAllowed` flags, plus `allowedNow` for the current code-stamped wake.
+An `area` answers a line for each of its actions (`actionLines`,
+`src/core/pi/settingsLines.ts`):
+the name,
+the tier and whether the first mate may act now,
+the first sentence of its words,
+and its current value.
+A value past `LINE_VALUE_MAX` gives its length instead,
+and a long one an earlier line of the area shows gives that action's name (`SAME_VALUE_MIN`);
+`action` answers one action whole,
+every word,
+its value schema and its current value.
 `app_state` with `area: "reads"` lists the named reads with their args, and with `read` it answers one of them on demand (`APP_READS` in `src/core/pi/appReads.ts`): what Settings shows beyond the lines' current values - usage, an automation's runs and next dates, kept jobs, the update, the computers' readings, one of the person's own ambient styles or color themes whole, the keyboard keys, copies and moves, a runbook's crew part (`docs/runbooks.md`, "Reading a runbook's crew part"), a guide the first mate reads when its moment comes (`firstmate.guide`, "Guides read when their moment comes"), and the offered models in no level, which the model list only counts (`docs/model-lists.md`, "What the first mate knows of models in no level").
-A read the window's read catalog names runs through that entry's own args and request; nothing a read answers joins the context a turn builds.
+A read the window's read catalog names runs through that entry's own request,
+and through its own args except where the first mate's read takes others,
+as `computers.resources` takes one `computer`;
+nothing a read answers joins the context a turn builds.
 `app_change` takes a top-level action enum, value, and evidence.
 The dispatcher enforces actor permissions independently.
 `asked` and `own-words` are the first mate's at any wake, with the captain's ask as evidence; the dispatcher refuses a change that gives none (INF-751).
@@ -266,7 +281,7 @@ layout,
 update,
 key reminder,
 dictation settings and speech model,
-`window: true` in `app_state`) is changed at the window `app_change`'s `computer` names,
+`window: true` on its action's page in `app_state`) is changed at the window `app_change`'s `computer` names,
 a Mac that controls this one,
 or this computer's when it is omitted (docs/view.md,
 "What the first mate asks of a window").
@@ -308,7 +323,7 @@ A project's setup, settings, where it runs and its removal write their own event
 The event seam holds the one fact the run needs from Activity: which run Activity's newest line belongs to (`activityRun` in `src/core/eventSeam.ts`).
 A step's `personalized` event carries its run's id, and a withdrawal carries `withdrawn`; the seam rewrites or deletes that row in `activity_events` only while it is still the newest line, and any other line ends the run.
 The run is the generic `feedRunSchema` (`src/shared/events.ts`), read through `feedRunOf`: a copy's count of what it sent so far to a Mac being set up rides the same seam as a `device_setup` run (`docs/devices.md`, "How far the copy has gone"), and so ends a captain's run as any other line does.
-`changesFeed` (`src/shared/feed.ts`) makes `feed.recent` read again on a rewrite and on a withdrawal, so Activity draws a run as one line with no change to the panel or to `PanelFeedLine`.
+`changesFeed` (`src/shared/feedRule.ts`) makes `feed.recent` read again on a rewrite and on a withdrawal, so Activity draws a run as one line with no change to the panel or to `PanelFeedLine`.
 A run lives in memory: a restart ends it, and the record and Activity keep what it settled.
 `src/core/core.settings.trail.test.ts` ("settles a run of the captain's steps on one setting into one line and one operation", "starts a new run once the captain's setting has rested for the wait") and `tests/e2e/activity-runs.spec.ts` hold it.
 
@@ -330,6 +345,7 @@ A rule that the core, a tool description and a parameter each stated is said onc
 - **A shape a zod schema owns is one `zodParameter`** (`src/core/session/tools.ts`), never a spread of `z.toJSONSchema`.
   It leaves out the JSON Schema dialect line and the safe-integer range zod writes beside each integer, which no model acts on.
   It also leaves out a string's length, an array's item count and an object's closed flag: the tool parses the argument with the same zod schema, which refuses a value past one and names it.
+  The app's own check (`validateToolArgs`) refuses a field no object inside a call lists, by name, on every kind of model (`src/core/session/toolArgs.nested.bounded.test.ts`).
   A pattern, a number's bound, an enum, a constant and the required fields stay, since a model writes a value from them; a count a model must plan around is said in the parameter's description.
 - **emit_card describes only its top-level parameters.**
   A Claude seat was served no nested description until INF-744,
@@ -643,6 +659,7 @@ Each input the first mate is served opens with one context, and a context carrie
   so a line after every such fold would let a turn that never fits fold without end (`CrewSessions.hearFold`,
   issue #1509).
   Only the steered line's own read tells the fold, since a request can begin before a steer is taken, so a steered line the turn ended without is told on the next turn, never handed back as guidance.
+  A prompt that told the fold and came back unread leaves it to tell again (`docs/inbox.md`, "The honest retry").
   Until it is read the fold is kept on the task record by the conversation's resume token (`TaskTurns.holdFold`, `foldTold`), so the same conversation reopened after a quit, an update, a move or a stop still tells it on its first turn.
   A renewed conversation hears none, since it starts from its brief with the restart's own reason.
   A conversation on a computer that does not report its folds hears on every turn after its first that it may have folded, with the same reread.
@@ -779,7 +796,16 @@ Nothing parses a choice's prose, records a promise on every report, or makes a t
 ## An approved plan's chain
 
 A plan card declares its parts and what each needs beside its steps for the captain, and the first mate's one `update_task start_plan` call files every part, step and link in one write (`docs/task-graph.md`, "An approved plan's chain").
-The core tells the first mate to make that call in the approval's turn, to file and link none of the declared parts by hand, and to carry words or notes sent with the approval as typed `changes`; input beyond what a change can say wait for the captain's answer on a card.
+The core tells the first mate to make that call in the approval's turn,
+to file and link none of the declared parts by hand,
+and to carry words or notes sent with the approval as typed `changes`,
+one build's computer,
+start time,
+model,
+priority and asking before merging among them (the settings the captain picked on the button are already on every build;
+`docs/task-graph.md`,
+"Settings picked at approval");
+input beyond what a change can say wait for the captain's answer on a card.
 The host keeps only typed facts: the declaration, its references, the captain's answers it reads `when` and the careful question from, and what the call filed.
 Whether a choice approved the plan, and which words are changes, stay the first mate's reading; the host's one `plan-unfiled` wake follows only a default-choice approval with no words or notes beside it.
 On a plan whose card declared parts, the captain's Start on its saved build is that approval: its `captain-start` wake names the plan, and the core tells the first mate to call `start_plan` then, never `start_now` on the build.

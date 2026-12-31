@@ -1076,6 +1076,7 @@ export function buildFirstmateTools(
             onRunbookGuideRead: (id, label) => host.noteRunbookGuideRead(id, label),
           }
         : {}),
+      ...(host.options.lowDiskTasks ? { lowDiskTasks: host.options.lowDiskTasks } : {}),
       dispatch: (channel, args, actor) => {
         const appDispatch = host.appDispatch();
         if (!appDispatch) throw new Error("App actions are not connected.");

@@ -53,17 +53,26 @@ Pi's own shell (`jobs/jobManager.ts`) and the Claude client, and so every comman
 A request names its task by its key alone: the app looks the key up by its digest, and a command reaches only the tools of the task whose key it holds; nothing in its arguments names a task.
 Anything on this Mac can reach a loopback port, a web page among them, so a request that names another host (a name rebound to this Mac) or carries an origin is refused before its key is read; the launcher sends neither.
 A task granted again keeps its key, so a shell already given it still answers, and the task's close revokes it and deletes its file.
-The app's quit stops every running command process and removes the keys; a heavy program already admitted by the native load wrapper is not a command process and keeps its group reservation.
+The app's quit stops the command process and removes the keys; a heavy program already admitted by the native load wrapper is not a command process and keeps its group reservation.
 
 ## The command process
 
-axi-sdk-js writes `process.exitCode` and reads `process.argv`, so each command runs in a process of its own, never the app's: the host starts one per request (`src/core/axi/axiProcess.ts`, a utility process in the app through `HostCapabilities.axiProcess`, a plain `fork` in tests).
-The load wrapper's own `claim`, `receipt` and `peak` are the one exception: the host answers them itself with `answerTaskAxiCommand` (`src/core/axi/cli.ts`), which runs the same command table and prints the same words and exit codes without the SDK's dispatcher, because waiting runs ask often and a process per ask cost the processors the line was waiting for (INF-8835), and every started run asks for its peak as it ends.
-Their help, and every other command, still runs in a command process.
-It runs `runTaskAxiCli` (`src/core/axi/cli.ts`) over the command's table with what the shell passed, its home view naming the path the shell ran it from, and sends back what the command printed and its exit code.
+axi-sdk-js writes `process.exitCode` and reads `process.argv`,
+so each command runs in a thread of its own in one process kept for them all,
+never the app's ([The kept command process](axi-commands/kept-process.md)).
+The load wrapper's own `claim`,
+`receipt` and `peak` are the one exception:
+the host answers them itself with `answerTaskAxiCommand` (`src/core/axi/cli.ts`),
+which runs the same command table and prints the same words and exit codes without the SDK's dispatcher,
+because waiting runs ask often and a command's start per ask costs processors the line waits for (INF-8835),
+and every started run asks for its peak as it ends.
+Their help, and every other command, still runs in the command process.
+Its thread runs `runTaskAxiCli` (`src/core/axi/cli.ts`) over the command's table with what the shell passed,
+its home view naming the path the shell ran it from,
+and sends back what the command printed and its exit code.
 The table reaches the task's tool only through one call per operation, which the app answers against the tool it granted that task: for the browser, `CrewmateBrowser`'s `navigate`, `inspect`, `act`, `capture`, `close` and `pages`, and never a picture's bytes.
 The Node fork stops accepting replies as soon as it is told to stop, and a failed IPC write stops the child through the same exit path instead of raising an uncaught error in the parent.
-A command process that has not answered in a minute is stopped, and a claim, receipt or peak the host answers itself gets the same minute.
+A command that has not answered in a minute is given up, and a claim, receipt or peak the host answers itself gets the same minute.
 An interrupted native load claim returns `CLAIM_UNAVAILABLE` with the existing reading cadence, letting its waiting wrapper keep the same process group and ask again; other commands still fail without retry permission.
 A claim the host is holding ends that way at once when its task's key is revoked or the app quits.
 Its output goes to the app alone, never to the app's log.
@@ -74,11 +83,24 @@ Pi's shell answers within 3 seconds and turns anything longer into a background 
 The app keeps a command within it, counting from when the shell started while that shell can still answer, not from when the request arrives, so a slow launcher still answers before the shell gives up: an operation still running 750 milliseconds before the limit goes on in the browser, and the command prints `running: <command>` with how to read its answer.
 A request that arrives once that limit has already run out counts from when it arrives, as before, and a finished answer kept for the next command is given even then.
 A computer that runs work uses this same channel and this same shell, so its commands keep the same limit.
-That answer is kept for the task's next command: if it has finished by then, that command prints it under `earlier:` and does not run, saying so; if not, it refuses with `BUSY` and does not run either.
+That answer is kept for the task's next command:
+if it has finished by then,
+that command prints it under `earlier:` and does not run,
+saying so;
+if not,
+it refuses with `BUSY` and does not run either,
+but for the browser's `stop`:
+behind an open or a read still running it runs at once,
+ending it and any command waiting behind it,
+and those commands' answers are dropped;
+an action or a picture that finished is read back first.
 A browser command's refusal only because the captain held the browser, or was asked to (`held` on the answer, set where `BrowserControl.held` makes it), did nothing, so it is never served: the next command runs in its place and reads who holds the browser now, so a command kept while the captain took control never answers after Return control that he still holds it.
 The bare browser command never refuses: any other kept refusal it reads goes under `earlier:` above a fresh look at the page.
 The bare command is the way to look again, so an action is never sent twice.
-A shell with no limit, such as the Claude client's, waits for every answer except file copies and bridged app-tool verbs, which still park before the command process's one-minute bound so a slow effect never loses its answer.
+A shell with no limit,
+such as the Claude client's,
+waits for every answer except file copies and bridged app-tool verbs,
+which still park before the command's one-minute bound so a slow effect never loses its answer.
 Every answer comes back through the shell that ran the command, and on a loaded Mac that way back, or the app's own process, can be held up past the limit, which no margin covers.
 So a request tells the shell whose id it carries that its command reached the app (`JobManager.answering`), and that shell waits for the answer to come back instead of turning it into a background job.
 It waits at most one limit more, so a shell that goes on with other work after the command still becomes a job.
@@ -152,7 +174,7 @@ A ref is written as the outline shows it, with or without `@`: `@g1:e5`, `g1:e5`
 | `pages`, `selectpage <n>`, `closepage <n>` | The browser's pages, which is current, and closing a second one. |
 | `console`, `network` | The page's bounded diagnostic lists. |
 | `withdraw` | Take back a request still waiting for the captain, keeping the browser as it is. |
-| `stop` | Stop the browser, or withdraw a request still waiting for the captain. |
+| `stop` | Stop the browser, ending an open or a read still running, or withdraw a request still waiting for the captain. |
 
 It offers nothing that runs script on a page (`eval`, `run`), uploads a file the page did not ask for or one from outside the task's working copy, answers a dialog, emulates a device, profiles (`lighthouse`, `perf`, `heap`), updates itself or installs a hook.
 It shows content first, following the captain's ten AXI principles:
@@ -183,7 +205,7 @@ The crewmate waits for the existing `write-answered` outcome instead of authorin
 Nothing runs; it prints each row's state (asking, allowed, same or refused) under a note saying what waits on the app's card, and a list that is not JSON, not a list or malformed exits 2.
 A task on this Mac is granted it whenever the host has a command process, and a task on a computer that runs work where the home says it reaches them (`docs/integrations.md`, "On a computer that runs work").
 Its kept answers follow the shell's limit as the browser's do.
-There, a call waits on this Mac at most until 750 milliseconds before the command process would be stopped, so the command always prints an answer, and a call not yet sent then is never sent.
+There, a call waits on this Mac at most until 750 milliseconds before the command would be given up, so the command always prints an answer, and a call not yet sent then is never sent.
 
 ## The files command
 
@@ -193,7 +215,7 @@ A missing or extra target, or one with no computer before its path, exits 2 befo
 Every decision stays the home's `FileRouter`: a refused path, a computer out of reach and a task that is not running each print its words as an error with exit 1 (`REFUSED`).
 A copy's help tells the crewmate to read it where it is and never to print, quote or paste its content.
 Its kept answers follow the shell's limit as the browser's do, and a later command that finds an earlier copy finished says so before its answer, with the words "this command was not run".
-On a computer that runs work, a call waits on this Mac at most until 750 milliseconds before the command process would be stopped, as the integrations command's does.
+On a computer that runs work, a call waits on this Mac at most until 750 milliseconds before the command would be given up, as the integrations command's does.
 
 ## The feedback command
 
@@ -208,7 +230,10 @@ It never sends anything itself.
 It uses the same launcher, but it enters through the connection's local door (`docs/connection.md`, "The local door"), never the task channel: the launcher reads the door's `address`, `pin` and `key` from `local-door/` in the data folder, `INFINITARY_DATA` or else the release's own (`~/Library/Application Support/infinitary` on a Mac, `$XDG_CONFIG_HOME/infinitary` or `~/.config/infinitary` on Linux), and posts to the door's `/command` path over TLS 1.3 with curl pinned to the door's key, the door's key in a header read from a file only this user can read.
 No door files mean the app is closed: it prints `NO_CHANNEL` and exits 1.
 A task's shell, which carries `INFINITARY_AXI_KEY`, is refused at once, and the door refuses the crew's programs even with that variable cleared: the command is never for the crew ("Never the crew's" below).
-The connection answers the path by the door's key alone, never from a web page, and the door runs each request in a command process of its own as the captain, the actor the window on this computer has (`AxiChannel.person`).
+The connection answers the path by the door's key alone,
+never from a web page,
+and the door runs each request in the command process as the captain,
+the actor the window on this computer has (`AxiChannel.person`).
 It sends no shell limit, start or id, so no answer is kept for a later command.
 The inbox's switch in Settings, Integrations, is the command's: off, every verb is refused with exit 1 and the notes stay (`docs/integrations.md`, "The inbox").
 
@@ -304,7 +329,7 @@ On a Mac it finds the connection's owner with lsof, on Linux in `/proc/net/tcp` 
 On Windows a shell's group is a Windows job the app makes for it, since Windows has none: a crewmate's Pi shell leads one from its start, and `infinitary-crew-shell` tells the app its Windows process number, which Git Bash reads from `/proc/$$/winpid`, so the app makes it lead one before it runs a Claude crewmate's command or, for a Windows `.cmd` task command launcher, runs `infinitary-win-launch` (`--exec`; `docs/heavy-runs.md`, "On Windows").
 There `infinitary-crew-shell` runs the command as its child rather than replacing itself, so its number stays its own while the command runs, and a program is in a crew shell's job by the birth the app kept for that job, never by which program holds the leader's number later.
 A heavy run the shell starts leads a job of its own made inside the shell's, and its wrapper reads as having no parent, so its programs are the crew's through the shell's job around the run's: a program is in a crew shell's job when that job lists it, whatever jobs the app made inside it.
-A request whose caller the system could not name is refused too, with help to run the command again.
+A request whose caller the system could not name is refused too, with help to run the command again ([except where Linux hides callers](axi-commands/hidden-callers-on-linux.md)).
 The yes at a computer (`docs/managed-policy.md`, "A yes on this computer") follows the same rule: `infinitary-axi` never reaches its answer and end requests (`PERSON_HERE_CHANNELS`), the local door refuses them to the crew's programs, and the work commands that answer it, `work allow` and `work end`, go through a door of the running work's own that reads the caller the same way (`LocalYesDoorServer`).
 
 The account stays the only boundary on the computer (`docs/connection.md`, "Reading the key is the permission"), and a crewmate's shell runs with no sandbox (the captain's decision in `src/core/pi/bashTool.ts`), so the door cannot refuse:
@@ -322,7 +347,7 @@ Nothing a crewmate is given points it at the command (`docs/personal-resources.m
 
 ## The Secrets foundation command
 
-`infinitary-secrets-axi` uses the same launcher and isolated command process, with no browser dependency.
+`infinitary-secrets-axi` uses the same launcher and command process, with no browser dependency.
 The optional grant is exercised only with disposable adapters today; the normal app entry supplies no protected owner and production tasks do not receive it.
 A local task granted the facade receives `CREWMATE_SECRETS_LINE` from `src/core/secrets/commandWords.ts`, naming discovery, exact requests, withheld values and the separate approval boundary.
 A shell without that grant receives no such instruction.
@@ -372,7 +397,7 @@ which its command is generated from,
 | `infinitary-change-axi` | `prepare` (`prepare_change`), `open` (`open_change`), `check` (`check_change`), `merge-card` (`show_merge_card`) |
 | `infinitary-forge-axi` | `read` (`github_read`), `write` (`github_write`), `workflow` (`read_workflow`), `artifact` (`download_artifact`) |
 | `infinitary-knowledge-axi` | `search` (`knowledge`), `record` (`record_knowledge`) |
-| `infinitary-panel-axi` | `lint` (`lint_panel`), `place` (`place_panel`), `capture` (`capture_panel`) — home only |
+| `infinitary-panel-axi` | `lint` (`lint_panel`), `place` (`place_panel`), `capture` (`capture_panel`) — home only; on the first mate's computer, `capture` with `--folder` and `--samples` also in a task with no project |
 | `infinitary-app-axi` | `integrations` (`integrations`), `use-integration` (`use_integration`), `web-read` (`web_read`) — an unsafe data reader's, through its command tool only |
 
 A granted call reaches its tool through `answerAppToolOp` (`src/core/axi/appToolCalls.ts`),
@@ -385,11 +410,20 @@ A command's `--help` is an index: one usage line per verb and how to read a verb
 The first mate's examples send only required fields wherever a verb has one, since its optional fields are routing facts, such as the card and message a steer answers, that a copied example would assert without holding.
 Each row gives back its schema whole: a scalar's type names its limits (`integer, 1 to 500`), an enum's type is its allowed values (`open|closed`), and a JSON flag's type is its whole shape TypeScript style (`{label: string; state: 'done'|'current'|'next'|'skipped'}[]`, `?` marking an optional field) with its limits.
 A first sentence is cut from the description's own words at the first `.`, `!` or `?` followed by a space and anything but an opening bracket, as the served-sentence check splits them, and never reworded (`firstSentence`); the stop of `e.g.` or `i.e.` ends no sentence, so a description that opens with an example, such as forge read's `--path`, keeps it.
-When a cut shortened any description, the answer ends with one `help` line naming `--full`.
+When a cut shortened any description, the answer ends with a `help` line naming `--full`, and the first mate's with a second naming `--help <option>`.
 `<command> <verb> --help --full` gives the same rows with every description word for word, and its `forms` also says how `--input` reads, how to read a shape and a nested field's path (`APP_TOOL_FLAG_FORMS`).
 The 28 verbs' concise help totals at most 0.6 times the text the same tools' schemas and descriptions carry (`appToolHelp.test.ts`).
 `show_merge_card`'s `story` carries `prepare_change`'s story schema, since a command's schema reaches the crewmate only as its help.
-Whole help carries the tool's description and every top-level and nested field description word for word; calls validate through the shared `validateToolArgs` check and run through the bound tool's own `run`, so refusals stay with their owner and exit 1 (`REFUSED`), and malformed calls, whether the parser or the schema check refuses them, exit 2 (`VALIDATION_ERROR`) naming the field and listing every flag of the verb with its type, required ones first (`verbFlagLines`), so the retry needs no help read; a refusal quotes at most the first 80 characters of an argument and says how long it was (`quoteArgument`); and verbs past Pi's 3-second cap (or past the command process's one-minute bound on shells without a cap) park and answer `running:`.
+Whole help carries the tool's description and every top-level and nested field description word for word;
+calls validate through the shared `validateToolArgs` check and run through the bound tool's own `run`,
+so refusals stay with their owner and exit 1 (`REFUSED`),
+and malformed calls,
+whether the parser or the schema check refuses them,
+exit 2 (`VALIDATION_ERROR`) naming the field and listing every flag of the verb with its type,
+required ones first (`verbFlagLines`),
+so the retry needs no help read;
+a refusal quotes at most the first 80 characters of an argument and says how long it was (`quoteArgument`);
+and verbs past Pi's 3-second cap (or past the command's one-minute bound on shells without a cap) park and answer `running:`.
 Each bare command shows the task's state for it (such as open cards or delivery state) beside the command's bound verbs and help; on a computer that runs work it asks the home for that state (`inf:work:task-command-facts`) when the home lists the `task-command-facts` contract change, and with an older home or the home out of reach it shows the verbs and help alone.
 Command answers pass through `shapeAppToolAnswer` (`src/core/axi/appToolAnswers.ts`) in the command process,
 while the tool behind it keeps its own answer:

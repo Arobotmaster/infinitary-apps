@@ -46,7 +46,7 @@ import {
 } from "../prompts/choiceCarried";
 import { pageUnansweredWords } from "../prompts/pageUnanswered";
 import { morePicturesOnChoiceHint } from "./handedPictures";
-import type { CardStillAsking } from "./keepsOpen";
+import type { MessageStillAsking, StillAsking } from "./keepsOpen";
 import { readerSavedLine, withReaderDataReminder } from "./readerData";
 import type { KindWords, TypedWake, WakeFacts, WakeLane } from "./wakes";
 
@@ -161,11 +161,11 @@ export type CaptainFacts =
        */
       carriedOut?: true;
       /**
-       * The answer task stays open for this card, which still asks: its
+       * The answer task stays open for this card or message, which still asks: its
        * crewmate goes on, and the first mate already has the choice
        * (`answer-chosen`).
        */
-      stillAsks?: CardStillAsking;
+      stillAsks?: StillAsking;
       /**
        * The captain's Decline on a card for a step only they can do dropped
        * that step's task (INF-7234), with the steps still waiting on it.
@@ -195,8 +195,8 @@ export type CaptainFacts =
       read?: true;
       /** The earlier card it repeats, when the captain closed it as a duplicate (INF-759). */
       duplicateOf?: { id: string; title: string };
-      /** Done on the task's saved answer, while another card keeps the task open. */
-      done?: { stillAsks: CardStillAsking };
+      /** Done on the task's saved answer, while another card or a newer message keeps the task open. */
+      done?: { stillAsks: StillAsking };
     }
   | {
       /**
@@ -568,11 +568,12 @@ export type AnswerTaskClosedPayload = {
 
 /**
  * The captain's choice on an answer task's card while another card on it
- * still asks: the same handoff, with that card in place of the close.
+ * still asks, or a newer message to its crewmate has no answer: the same
+ * handoff, with that card or message in place of the close.
  */
 export type AnswerTaskChosenPayload = Omit<AnswerTaskClosedPayload, "event" | "close"> & {
   event: "answer_task_chosen";
-  still_asks: CardStillAsking;
+  still_asks: StillAsking;
 };
 
 /** The setting an automatic choice was made under, and where it was set. */
@@ -802,7 +803,7 @@ function renderAutomaticChoice(
   return `Card "${facts.card.title}": the app chose "${facts.choice.label}" (${facts.choice.id}) automatically under ${where} Decision cards setting, with every recommended answer; the user did not pick it. A note tells the user what was chosen, and the user may reply to change course: carry on with this choice until they do.${stillAsksText(facts)}${answersText(facts.choice, "host")}`;
 }
 
-/** Beside a choice on an answer task's card: who has it already, and the card that keeps the task open. */
+/** Beside a choice on an answer task's card: who has it already, and what keeps the task open. */
 function stillAsksText(facts: Extract<WakeFacts, { kind: "card-choice" }>): string {
   if (!facts.stillAsks) return "";
   // i18n-exempt: served to the crewmate, never shown to a person
@@ -1083,11 +1084,32 @@ const OWN_CARD_READ_WORDS = ", and read_card this card's";
 const ANSWER_CHOSEN_WORDS =
   "Act on this choice now, and never close the task or the card in still_asks for it: the task stays open while that card asks the user. It closes by itself as answered only when the last card they answer is one of its crewmate's own answers. After any other last card, such as an app approval, your own question, a card its crewmate goes on from or a withdrawn card, close it as answered once nothing on it asks and its crewmate has finished.";
 
+/** The same, when a newer message to its crewmate keeps the task open (outside #3305). */
+// i18n-exempt: a wake served to the first mate, never shown to a person
+const ANSWER_CHOSEN_MESSAGE_WORDS =
+  "Act on this choice now, and never close the task for it: the task stays open while the message in still_asks waits for its crewmate's answer. Once its crewmate has answered that message and finished, close it as answered, unless the user's answer on a later card of its crewmate's closed it first.";
+
+/** Which message its crewmate still owes an answer, in words it can find it by. */
+function messageStillAsksWords({ from, request, under }: MessageStillAsking): string {
+  // i18n-exempt: served to the crewmate, never shown to a person
+  const what = request
+    ? `the first mate's response request ${request}`
+    : from === "firstmate"
+      ? "the first mate's newer message"
+      : under
+        ? `the user's newer reply under your card "${under.title}" (${under.id})`
+        : "the user's newer line in your Crewmate tab";
+  // i18n-exempt: served to the crewmate, never shown to a person
+  return `Your task stays open, since ${what} still waits for your answer. Answer it, then ${appTool("report")} with finished true once nothing on this task asks the user any more.`;
+}
+
 /**
- * What a crewmate reads of the card its answer task stays open for: a card
- * the choice also settled would otherwise hold the task for nothing.
+ * What a crewmate reads of the card or message its answer task stays open
+ * for: a card the choice also settled would otherwise hold the task for nothing.
  */
-export function stillAsksWords(card: CardStillAsking): string {
+export function stillAsksWords(asking: StillAsking): string {
+  if ("message" in asking) return messageStillAsksWords(asking.message);
+  const card = asking;
   // i18n-exempt: served to the crewmate, never shown to a person
   return `Your task stays open, since its card "${card.title}" (${card.id}) still asks the user. If this settled that question too, withdraw it with ${appTool("close_card")} when it is your card or draws your ask; otherwise leave it up. When nothing on this task asks the user any more, ${appTool("report")} with finished true.`;
 }
@@ -1112,6 +1134,8 @@ export const CAPTAIN_WORDS: KindWords<CaptainFacts> = {
   "answer-closed": (facts) => answerReceipt(facts.handoff, facts),
   "answer-chosen": (facts) => {
     const { still_asks: asking } = facts.handoff;
+    if ("message" in asking)
+      return answerReceipt(facts.handoff, facts, ` ${ANSWER_CHOSEN_MESSAGE_WORDS}`);
     const words = readerCardWords(asking.id, facts.readerAsking);
     return answerReceipt(
       { ...facts.handoff, still_asks: { ...asking, title: words(asking.title) } },

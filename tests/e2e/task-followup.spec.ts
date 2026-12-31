@@ -9,7 +9,7 @@ import { taskReadTable } from "../../src/core/storage/taskRecordFields";
 import { parseServedInput } from "../../src/shared/servedFrame";
 import { waitForFirstmateIdle } from "./crew";
 import { askFirstmate } from "./lastTurn";
-import { type LaunchedApp, launchApp } from "./launch";
+import { type LaunchedApp, launchApp, SHORT_TICK } from "./launch";
 import { MOCK_COMPLETION_TEXT, MOCK_FOLLOWUP_TITLE, SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { promptInput } from "./prompt";
 import { crewmateToolNames, latestContext, providerMessages } from "./providerRequest";
@@ -95,7 +95,11 @@ function readTasks(userDataDir: string): TaskRow[] {
 }
 
 test.beforeAll(async () => {
-  launched = await launchApp({ scenarios: [fileFollowup], withMockProvider: true });
+  launched = await launchApp({
+    scenarios: [fileFollowup],
+    withMockProvider: true,
+    env: SHORT_TICK,
+  });
 });
 
 test.afterAll(async () => {
@@ -321,7 +325,11 @@ test("a crewmate's follow-up is its own task, not a child, and the Firstmate hea
 // every filing put too much on the first mate, so a normal one never wakes
 // them by itself and a high one always does, even past the captain's card.
 test("a normal follow-up from work still under way leaves the Firstmate alone, and a high one filed beside a card reaches them with its priority", async () => {
-  const app = await launchApp({ scenarios: [fileFollowup], withMockProvider: true });
+  const app = await launchApp({
+    scenarios: [fileFollowup],
+    withMockProvider: true,
+    env: SHORT_TICK,
+  });
   try {
     const { page, userDataDir, mockProvider } = app;
     const filed = () =>

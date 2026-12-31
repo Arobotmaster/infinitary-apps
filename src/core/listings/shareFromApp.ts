@@ -12,7 +12,8 @@ import type { TaskIntake } from "../orchestrator/intake";
 import type { Runbooks } from "../runbooks/runbooks";
 import { MARKER_MAX_CHARS } from "../tasks/taskMarkers";
 import type { TaskService } from "../tasks/taskService";
-import type { ShareHost } from "./shareCommand";
+import { keptWords, type ShareHost } from "./shareCommand";
+import type { LinkedShare, SharedCopies } from "./sharedCopies";
 
 /**
  * Share on a panel's or runbook's row in Settings, and Take back in Settings,
@@ -36,6 +37,8 @@ type ShareParts = {
   runbooks: Pick<Runbooks, "list">;
   tasks: Pick<TaskService, "listLive" | "markersFinding" | "replaceMarkers" | "markersOf" | "get">;
   intake: Pick<TaskIntake, "commission">;
+  /** What the item was already shared as, and what a new version of it must mind. */
+  linkedShare: SharedCopies["linkedShare"];
 };
 
 /** Presses still starting: the marker that finds a task is written only once the task exists. */
@@ -50,6 +53,34 @@ export function startShare(item: ShareRequest, parts: ShareParts): Promise<Share
   const start = begin(item, marker, parts).finally(() => starting.delete(marker));
   starting.set(marker, start);
   return start;
+}
+
+/** What a new version of an item already shared must mind, for its crewmate. */
+function linkedConstraints(
+  { id, kind }: ShareItem,
+  { listing, repository, kept, theirs }: LinkedShare,
+) {
+  const free = (text: string) => ({ kind: "free" as const, text });
+  // i18n-exempt: served to the crewmate's model, never shown to a person
+  return [
+    free(
+      `It is already shared as ${listing}, from ${repository}. Share a new version of that listing and never a second one: give your copy the id ${listing}${kind === "panel" ? " as its folder's name" : " in its runbook.json"}, and draft with --item ${id}.`,
+    ),
+    ...(kept.length > 0
+      ? [
+          free(
+            `The captain keeps these changes to themself, so leave them out of your copy: ${kept.map(keptWords).join(" ")}`,
+          ),
+        ]
+      : []),
+    ...(theirs
+      ? [
+          free(
+            `The shared copy has changes on GitHub that the captain's copy lacks, in ${theirs.files.join(", ")}${theirs.moreFiles > 0 ? ` and ${theirs.moreFiles} more` : ""}. ${theirs.compare} shows them whole. Keep them in the new version, and say on your card what they are.`,
+          ),
+        ]
+      : []),
+  ];
 }
 
 async function begin(item: ShareRequest, marker: string, parts: ShareParts): Promise<ShareStart> {
@@ -67,6 +98,7 @@ async function begin(item: ShareRequest, marker: string, parts: ShareParts): Pro
     if (task) return { started: true, taskId, title: task.title, already: true };
   }
   const takesBack = item.ask === "take-back";
+  const linked = parts.linkedShare(own);
   const title = takesBack
     ? m.listingTakeBackTitle({ name: own.name })
     : m.listingTaskTitle({ name: own.name });
@@ -78,7 +110,7 @@ async function begin(item: ShareRequest, marker: string, parts: ShareParts): Pro
         constraints: [
           {
             kind: "free" as const,
-            text: `Its id is ${own.id}. Run ${SHARE_COMMAND} withdraw ${own.id}, and leave the captain's own files and their repository as they are.`,
+            text: `Its id is ${own.id}. ${linked && linked.listing !== own.id ? `It is shared as ${linked.listing}. ` : ""}Run ${SHARE_COMMAND} withdraw ${linked?.listing ?? own.id}, and leave the captain's own files and their repository as they are.`,
           },
         ],
       }
@@ -90,6 +122,7 @@ async function begin(item: ShareRequest, marker: string, parts: ShareParts): Pro
             kind: "free" as const,
             text: `Its id is ${own.id} and its folder on this computer is ${own.folder}. Copy it before changing anything, and use ${SHARE_COMMAND}.`,
           },
+          ...(linked ? linkedConstraints(own, linked) : []),
         ],
       };
   try {

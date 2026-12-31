@@ -4,6 +4,7 @@ import { app, autoUpdater } from "electron";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { releaseSource } from "../../core/update/releaseSource";
 import { INFINITARY_TAP } from "../../core/update/updateChannels";
+import { runsReplacedCopy, startInstalledCopy } from "../installedCopy";
 import { readMacInstallation } from "./macInstallation";
 import { createMacUpdateDriver, type UpdateRestart } from "./macUpdates";
 
@@ -26,6 +27,10 @@ const state = vi.hoisted(() => ({
   fetched: vi.fn(),
   requested: vi.fn(),
 }));
+vi.mock("../installedCopy", () => ({
+  runsReplacedCopy: vi.fn(() => false),
+  startInstalledCopy: vi.fn(),
+}));
 vi.mock("./macInstallation", () => ({ readMacInstallation: vi.fn(() => ({ kind: "direct" })) }));
 vi.mock("node:fs/promises", () => ({ access: vi.fn(async () => {}), rm: vi.fn(async () => {}) }));
 vi.mock("node:os", () => ({ release: () => "24.6.0" }));
@@ -35,6 +40,7 @@ vi.mock("electron", async () => {
   return {
     app: {
       isPackaged: true,
+      quit: vi.fn(),
       isInApplicationsFolder: vi.fn(() => true),
       getPath: () => "/Users/someone/Library/Application Support/infinitary",
     },
@@ -88,6 +94,7 @@ function published(version: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(readMacInstallation).mockReturnValue({ kind: "direct" });
+  vi.mocked(runsReplacedCopy).mockReturnValue(false);
   autoUpdater.removeAllListeners();
   vi.mocked(app.isInApplicationsFolder).mockReturnValue(true);
   vi.mocked(access).mockResolvedValue();
@@ -329,6 +336,24 @@ describe("Mac updater native effects", () => {
     await driver.install(version);
     expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
     expect(state.quit).toHaveBeenCalledOnce();
+  });
+  // INF-20987: Squirrel answers no check of a program whose own files an earlier install removed.
+  it("starts the installed copy, once work is saved, when this one was replaced under it", async () => {
+    const order: string[] = [];
+    const driver = createMacUpdateDriver(
+      restart(async () => {
+        order.push("shutdown");
+        return true;
+      }),
+    );
+    const version = await downloadedOffer(driver);
+    vi.mocked(runsReplacedCopy).mockReturnValue(true);
+    vi.mocked(startInstalledCopy).mockImplementation(() => void order.push("start installed"));
+    vi.mocked(app.quit).mockImplementation(() => void order.push("quit"));
+    await driver.install(version);
+    expect(order).toEqual(["shutdown", "start installed", "quit"]);
+    expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+    expect(state.quit).not.toHaveBeenCalled();
   });
   it("does not stage twice when shutdown must be tried again", async () => {
     const shutdown = vi.fn().mockRejectedValueOnce(new Error("busy")).mockResolvedValue(true);

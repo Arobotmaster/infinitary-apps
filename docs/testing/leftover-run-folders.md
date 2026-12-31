@@ -5,6 +5,12 @@ Repo rule: this is how this repository's test runs start and end, and no app beh
 Each run's private temp folder is `infinitary-runs/<kind>-<process number>-…` in the computer's own temp folder,
 and the next run on the computer clears the ones whose run has ended (`tests/helpers/runTempRoot.ts`).
 
+Vitest chooses its transform cache before global setup, so the Vitest patch gives it an owned root there too.
+On interrupt, terminate or hangup, it cancels and waits for its workers before global teardown clears move homes and catalog fixtures; project close then clears the caches.
+The served-sentence comparison, phone-file checkout and account evaluation use the same private namespace for their scratch.
+They remove their own roots on exit from the work that uses them; the evaluation stops its active case and closes its host first.
+After an uncatchable stop, the test runner's ordinary recovery clears those new roots, not legacy folders in the shared temp directory.
+
 - A folder in it that a test made read-only is opened first, never through a link, so it goes too.
   A test does that on purpose to have a write refused, and one that fails or is killed before it opens the folder again leaves it so.
   On a Mac Node's `rmSync` then reports ENOTEMPTY on the whole run folder, though nothing still writes there.
@@ -21,6 +27,10 @@ and the next run on the computer clears the ones whose run has ended (`tests/hel
   It prints which listing failed and why, such as `lsof timed out at its 20000 ms limit`, beside the folder it kept.
   The next run's sweep ends a program still there and fails naming it.
   So a case of `tests/run-temp-root.test.ts` that expects a leftover program reads it from the run that listed them: the fixture run, or up to three plain runs after it.
+
+On Linux one `rmSync` can also return with most of a folder still there and throw nothing:
+it stops at a file another program took away first, such as git's lock as its background upkeep ends.
+So a run's folder and a test's own go through `removeFolder` (`tests/helpers/removeFolder.ts`), which asks again until the folder is gone.
 
 `rmSync` waits between its `maxRetries` tries only for whole seconds: with the default `retryDelay` of 100 ms it tries again at once.
 

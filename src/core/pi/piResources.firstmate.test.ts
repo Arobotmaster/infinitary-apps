@@ -389,7 +389,10 @@ describe("FIRSTMATE_PROMPT_CORE (contract v1.5 and v1.6, cards/tasks/agents P0 a
     expect(core).not.toContain('labeled "Merge PR"');
     expect(core).not.toMatch(/native action id/);
     expect(core).not.toMatch(/reserved/);
-    expect(core).not.toMatch(/\bkind\b/);
+    // A card has no kind; the one-call spawn names the work's, which its tool requires (#3364).
+    const workKind = '"shape": {"kind": "<fix, implement or chore>"}';
+    expect(core).toContain(workKind);
+    expect(core.replace(workKind, "")).not.toMatch(/\bkind\b/);
   });
 
   it("triages a crewmate's filings from its report, never from a message per filing", () => {
@@ -427,7 +430,7 @@ describe("FIRSTMATE_PROMPT_CORE (contract v1.4 and v1.7, host-run settle outcome
     expect(served).toContain("Set shape.premium_ask true only on the premium click");
     // What that spawn carries is said once, where the trigger is.
     expect(served).toContain(
-      "spawn_crewmate again with escalate_from naming that task, their words verbatim as user_words, and the original goal",
+      "spawn_crewmate again with escalate_from naming that task, their words verbatim as user_words, and the original goal, kind and any read-only or operation constraint or in_folder, each stated again",
     );
     expect(served.match(/effect-free "Try an on demand model" action/g)).toHaveLength(1);
   });

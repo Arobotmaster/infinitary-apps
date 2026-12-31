@@ -5,9 +5,11 @@ import { SYNC_CAP_MS } from "../../../src/core/jobs/jobManager";
 import type { ShareAnswer } from "../../../src/core/listings/shareCommand";
 import { renderWake } from "../../../src/core/orchestrator/wakes";
 import { backgroundJobReceipt } from "../../../src/core/pi/bashWords";
+import { renderPreviewText } from "../../../src/core/pi/panelTools";
 import { SHARE_COMMAND } from "../../../src/shared/listingShare";
 import { frameServedInput } from "../../../src/shared/servedFrame";
 import type { ScenarioAnswer } from "../mockProvider";
+import { sinceLastUser } from "../providerRequest";
 import { cardTitles, SHARE_ASKED, shareItem } from "./shareItem";
 
 /**
@@ -20,6 +22,7 @@ import { cardTitles, SHARE_ASKED, shareItem } from "./shareItem";
  * owns the share itself.
  */
 const FOLDER = "/tmp/infinitary-share-app-Xk2/workspace/panels/tokyo-clock";
+const COPY = "/tmp/infinitary-share-app-Xk2/worktree/tokyo-clock";
 const LIST = `${SHARE_COMMAND} list`;
 const STATUS = `${SHARE_COMMAND} status`;
 const LISTED: ShareAnswer = {
@@ -36,6 +39,9 @@ const LISTED: ShareAnswer = {
   },
 };
 
+const DRAFT = `draft --folder ${FOLDER} --name Tokyo --description Time --license MIT`.split(" ");
+const ASK: ShareAnswer = { data: { ask: "wa1f2e3d4c5b6a" } };
+
 test("a share asked in words waits for a list the app still reads, then copies the folder it names", async () => {
   const crewmate = askedInWords();
   expect(crewmate.next()).toEqual(bash(LIST));
@@ -47,54 +53,169 @@ test("a share asked in words waits for a list the app still reads, then copies t
   await draftsTheCopy(crewmate);
 });
 
-test("a share asked in words lists again once a list that became a background job has ended", async () => {
+test("a share asked in words reads the folder once a list that became a background job has ended", async () => {
   const crewmate = askedInWords();
   expect(crewmate.next()).toEqual(bash(LIST));
   crewmate.result(backgroundJobReceipt("d869b7d0"));
   expect(crewmate.next()).toEqual({ text: "" });
   crewmate.said(
-    frameServedInput([
-      {
-        kind: "wake",
-        origin: "agent",
-        body: renderWake({
-          facts: {
-            kind: "job-exit",
-            to: "crewmate",
-            jobId: "d869b7d0",
-            command: LIST,
-            exitCode: 0,
-            durationMs: SYNC_CAP_MS + 1000,
-            tail: await printed(["list"], { kind: "running", command: "list" }),
-          },
-        }),
-      },
-    ]).text,
+    jobEnd("d869b7d0", LIST, await printed(["list"], { kind: "running", command: "list" })),
   );
-  expect(crewmate.next()).toEqual(bash(LIST));
-  crewmate.result(await printed(["list"], { kind: "earlier", command: "list", answer: LISTED }));
+  expect(crewmate.next()).toEqual(bash(STATUS));
+  crewmate.result(await printed(["status"], { kind: "earlier", command: "list", answer: LISTED }));
   await draftsTheCopy(crewmate);
+});
+
+/**
+ * INF-21572: on a loaded Mac, "a window controlling another computer shares a
+ * panel kept there" read "Tokyo is live." in Activity and no such card came.
+ * The script took a background job's receipt for the command's answer: it
+ * drafted the share again, so the click sent one draft while `status` spoke
+ * of the other, and it reported the share live whatever `status` said.
+ */
+test("a draft that became a background job is the draft its card asks about", async () => {
+  const crewmate = askedInWords();
+  crewmate.next();
+  crewmate.result(await printed(["list"], { kind: "answer", answer: LISTED }));
+  const draft = copiesAndDrafts(crewmate);
+  crewmate.result(backgroundJobReceipt("c4f38482", undefined, true));
+  expect(crewmate.next()).toEqual({ text: "" });
+  crewmate.said(jobEnd("c4f38482", draft, await printed(DRAFT, { kind: "answer", answer: ASK })));
+  expect(crewmate.next()).toMatchObject({
+    calls: [
+      {
+        name: "emit_card",
+        args: {
+          title: cardTitles.ask("Tokyo"),
+          actions: [
+            { id: "publish", effect: { kind: "request_write", ask: "wa1f2e3d4c5b6a" } },
+            {},
+          ],
+        },
+      },
+    ],
+  });
+});
+
+test("a status that became a background job shows the live card before the share is reported live", async () => {
+  const crewmate = await looksAgain();
+  crewmate.result(backgroundJobReceipt("336434a8", undefined, true));
+  expect(crewmate.next()).toEqual({ text: "" });
+  crewmate.said(
+    jobEnd("336434a8", STATUS, await printed(["status"], stands("listed", "It is live."))),
+  );
+  expect(crewmate.next()).toMatchObject({
+    calls: [{ name: "emit_card", args: { title: cardTitles.live("Tokyo") } }],
+  });
+  crewmate.result("Card shown: Tokyo is live (card-3ee17003-share-live)");
+  expect(crewmate.next()).toMatchObject({
+    calls: [{ name: "report", args: { text: "Tokyo is live." } }],
+  });
+});
+
+test("a share whose status says nothing was sent is never reported live", async () => {
+  const crewmate = await looksAgain();
+  crewmate.result(await printed(["status"], stands("not sent", "Nothing has been sent.")));
+  expect(crewmate.next).toThrow(/Tokyo is not live: .*Nothing has been sent/s);
 });
 
 type Crewmate = ReturnType<typeof askedInWords>;
 
-/** The rest of the share once the list is read: the copy of the named folder, its draft and its card. */
-async function draftsTheCopy(crewmate: Crewmate) {
-  const command = commandOf(crewmate.next());
-  expect(command.split(" && ")[0]).toBe(`cp -R '${FOLDER}' ./tokyo-clock`);
-  expect(command).toContain(`${SHARE_COMMAND} draft --folder "$PWD/tokyo-clock"`);
+/** From the read list to the draft it runs: the copy of the named folder, then its pictures. Returns the draft. */
+function copiesAndDrafts(crewmate: Crewmate): string {
+  const copied = commandOf(crewmate.next());
+  expect(copied.split(" && ")[0]).toBe(`cp -R '${FOLDER}' ./tokyo-clock`);
+  expect(copied).not.toContain(`${SHARE_COMMAND} draft`);
+  crewmate.result(`copied: ${COPY}`);
+  expect(crewmate.next()).toEqual({
+    calls: [
+      {
+        name: "capture_panel",
+        args: {
+          folder: COPY,
+          samples: `${COPY}.samples.json`,
+        },
+      },
+    ],
+  });
   crewmate.result(
-    await printed(
-      ["draft", "--folder", FOLDER, "--name", "Tokyo", "--description", "Time", "--license", "MIT"],
-      { kind: "answer", answer: { data: { ask: "wa1f2e3d4c5b6a" } } },
-    ),
+    renderPreviewText({
+      ok: true,
+      cut: false,
+      unanswered: [],
+      images: (["dark", "light"] as const).map((theme) => ({
+        theme,
+        width: 640,
+        height: 360,
+        path: `${COPY}/preview-${theme}.png`,
+        data: "",
+        mimeType: "image/png",
+      })),
+    }),
   );
+  const draft = commandOf(crewmate.next());
+  expect(draft).toContain(`${SHARE_COMMAND} draft --folder "$PWD/tokyo-clock"`);
+  return draft;
+}
+
+/** The rest of the share once the list is read: the copy of the named folder, its pictures, its draft and its card. */
+async function draftsTheCopy(crewmate: Crewmate) {
+  copiesAndDrafts(crewmate);
+  crewmate.result(await printed(DRAFT, { kind: "answer", answer: ASK }));
   expect(crewmate.next()).toMatchObject({
     calls: [{ name: "emit_card", args: { title: cardTitles.ask("Tokyo") } }],
   });
   crewmate.result("Card shown.");
   expect(crewmate.next()).toMatchObject({ calls: [{ name: "report" }] });
 }
+
+/** The crewmate as it looks at its listing again: the share is drafted, clicked and out for review. */
+async function looksAgain() {
+  const crewmate = askedInWords();
+  crewmate.next();
+  crewmate.result(await printed(["list"], { kind: "answer", answer: LISTED }));
+  await draftsTheCopy(crewmate);
+  crewmate.result("Reported.");
+  crewmate.said(
+    renderWake({
+      facts: {
+        kind: "write-answered",
+        ask: "wa1f2e3d4c5b6a",
+        call: "share tokyo-clock 1.0.0",
+        place: "GitHub",
+        outcome: "answered",
+        status: 201,
+      },
+    }),
+  );
+  expect(crewmate.next()).toMatchObject({
+    calls: [{ name: "report", args: { check_back: { minutes: 1 } } }],
+  });
+  crewmate.result("Reported.");
+  expect(crewmate.next()).toEqual({ text: "Waiting for the review." });
+  crewmate.said(renderWake({ facts: { kind: "timed-wait-over", reason: "the listing's review" } }));
+  expect(crewmate.next()).toEqual(bash(STATUS));
+  return crewmate;
+}
+
+/** The message that brings a crewmate its background job's end. */
+function jobEnd(jobId: string, command: string, tail: string): string {
+  const facts = {
+    kind: "job-exit",
+    to: "crewmate",
+    jobId,
+    command,
+    exitCode: 0,
+    durationMs: SYNC_CAP_MS + 1000,
+    tail,
+  } as const;
+  return frameServedInput([{ kind: "wake", origin: "agent", body: renderWake({ facts }) }]).text;
+}
+
+const stands = (state: string, note: string): ShareReply => ({
+  kind: "answer",
+  answer: { data: { state, note } },
+});
 
 /** The crewmate of the task the scripted first mate starts for the words, in the messages shape its Pi seat sends. */
 function askedInWords() {
@@ -107,7 +228,7 @@ function askedInWords() {
       body,
       isFirstmate,
       wantsStream: true,
-      latestUserTail: body,
+      latestUserTail: sinceLastUser(body).tail,
       hasToolResults: messages.length > 1,
       anthropicMessages: false,
       port: 0,

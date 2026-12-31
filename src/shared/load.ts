@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { HERE } from "./deviceNames.ts";
+import { FACT_GAP } from "./factGap.ts";
 import { formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { staySchema } from "./workStay.ts";
@@ -438,7 +439,7 @@ export function loadRunWords(run: LoadRun, label: string): string {
     processors: run.demand.cpu,
     memory: gigabytes(run.demand.memoryBytes),
   });
-  if (run.state === "running") return `${loadRunPlace(run, label)} · ${demand}`;
+  if (run.state === "running") return `${loadRunPlace(run, label)}${FACT_GAP}${demand}`;
   const reason =
     run.diskFreeBytes !== undefined
       ? m.uiTaskResourceRunDisk({ space: gigabytes(run.diskFreeBytes) })
@@ -455,7 +456,9 @@ export function loadRunWords(run: LoadRun, label: string): string {
   const waited = run.ageMs === undefined ? undefined : loadWaitedWords(run.ageMs);
   // The rebuild, not the task's own priority, is what ranks such a run.
   const priority = run.rebuild ? m.uiTaskResourceRunRebuild() : loadPriorityWords(run.priority);
-  return [loadRunPlace(run, label), priority, waited, reason, demand].filter(Boolean).join(" · ");
+  return [loadRunPlace(run, label), priority, waited, reason, demand]
+    .filter(Boolean)
+    .join(FACT_GAP);
 }
 
 /** Where a run is, which leads its line, as `loadRunWords` takes the computer. */

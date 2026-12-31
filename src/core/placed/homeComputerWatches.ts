@@ -73,7 +73,7 @@ export function startHomeComputerWatches({
     standIns,
     homeDevices,
   });
-  attachComputerNotices(homeDevices, {
+  const { lowDiskTasks } = attachComputerNotices(homeDevices, {
     tasks,
     moves: supervisor.moves,
     cards: supervisor.cards,
@@ -101,5 +101,5 @@ export function startHomeComputerWatches({
     tasks,
     largestPrograms: homeDevices.largestPrograms,
   });
-  return { fileEvents, freezeRecorder };
+  return { fileEvents, freezeRecorder, lowDiskTasks };
 }

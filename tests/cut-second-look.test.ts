@@ -443,10 +443,10 @@ describe("the release record's line", () => {
     const written = (line: string) => {
       const temp = scratchDir("infinitary-second-look-record-");
       mkdirSync(join(temp, "packaging"));
-      mkdirSync(join(temp, "scripts"));
+      mkdirSync(join(temp, ".release-tooling/scripts"), { recursive: true });
       writeFileSync(join(temp, "packaging/alpha-notice.txt"), "The alpha notice.\n");
       writeFileSync(
-        join(temp, "scripts/publish-release-asset.sh"),
+        join(temp, ".release-tooling/scripts/publish-release-asset.sh"),
         '#!/bin/sh\necho sha256=abc >> "$GITHUB_OUTPUT"\n',
         { mode: 0o755 },
       );

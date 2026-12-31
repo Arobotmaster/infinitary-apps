@@ -234,6 +234,12 @@ describe("Runs on (docs/helper.md)", () => {
     expect(runsHereOnly({ kind: "project" })).toBe(null);
   });
 
+  // INF-18980's goal, "Each provider's key is kept in Secrets": no other computer is given one.
+  it("keeps a project whose commands run in a cloud sandbox where its account's key is", () => {
+    expect(runsHereOnly({ kind: "project", runsIn: "cloud" })).toContain("in a cloud sandbox");
+    expect(runsHereOnly({ kind: "project", runsIn: "docker" })).toBe(null);
+  });
+
   it("says where the next task starts and where a running one finishes", () => {
     expect(runsOnLine("website", "on Mac mini", true)).toBe(
       "website runs on Mac mini now. Its next task starts there; the one running here finishes here.",

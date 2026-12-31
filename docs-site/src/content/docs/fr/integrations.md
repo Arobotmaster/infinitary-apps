@@ -19,6 +19,7 @@ L’onglet a deux listes.
 **Là où vos projets sont hébergés** a un groupe pour chacun de vos ordinateurs, celui de votre second en premier.
 Chaque groupe affiche les connexions de cet ordinateur à GitHub, GitLab, GitHub Enterprise ou Bitbucket et, sous chaque connexion, **Commits au nom de** : le nom et l’adresse e-mail que portent là-bas les nouveaux commits des tâches.
 **Connexions** contient tout le reste que votre second et votre équipage joignent, depuis chaque ordinateur.
+Un panneau que vous avez demandé et qui propose des actions à votre équipage y a aussi sa ligne (voir [Panneaux](/fr/panels/#let-your-crew-use-a-panel)).
 
 Chaque ligne est une connexion.
 Elle affiche le nom de la connexion, le compte auquel elle est connectée ou l’endroit où elle s’exécute, et combien de ses actions sont activées.
@@ -43,6 +44,7 @@ Voir [Projets](/fr/projects/#your-github-gitlab-or-bitbucket-sign-in) pour savoi
 
 - **GitHub** : vous saisissez un code sur la page de GitHub dans votre navigateur.
   Si GitHub CLI est installé sur l’ordinateur où vit votre second et que votre organisation bloque les apps comme Infinitary, **Utiliser GitHub CLI** utilise la connexion que GitHub CLI détient déjà.
+  Voir [Une organisation qui bloque Infinitary](/fr/projects/#an-organization-that-blocks-infinitary) pour ce que vous voyez alors et l’autre façon de continuer.
 - **GitLab** : vous vous connectez dans votre navigateur ou collez une clé, sur gitlab.com ou sur votre propre serveur GitLab.
 - **GitHub Enterprise** : vous créez une clé sur votre propre serveur et la collez ici.
 - **Bitbucket** : vous créez un jeton d’API sur votre compte Atlassian et le collez ici, pour bitbucket.org.
@@ -133,6 +135,9 @@ Google vous demande lui-même avant que votre second ou votre équipage ne lise 
 Les lectures et les modifications de Google commencent donc sur **Google demande** : Infinitary ne demande pas, et la question de Google est la seule.
 Les libellés, les brouillons et les modifications de vos propres événements, documents et feuilles de calcul passent alors sans question.
 Envoyer un message commence toujours sur **Vous demande**, donc Infinitary demande avant chaque envoi.
+Après votre oui, Infinitary enregistre le message comme brouillon, relit ce que Gmail a gardé et n’envoie ce brouillon que si son destinataire reçoit les mots que vous avez approuvés.
+Le nom d’un site web part sous forme de lien, avec ces mêmes mots, et un clic dessus ouvre d’abord une page d’avertissement de Google, qui mène à l’adresse : le serveur de Gmail pour les agents d’IA place cette page derrière chaque lien, et la carte d’approbation le dit.
+Si Gmail a changé autre chose, rien n’est envoyé : la tâche dit quels mots ont changé et où se trouve le brouillon ; vous le corrigez dans Gmail et l’envoyez de là.
 Mettez n’importe quelle action sur **Vous demande** pour qu’Infinitary demande aussi avant ; **Autoriser pour cette tâche** couvre alors un document ou une feuille de calcul.
 
 Quand Google demande, Infinitary affiche la question sur une carte qui nomme Gmail, Agenda, Drive, Docs ou Sheets comme demandeur, avec la raison donnée par votre second ou votre équipier, et chaque choix de Google sous forme de bouton, dans les mots de Google.
@@ -218,6 +223,8 @@ Un outil bloqué reste dans la liste des actions de son serveur, marqué **Bloqu
 Certains serveurs situés à une adresse demandent une connexion, pas une clé.
 Pour ceux-là, **Connecter** ouvre la page de connexion du serveur dans votre navigateur.
 Le formulaire vous dit d’y terminer la connexion et indique l’adresse de la page, avec **Rouvrir la page** et **Annuler**.
+Quand vous contrôlez Infinitary depuis un autre ordinateur ou un navigateur web, le formulaire a aussi un champ pour une adresse.
+Si votre navigateur s’arrête sur une page qui n’a pas terminé la connexion, copiez l’adresse de cette page et collez-la dans ce champ.
 Une fois que vous avez terminé dans votre navigateur, la nouvelle ligne s’ouvre sur les actions du serveur.
 Si vous annulez, Infinitary ne garde ni ligne ni clé.
 Une connexion qui ne revient pas dans les 15 minutes prend fin d’elle-même, et le formulaire indique que le délai est dépassé.
@@ -230,6 +237,8 @@ Infinitary garde la connexion dans [Secrets](/fr/secrets/) et la renouvelle de l
 Quand le service y met fin, la ligne indique **doit se reconnecter**, avec **Se reconnecter** sur la ligne et dans son menu.
 Se reconnecter garde l’interrupteur de chaque action, et remet chaque action sur **Vous demande**.
 Retirer le serveur oublie la connexion, et y met fin auprès du service quand celui-ci le permet.
+Le service peut encore lister Infinitary parmi ses apps connectées après que vous avez retiré le serveur ou vous êtes reconnecté, car chaque connexion y ajoute Infinitary une fois.
+Les réglages disent alors où le retirer, comme **Settings**, **Notion MCP**, **Manage workspace clients** dans Notion.
 
 #### Slack {#slack}
 
@@ -298,6 +307,7 @@ Son invitation ne demande aucun réglage de modération, de rôles, de salons ou
 
 Votre second et votre équipage atteignent ces actions de Discord : lister les serveurs et les salons que le bot voit, lire des messages, un message par son lien, des fils, des épingles et un membre, chercher dans les messages d’un serveur, et enregistrer une pièce jointe comme fichier, qui lisent ; publier un message, une réponse ou un message dans vos propres messages privés, et ouvrir un fil, qui envoient ; et ajouter une réaction, modifier un message du bot lui-même et le supprimer, qui modifient.
 **Autoriser pour cette tâche** et **Toujours autoriser ici** sur une publication couvrent ce seul salon : publier dans un autre salon vous demande encore.
+La carte et les réglages nomment ce salon et son serveur et, pour un fil, le salon où il se trouve ; quand Discord ne donne pas le nom, ils affichent l’ID du salon.
 Quand votre équipage écrit dans une publication de forum, la carte peut demander pour le forum entier : elle nomme le forum, et votre oui couvre alors toutes les publications de ce forum et rien en dehors.
 Supprimer un message vous demande à chaque fois.
 Une publication ne notifie que les membres qu’elle nomme, et jamais @everyone, @here ou un rôle.
@@ -331,6 +341,36 @@ Pour un serveur qui demande une connexion, il vous apporte une carte avec **Ouvr
 Chaque serveur qu’il propose a sa propre carte.
 Ce que répond un serveur situé à une adresse parvient à votre second et à votre équipage marqué comme des informations venues de l’extérieur, jamais comme des instructions.
 
+## Sandbox cloud {#cloud-sandboxes}
+
+E2B, boat.dev et Agent37 louent des ordinateurs qui peuvent exécuter les commandes de votre équipage.
+Connectez-en un ici une seule fois, puis choisissez **Sandbox cloud** pour chaque projet qui doit l’utiliser (voir [Sandbox cloud](/fr/projects/#cloud-sandboxes)).
+
+1. Sous **Connexions**, appuyez sur le nom du fournisseur.
+2. Collez une clé API que vous avez créée sur le site du fournisseur.
+   Un deuxième compte chez le même fournisseur prend aussi son propre nom.
+3. Appuyez sur **Connecter**.
+
+Infinitary essaie d’abord la clé, puis la garde dans [Secrets](/fr/secrets/).
+Ouvrez la nouvelle ligne pour fixer ce que ses sandbox peuvent faire :
+
+- **Limite mensuelle** est le maximum que les sandbox de ce compte peuvent coûter sur un mois civil, pour tous ses projets réunis.
+  Elle compte les prix publics du fournisseur, donc ni les taxes ni les autres frais de votre compte.
+- **S’arrête après** est la durée pendant laquelle une sandbox continue de tourner après le dernier travail de l’équipier.
+  Elle redémarre quand le travail reprend, et elle est supprimée à la fermeture de sa tâche.
+  E2B et Agent37 suppriment aussi une sandbox 14 jours après son arrêt.
+- **En marche** liste les tâches qui ont une sandbox là-bas.
+
+Le menu au bout de la ligne contient :
+
+- **Utiliser en premier** : les nouvelles tâches essaient ce compte avant les autres.
+- **En pause** : aucune sandbox n’y démarre, et celles qui tournent continuent jusqu’à leur arrêt.
+- **Retirer** : le travail des tâches rentre chez vous, puis Infinitary supprime leurs sandbox et oublie la clé.
+
+Si le fournisseur refuse la clé plus tard, la ligne le dit et en accepte une nouvelle à sa place.
+Votre second et votre équipage peuvent lister les sandbox actives et lire le coût de ce mois.
+Ils ne peuvent ni créer ni supprimer une sandbox de cette façon, et ne voient jamais la clé.
+
 ## Ce que chaque action peut faire sans vous demander {#what-each-action-may-do-without-asking-you}
 
 Une ligne ouverte liste chaque action avec ce qu’elle fait : **lit**, **modifie** ou **envoie**.
@@ -351,6 +391,7 @@ Un serveur aux nombreuses actions affiche d’abord ses groupes repliés sous **
 Quand votre second ou un équipier utilise une action qui vous demande, Infinitary affiche sa propre carte d’approbation.
 La carte montre exactement ce qui s’exécuterait, et la raison qui a été donnée.
 Une modification d’un équipier sur GitHub, GitLab ou Bitbucket qui vous attend arrive sur la même carte, avec les mêmes choix, quelle que soit la façon dont l’équipier l’a faite.
+Les choix qui autorisent partagent un seul bouton **Autoriser**, dont la flèche les ouvre ([Choisir quelle autorisation donner](/fr/cards-and-decisions/#choose-which-yes)).
 
 - **Toujours autoriser ici**, sur un ajout, une modification ou un envoi à un endroit, l’exécute, et votre second, tout équipier et vos panneaux exécutent ensuite la même action à cet endroit sans demander, jusqu’à ce que vous la retiriez dans les Réglages.
   Sur GitHub, GitLab et Bitbucket, l’endroit est un projet : supprimer quoi que ce soit et modifier le projet lui-même demandent toujours, et leurs cartes ne proposent pas **Toujours autoriser**. Une modification dans un autre projet demande aussi, et sa carte propose ce projet comme son propre endroit. Hors d’un projet, l’endroit est le même type de requête vers cette adresse, par exemple créer n’importe quel dépôt.
@@ -372,7 +413,7 @@ Décochez une ligne, et elle ne s’exécute jamais.
 Mettre la carte de côté laisse ses demandes en attente.
 
 Un équipier qui sait ce dont son travail a besoin peut demander une seule fois, avant de commencer.
-Sa carte, **Autoriser cette tâche à utiliser GitHub ?**, liste chaque endroit dont le travail a besoin sur une ligne cochée, comme tout ajout ou toute modification dans un projet, les suppressions étant signalées.
+Sa carte, **Autoriser « Étiqueter les anciens tickets » à utiliser GitHub ?**, liste chaque endroit dont le travail a besoin sur une ligne cochée, comme tout ajout ou toute modification dans un projet, les suppressions étant signalées.
 Décochez toute ligne dont vous ne voulez pas, puis choisissez **Autoriser pour cette tâche** : rien ne s’exécute au clic, et les requêtes suivantes de l’équipier dans les lignes cochées s’exécutent sans demander tant que sa tâche, ou une tâche qui reprend son travail, est ouverte.
 Tout le reste demande toujours.
 

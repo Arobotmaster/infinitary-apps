@@ -154,12 +154,18 @@ export const REPORT_TOOL_DESCRIPTION = [
   "For new outcomes, lead with the result in a few plain sentences.",
   `Not progress (${appTool("note_progress")}) or repeated reports.`,
   "Autonomy on: at green, show the merge card as with autonomy off; the app merges from it unless a standing exception passes asks_first, citing the direction.",
-  `needs_firstmate, waiting_for and a waiting reason deliver up to ${DELIVERED_ASK_LIMIT} characters each; a longer one arrives cut with its counts; your report keeps it whole.`,
 ].join(" ");
 
 /** INF-2796: where work that needs a crewmate's own merge first goes now. */
 export const FOLLOWUP_AFTER_MERGE_RULE =
   "Work needing your merge first goes in your story's afterMerge instead.";
+
+/**
+ * INF-21687: with only the hints and CARD_AUTHORING's sentence, filings still copied a code
+ * comment's wrong name. These words were tested beside both, so a new wording needs testing again.
+ */
+export const FOLLOWUP_NAMES_RULE =
+  "The code and its comments may misname a thing: in the title and goal write the name its maker's documentation uses.";
 
 /**
  * How a crewmate chooses a filing's priority. The words were tested as a
@@ -197,7 +203,7 @@ export function fileFollowupToolDescription(reader = false): string {
     "For a host-record takeover, file Take over: my branch in a fresh task, then needs_firstmate to start it now; no merge prerequisite, never to bypass consent or repeat an unknown effect.",
     `Set blocks_me only for a dependency your task cannot merge without (stops closing${reader ? "" : "; files at high, or urgent when your task is"}).`,
     "For a test failure, pass test_failure true and test_path (missing path refused; duplicates return existing key).",
-    "Never file progress, captain questions (emit a card), or work you will do yourself.",
+    "Never file progress or captain questions (emit a card).",
   ].join(" ");
 }
 
@@ -210,7 +216,9 @@ export const NOTE_PROGRESS_TOOL_DESCRIPTION = [
 ].join(" ");
 
 const FOLLOWUP_FOUND = {
-  title: Type.String({ description: "Sentence case, ≤64 chars" }),
+  title: Type.String({
+    description: "≤64 chars, each thing by its documented name, not the code's",
+  }),
   short_title: Type.Optional(
     Type.String({
       // The call template shows a title as the flag's placeholder.
@@ -219,12 +227,14 @@ const FOLLOWUP_FOUND = {
     }),
   ),
   goal: Type.String({
-    description:
-      "What done looks like: one sentence, then any lines a procedure you follow puts in the goal",
+    title: "What done looks like, by documented names, not the code's",
+    // The rule sits here, not in the tool's description: Antigravity's tool list
+    // is full, and its field descriptions go to the instructions instead.
+    description: `What done looks like: one sentence, then any lines a procedure you follow puts in the goal. ${FOLLOWUP_NAMES_RULE}`,
   }),
   why: Type.String({
     description:
-      "What you found, in plain words: the evidence on the current main line, what it breaks and for whom, and what you are unsure of",
+      "What you found: the evidence on the current main line, what it breaks and for whom, and what you are unsure of",
   }),
 };
 
@@ -421,7 +431,7 @@ export const REPORT_TOOL = crewmateTool({
       }),
     ),
     text: Type.String({
-      description: "The report: outcome first, then what you verified; plain prose",
+      description: "The report: outcome first, then what you verified",
     }),
     summary: Type.Optional(
       Type.String({
@@ -433,7 +443,7 @@ export const REPORT_TOOL = crewmateTool({
       Type.Object(
         {
           reason: Type.String({
-            description: "What the captain still has to read or decide, in a few plain words.",
+            description: "What the captain still has to read or decide, in a few words.",
           }),
           card_id: Type.Optional(
             Type.String({
@@ -500,8 +510,7 @@ export const REPORT_TOOL = crewmateTool({
     ),
     needs_firstmate: Type.Optional(
       Type.String({
-        description:
-          "Relay captain-approved builds by reply, merges, discards, stronger models or unrelated work (exact words/spec), or unrunnable checks/other-computer work (computer, need, destination). Wakes the first mate even with a card or wait; authorizes nothing. Requested answers use responses, not progress or news.",
+        description: `Relay captain-approved builds by reply, merges, discards, stronger models or unrelated work (exact words/spec), or unrunnable checks/other-computer work (computer, need, destination). Wakes the first mate even with a card or wait; authorizes nothing. Requested answers use responses, not progress or news. needs_firstmate, waiting_for and a waiting reason deliver up to ${DELIVERED_ASK_LIMIT} characters each; a longer one arrives cut with its counts; your report keeps it whole.`,
       }),
     ),
     captain_words_from: Type.Optional(
@@ -738,8 +747,8 @@ export function reviseRequiredActionToolFor() {
       // The description says to read the card first, and the card read lists the
       // generation and each filing's source and action id, so the three are served bare.
       source: Type.String(),
-      action_id: Type.String(),
-      expected_generation: Type.Integer({ minimum: 0 }),
+      action_id: Type.String({ title: "id" }),
+      expected_generation: Type.Integer({ minimum: 0, title: "n" }),
       // The patch carries only the words that change, and reason says why they were wrong.
       patch: Type.Object({
         title: Type.Optional(Type.String()),
@@ -749,7 +758,7 @@ export function reviseRequiredActionToolFor() {
       }),
       reason: Type.String(),
       // A resent operation_id answers with its first result, which says so.
-      operation_id: Type.String(),
+      operation_id: Type.String({ title: "id" }),
       // The description and the refusal of a different action say what it declares.
       same_action: Type.Boolean(),
     }),
@@ -836,7 +845,7 @@ type CrewmateToolName = (typeof CREWMATE_TOOLS)[number]["name"];
 export const HOME_ONLY_TOOLS = {
   lint_panel: "the personal workspace and its live panel are the home's own",
   place_panel: "the personal workspace and its live panel are the home's own",
-  capture_panel: "the personal workspace and its live panel are the home's own",
+  capture_panel: "the live panel, and the window that draws a shared one, are the home's own",
 } as const satisfies Partial<Record<CrewmateToolName, string>>;
 
 /**

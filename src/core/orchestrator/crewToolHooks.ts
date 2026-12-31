@@ -3,10 +3,10 @@ import { join } from "node:path";
 import type { CheckChangeInput } from "@shared/checkRepair";
 import { type SpeedSelection, speedNoteSaid, tierConfirmsSpeed } from "@shared/crewSpeed";
 import { COMPUTER, HOME } from "@shared/deviceNames";
+import { formatDurationShort } from "@shared/durationWords";
 import type { FmEvent } from "@shared/events";
 import { englishOf, said } from "@shared/i18n/said";
 import { catalogEntry } from "@shared/providers";
-import { formatDurationShort } from "@shared/quotaSignals";
 import type { ConversationWindowInput, ConversationWindowPage } from "@shared/reviewWindow";
 import { planOf } from "@shared/taskPlan";
 import { branchWorkGoesInto, goesIntoOwnBranch } from "@shared/workingBranch";
@@ -38,6 +38,7 @@ import {
   withoutAllowedBy,
   withoutFailure,
   withoutFirstInPlace,
+  withoutLibraryNotLoaded,
   withoutRunFiles,
   withoutTaskAllowedBy,
 } from "../secrets/elsewhere";
@@ -56,10 +57,11 @@ import {
   queryTasksAsync,
   type TaskQueryInput,
   type TaskQueryReach,
-  type TaskQueryRow,
+  type TaskQueryResult,
 } from "../tasks/taskQuery";
 import type { WebReadInput } from "../web/publicPage";
 import { withCommitName } from "../workspace/commitName";
+import { withCopyReadings } from "../workspace/copyReadings";
 import { cardMutationText } from "./cardMutationText";
 import { declareRunCheck } from "./checkRepair";
 import { servedConversationRounds } from "./conversationWindowRead";
@@ -87,6 +89,8 @@ const SECRET_RUN_FILES = contractChange("secret-run-files");
 const SECRET_FIRST_RUN_IN_PLACE = contractChange("secret-first-run-in-place");
 /** A failed run's typed reason (`secret-use-failure.md`). */
 const SECRET_USE_FAILURE = contractChange("secret-use-failure");
+/** A receipt's library fact (`secret-library-not-loaded.md`). */
+const SECRET_LIBRARY_NOT_LOADED = contractChange("secret-library-not-loaded");
 /** That the Always allowed setting allowed a run (`secret-always-allowed.md`). */
 const SECRET_ALWAYS_ALLOWED = contractChange("secret-always-allowed");
 /** That the asking task's allowance covered a run (`secret-task-any-program.md`). */
@@ -103,7 +107,8 @@ const SECRET_TASK_ANY_PROGRAM = contractChange("secret-task-any-program");
  * and a failed run's typed reason only where it listed `secret-use-failure`;
  * and that the Always allowed setting allowed a run only where it listed
  * `secret-always-allowed`, and that the task's allowance covered it only
- * where it also listed `secret-task-any-program`.
+ * where it also listed `secret-task-any-program`; and that a library did not
+ * load only where it listed `secret-library-not-loaded`.
  */
 export function usesForComputer<
   T extends Pick<SecretUsesElsewhere, "use"> & Partial<Pick<SecretUsesElsewhere, "take">>,
@@ -119,8 +124,9 @@ export function usesForComputer<
   const failure = machines?.listsChange?.(machine, SECRET_USE_FAILURE) === true;
   const allowedBy = machines?.listsChange?.(machine, SECRET_ALWAYS_ALLOWED) === true;
   const byTask = machines?.listsChange?.(machine, SECRET_TASK_ANY_PROGRAM) === true;
-  if (!inPlace && confirmation && runFiles && firstInPlace && failure && allowedBy && byTask)
-    return uses;
+  const library = machines?.listsChange?.(machine, SECRET_LIBRARY_NOT_LOADED) === true;
+  const current = confirmation && runFiles && firstInPlace && failure && allowedBy && byTask;
+  if (!inPlace && current && library) return uses;
   const take = uses.take;
   return {
     ...uses,
@@ -129,7 +135,8 @@ export function usesForComputer<
       const read = confirmation ? answer : forOlderComputer(answer);
       const shaped = runFiles ? read : withoutRunFiles(read);
       const started = firstInPlace ? shaped : withoutFirstInPlace(shaped);
-      const told = failure ? started : withoutFailure(started);
+      const reasoned = failure ? started : withoutFailure(started);
+      const told = library ? reasoned : withoutLibraryNotLoaded(reasoned);
       if (!allowedBy) return withoutAllowedBy(told);
       return byTask ? told : withoutTaskAllowedBy(told);
     },
@@ -375,6 +382,9 @@ export class CrewToolHooks {
             ...this.sqlHooks(machine),
             ...this.knowledgeHooks(task, machine),
             ...this.panelToolHooks(task, personal),
+            ...(machine === LOCAL_MACHINE_ID && (personal || !record?.repoId)
+              ? this.panelPreviewHook(task)
+              : {}),
           }),
       ...this.forgeToolHooks(task),
       ...(reader ? this.readerIntegrationHooks(task) : this.taskCommandHooks(task, machine)),
@@ -906,12 +916,14 @@ export class CrewToolHooks {
                     input: import("@shared/changePresentation").StagedChangePresentation,
                   ) =>
                     this.core.crewmateCards.afterRedraw(task.id, () =>
-                      prepareChange(task.id, input),
+                      withCopyReadings(() => prepareChange(task.id, input)),
                     ),
                 }
               : {}),
             onOpenChange: (input: import("@shared/changePresentation").OpenChangeInput) =>
-              this.core.crewmateCards.afterRedraw(task.id, () => openChange(task.id, input)),
+              this.core.crewmateCards.afterRedraw(task.id, () =>
+                withCopyReadings(() => openChange(task.id, input)),
+              ),
             ...(prepareChange && mergeCardSteps && canPrepare && canShowMergeCard
               ? {
                   onShowMergeCard: async (
@@ -920,15 +932,21 @@ export class CrewToolHooks {
                     const shown = await this.core.crewmateCards.whileShowing(task.id, () =>
                       // The showing mark is let go at the request's limit,
                       // so a stuck gate never stops the app's redraws.
-                      untilLimit(async () => {
-                        const steps = await mergeCardSteps(task.id, input.story);
-                        // A card written after the home gave up would race the redraw the mark kept apart.
-                        throwIfGivenUp();
-                        return {
-                          branch: steps.branch,
-                          ...(await this.core.crewmateCards.showMergeCard(task, steps, input.card)),
-                        };
-                      }),
+                      untilLimit(() =>
+                        withCopyReadings(async () => {
+                          const steps = await mergeCardSteps(task.id, input.story);
+                          // A card written after the home gave up would race the redraw the mark kept apart.
+                          throwIfGivenUp();
+                          return {
+                            branch: steps.branch,
+                            ...(await this.core.crewmateCards.showMergeCard(
+                              task,
+                              steps,
+                              input.card,
+                            )),
+                          };
+                        }),
+                      ),
                     );
                     const { said, reported } = await reportFromStory(
                       this.core.options.tasks,
@@ -996,6 +1014,13 @@ export class CrewToolHooks {
         personal.capture({ id: input.id, taskId: task.id }, task.turn.stopOf(signal)),
       edits: (path) => personal.wrote(task.id, path),
     };
+  }
+
+  /** `capture_panel`'s made-up side, which a share uses (docs/listing-share.md, "A panel's pictures"). */
+  private panelPreviewHook(task: TaskRuntime): Pick<CrewmateSpec, "onPreviewPanel"> {
+    const draw = this.core.options.share?.previewPanel?.(task.id);
+    if (!draw) return {};
+    return { onPreviewPanel: (input, signal) => draw(input, task.turn.stopOf(signal)) };
   }
 
   /**
@@ -1107,6 +1132,7 @@ export class CrewToolHooks {
         task.lastTurnError = event.error;
         task.lastTurnCutOff = event.cutOff;
         task.lastTurnContextOverflow = event.contextOverflow;
+        task.lastTurnWindowTooSmall = event.windowTooSmall;
         task.lastTurnRefused = event.refused;
         task.lastTurnServerReason = event.serverReason;
         task.lastTurnReplyRefused = event.replyRefused;
@@ -1159,7 +1185,7 @@ export class CrewToolHooks {
    * the same query the Firstmate and supervision read, so a crewmate can
    * search the backlog before filing a follow-up.
    */
-  private queryTasks(input: TaskQueryInput): Promise<{ rows: TaskQueryRow[]; total: number }> {
+  private queryTasks(input: TaskQueryInput): Promise<TaskQueryResult> {
     return queryTasksAsync(
       this.core.options.tasks,
       input,
@@ -1204,6 +1230,7 @@ export class CrewToolHooks {
       select: this.core.options.taskSelection,
       ...(this.core.options.windowUsage ? { windowUsage: this.core.options.windowUsage } : {}),
       matches: this.core.options.taskMatches,
+      ...(this.core.options.readBatches ? { batches: this.core.options.readBatches } : {}),
       timeline: this.core.options.taskTimeline,
       time: this.core.options.taskTime,
       ahead: this.core.options.taskAhead,

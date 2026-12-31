@@ -28,7 +28,7 @@ it("lets every message the page gives the bot pass the check before it is sent",
   const messages = [...words.matchAll(/^\| [^|]+ \| ([^|]+) \|$/gm)]
     .map(([, message]) => message!)
     .slice(2);
-  expect(messages).toHaveLength(12);
+  expect(messages).toHaveLength(14);
   const time = Date.parse("2026-12-20T12:00:00Z");
   const post = said(idAt(time), ANA, time);
   const target = { thread: post.id, message: post.id, matter: 1 };

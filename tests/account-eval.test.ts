@@ -267,6 +267,7 @@ describe("account evaluation approval and isolation", () => {
         goal: "Task popovers render as normal cards.",
         user_words: "make task popovers normal cards",
         basis: host.ids.PLAN,
+        kind: "implement",
         start_policy: "on-request",
       };
       expect(host.effect(tool.name, args, await tool.run(args))).toBe("success");

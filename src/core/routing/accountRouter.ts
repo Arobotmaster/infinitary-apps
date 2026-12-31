@@ -607,11 +607,12 @@ export class AccountSelector {
    * there names the spent allowance and never asks for a sign-in it has.
    */
   heldOnlySpent(accountId: string, taskId?: string): boolean {
-    return (
-      this.options.pool.heldSpent?.(accountId) === true &&
-      this.servingButSpent(accountId) &&
-      this.allows(accountId, this.projectOf(taskId))
-    );
+    return this.spentAlone(accountId) && this.allows(accountId, this.projectOf(taskId));
+  }
+
+  /** The same hold whatever the account's Use on, as `serving` is to `offers`. */
+  spentAlone(accountId: string): boolean {
+    return this.options.pool.heldSpent?.(accountId) === true && this.servingButSpent(accountId);
   }
 
   /**

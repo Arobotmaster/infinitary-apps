@@ -44,18 +44,60 @@ const diskWarning = {
   ],
 };
 
+/** The captain's ask: the crewmates of the tasks holding the most clear their own files before any cleanup card. */
+const largestTasks = {
+  basis: "unshared" as const,
+  unmeasuredTasks: 1,
+  tasks: [
+    {
+      key: "INF-18979",
+      taskId: "54246eef",
+      ownBytes: 31 * 1024 ** 3,
+      folders: [{ root: "working-copy" as const, ownBytes: 31 * 1024 ** 3 }],
+    },
+  ],
+};
+const askTheLargest = (field: string) =>
+  `${field} names the open tasks whose own files hold the most of that disk, largest first, with bytes no file outside the folder shares; under basis allocated a cloned file still counts, under logical it is file length alone, and unmeasuredTasks counts tasks not fully measured in time. Before you offer a disk look, use infinitary-crew-axi steer for each: name the folders and sizes, and ask its crewmate to delete only its own files that it can make again, such as build output, downloads, test leftovers and throwaway copies, to keep its work, what its cards show and anything a running program uses, and to say what it freed. Delete nothing yourself. Offer the look only if the disk still reads low after they answered.`;
+
+const DISK_FILLING_WORDS = [
+  "[fm-op] Disk warning disk-warning:home:1796077244000. Nothing was stopped or deleted. Space returns only when nothing holds the file open. Work starts and places as usual, but while the disk holding a task's work reads under 10 GiB free, that computer's heavy-run line starts one heavy run at a time on that disk, never none; runs already going keep going, and a waiting run starts once the run going there ends or the disk reads more.",
+  "For an open task's writer, use infinitary-crew-axi steer at once. Name the task-relative file or measured folder, size, program and growth where known. Ask the crewmate to verify the writer, stop what writes it, and remove or empty the file unless the task needs it. Folder growth is a lead, not proof of a particular writer. Do not delete or stop anything yourself.",
+  "Show at most one card for this warning ID, and only if the writer belongs to no task, the data is wanted, or no crewmate can act. For an unowned writer or a low disk with no identified writer, offer Computer cleanup's read-only disk look on this computer when the runbook is enabled; start it only on yes.",
+];
+
+const DISK_WAIT_WORDS = [
+  "[fm-op] On Mac mini, a heavy run of task INF-12185 has waited 30 minutes for disk space. Nothing was stopped. Never kill, pause or slow running work in response to this notice.",
+  "disk.freeBytes is the free space on the disk holding that task's work, under the 10 GiB floor below which the line starts one heavy run at a time on that disk; the run starts once the run going there ends or that disk reads more. Say so beside its wait. While Computer cleanup is enabled, this wait alone is reason for one card offering its read-only disk look on this computer, unless an offer or look for disk space there is already open.",
+];
+
 const CASES: WordsCases<FirstmateNoticeWakeKind> = {
   "disk-filling": [
     {
       name: "the approved disk watch routes owned growth to the crew and limits captain cards",
       wake: { facts: diskWarning },
       words: [
-        "[fm-op] Disk warning disk-warning:home:1796077244000. Nothing was stopped or deleted. Space returns only when nothing holds the file open. Work starts and places as usual, but while the disk holding a task's work reads under 10 GiB free, that computer's heavy-run line starts one heavy run at a time on that disk, never none; runs already going keep going, and a waiting run starts once the run going there ends or the disk reads more.",
-        "For an open task's writer, use infinitary-crew-axi steer at once. Name the task-relative file or measured folder, size, program and growth where known. Ask the crewmate to verify the writer, stop what writes it, and remove or empty the file unless the task needs it. Folder growth is a lead, not proof of a particular writer. Do not delete or stop anything yourself.",
-        "Show at most one card for this warning ID, and only if the writer belongs to no task, the data is wanted, or no crewmate can act. For an unowned writer or a low disk with no identified writer, offer Computer cleanup's read-only disk look on this computer when the runbook is enabled; start it only on yes.",
+        ...DISK_FILLING_WORDS,
         readerSavedAnswer(
           diskWarning.warningId,
           '{"kind":"disk-filling","computerId":null,"label":"This computer","warningId":"disk-warning:home:1796077244000","volumes":[{"id":1,"freeBytes":10737418240,"totalBytes":274877906944,"state":"low","location":{"kind":"task-root","taskId":"479823ee","root":"temp"},"growth":[{"kind":"task-file","taskId":"479823ee","root":"temp","program":"ffmpeg","sizeBytes":1073741824,"path":"preview.mp4","growthBytesPerMinute":268435456,"readsItToo":false}]}]}',
+        ),
+      ].join("\n"),
+    },
+    {
+      name: "a warning that names the largest tasks asks their crewmates first",
+      wake: {
+        facts: {
+          ...diskWarning,
+          volumes: diskWarning.volumes.map((volume) => ({ ...volume, largestTasks })),
+        },
+      },
+      words: [
+        ...DISK_FILLING_WORDS,
+        askTheLargest("largestTasks"),
+        readerSavedAnswer(
+          diskWarning.warningId,
+          '{"kind":"disk-filling","computerId":null,"label":"This computer","warningId":"disk-warning:home:1796077244000","volumes":[{"id":1,"freeBytes":10737418240,"totalBytes":274877906944,"state":"low","location":{"kind":"task-root","taskId":"479823ee","root":"temp"},"growth":[{"kind":"task-file","taskId":"479823ee","root":"temp","program":"ffmpeg","sizeBytes":1073741824,"path":"preview.mp4","growthBytesPerMinute":268435456,"readsItToo":false}],"largestTasks":{"basis":"unshared","unmeasuredTasks":1,"tasks":[{"key":"INF-18979","taskId":"54246eef","ownBytes":33285996544,"folders":[{"root":"working-copy","ownBytes":33285996544}]}]}}]}',
         ),
       ].join("\n"),
     },
@@ -310,9 +352,24 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
         },
       },
       words: [
-        "[fm-op] On Mac mini, a heavy run of task INF-12185 has waited 30 minutes for disk space. Nothing was stopped. Never kill, pause or slow running work in response to this notice.",
-        "disk.freeBytes is the free space on the disk holding that task's work, under the 10 GiB floor below which the line starts one heavy run at a time on that disk; the run starts once the run going there ends or that disk reads more. Say so beside its wait. While Computer cleanup is enabled, this wait alone is reason for one card offering its read-only disk look on this computer, unless an offer or look for disk space there is already open.",
+        ...DISK_WAIT_WORDS,
         'Facts: {"kind":"line-wait","computerId":"mac-mini","label":"Mac mini","disk":{"key":"INF-12185","ageMs":1800000,"freeBytes":3650722201}}',
+      ].join("\n"),
+    },
+    {
+      name: "a run waiting for disk space names the largest tasks to ask before the look",
+      wake: {
+        facts: {
+          kind: "line-wait",
+          computerId: "mac-mini",
+          label: "Mac mini",
+          disk: { key: "INF-12185", ageMs: 1_800_000, freeBytes: 3_650_722_201, largestTasks },
+        },
+      },
+      words: [
+        ...DISK_WAIT_WORDS,
+        askTheLargest("disk.largestTasks"),
+        'Facts: {"kind":"line-wait","computerId":"mac-mini","label":"Mac mini","disk":{"key":"INF-12185","ageMs":1800000,"freeBytes":3650722201,"largestTasks":{"basis":"unshared","unmeasuredTasks":1,"tasks":[{"key":"INF-18979","taskId":"54246eef","ownBytes":33285996544,"folders":[{"root":"working-copy","ownBytes":33285996544}]}]}}}',
       ].join("\n"),
     },
     {
@@ -1194,6 +1251,81 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
       },
       words:
         "[fm-op] These standing directions were saved before Infinitary recorded where it heard the captain's own words for each: d:release-review, d:quiet-hours. Until the captain is heard, each stays an instruction, and no check approval or visible validation effect rests on it. Raise one card now listing each with its exact wording and project as a checkbox whose value is its d: id, none ticked, asking which are the captain's own. When they answer, revise each ticked direction with its exact current text and expectedRevision, citing from that card's id; leave the rest as they are. This is asked once: if they decline or put the card away, do not ask again.",
+    },
+  ],
+  "closed-copy-stays": [
+    {
+      name: "a copy at the home whose work could not be saved (a close answers before its copy goes)",
+      wake: {
+        facts: {
+          kind: "closed-copy-stays",
+          task: { ...TASK, key: "INF-2625" },
+          why: "unsaved",
+          reason: "fatal: unable to write new index file",
+          folder: "/data/worktrees/479823ee",
+        },
+      },
+      words:
+        '[fm-op] INF-2625 "Restructure the wakes file" is closed, and its working copy stays, at /data/worktrees/479823ee: its work could not be saved first, so nothing was deleted, and the app tries again at its next start. infinitary-task-axi settle discard on INF-2625 removes the copy with that work in it, so ask the captain on one card before you do that. The reason given: fatal: unable to write new index file',
+    },
+    {
+      name: "a copy on another computer whose work could not be saved",
+      wake: {
+        facts: {
+          kind: "closed-copy-stays",
+          task: { ...TASK, key: "INF-2625" },
+          why: "unsaved",
+          reason: "fatal: unable to write new index file",
+          computer: "Mac mini",
+        },
+      },
+      words:
+        '[fm-op] INF-2625 "Restructure the wakes file" is closed, and its working copy stays on Mac mini: its work could not be saved first, so nothing was deleted, and the app tries again the next time Mac mini is back. infinitary-task-axi settle discard on INF-2625 removes the copy with that work in it, so ask the captain on one card before you do that. The reason given: fatal: unable to write new index file',
+    },
+    {
+      name: "a copy whose work is safe and whose removal failed",
+      wake: {
+        facts: {
+          kind: "closed-copy-stays",
+          task: { ...TASK, key: "INF-2625" },
+          why: "not-removed",
+          reason: "EBUSY: resource busy or locked",
+          folder: "/data/worktrees/479823ee",
+        },
+      },
+      words:
+        '[fm-op] INF-2625 "Restructure the wakes file" is closed, and its working copy stays, at /data/worktrees/479823ee: nothing it held is lost, but the copy itself could not be removed. The app tries again at its next start; infinitary-task-axi settle discard on INF-2625 tries sooner. The reason given: EBUSY: resource busy or locked',
+    },
+    {
+      name: "a copy a disk is mounted in (a delete would empty the disk)",
+      wake: {
+        facts: {
+          kind: "closed-copy-stays",
+          task: { ...TASK, key: "INF-2625" },
+          why: "mounts",
+          mounts: "mounted",
+          reason:
+            "/data/worktrees/479823ee stays where it is, because a disk or folder may still be mounted in it.",
+          folder: "/data/worktrees/479823ee",
+        },
+      },
+      words:
+        '[fm-op] INF-2625 "Restructure the wakes file" is closed, and its working copy stays, at /data/worktrees/479823ee: a disk or another folder is mounted in it, and deleting the copy could delete the files there. Nothing in the copy was deleted, and infinitary-task-axi settle discard on INF-2625 is refused for the same reason. The app never unmounts anything; it tries again at its next start, and the copy goes once nothing is mounted in it.',
+    },
+    {
+      name: "a copy on another computer whose mounts could not be read",
+      wake: {
+        facts: {
+          kind: "closed-copy-stays",
+          task: { ...TASK, key: "INF-2625" },
+          why: "mounts",
+          mounts: "unknown",
+          reason: "the app could not tell whether a disk or folder is mounted there",
+          computer: "Mac mini",
+        },
+      },
+      words:
+        '[fm-op] INF-2625 "Restructure the wakes file" is closed, and its working copy stays on Mac mini: the app could not read what is mounted there, so a disk or another folder may be mounted in it, and deleting the copy could delete the files there. Nothing in the copy was deleted, and infinitary-task-axi settle discard on INF-2625 is refused for the same reason. The app never unmounts anything; it tries again the next time Mac mini is back, and the copy goes once nothing is mounted in it.',
     },
   ],
   "direction-until-unmet": [

@@ -1,15 +1,10 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AppFollowResult } from "@shared/appFollow";
+import type { AppFollowResult, FollowedInstallResult } from "@shared/appFollow";
 import * as m from "@shared/i18n/messages.generated";
 import { PolicyLocked } from "@shared/managedPolicy";
 import { isAlphaVersion, isNewerVersion, isStableVersion } from "@shared/semver";
-import {
-  nothingNewerNotice,
-  type UpdateChannel,
-  type UpdateInstallResult,
-  type UpdateStatus,
-} from "@shared/update";
+import { nothingNewerNotice, type UpdateChannel, type UpdateStatus } from "@shared/update";
 import { UPDATE_LATER, UPDATE_PROBLEMS } from "@shared/updateWords";
 import { appPathsFor } from "../paths";
 import type { ActiveMark, ActiveMarks } from "./activeMark";
@@ -17,6 +12,7 @@ import { type ChannelPolicy, lockedChannel } from "./channelLock";
 import type { MacInstallation } from "./macInstallation";
 import {
   cleanUpdateError,
+  MacUpdateNoAnswer,
   macUpdateFailure,
   macUpdateFailureWords,
   type UpdateFailureLine,
@@ -61,14 +57,17 @@ export type MacUpdateDriver = {
    * After consent, download and the crew's saved work; owns native
    * signature verification and graceful shutdown, and throws
    * `MacUpdateNotStaged` when the native updater could not stage the
-   * archive. It installs `version` alone: the one staged already, or the
-   * one whose archive it downloaded last, and refuses any other. `stillWanted` is asked
-   * before native staging starts and again once staged, before shutdown;
-   * false keeps the copy running and nothing quits. The install answers
+   * archive and `MacUpdateNoAnswer` when it never answered. It installs
+   * `version` alone: the one staged already, or the one whose archive it
+   * downloaded last, and refuses any other. `stillWanted` is asked before
+   * native staging starts and again once staged, before shutdown; false
+   * keeps the copy running and nothing quits. The install answers
    * `unstaged` when it was asked before staging, and `staged` once staged:
    * Squirrel applies a staged update at the next start, a later install of
    * that version quits with no staging, and one of another version stages
-   * it in its place. A release that quits never answers.
+   * it in its place. After a staging that got no answer, another version is
+   * refused with `MacUpdateNoAnswer` until a try of that same version is
+   * answered or the app opens again. A release that quits never answers.
    */
   install: (version: string, stillWanted?: () => boolean) => Promise<void | MacInstallKept>;
 };
@@ -331,9 +330,9 @@ export function createMacUpdateChecker(options: {
   }
 
   /** The install under way, which Update later waits on to answer where it rests. */
-  let inFlight: Promise<UpdateInstallResult> | undefined;
+  let inFlight: Promise<FollowedInstallResult> | undefined;
 
-  function install(stillWanted?: () => boolean): Promise<UpdateInstallResult> {
+  function install(stillWanted?: () => boolean): Promise<FollowedInstallResult> {
     if (inFlight) return installOnce(stillWanted);
     const run = installOnce(stillWanted);
     inFlight = run;
@@ -343,7 +342,7 @@ export function createMacUpdateChecker(options: {
     return run;
   }
 
-  async function installOnce(stillWanted?: () => boolean): Promise<UpdateInstallResult> {
+  async function installOnce(stillWanted?: () => boolean): Promise<FollowedInstallResult> {
     if (blocked) return { ok: false, problem: blocked };
     if (isInstalling()) return { ok: false, problem: m.updateAlreadyInstalling() };
     const consent = generation;
@@ -376,32 +375,37 @@ export function createMacUpdateChecker(options: {
       if (consent !== generation || controller.signal.aborted)
         return { ok: false, problem: m.updateChannelLetGo() };
       phase = "installing";
-      // The crew's work stops where nothing is lost before the copy is
-      // replaced; Update later lets the update go first.
-      if (!(await saving.save())) {
-        if (consent === generation) phase = alreadyStaged ? "ready" : "idle";
+      let staged = alreadyStaged;
+      const keptRunning = (): FollowedInstallResult => {
+        if (consent === generation) phase = staged ? "ready" : "idle";
         return { ok: false, later: true, problem: UPDATE_LATER };
-      }
-      // Someone started using the app while the work was saved: it stays as it was.
-      if (stillWanted && !stillWanted()) {
+      };
+      const followed = stillWanted !== undefined;
+      const wantedNow = stillWanted ?? (() => !saving.wordsLeft());
+      for (;;) {
+        // The crew's work stops where nothing is lost before the copy is
+        // replaced; Update later lets the update go first.
+        if (!(await saving.save({ followed }))) return keptRunning();
+        // Someone started using the app while the work was saved: it stays as it was.
+        if (followed && !wantedNow()) {
+          saving.release();
+          return keptRunning();
+        }
+        let kept: void | MacInstallKept;
+        step = "install";
+        try {
+          kept = await options.driver.install(wanted.version, wantedNow);
+        } catch (error) {
+          // Nothing replaced this copy: the work it stopped carries on.
+          saving.release();
+          throw error;
+        }
+        if (!kept) break;
+        // Someone started using the app before it quit: it keeps running, staged or as it was.
         saving.release();
-        if (consent === generation) phase = alreadyStaged ? "ready" : "idle";
-        return { ok: false, later: true, problem: UPDATE_LATER };
-      }
-      let kept: void | MacInstallKept;
-      step = "install";
-      try {
-        kept = await options.driver.install(wanted.version, stillWanted);
-      } catch (error) {
-        // Nothing replaced this copy: the work it stopped carries on.
-        saving.release();
-        throw error;
-      }
-      // Someone started using the app before it quit: it keeps running, staged or as it was.
-      if (kept) {
-        saving.release();
-        if (consent === generation) phase = alreadyStaged || kept === "staged" ? "ready" : "idle";
-        return { ok: false, later: true, problem: UPDATE_LATER };
+        staged ||= kept === "staged";
+        if (followed) return keptRunning();
+        // The person asked for this update, so it goes on once the words begun meanwhile are sent.
       }
       return { ok: true };
     } catch (error) {
@@ -419,6 +423,7 @@ export function createMacUpdateChecker(options: {
       }
       if (error instanceof MacUpdateProblem && !(error instanceof MacUpdateReadyProblem))
         blocked = message;
+      if (error instanceof MacUpdateNoAnswer) return { ok: false, problem: message, reopen: true };
       return { ok: false, problem: message };
     } finally {
       if (download === controller) download = undefined;
@@ -513,7 +518,7 @@ export function createMacUpdateChecker(options: {
   function installFollowed(
     version: string,
     stillWanted: () => boolean,
-  ): Promise<UpdateInstallResult> {
+  ): Promise<FollowedInstallResult> {
     if (following !== version || offer?.version !== version)
       return Promise.resolve({ ok: false, problem: m.updateMacNotInstalled() });
     return install(stillWanted);

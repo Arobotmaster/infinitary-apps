@@ -98,6 +98,31 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
       words:
         '[fm-op] a batch of the captain\'s approved changes is held in project "meter" (repo_id p-7a21): #34 (https://github.com/acme/meter/pull/34) at 3b8f6d2c05f0c2a9e41b7d3c8a6e2f9b0d4c1a7e failed unit-tests. It carries, in order: MTR-12 "fix(meter): read the reset date", MTR-14 "feat(meter): show the weekly window". Changes approved meanwhile wait in line behind it. MTR-19 is recorded as this batch\'s repair and is still open: steer it with this pull request and version, and start no other task. Put up no card about the hold: the Batches panel and Settings show who is repairing it, and Settings keeps Try again and Send back with a reason.',
     },
+    {
+      // INF-23273: the first batch under a project's new batch branch name holds when a workflow
+      // of the last one never starts or a check of it is skipped, and whoever repairs it hears the
+      // likely cause.
+      name: "the first batch under another branch name, one workflow not started and one check skipped",
+      wake: {
+        facts: {
+          kind: "batch-held",
+          project: { id: "p-7a21", name: "meter" },
+          change: "#35",
+          url: "https://github.com/acme/meter/pull/35",
+          head: "c2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e9a1e4c7",
+          checks: ["Batch checks (not started)", "Tests (skipped)"],
+          notStarted: {
+            checks: ["Batch checks", "Tests"],
+            branch: "acme/batch-3f9c21d7",
+            before: "infinitary-batch/",
+          },
+          members: [{ task: "MTR-12", title: "fix(meter): read the reset date" }],
+          repair: "MTR-19",
+        },
+      },
+      words:
+        "[fm-op] a batch of the captain's approved changes is held in project \"meter\" (repo_id p-7a21): #35 (https://github.com/acme/meter/pull/35) at c2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e9a1e4c7 failed Batch checks (not started), Tests (skipped). Batch checks, Tests did not run on acme/batch-3f9c21d7: the last batch's branch started with infinitary-batch/, so a rule on that name, in the project's files or in its host's or check service's settings, is the likely cause. The repair adds the new name to the rule, or declares this version passed where its changes rightly leave one out. It carries, in order: MTR-12 \"fix(meter): read the reset date\". Changes approved meanwhile wait in line behind it. MTR-19 is recorded as this batch's repair and is still open: steer it with this pull request and version, and start no other task. Put up no card about the hold: the Batches panel and Settings show who is repairing it, and Settings keeps Try again and Send back with a reason.",
+    },
   ],
   "batch-stalled": [
     {

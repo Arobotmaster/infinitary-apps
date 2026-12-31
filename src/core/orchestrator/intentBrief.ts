@@ -309,6 +309,11 @@ export type EscalationBriefFacts = {
   previousPullRequest?: { number: number; branch: string; url?: string };
 };
 
+/** The line of a retry's brief naming where the earlier attempt's work is saved. */
+export function previousWorkLine(ref: string): string {
+  return `Its branch is gone, but its work is saved in the repository at ${ref} (\`git log ${ref}\`); read or start from it only if it helps, and do not assume it is right.`;
+}
+
 /**
  * The escalation brief: the ordinary intent template plus one section
  * saying what already failed. The captain's words on that result are the
@@ -335,11 +340,7 @@ export function renderEscalationBrief(
       ? `The previous attempt (${previous}) reported:\n${escalation.previousOutcome}`
       : `The previous attempt (${previous}) finished without a report.`,
   ];
-  if (escalation.previousWork) {
-    lines.push(
-      `Its branch is gone, but its work is saved in the repository at ${escalation.previousWork} (\`git log ${escalation.previousWork}\`); read or start from it only if it helps, and do not assume it is right.`,
-    );
-  }
+  if (escalation.previousWork) lines.push(previousWorkLine(escalation.previousWork));
   const pull = escalation.previousPullRequest;
   if (pull) {
     lines.push(
@@ -516,29 +517,53 @@ export function deliverableFor(
     : "change";
 }
 
+/** What a filing says of its work beyond the intent's own constraints. */
+export type FiledShape = {
+  kind?: WorkKind;
+  in_folder?: boolean;
+  side_effect?: boolean;
+  doer?: string;
+  review_of?: string;
+};
+
 /**
- * Why the first mate's declared kind contradicts what the task delivers, or
- * undefined: an answer kind with neither the read-only nor the operation
- * constraint, nor work in the project's folder (`folder`, an operation as
- * `assertDeliverableConstraints` reads it), would start as a change, told to deliver what its kind says it
- * never ships (#401, INF-10746). Only create_task and spawn_crewmate ask it,
- * at the tool boundary: `deliverableFor` reads saved rows again at start,
- * and a row saved with an answer kind and no constraint keeps starting as
- * it did.
+ * Why a filing by the first mate does not say what it delivers, or
+ * undefined. Two cases would start as a change whose crewmate writes to its
+ * own project with no click:
+ *
+ * - an answer kind with neither the read-only nor the operation constraint,
+ *   nor work in the project's folder, an operation as
+ *   `assertDeliverableConstraints` reads it (#401, INF-10746);
+ * - no kind and no such mark, `unclear` being the reader's abstention rather
+ *   than a kind, where the goal's words may say to post nothing and nothing
+ *   typed does (#3364).
+ *
+ * A filing another typed fact settles needs no kind: a review, whose kind is
+ * the host's; an outside action, whose writes ask already; the first mate's
+ * own work, which no crewmate starts; and the captain's own panels, built in
+ * the personal workspace.
+ *
+ * Only create_task and spawn_crewmate ask it, at the tool boundary:
+ * `deliverableFor` reads saved rows again at start, and a row saved without
+ * a declaration keeps starting as it did.
  */
-export function answerKindRefusal(
-  intent: SpawnIntent,
-  kind: WorkKind | undefined,
-  folder = false,
-): string | undefined {
-  if (!isAnswerKind(kind) || folder) return undefined;
-  const declared = (intent.constraints ?? []).some(
+export function undeclaredWorkRefusal(intent: SpawnIntent, shape: FiledShape): string | undefined {
+  const marked = (intent.constraints ?? []).some(
     (constraint) => constraint.kind === "read-only" || constraint.kind === "operation",
   );
-  return declared
-    ? undefined
-    : // i18n-exempt: served only to the first mate's model at create_task and spawn_crewmate
-      `kind ${kind} is an answer, but no read-only constraint says so, so the task would start as a change that opens a pull request. Add the read-only constraint for work that finds something out and ships nothing, or give a change kind (implement, fix or chore) for work that ships a change.`;
+  if (marked || shape.in_folder) return undefined;
+  const { kind } = shape;
+  if (isAnswerKind(kind))
+    // i18n-exempt: served only to the first mate's model at create_task and spawn_crewmate
+    return `kind ${kind} is an answer, but no read-only constraint says so, so the task would start as a change that opens a pull request. Add the read-only constraint for work that finds something out and ships nothing, or give a change kind (implement, fix or chore) for work that ships a change.`;
+  const settled =
+    shape.review_of?.trim() ||
+    shape.side_effect ||
+    shape.doer === "firstmate" ||
+    intent.kind === "personal-ui";
+  if (settled || (kind && kind !== "unclear")) return undefined;
+  // i18n-exempt: served only to the first mate's model at create_task and spawn_crewmate
+  return "It names neither a kind nor the read-only or operation constraint, so it would start as a change that writes to its project without asking. Add the read-only constraint for work told to post or change nothing, the operation constraint for a named effect, or a change kind (implement, fix or chore) for work that ships a change, a parent of such work included.";
 }
 
 /** Contradictory typed declarations are refused before any task starts (INF-1430). */
@@ -648,10 +673,11 @@ export function renderPicturesSection(pictures: BriefPictures): string {
 /**
  * Which of an answer task's cards closes it (INF-1226): INF-1220's consent
  * card closed its task answered before it signed anything. The crewmate
- * declares the card it goes on from; the host reads only that declaration.
+ * declares the card it goes on from, and the host reads that declaration and
+ * the permission a card's typed fields ask (`asksPermission`), never its words.
  */
 const ANSWER_CONTINUES_CARD =
-  "A card whose choice you go on from rather than your answer, such as a consent before you use something sensitive, declares continues on each revision: that choice comes back to you, and the captain's choice on any other card of yours closes this task as answered, once no other card on it still asks them.";
+  "A card whose choice you go on from rather than your answer, such as a consent before you use something sensitive, declares continues on each revision: that choice comes back to you, as does any choice on a card with allows or validation_request unless you mark that card answering or it offers a plan's parts. The captain's choice on any other card of yours closes this task as answered, once no other card on it still asks them.";
 
 /**
  * A captain-asked answer marks its note for explicit Done; the corner
@@ -670,9 +696,10 @@ export const ANSWER_MARK_WORDS = `Mark the card that is your answer answering on
  * task ships nothing, and the worktree is scratch. A plan is its own step
  * since contract 4.6 (docs/sequences.md): an answer task like any other.
  * Both shapes say which of its cards closes it (INF-1226): the captain's
- * choice on a card its crewmate declared `continues` comes back to the
- * crewmate, and a choice on any other closes the task answered once no
- * other card on it still asks (`DeclaredCloses.closeAnsweredTask`).
+ * choice on a card its crewmate declared `continues`, or one that asks a
+ * permission (#3264), comes back to the crewmate, and a choice on any other
+ * closes the task answered once nothing on it still asks
+ * (`DeclaredCloses.closeAnsweredTask`).
  */
 export function renderAnswerShapeSection(internalStep = false, kind?: WorkKind): string {
   const shape = answerShape(internalStep);
@@ -895,6 +922,23 @@ export function renderLeftQuestions(
  */
 export function renderBranchFromLine(source: { key: string; title: string; ref: string }): string {
   return `Your working copy starts at ${source.key} "${source.title}"'s last commit (${source.ref}), not at the default branch: its commits are already on your branch, so continue from them.`;
+}
+
+/**
+ * The same, for a task whose copy lacks its source's last commit, as when the
+ * source closed after the copy was made and its uncommitted edits were saved:
+ * the copy is at `startedAt`, and `ref` names the later work. The crewmate
+ * brings it in, as it does work carried from another computer. A brief read
+ * again merges nothing twice.
+ */
+export function renderBranchFromEarlierLine(source: {
+  key: string;
+  title: string;
+  ref: string;
+  startedAt: string;
+}): string {
+  // i18n-exempt: served to the task's crewmate in its brief, stays English
+  return `Your working copy starts at commit ${source.startedAt}, which does not hold all of ${source.key} "${source.title}"'s work: its last commit is at ${source.ref}, and your branch lacks it. Your first step, before you read or change anything else: run git merge ${source.ref}, then continue from there. If the merge clashes, keep what ${source.key}'s last commit says.`;
 }
 
 /**

@@ -138,7 +138,7 @@ test("Community's tabs: find, what was added, what the person made, and the proj
     ),
   );
   let mine: MineItem[] = [];
-  bridge.answer("inf:settings:listings:mine", () => mine);
+  bridge.answer("inf:settings:listings:copies", () => ({ items: mine, unmatched: [] }));
   let panels: AddedPanelView[] = [];
   bridge.answer("inf:settings:added-panels:get", () => panels);
   await openSize();
@@ -272,7 +272,7 @@ test("Community's tabs: find, what was added, what the person made, and the proj
   const added = (id: string) => shown(`[data-setting="community-added-${id}"]`);
   const older = await added("older-clock");
   expect(older.querySelector("[data-added-from]")?.textContent).toBe(
-    "By ana-r · github.com/ana-r/desk/older-clock · version 1.0.0",
+    "By ana-r\u2003github.com/ana-r/desk/older-clock\u2003version 1.0.0",
   );
   const link = button(older, "github.com/ana-r/desk/older-clock");
   expect(getComputedStyle(link).textDecorationLine).toBe("underline");
@@ -338,7 +338,7 @@ test("Community's tabs: find, what was added, what the person made, and the proj
   expect(bridge.requests("inf:settings:added:update")).toEqual([["older-clock"]]);
 
   // A first mate's computer that has the lists but not these tabs keeps Find, and is never asked for the rest.
-  const askedMine = bridge.requests("inf:settings:listings:mine").length;
+  const askedMine = bridge.requests("inf:settings:listings:copies").length;
   const view: ThisMac = {
     role: "view",
     deviceId: "air",
@@ -360,5 +360,5 @@ test("Community's tabs: find, what was added, what the person made, and the proj
   await shown('[data-community-older="mine"]');
   await userEvent.click(tab("Find"));
   await found("free-clock");
-  expect(bridge.requests("inf:settings:listings:mine")).toHaveLength(askedMine);
+  expect(bridge.requests("inf:settings:listings:copies")).toHaveLength(askedMine);
 });

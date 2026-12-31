@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import { basename, isAbsolute, join, resolve } from "node:path";
-import { type DraftListing, parseListing, type ShareAskFacts } from "@shared/listingShare";
+import {
+  type DraftListing,
+  parseListing,
+  type ShareAskFacts,
+  type ShareItem,
+} from "@shared/listingShare";
 import { type Listing, listingSchema } from "@shared/listings";
 import { personalManifestSchema } from "@shared/personal/manifest";
 import { runbookManifestSchema } from "@shared/runbooks";
@@ -39,6 +44,10 @@ export type DraftInput = {
   /** The repository's name; absent, the listing's own repository, else the item's id. */
   repository?: string;
   meantPublic: readonly string[];
+  /** The captain's own item it is a copy of, where neither its id nor the task says. */
+  item?: string;
+  /** The changes kept to themself that the captain said may go out, each by its `keptId`. */
+  sharesKept?: string[];
 };
 
 export type DraftHost = {
@@ -97,7 +106,7 @@ export async function draftShare(
 }
 
 /** The id the files add as: a runbook's own, or a panel's folder. */
-async function itemIn(folder: string): Promise<{ kind: "panel" | "runbook"; id: string }> {
+export async function itemIn(folder: string): Promise<ShareItem> {
   const manifest = await readFile(join(folder, "runbook.json"), "utf8").catch(() => undefined);
   if (manifest === undefined) return { kind: "panel", id: basename(folder).toLowerCase() };
   try {

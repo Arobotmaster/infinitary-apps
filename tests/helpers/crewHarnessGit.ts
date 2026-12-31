@@ -61,11 +61,10 @@ export function gitRepo(name = "meterlab") {
 }
 
 /**
- * Waits for every closed task's working copy to be parked in the warm pool. The record reads
- * closed before the close retires the copy, and the park creates the pool's folder under the
- * harness's app folder. A case that ends sooner leaves the park running past its file's end,
- * where it can create that folder again after the file's scratch folders are removed, and the
- * run's temp check fails on it.
+ * Waits, inside a case, for every closed task's working copy to be parked in the warm pool, and
+ * fails on a copy that stays: the record reads closed before the close retires the copy. The
+ * harness holds the end of every case for the park itself (`setup`), so only a case that reads
+ * what a close left needs this.
  */
 export async function closedCopiesParked({
   tasks,

@@ -71,6 +71,8 @@ export type ShellOptions = {
     packaged: boolean;
     voice: NonNullable<HostCapabilities["voice"]>;
   };
+  /** The words this app's windows hold, which its updates wait for; one of its own when absent. */
+  unsentWords?: import("@core/update/unsentWords").UnsentWords;
   /** This computer's key reminder, once the window's profile has one (`./keyReminders.ts`). */
   keyReminders?: () => WindowKeyReminders | null;
   /**

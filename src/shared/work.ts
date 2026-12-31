@@ -12,6 +12,7 @@ import {
 import { crewSpeedSchema, speedSelectionSchema } from "./crewSpeed";
 import { cutOffSchema, fmEventSchema, turnFailedSchema, usageSchema } from "./events";
 import { filesAnswerSchema, filesReadInputSchema } from "./files";
+import { unremovedMountsSchema } from "./folderMounts";
 import { HOOKS_MAX, hookRunSchema } from "./hooks";
 import { imageGenerationChoiceSchema } from "./imageGeneration";
 import { keptFilesKeepSchema } from "./keptFiles";
@@ -39,6 +40,7 @@ import {
   taskBrowserHandleSchema,
 } from "./taskBrowser";
 import { toolObservationSchema } from "./toolCompletion";
+import { runbookSkillsUnstagedSchema } from "./unstagedRunbookSkills";
 import {
   searchServiceSchema,
   serviceSearchOutcomeSchema,
@@ -237,6 +239,8 @@ export const placedStateSchema = z.object({
   personal: personalVersionSchema.optional(),
   /** What the conversation opened without of the working copy's own files (`project-files-skipped.md`). */
   skippedProjectFiles: z.array(skippedProjectFileSchema).optional(),
+  /** Why it opened without its runbook skills (`runbook-skills-unstaged.md`). */
+  runbookSkillsUnstaged: runbookSkillsUnstagedSchema.optional(),
 });
 export type PlacedState = z.infer<typeof placedStateSchema>;
 
@@ -1295,6 +1299,8 @@ export const workOrders = {
    * Removes leftovers only, after the home checks age and live dependencies.
    * With `keep` (`kept-files-there.md`) it moves them into that computer's
    * kept-files folder instead, and `keptFiles` and `keptBytes` say what moved.
+   * `mounts` (`mounted-folders-stay.md`) says why some of them stay: that
+   * answer is not final, so the home asks again.
    */
   "inf:session:clean-files": {
     effect: "change",
@@ -1304,6 +1310,7 @@ export const workOrders = {
       bytes: z.number().nonnegative(),
       keptFiles: z.array(z.string()).optional(),
       keptBytes: z.number().nonnegative().optional(),
+      mounts: unremovedMountsSchema.optional(),
     }),
   },
   /**

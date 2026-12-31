@@ -1,7 +1,7 @@
 import type { GitHubReader } from "./github.mjs";
 import type { OwedItems, Saved, SavedItem } from "../owed-items.mjs";
 export const BATCHES_PER_RUN: number;
-export const FULL_BATCH: number;
+export { FULL_BATCH } from "./day.mjs";
 export const BATCHES_PER_DAY: number;
 export const START_ITEMS: number;
 export function batchShare(items: number): number;
@@ -14,7 +14,7 @@ export function capBatches(
 ): { start: number[][]; waiting: number; usedToday: number; ledger: Ledger };
 export function rerunBatches(
   gh: Pick<GitHubReader, "readAll">,
-  options: { now: number; run: number; attempt: number },
+  options: { now: number; run: number; attempt: number; workflow?: string; list?: string; unit?: RegExp },
 ): Promise<Record<string, number>>;
 export function recount(
   ledger: Ledger | null,

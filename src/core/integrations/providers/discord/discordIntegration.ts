@@ -22,6 +22,7 @@ import {
   DISCORD_ABOUT,
   DISCORD_ACTIONS,
   type DiscordActionContext,
+  keptScopeWords,
   sendScopeWords,
 } from "./discordActions";
 import { DISCORD_EVENTS, discordEventLooks } from "./discordEvents";
@@ -570,9 +571,13 @@ export function discordIntegration(options: DiscordIntegrationOptions): DiscordB
       return spec.run(context(bot), input as never);
     },
     scopeWords: async (id, action, input) => {
-      if (action !== "send_message") return undefined;
+      if (action !== "send_message" && action !== "start_thread") return undefined;
       await loaded;
       return sendScopeWords(context(byId(id)), input);
+    },
+    keptScopeWords: async (id, kept) => {
+      await loaded;
+      return keptScopeWords(context(byId(id)), kept);
     },
     look: async (id, event, cursor, filter) => {
       await loaded;

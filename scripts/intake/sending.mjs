@@ -36,6 +36,21 @@ export const GITHUB_STARTS = true;
 /** GITHUB_STARTS in another version of this file, given as text and read as `readSetting` reads the others. */
 export const readStarts = (text) => /^export const GITHUB_STARTS = true;$/m.test(text);
 
+/** Off, GitHub asks no author for a missing basic (basics-post.mjs), and the crew's review asks again. */
+export const GITHUB_ASKS_BASICS = true;
+
+/** GITHUB_ASKS_BASICS in another version of this file, given as text and read as `readSetting` reads the others. */
+export const readAsksBasics = (text) => /^export const GITHUB_ASKS_BASICS = true;$/m.test(text);
+
+/**
+ * Off, GitHub's reviews of outside pull requests (docs/outside-intake.md, "Reviewed on GitHub") keep
+ * what they would say as run artifacts and write nothing, and every review is the crew's.
+ */
+export const GITHUB_REVIEWS = false;
+
+/** GITHUB_REVIEWS in another version of this file, given as text and read as `readSetting` reads the others. */
+export const readReviewsSetting = (text) => /^export const GITHUB_REVIEWS = true;$/m.test(text);
+
 /** How long GitHub alone has an issue that carries no hand-off label. */
 export const LOCAL_AFTER = 6 * 60 * MINUTE;
 
@@ -76,3 +91,13 @@ export const GITHUB_THANKS = true;
 
 /** `GITHUB_THANKS` in another version of this file, read as `readSetting` reads the others. */
 export const readThanksSetting = (text) => /^export const GITHUB_THANKS = true;$/m.test(text);
+
+/**
+ * Off, GitHub stores which issues a release already fixed or an older open one covers and closes none
+ * (docs/outside-intake.md, "Closed on GitHub"). It stands apart from the settings above: those are
+ * about issues that wait for an answer.
+ */
+export const GITHUB_CLOSES = false;
+
+/** `GITHUB_CLOSES` in another version of this file, read as `readSetting` reads the others. */
+export const readClosesSetting = (text) => /^export const GITHUB_CLOSES = true;$/m.test(text);

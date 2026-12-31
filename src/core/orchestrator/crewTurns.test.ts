@@ -28,6 +28,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { OrderTooLongError } from "../connection/orderFrame";
 import { renderDirections } from "../knowledge/directions";
 import { KnowledgeService } from "../knowledge/knowledgeService";
 import { crewmateHandoverDir } from "../paths";
@@ -273,6 +274,28 @@ describe("a crewmate's standing directions, as its turns carry them", () => {
     // A renewal can mint a new conversation, which holds nothing yet.
     Object.assign(crewmate, { sessionId: "s2" });
     expect(await steer("Report when the meter passes.")).toContain(current());
+  });
+
+  // INF-21446: a prompt its link refuses never leaves this computer, and its conversation's client
+  // can go on by itself over there, whose requests once read as reads of the refused prompt.
+  it("serves a change again after a prompt too long for its computer's link, though the client then ran a turn by itself", async () => {
+    const { crewmate, knowledge, read, steer } = await directedTask();
+    await read();
+    const changed = "Re-review a task whenever main moved.";
+    knowledge.directions.change({
+      op: "revise",
+      id: "review-once",
+      text: changed,
+      reason: "captain changed it",
+    });
+    expect(await steer("Count the long presses too.")).toContain(changed);
+    crewmate.failPrompt(new OrderTooLongError(70_000_000));
+    await tick();
+    crewmate.emit({ type: "continuation_started" });
+    crewmate.emit({ type: "request_started" });
+    crewmate.emit({ type: "continuation_ended" });
+    await tick();
+    expect(await steer("Carry on with the meter.")).toContain(changed);
   });
 });
 

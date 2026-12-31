@@ -7,6 +7,7 @@ import type { RequiredAction } from "@shared/requiredActions";
 import { roundLinesWords } from "@shared/vocabulary";
 import type { SinceRead } from "@shared/work";
 import { appTool } from "../axi/appToolWords";
+import { OLDER_SEEDED_REF, SEEDED_REF } from "../workspace/workspaceRefs";
 import { constraintText, deliveryText, USER_WORDS_PRECEDENCE } from "./briefLines";
 import type { SpawnIntent } from "./intentBrief";
 import { grownFrom, type ReviewHistoryEntry, renderReviewHistory } from "./reviewHistory";
@@ -488,9 +489,10 @@ export function reviewBriefParts(
     : [`${NO_RECORDED_WORDS_LEAD}${JSON.stringify(standIn)}`];
   // The branch the change is read against, by its ref where it is not origin's default branch.
   const from = facts.base ?? "<default>";
+  const sent = facts.base === SEEDED_REF || facts.base === OLDER_SEEDED_REF;
   // i18n-exempt: served to the reviewer crewmate in its brief, stays English
   const against = facts.base
-    ? `${facts.base}, the branch work goes into where the project lives now`
+    ? `${facts.base}, ${sent ? "the default branch as last sent to this computer" : "the branch work goes into where the project lives now"}`
     : "the default branch";
   const assigned = facts.builtOn
     ? `Review branch ${facts.branch} at head ${facts.headSha} - this repository's worktrees share refs, so read the diff of the assigned commit yourself. It started on ${facts.builtOn.head}, the version of ${facts.builtOn.task} whose merge the captain approved on its own, so the change under review is only its difference against that version (git diff ${facts.builtOn.head}...${facts.headSha}); a path only ${facts.builtOn.task} changed is out of scope`

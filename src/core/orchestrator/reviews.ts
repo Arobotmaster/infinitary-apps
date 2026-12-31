@@ -75,10 +75,21 @@ import {
 } from "./mergeAuthorization";
 import type { QuietLookWait } from "./quietLook";
 import { fixFindings, fixOnce } from "./repeatedFixes";
-import type { ReportFacts, ReviewReturn, ReviewVerdictFacts, WakeFiled } from "./reportWakes";
+import type {
+  ReportFacts,
+  ReviewReturn,
+  ReviewVerdictFacts,
+  WakeFiled,
+  WakeReviewed,
+} from "./reportWakes";
 import { reviewAvoids } from "./reviewAvoids";
 import { countBasesOf, readingBasesOf, reviewCoversHead, sameFilesOf } from "./reviewCarry";
-import { earlierHistory, isCaptainAnswer, reviewHistory } from "./reviewHistory";
+import {
+  besidesPermissions,
+  earlierHistory,
+  isCaptainAnswer,
+  reviewHistory,
+} from "./reviewHistory";
 import { type ReviewPick, reviewPick, reviewPickSaid } from "./reviewPick";
 import type { SettleOwners } from "./settleOwners";
 import { decideHeld } from "./spentStarts";
@@ -913,7 +924,9 @@ export class Reviews {
    * Firstmate then refs the builder, because the next move is on it and
    * a wake naming a closed task would be purged with it. Findings and
    * blocked leave the reviewer idle and steerable for a re-review, and
-   * the wake refs the review task.
+   * the wake refs the review task. What the report asks of the Firstmate
+   * is a wake of its own beside findings or blocked; a pass waits for its
+   * answer, with the review left open (#2386).
    *
    * Each wake it sends the first mate lists what the turn filed (`filed`);
    * it answers whether it sent one, so its caller wakes them for a filing
@@ -964,6 +977,22 @@ export class Reviews {
         },
         task.id,
       );
+    const needsFirstmate = this.options.tasks.lastReportEntries(task.id).at(-1)
+      ?.declared.needsFirstmate;
+    const wakeOnAsk = (ask: string, reviewed?: WakeReviewed) =>
+      tell(
+        {
+          kind: "report",
+          task: builderTask,
+          crewmate: task.crewmate,
+          excerpt,
+          filed: [],
+          cards: this.host.cards.shownCards(task.id),
+          needsFirstmate: ask,
+          ...(reviewed ? { reviewed } : {}),
+        },
+        builder.id,
+      );
     // The typed review record on the turn's report is the verdict
     // (INF-1875). A report without one states nothing (captain ruling,
     // 2026-09-19): a reviewer's acknowledgment - "standing by", "no new
@@ -975,21 +1004,7 @@ export class Reviews {
       // card's turn or an answer under it, at the version its verdict read.
       // A declared needs_firstmate still reaches the first mate, and a turn
       // assigned a newer version that ends with no verdict is unstated.
-      const needsFirstmate = this.options.tasks.lastReportEntries(task.id).at(-1)
-        ?.declared.needsFirstmate;
-      if (needsFirstmate)
-        tell(
-          {
-            kind: "report",
-            task: builderTask,
-            crewmate: task.crewmate,
-            excerpt,
-            filed: [],
-            cards: this.host.cards.shownCards(task.id),
-            needsFirstmate,
-          },
-          builder.id,
-        );
+      if (needsFirstmate) wakeOnAsk(needsFirstmate);
       else {
         const asRead = this.assignedAsRead(review, builder);
         if (!this.reviewCardOpen(task.id) || !asRead)
@@ -1039,30 +1054,9 @@ export class Reviews {
       reviewedAt: at,
     };
     if (verdict === "findings") this.takeBackRead(review, builder);
-    const needsFirstmate = this.options.tasks.lastReportEntries(task.id).at(-1)
-      ?.declared.needsFirstmate;
-    if (needsFirstmate) {
-      this.options.tasks.delivery.recordChangeEvidence(builder.id, facts, {
-        kind: "review",
-        text: `review ${verdict} at ${shortSha}, ${riskText}`,
-        feed: false,
-        data: { reviewTaskId: task.id },
-      });
-      tell(
-        {
-          kind: "report",
-          task: builderTask,
-          crewmate: task.crewmate,
-          excerpt,
-          filed: [],
-          cards: this.host.cards.shownCards(task.id),
-          needsFirstmate,
-        },
-        builder.id,
-      );
-      return;
-    }
-    if (verdict === "pass") {
+    // A pass whose report asks for a decision waits for it: the builder would
+    // deliver the change on that pass.
+    if (verdict === "pass" && !needsFirstmate) {
       // INF-2672: whether the builder's live proof is accepted here decides
       // the next step the wake names - prove once, read it, or push.
       this.options.tasks.delivery.recordChangeEvidence(builder.id, facts, {
@@ -1098,9 +1092,9 @@ export class Reviews {
           feed: false,
         });
       } catch (caught) {
-        // The verdict is on the record either way; a close that failed
-        // (a worktree that would not go) is a timeline fact, never a lost
-        // pass - the wake below still says the review passed.
+        // The verdict is on the record either way; a close that failed is a
+        // timeline fact, never a lost pass - the wake below still says the
+        // review passed.
         const message = caught instanceof Error ? caught.message : String(caught);
         if (this.options.tasks.get(task.id)) {
           this.options.tasks.note(
@@ -1131,6 +1125,8 @@ export class Reviews {
       feed: false,
       data: { reviewTaskId: task.id },
     });
+    if (needsFirstmate) wakeOnAsk(needsFirstmate, { verdict, head: sha });
+    if (verdict === "pass") return;
     const history = earlierHistory(
       reviewHistory(this.options.tasks, this.options.tasks.get(builder.id) ?? builder),
     );
@@ -1464,10 +1460,10 @@ export class Reviews {
   /**
    * Return a builder's report to its existing reader: once per assignment
    * when its head, evidence revision or validation state changed or the
-   * captain answered the reviewer's card, and otherwise once per findings
-   * verdict as an answer at the same version (`answerReturn`; INF-9867: on
-   * Dec 6 a builder's no-commit answer to a finding waited on a reviewer
-   * that never heard it). `spent` says an answer against this verdict
+   * captain answered the reviewer's card, its own permissions aside, and
+   * otherwise once per findings verdict as an answer at the same version
+   * (`answerReturn`; INF-9867: on Dec 6 a builder's no-commit answer to a
+   * finding waited on a reviewer that never heard it). `spent` says an answer against this verdict
    * already went and nothing changed since; `again` says this version
    * already went to the reviewer since its verdict. `heard` is the verdict
    * the builder knew when it wrote the report (`verdictHeard`).
@@ -1502,13 +1498,13 @@ export class Reviews {
     const state = validationStateRevision(validation);
     // The captain's answer on the reviewer's own card since its verdict is
     // new to the reviewer too, even when the builder changed nothing (an
-    // As built answer): the reviewer reads it at the same version.
+    // As built answer): the reviewer reads it at the same version. An answer
+    // to the reviewer's own permission says nothing about the change, and
+    // reached the reviewer when it was given.
     const read = this.lastRead(review, builder);
-    const answered = this.options.tasks
-      .timeline(review.id)
-      .findLast(
-        (event) => isCaptainAnswer(event) && event.at > (builder.delivery?.reviewedAt ?? 0),
-      );
+    const answered = besidesPermissions(this.options.tasks.timeline(review.id)).findLast(
+      (event) => isCaptainAnswer(event) && event.at > (builder.delivery?.reviewedAt ?? 0),
+    );
     // What the last verdict read: a card or reply turn takes the builder's
     // newest commit and evidence as its assignment without reading them.
     const unchanged =

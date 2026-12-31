@@ -535,6 +535,18 @@ describe("a Mac whose window is connected and whose work is not in reach", () =>
     expect(imac()?.workSetup).toEqual({ state: "blocked", reason: "not-reached" });
   });
 
+  // A moved first mate's old home on Linux read its work as held by macOS's Local Network setting.
+  it("never says macOS holds a Linux computer's work on the local network", () => {
+    const { clock, connection, computers, pairing, deviceId, imac, listed } = joinedMac();
+    pairing.noteSystem(deviceId, { system: "linux" });
+    connection.tellView({ deviceId, contact: "in-reach" });
+    expect(listed()).not.toHaveProperty("heldOnLocalNetwork");
+
+    computers.heardWorkSetup(deviceId, { state: "running" });
+    clock.advance(WORK_REACH_GRACE_MS);
+    expect(imac()?.workSetup).toEqual({ state: "blocked", reason: "not-reached" });
+  });
+
   // The captain's report on INF-13093: a new Mac's window plainly reached this
   // Mac while this Mac updated its work, and its notice said the work had not.
   it("reads nothing of its work's reach while this Mac follows a restart of that work, and reads it again once the restart is over", async () => {

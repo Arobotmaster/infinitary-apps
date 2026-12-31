@@ -188,8 +188,10 @@ async function restart(kill: Kill): Promise<string | undefined> {
   const known = new Map(kill.received.map((record) => [record.seq, record]));
   for (const line of (files["outbox.jsonl"] ?? "").split("\n")) {
     if (!line.endsWith("}")) continue;
-    const record = JSON.parse(line) as PlacedEventRecord;
-    if (!known.has(record.seq)) known.set(record.seq, record);
+    const record = JSON.parse(line) as Partial<PlacedEventRecord>;
+    // The state a trim's rewrite carries is no event.
+    if (record.seq !== undefined && !known.has(record.seq))
+      known.set(record.seq, record as PlacedEventRecord);
   }
   const before = [...known.values()];
   const writer = steppedOutbox(unsynced);

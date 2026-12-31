@@ -8,6 +8,7 @@ const EXPECTED: Record<keyof typeof HOME_TAKES_BY_NAME, string> = {
   homeResets: "home-reset",
   homeSettings: "home-settings",
   sharesListings: "share-listings",
+  linksCopies: "linked-copies",
   adminSteps: "admin-steps",
   pictureSets: "message-picture-sets",
   anyFiles: "message-any-files",
@@ -35,10 +36,13 @@ describe("everything a view's home takes", () => {
   });
 
   it("holds the update facts and the cards' facts beside them", () => {
-    expect(homeTakes(null, ["home-update", "home-update-check", "review-model-menu"])).toEqual({
+    expect(
+      homeTakes(null, ["home-update", "home-update-check", "review-model-menu", "build-menu"]),
+    ).toEqual({
       homeUpdates: true,
       homeUpdateChecks: true,
       reviewModelMenu: true,
+      buildMenu: true,
     });
   });
 });

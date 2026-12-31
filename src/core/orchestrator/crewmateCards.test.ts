@@ -1162,7 +1162,10 @@ describe("integration calls held for the captain", () => {
     h.tasks.delivery.keepWriteAsk(h.taskId, held);
     h.supervisor.integrationAsks.askIntegration(h.taskId, held);
     expect(h.own()).toEqual([
-      expect.objectContaining({ author: "host", title: "Allow Add a note on Notes?" }),
+      expect.objectContaining({
+        author: "host",
+        title: "Let “Build a small…” use “Add a note” on Notes?",
+      }),
     ]);
     seedTask(h.tasks, { id: "t-closed", title: "Old notes", status: "running" });
     h.tasks.close("t-closed", { status: "dropped", reason: "cancelled", actor: "host" });

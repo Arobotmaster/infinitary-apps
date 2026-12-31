@@ -284,6 +284,7 @@ export type SavedSearchService = { service: SearchService; ref: string; refused?
 const savedDecisionKeysSchema = z.looseObject({ keys: z.record(z.string(), z.unknown()) });
 /** The `live-voice-key` row: the Gemini key's Secrets reference, never the key. */
 const savedLiveVoiceKeySchema = z.looseObject({ ref: z.string().min(1) });
+const LIVE_VOICE_KEY_ROWS = ["live-voice-key", "live-voice-openai-key"] as const;
 
 /** The `own-color-themes` row: the person's own color themes (docs/themes.md, "Your own themes"). */
 const ownColorThemesRowSchema = z.strictObject({ themes: ownColorThemesSchema });
@@ -614,23 +615,42 @@ export class SettingsStore {
 
   /** The Secrets reference of the Gemini key kept for Live voice, when one is named. */
   getLiveVoiceKey(): string | undefined {
-    const parsed = savedLiveVoiceKeySchema.safeParse(this.get("live-voice-key"));
-    return parsed.success ? parsed.data.ref : undefined;
-  }
-
-  /**
-   * Every reference the key row names, or undefined when the row cannot be
-   * read, so Secrets forgets no key it may name.
-   */
-  readLiveVoiceKeys(): string[] | undefined {
-    if (!this.has("live-voice-key")) return [];
-    const parsed = savedLiveVoiceKeySchema.safeParse(this.get("live-voice-key"));
-    return parsed.success ? [parsed.data.ref] : undefined;
+    return this.liveVoiceKeyIn("live-voice-key");
   }
 
   setLiveVoiceKey(ref: string | undefined): void {
     if (ref) this.set("live-voice-key", { ref });
     else this.remove("live-voice-key");
+  }
+
+  /** The Secrets reference of the OpenAI key kept for Live voice, when one is named. */
+  getLiveVoiceOpenAiKey(): string | undefined {
+    return this.liveVoiceKeyIn("live-voice-openai-key");
+  }
+
+  setLiveVoiceOpenAiKey(ref: string | undefined): void {
+    if (ref) this.set("live-voice-openai-key", { ref });
+    else this.remove("live-voice-openai-key");
+  }
+
+  private liveVoiceKeyIn(row: (typeof LIVE_VOICE_KEY_ROWS)[number]): string | undefined {
+    const parsed = savedLiveVoiceKeySchema.safeParse(this.get(row));
+    return parsed.success ? parsed.data.ref : undefined;
+  }
+
+  /**
+   * Every reference the two key rows name, or undefined when either cannot
+   * be read, so Secrets forgets no key it may name.
+   */
+  readLiveVoiceKeys(): string[] | undefined {
+    const refs: string[] = [];
+    for (const row of LIVE_VOICE_KEY_ROWS) {
+      if (!this.has(row)) continue;
+      const ref = this.liveVoiceKeyIn(row);
+      if (!ref) return undefined;
+      refs.push(ref);
+    }
+    return refs;
   }
 
   /**

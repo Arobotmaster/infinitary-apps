@@ -748,6 +748,28 @@ export class TaskStore {
   }
 
   /**
+   * The active rows holding a heavy run's place a move left (`line_places`),
+   * oldest first, sought through `task_placement_requests_line_places`
+   * without reading the rows that hold none: the two-second load round asks
+   * it for every computer, and composing every active row there grew each
+   * round with the record (`placesDueOn`).
+   */
+  listActiveWithLinePlaces(): TaskRecord[] {
+    if (!this.shapes.exists())
+      return this.listByStatus("active").filter((record) => record.shape?.line_places?.length);
+    const ids = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT p.task_id FROM task_placement_requests AS p
+       JOIN tasks AS t ON t.id = p.task_id
+       WHERE json_type(p.value_json, '$.line_places') = 'array' AND t.status = 'active'`,
+    )
+      .pluck()
+      .all() as string[];
+    return this.getMany(ids);
+  }
+
+  /**
    * Closed plans whose plan card declared a chain that start_plan never
    * filed and whose first mate has not been told so (docs/task-graph.md, "An
    * approved plan's chain"): what the sweep's one reminder reads. It seeks

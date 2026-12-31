@@ -646,7 +646,7 @@ describe("FirstmateAgent", () => {
     );
     const state = heldTools(specs[0]).find((entry) => entry.name === "app_state");
     if (!state) throw new Error("Missing app_state");
-    const facts = JSON.stringify(JSON.parse((await state.run({ area: "intelligence" })).text));
+    const facts = (await state.run({ action: "device-sign-in" })).text;
     expect(facts).toContain('"windowConnected":true');
     expect(facts).toContain('"reach":"out-of-reach"');
     expect(facts).toContain('"reason":"background-off"');

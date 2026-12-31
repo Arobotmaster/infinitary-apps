@@ -2,6 +2,7 @@ import {
   APP_AXI_COMMAND,
   APP_TOOL_COMMANDS,
   type AppToolCommandDef,
+  type AppToolTable,
   type AppToolVerbDef,
   appCommandForTool,
   appToolTable,
@@ -229,7 +230,10 @@ export const SEAT_COMMANDS = [
 
 export type SeatToolName = (typeof SEAT_COMMANDS)[number]["verbs"][number]["tool"];
 
-export const SEAT_COMMAND_TABLE = appToolTable(SEAT_COMMANDS, false);
+export const SEAT_COMMAND_TABLE: AppToolTable = {
+  ...appToolTable(SEAT_COMMANDS, false),
+  optionHelp: true,
+};
 
 export const SEAT_TOOL_NAMES: readonly SeatToolName[] = SEAT_COMMANDS.flatMap((entry) =>
   entry.verbs.map(({ tool }) => tool),
